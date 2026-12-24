@@ -10,7 +10,7 @@
     'land.las': ['Las', 'Forest'], 'land.gory': ['Góry', 'Mountains'], 'land.glina': ['Glina', 'Clay pit'], 'land.zboze': ['Pole zboża', 'Grain field'], 'land.owce': ['Pastwisko', 'Pasture'],
     'land.gives': ['{land}: {good} przy {n}', '{land}: {good} on a roll of {n}'], 'land.none': ['Pustkowie: nic nie daje', 'Wasteland: gives nothing'],
     'thing.droga': ['Droga', 'Road'], 'thing.wies': ['Wioska', 'Village'], 'thing.miasto': ['Miasto', 'Town'], 'thing.rycerz': ['Rycerz', 'Knight'], 'thing.karta': ['Karta rozwoju', 'Development card'],
-    'amount': ['{n} × {good}', '{n} {good}'], 'things': ['{n#towar|towary|towarów}', '{n#resource|resources}'], 'pts': ['{n#punkt|punkty|punktów}', '{n#point|points}'], 'own.wies': ['{n#wioska|wioski|wiosek}', '{n#village|villages}'], 'own.miasto': ['{n#miasto|miasta|miast}', '{n#town|towns}'], 'own.card': ['{card}: {n}', '{card}: {n}'],
+    'amount': ['{n} × {good}', '{n} {good}'], 'things': ['{n#towar|towary|towarów}', '{n#resource|resources}'], 'pts': ['{n#punkt|punkty|punktów}', '{n#point|points}'],
     'you': ['Ty', 'You'], 'player': ['Gracz', 'Player'], 'player.n': ['Gracz {n}', 'Player {n}'], 'decimal': [',', '.'],
     // ---- development cards and awards
     'card.danina': ['Danina', 'Tribute'], 'card.danina.text': ['Wybierz towar. Każdy, kto go ma, oddaje ci jeden.', 'Name a resource. Everyone who has it gives you one.'],
@@ -61,6 +61,9 @@
     'seven': ['Siódemka', 'A seven'], 'seven.how': ['Masz {things}. Oddaj <b>{n}</b>: połowę tego, co ponad {hand}.', 'You have {things}. Give back <b>{n}</b>: half of what you hold above {hand}.'], 'seven.go': ['Oddaję {n} z {of}', 'Give back {n} of {of}'],
     // ---- a new game: what things cost, what may be done before the roll
     'costs': ['Koszty', 'Costs'], 'costs.klasyczne': ['klasyczne', 'classic'], 'costs.ostoja': ['z Ostoi', 'Ostoja'], 'costs.wlasne': ['własne', 'custom'], 'costs.title': ['Własne koszty', 'Custom costs'], 'costs.edit': ['Zmień koszty', 'Change costs'], 'costs.done': ['Gotowe', 'Done'], 'costs.hint': ['Każda rzecz kosztuje od 1 do {n} towarów', 'Everything costs 1 to {n} resources'], 'costs.fact': ['koszty {name}', '{name} costs'], 'early': ['Handel i budowa przed rzutem', 'Trade and build before the roll'], 'early.fact': ['budowa przed rzutem', 'building before the roll'], 'early.rule': ['W tej grze możesz handlować i budować także przed rzutem.', 'In this game you can also trade and build before you roll.'],
+    // ---- the levels of the computer players: names, and what they do (src/bots.js)
+    'level.0': ['Bardzo łatwy', 'Very easy'], 'level.0.line': ['Dopiero się uczy', 'Still learning'], 'level.1': ['Łatwy', 'Easy'], 'level.1.line': ['Gra spokojnie', 'Plays calmly'], 'level.2': ['Średni', 'Medium'], 'level.2.line': ['Planuje i handluje', 'Plans and trades'], 'level.3': ['Trudny', 'Hard'], 'level.3.line': ['Pamięta, co kto zbiera', 'Knows who needs what'], 'level.4': ['Mistrz', 'Master'], 'level.4.line': ['Rozważa każdy ruch', 'Weighs every move'],
+    'level.open': ['Gracz', 'Person'], 'level.open.line': ['Ktoś przy tym telefonie', 'Someone at this phone'], 'level.open.room': ['Ktoś dołączy do pokoju', 'Someone will join the room'],
     // ---- how fast the others move
     'pace': ['Tempo ruchów innych', 'Speed of other players'], 'pace.spokojne': ['Spokojne', 'Calm'], 'pace.szybkie': ['Szybkie', 'Fast'], 'pace.bardzo': ['Bardzo szybkie', 'Very fast'],
     // ---- round 47: the market day, the clock, lost phones, taking back
@@ -112,8 +115,8 @@
     'menu': ['Menu', 'Menu'], 'menu.room': ['Wróć do pokoju', 'Back to the room'], 'menu.new': ['Nowa gra', 'New game'], 'menu.online': ['Gra online', 'Play online'],
     'setup.island': ['Wyspa', 'Island'], 'setup.room': ['Nowy pokój', 'New room'], 'setup.other': ['Losuj inną wyspę', 'Draw another island'], 'size.srednia': ['Średnia', 'Medium'], 'size.duza': ['Duża', 'Large'], 'size.ogromna': ['Ogromna', 'Huge'],
     'setup.fact': ['około <b>{fields}</b> pól, gra do <b>{goal}</b> punktów', 'about <b>{fields}</b> tiles, first to <b>{goal}</b> points'], 'setup.fact.room': ['około <b>{fields}</b> pól, gra do <b>{goal}</b> punktów przy {n} graczach', 'about <b>{fields}</b> tiles, first to <b>{goal}</b> points with {n} players'],
-    'setup.more': ['Dodaj gracza', 'Add player'], 'setup.less': ['Usuń gracza', 'Remove player'], 'setup.less.label': ['Usuń ostatniego gracza', 'Remove the last player'], 'setup.rename': ['Zmień imię', 'Change name'], 'setup.free': ['Wolne', 'Free'], 'bot': ['Bot', 'Bot'], 'seat.person': ['gracz', 'person'],
-    'level.bardzo-latwy': ['bardzo łatwy', 'very easy'], 'level.latwy': ['łatwy', 'easy'], 'level.sredni': ['średni', 'medium'], 'level.trudny': ['trudny', 'hard'], 'level.mistrz': ['mistrz', 'master'], 'level.bot': ['bot, {level}', '{level} bot'],
+    'setup.more': ['Dodaj gracza', 'Add player'], 'setup.less': ['Usuń gracza', 'Remove player'], 'setup.less.label': ['Usuń ostatniego gracza', 'Remove the last player'], 'setup.rename': ['Zmień imię', 'Change name'], 'setup.free': ['Wolne', 'Free'], 'bot': ['Bot', 'Bot'],
+    'level.bot': ['bot, {level}', '{level} bot'],
     'shape': ['Kształt', 'Shape'], 'shape.losowa': ['losowy', 'random'], 'shape.wyspa': ['wyspa', 'island'], 'shape.zatoka': ['zatoka', 'bay'], 'shape.laguna': ['laguna', 'lagoon'], 'shape.dluga': ['długi', 'long'], 'deal': ['Pola', 'Tiles'], 'deal.losowy': ['losowo', 'random'], 'deal.rowny': ['równo', 'balanced'], 'trade': ['Handel', 'Trade'], 'trade.tura': ['gracz w turze', 'on your turn'], 'trade.wszyscy': ['każdy z każdym', 'everyone'],
     'awards': ['Nagrody', 'Awards'], 'market.set': ['Dzień targowy po siódemce', 'Market day after a seven'], 'setup.opening': ['Otwieram…', 'Opening…'], 'setup.host': ['Otwórz pokój', 'Open room'], 'start': ['Zaczynamy', 'Start game'],
     // ---- online

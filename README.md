@@ -1,21 +1,21 @@
 # Ostoja
 
-A board game for the phone about settling a misty island: gather goods from the fields, trade, and build villages, towns and roads. In Polish, for Android.
+A board game for the phone about settling a misty island: gather goods from the fields, trade, and build villages, towns and roads. In Polish and English, for Android.
 
 **Download:** the newest `Ostoja-X.Y.Z.apk` is under [Releases](https://github.com/Husarp/ostoja/releases). Android asks once to allow installing apps from your browser. Later updates come inside the app.
 
 ## The game
 
-- 2-6 players: against bots (easy, normal, hard), online with a room code, or together on one phone.
+- 2-6 players: against bots (five levels), online with a room code, or together on one phone.
 - Every island is new: the outline, the fields and their numbers. Normal, large and huge maps.
 - Five goods: wood, stone, clay, grain, sheep. Trade with players, the bank or through harbours.
-- Tale cards and awards, both can be switched off.
+- Development cards and awards, both can be switched off.
 - On a seven, whoever holds more than seven goods gives back half of what is above seven; then comes the market day (can be switched off).
 - Games save themselves after every move.
 
 ## What it sends
 
-Offline games stay on the phone. Online games go through the game's server, which runs the rules; a room is deleted when it is no longer used. The app can send anonymous error reports (no names, chat or room codes); switch it off in Settings, "Aplikacja".
+Offline games stay on the phone. Online games go through the game's server, which runs the rules; a room is deleted when it is no longer used. The app can send anonymous error reports (no names, chat or room codes); switch it off in Settings, on the last tab.
 
 ## How it is made
 
