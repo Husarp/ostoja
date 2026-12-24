@@ -10,7 +10,7 @@ test('all 36 pairs, every throw, every look: the wanted numbers lie on top and t
   let n = 0; for (const look of LOOKS) for (const th of throws) for (let a = 1; a < 7; a++) for (let b = 1; b < 7; b++) {
     const p = plan(th, [a, b], 360, 640, look); assert.deepEqual(p.fly(1).dice.map(d => shown(d.q, UP)), [a, b]); for (const d of p.st.dice) assert.ok(Math.max(...AX.map(v => v.clone().applyQuaternion(d.q).y)) > .999, 'lies flat');
     const st = p.rise(1); assert.deepEqual(st.dice.map(d => shown(d.q, st.cam.dir)), [a, b]); assert.ok(st.dice.every(d => [d.p.x, d.p.y, d.p.z, d.q.w].every(Number.isFinite))); n++;
-  } assert.equal(n, 7 * 5 * 36);
+  } assert.equal(n, 8 * 5 * 36);
 });
 test('the models carry 1 to 6 pips on the sides the throw counts on', async () => {
   for (const { id } of LOOKS) { const g = (await model(id)).geometry, P = g.attributes.position, A = g.attributes.aP;
@@ -22,9 +22,9 @@ test('no die sinks into the ground or hangs above it', async () => {
     for (const th of throws) { for (let v = 1; v < 7; v++) for (const d of plan(th, [v, 7 - v], 360, 640, look).fly(1).dice) { const y = low(row(d)); assert.ok(y > -.004 && y < .02, `${look.id} rests at ${y}`); }
       const p = plan(th, [2, 5], 360, 640, look); for (let i = 0; i <= 60; i += 3) for (const d of p.fly(i / 60).dice) { const y = low(row(d)); assert.ok(y > -.05, `${look.id} sinks ${y}`); } } }
 });
-test('the looks are the picked ones, seven, malachite first; nothing about locks on the screen', () => {
-  assert.deepEqual(LOOKS.map(l => l.id).sort(), ['crystal', 'ember', 'enamel', 'lantern', 'malachite', 'porcelain', 'sea']); assert.equal(DEFAULT, 'malachite'); assert.ok(LOOKS.every(l => l.locked === false));
-  const html = D.tiles('ember'); assert.equal(html.match(/data-a="set:look\.dice=/g).length, 7); assert.match(html, /ko-kafel on" data-a="set:look\.dice=ember"/); assert.doesNotMatch(html, /lock/); assert.match(D.face('sea', 4), /ko-sea-4\.webp/); assert.match(D.face('no such look', 4), /ko-malachite-4\.webp/);
+test('the looks are the picked seven and the plain white one, malachite first; nothing about locks on the screen', () => {
+  assert.deepEqual(LOOKS.map(l => l.id).sort(), ['crystal', 'ember', 'enamel', 'lantern', 'malachite', 'plain', 'porcelain', 'sea']); assert.equal(DEFAULT, 'malachite'); assert.ok(LOOKS.every(l => l.locked === false));
+  const html = D.tiles('ember'); assert.equal(html.match(/data-a="set:look\.dice=/g).length, 8); assert.match(html, /ko-kafel on" data-a="set:look\.dice=ember"/); assert.doesNotMatch(html, /lock/); assert.match(D.face('sea', 4), /ko-sea-4\.webp/); assert.match(D.face('no such look', 4), /ko-malachite-4\.webp/);
   for (const l of LOOKS) { for (const n of [1, 2, 3, 4, 5, 6, 'para']) assert.ok(fs.existsSync(new URL(`design/round25/a/ko-${l.id}-${n}.webp`, ROOT)), l.id + n); const old = new URL(`design/round22/dice/src/styles/${l.id}.js`, ROOT); if (fs.existsSync(old)) assert.equal(fs.readFileSync(new URL(`styles/${l.id}.js`, import.meta.url), 'utf8'), fs.readFileSync(old, 'utf8'), `${l.id} was changed`); }
 });
 const inked = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n; };

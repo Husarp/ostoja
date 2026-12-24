@@ -4,8 +4,8 @@ import { THREE } from './three.js';
 import { kitOf } from './kit.js';
 import { SKY } from './glsl.js';
 import { DEPTH, SUN, UNIT, onLayer, shadowOf } from './throw.js';
-import { crystal } from './styles/crystal.js'; import { sea } from './styles/sea.js'; import { enamel } from './styles/enamel.js'; import { ember } from './styles/ember.js'; import { porcelain } from './styles/porcelain.js'; import { malachite } from './styles/malachite.js'; import { lantern } from './styles/lantern.js';
-const STYLES = { crystal, sea, enamel, ember, porcelain, malachite, lantern }, FAR = 1 / DEPTH, TRIES = 3, QUICK = .8;      // QUICK: while the dice fly they are drawn less sharp, nobody can see it
+import { crystal } from './styles/crystal.js'; import { sea } from './styles/sea.js'; import { enamel } from './styles/enamel.js'; import { ember } from './styles/ember.js'; import { porcelain } from './styles/porcelain.js'; import { malachite } from './styles/malachite.js'; import { lantern } from './styles/lantern.js'; import { plain } from './styles/plain.js';
+const STYLES = { crystal, sea, enamel, ember, porcelain, malachite, lantern, plain }, FAR = 1 / DEPTH, TRIES = 3, QUICK = .8;      // QUICK: while the dice fly they are drawn less sharp, nobody can see it
 const KEY = 'ostoja.dice.sharp', known = () => { try { const v = +globalThis.localStorage.getItem(KEY); return v >= .45 && v < 1 ? v : 1; } catch { return 1; } }, keep = () => { try { globalThis.localStorage.setItem(KEY, sharp); } catch { /* it is found out again */ } };      // how sharp this phone can draw them in time, so that the first throw of the day is as smooth as the last one
 let G = null, fails = 0, none = false, line = Promise.resolve(), want = null, busy = false, sharp = known(), crawl = 0, need = [64, 64]; const broken = new Set(), STOP = new Error('another look is wanted');
 export const state = () => ({ on: !!G, ready: G?.id ?? null, sharp, none, broken: [...broken] });
