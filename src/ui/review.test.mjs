@@ -17,7 +17,7 @@ function mount({ store = memory(), connect } = {}) {
 const quick = async f => { const keep = globalThis.setTimeout; globalThis.setTimeout = (g, ms) => real(g, ms > 5000 ? ms : 0); try { return await f(); } finally { globalThis.setTimeout = keep; } };
 const hand = (o = {}) => ({ las: 0, gory: 0, glina: 0, zboze: 0, owce: 0, ...o });
 function table({ seats = 3, hands = [], more = {}, set = {}, people = 0, store } = {}) {
-  const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people ? { open: 1, local: 1 } : { bot: 1 }), ...set }); p.begin(false);
+  const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people ? { open: 1, local: 1 } : { bot: 1, name: ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'][i - 1] }), ...set }); p.begin(false);
   const g = p.st.game; g.s = { ...g.s, phase: 'main', dice: [3, 5], rolls: [35], hands: g.s.hands.map((h, i) => hand(hands[i])), ...more }; p.draw(); return p;
 }
 const settle = async (ok = () => false, n = 80) => { for (let i = 0; i < n && !ok(); i++) await wait(); };
@@ -85,14 +85,14 @@ test('7: each with each, offline: on my turn the bots propose too, once, after t
   } finally { OstojaBots.choose = choose; }
 }));
 
-test('8: online two quick withdrawals both go out; the same button twice goes once', async () => {
+test('8: online two quick answers both go out; the same button twice goes once', async () => {
   const sent = [], c = { state: { status: 'off', room: null, view: null }, saved: () => null, close() {}, wake() {}, join: async () => ({ ok: true }), move: m => { sent.push(`${m.type} ${m.offer}`); return new Promise(() => {}); }, connect(on) { c.on = on; return c; }, push(what, more) { Object.assign(c.state, more); c.on(c.state, what); } };
   const p = mount({ connect: c.connect, store: memory({ 'ostoja.name': 'Ola' }) }); p.DO.enter(); await wait();
   const map = OstojaMap.make({ size: 'srednia', seed: 5 }); let s = R.create({ map, players: 3, seed: 3 }); s = { ...s, start: null, phase: 'main', turn: 0, dice: [3, 5], hands: s.hands.map(() => hand({ las: 3, owce: 3 })) };
-  for (const get of [{ owce: 1 }, { owce: 2 }]) s = R.apply(s, { type: 'offer', player: 0, to: [1], give: { las: 1 }, get });
+  s = R.apply(s, { type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { owce: 1 } }); s = R.apply(s, { type: 'offer', player: 1, to: [0], give: { las: 1 }, get: { owce: 2 } });
   const room = { phase: 'game', host: 1, set: {}, people: [{ id: 1, name: 'Ola' }], seats: [{ who: 1, name: 'Ola', here: true }, { bot: 1, name: 'Jagna' }, { bot: 1, name: 'Borys' }] };
-  c.push('room', { status: 'playing', me: 1, room }); c.push('view', { view: R.view(s, 0) }); const [a, b] = p.st.game.s.offers.map(o => o.id); p.DO.cancel(a); p.DO.cancel(b); p.DO.cancel(a);
-  assert.deepEqual(sent, [`cancel ${a}`, `cancel ${b}`]); assert.deepEqual(p.faults, []); p.end();
+  c.push('room', { status: 'playing', me: 1, room }); c.push('view', { view: R.view(s, 0) }); const [a, b] = p.st.game.s.offers.map(o => o.id); p.DO.cancel(a); p.DO.refuse(b); p.DO.cancel(a);
+  assert.deepEqual(sent, [`cancel ${a}`, `refuse ${b}`]); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('9: a bot that throws does not stop the game; the fault is in the log', async () => quick(async () => {
@@ -116,13 +116,13 @@ test('11: the goods chosen for a seven are still chosen after a look into the me
 test('14: the stall opens with my offers when an answer to one of them waits', () => {
   const p = table({ hands: [{ las: 3 }, { zboze: 3 }] }), g = p.st.game; p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'bank'); p.tap('close');
   p.play({ type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { zboze: 1 } }); p.play({ type: 'counter', player: 1, offer: g.s.offers[0].id, give: { zboze: 1 }, get: { las: 2 } });
-  p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'gracze'); assert.match(p.html(), /Twoje oferty/); assert.deepEqual(p.faults, []); p.end();
+  p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'gracze'); assert.match(p.html(), /Twoja oferta/); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('15: the note in the stall goes with the next action, and after a while by itself', async () => {
-  const yes = p => { const g = p.st.game; p.tap('sheet:trade'); p.tap('set:trade.tab=gracze'); p.tap('give:las'); p.tap('get:zboze'); p.tap('swap'); p.play({ type: 'accept', player: 1, offer: g.s.offers[0].id }); assert.match(p.html(), /Jagna się zgadza/); };
-  const p = table({ hands: [{ las: 3 }, { zboze: 3 }] }); yes(p); p.tap('give:las'); assert.doesNotMatch(p.html(), /Jagna się zgadza/); assert.deepEqual(p.faults, []); p.end();
-  await quick(async () => { const q = table({ hands: [{ las: 3 }, { zboze: 3 }] }); yes(q); await settle(); assert.doesNotMatch(q.html(), /Jagna się zgadza/); q.end(); });
+  const yes = p => { const g = p.st.game; p.tap('sheet:trade'); p.tap('set:trade.tab=gracze'); p.tap('give:las'); p.tap('get:zboze'); p.tap('swap'); const id = g.s.offers[0].id; p.play({ type: 'accept', player: 1, offer: id }); p.tap(`take:${id}:1`); assert.match(p.html(), /Jagna daje ci/); };
+  const p = table({ hands: [{ las: 3 }, { zboze: 3 }] }); yes(p); p.tap('give:las'); assert.doesNotMatch(p.html(), /Jagna daje ci/); assert.deepEqual(p.faults, []); p.end();
+  await quick(async () => { const q = table({ hands: [{ las: 3 }, { zboze: 3 }] }); yes(q); await settle(); assert.doesNotMatch(q.html(), /Jagna daje ci/); q.end(); });
 });
 
 test('16: while the dice are in the air the turn cannot be ended, nothing traded, built or played; at once when they land', async () => {

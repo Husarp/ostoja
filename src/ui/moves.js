@@ -1,6 +1,8 @@
 // What may be built where, what it costs and what a field pays. Pure data, no screen code. Numbers come from "Rules draft 2" in PLAN.md.
 (root => {
   const GOODS = ['las', 'gory', 'glina', 'zboze', 'owce'], COST = { droga: { las: 1, gory: 1 }, wies: { las: 1, glina: 1, owce: 1, zboze: 1 }, miasto: { gory: 3, zboze: 2 }, rycerz: { gory: 1, zboze: 1, owce: 2 }, karta: { las: 1, zboze: 1, owce: 1 } }, POINTS = { wies: 1, miasto: 3 };
+  // The sets of costs a game can be made with. COST is the one of the games before there was a choice. What a game really costs lies in its state: OstojaRules.cost(s).
+  const COSTS = { klasyczne: { ...COST, droga: { las: 1, glina: 1 }, karta: { gory: 1, zboze: 1, owce: 1 } }, ostoja: COST };
   const C = [[0, -.36], [.5, -.18], [.5, .18], [0, .36], [-.5, .18], [-.5, -.18]], ENDS = { NE: [0, 1], E: [1, 2], SE: [2, 3], SW: [3, 4], W: [4, 5], NW: [5, 0] };
   const at = (c, i) => [c.q / 2 + .5 + C[i][0], c.r * .54 + .36 + C[i][1]], id = p => `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`, cornerId = (c, i) => id(at(c, i)), edgeId = (c, e) => { const [a, b] = ENDS[e].map(i => at(c, i)); return id([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); };
   function graph(map) {      // every corner and edge once, with its neighbours
@@ -29,5 +31,5 @@
   const harbours = (map, team) => { const { house } = owners(map); return map.ports.filter(p => ENDS[p.e].some(i => house.get(cornerId(p, i))?.team === team)); };
   const rate = (map, team, good) => Math.min(4, ...harbours(map, team).filter(p => !p.good || p.good === good).map(p => p.rate));      // the bank takes 4, harbours 3 or 2
   const points = (map, team) => map.houses.filter(h => h.team === team).reduce((s, h) => s + POINTS[h.kind], 0);
-  root.OstojaMoves = { GOODS, COST, POINTS, ENDS, graph, places, build, missing, canPay, pay, harvest, harbours, rate, points, cornerId, edgeId, at };
+  root.OstojaMoves = { GOODS, COST, COSTS, POINTS, ENDS, graph, places, build, missing, canPay, pay, harvest, harbours, rate, points, cornerId, edgeId, at };
 })(globalThis);

@@ -18,7 +18,7 @@ const hand = (o = {}) => ({ las: 0, gory: 0, glina: 0, zboze: 0, owce: 0, ...o }
 const same = s => JSON.parse(JSON.stringify({ ...s, last: [] }));
 // A game in the middle of my turn (or whatever `more` says). The state is set by hand; it is saved with the next move.
 function table({ seats = 3, hands = [], more = {}, set = {}, people = 0, store } = {}) {
-  const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people ? { open: 1, local: 1 } : { bot: 1 }), ...set }); p.begin(false);
+  const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people ? { open: 1, local: 1 } : { bot: 1, name: ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'][i - 1] }), ...set }); p.begin(false);
   const g = p.st.game; g.s = { ...g.s, phase: 'main', dice: [3, 5], rolls: [35], hands: g.s.hands.map((h, i) => hand(hands[i])), ...more }; return p;
 }
 // The app is closed and opened again with what stayed on the phone.
@@ -65,7 +65,7 @@ test('30: a whole game, closed and opened again every few moves, ends; a finishe
     while (!p.st.game.s.over) {
       const s = p.st.game.s, w = R.waiting(s)[0]; seen.add(s.phase + (s.free ? '+free' : '') + (s.offers.some(o => Object.keys(o.answers).length) ? '+answers' : ''));
       p.play(OstojaBots.choose(R.view(s, w), 1)); assert.ok(++moves < 20000);
-      if (moves % 11 === 0 && !p.st.game.s.over) { p = reopen(p); opened++; }
+      if (moves % 7 === 0 && !p.st.game.s.over) { p = reopen(p); opened++; }
     }
     assert.ok(opened > 20, `opened ${opened} times`); for (const k of ['roll', 'main', 'discard', 'market', 'main+answers']) assert.ok(seen.has(k), `never seen: ${k} (${[...seen]})`);
     assert.equal(p.store.getItem(Save.KEY), null); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game, null); assert.doesNotMatch(q.html(), /Wróć do gry/); q.end();

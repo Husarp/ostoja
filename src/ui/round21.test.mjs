@@ -42,7 +42,7 @@ test('7: bot levels are picked by their badge, arrows have nothing under them, t
   p.DO.set('set.tales=false'); p.DO.start(); p.draw(); assert.equal(p.st.game.s.tales, undefined); assert.ok(p.st.game.s.awards); assert.doesNotMatch(p.hud.innerHTML, /sheet:tales/);
 });
 test('12: the build list dims only what is missing and what cannot be paid for', () => {
-  const p = mine({ las: 1, gory: 1, glina: 0, zboze: 0, owce: 0 }); p.DO.sheet('build'); const html = p.see();
+  const p = mine({ las: 1, gory: 0, glina: 1, zboze: 0, owce: 0 }); p.DO.sheet('build'); const html = p.see();
   const li = k => html.match(new RegExp(`<button type="button" class="([^"]*)" data-a="(?:aim|cant):${k}"`))[1];
   assert.doesNotMatch(li('droga'), /\bshort\b/); assert.match(li('wies'), /\bshort\b/); assert.match(li('miasto'), /\bshort\b/);
 });
@@ -64,7 +64,7 @@ test('15: cards are stacks with at most five edges, one bar at the bottom ends w
   const stack = k => html.match(new RegExp(`<div class="stack[^>]*data-good="${k}".*?(?=<div class="stack|<div class="dock)`, 's'))[0], edges = k => (stack(k).match(/class="peek /g) || []).length;
   assert.deepEqual(['las', 'gory', 'glina', 'zboze', 'owce'].map(edges), [5, 4, 1, 0, 0]); assert.match(stack('owce'), /stack zero/);
   const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'sheet:tales', 'end', 'sheet:pause']);
-  p.DO.sheet('tales'); assert.match(p.see(), /Nie masz jeszcze żadnej opowieści/); const g = p.st.game, k = Object.keys(R.TALES)[0]; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { [k]: 2 }) }; assert.match(p.see(), new RegExp(`data-a="tale:${k}" aria-label="${R.TALES[k].name} × 2".*data-tale="${k}"`));
+  p.DO.sheet('tales'); assert.match(p.see(), /Nie masz jeszcze żadnej opowieści\.<br>Kupisz ją przy budowaniu: kamień, zboże, owce\.<\/p>/); const g = p.st.game, k = Object.keys(R.TALES)[0]; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { [k]: 2 }) }; assert.match(p.see(), new RegExp(`data-a="tale:${k}" aria-label="${R.TALES[k].name} × 2".*data-tale="${k}"`));
 });
 test('20: sound goes in ten steps with its number, 0 is off; the switches are another thing', () => {
   const p = mount(); p.st.tab = 'dzwiek'; p.DO.sheet('settings'); let html = p.see();

@@ -19,7 +19,7 @@ const quick = async f => { const keep = globalThis.setTimeout; globalThis.setTim
 const hand = (o = {}) => ({ las: 0, gory: 0, glina: 0, zboze: 0, owce: 0, ...o });
 // A game in the middle of my turn (or whatever `more` says), against bots. hands: by seat.
 function table({ seats = 4, hands = [], more = {}, set = {}, people = 0, store } = {}) {
-  const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people ? { open: 1, local: 1 } : { bot: 1 }), ...set }); p.begin(false);
+  const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people ? { open: 1, local: 1 } : { bot: 1, name: ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'][i - 1] }), ...set }); p.begin(false);
   const g = p.st.game; g.s = { ...g.s, phase: 'main', dice: [3, 5], rolls: [35], hands: g.s.hands.map((h, i) => hand(hands[i])), ...more }; p.draw(); return p;
 }
 const settle = async (p, ok = () => false, n = 60) => { for (let i = 0; i < n && !ok(); i++) await wait(); };
@@ -43,18 +43,19 @@ test('14: two people on one phone each give their own goods away, after the phon
   p.DO.mark('drop:owce'); p.tap('discard'); await settle(p, () => g.s.phase !== 'discard'); assert.notEqual(g.s.phase, 'discard'); assert.deepEqual([g.s.hands[0].las, g.s.hands[1].owce], [8, 8]); assert.deepEqual(p.faults, []); p.end();
 }));
 
-test('16: three offers side by side, who answered what, one tap takes an answer; withdrawing and adding', async () => quick(async () => {
+test('16, 21: one open offer: who answered what, a yes only waits, I choose with whom; a new offer takes the place of the old one', async () => quick(async () => {
   const p = table({ hands: [{ las: 5, gory: 4, glina: 3 }, { zboze: 5, owce: 5 }, { zboze: 5, owce: 5 }, {}] }), g = p.st.game;
-  p.tap('sheet:trade'); p.tap('set:trade.tab=gracze'); const offer = (give, get, m) => { if (g.s.offers.length) p.tap('newoffer'); p.tap(`give:${give}`); p.tap(`get:${get}`); if (m) p.st.trade.m = m; p.tap('swap'); };
-  offer('las', 'zboze'); const first = g.s.offers[0].id; p.play({ type: 'counter', player: 1, offer: first, give: { zboze: 1 }, get: { las: 2 } }); p.play({ type: 'refuse', player: 2, offer: first });
-  offer('gory', 'owce'); offer('glina', 'zboze'); assert.equal(g.s.offers.length, 3); let html = p.html();
-  assert.match(html, /class="mx n3"/); assert.equal(html.match(/class="of"/g).length, 3); assert.equal(html.match(/class="who"/g).length, 3); assert.match(html, /3 z 3/); assert.match(html, /data-a="take:\d+:1"/); assert.match(html, /an no/); assert.match(html, /an wait/); assert.doesNotMatch(html, /data-a="newoffer"|Nowa oferta/);
-  const third = g.s.offers[2].id; p.tap(`cancel:${third}`); assert.equal(g.s.offers.length, 2); assert.match(p.html(), /class="mx n2"/); assert.match(p.html(), /data-a="newoffer"/); p.tap('newoffer'); assert.match(p.html(), /cokolwiek × 2/); p.tap('offers');
-  p.tap(`take:${first}:1`); assert.equal(g.s.hands[0].las, 3); assert.equal(g.s.hands[0].zboze, 1); assert.deepEqual(p.faults, []); p.end();
+  p.tap('sheet:trade'); p.tap('set:trade.tab=gracze'); const offer = (give, get) => { if (g.s.offers.length) p.tap('newoffer'); p.tap(`give:${give}`); p.tap(`get:${get}`); p.tap('swap'); };
+  offer('las', 'zboze'); const first = g.s.offers[0].id; p.play({ type: 'counter', player: 1, offer: first, give: { zboze: 1 }, get: { las: 2 } }); p.play({ type: 'accept', player: 2, offer: first }); let html = p.html();
+  assert.equal(g.s.hands[0].las, 5, 'nothing moved'); assert.match(html, /class="mx n1"/); assert.equal(html.match(/class="of"/g).length, 1); assert.equal(html.match(/class="who"/g).length, 3); for (const q of [1, 2]) assert.ok(html.includes(`data-a="take:${first}:${q}"`)); assert.match(html, /an wait/);
+  p.play({ type: 'refuse', player: 3, offer: first }); assert.match(p.html(), /an no/); p.tap('newoffer'); assert.match(p.html(), /cokolwiek × 2/); p.tap('offers');
+  offer('gory', 'owce'); assert.equal(g.s.offers.length, 1); const second = g.s.offers[0].id; assert.notEqual(second, first); for (const q of [1, 2]) p.play({ type: 'accept', player: q, offer: second });
+  p.tap(`take:${second}:2`); assert.deepEqual([0, 1, 2].map(i => g.s.hands[i].owce), [1, 5, 4]); assert.deepEqual([0, 1, 2].map(i => g.s.hands[i].gory), [3, 0, 1]); assert.equal(g.s.offers.length, 0);
+  offer('glina', 'zboze'); p.tap(`cancel:${g.s.offers[0].id}`); assert.equal(g.s.offers.length, 0); assert.deepEqual(p.faults, []); p.end();
 }));
-test('16: a yes trades at once and is said in the stall', () => {
-  const p = table({ hands: [{ las: 2 }, { zboze: 2 }], seats: 2 }), g = p.st.game; p.tap('sheet:trade'); p.tap('set:trade.tab=gracze'); p.tap('give:las'); p.tap('get:zboze'); p.tap('swap'); p.play({ type: 'accept', player: 1, offer: g.s.offers[0].id });
-  assert.deepEqual([g.s.hands[0].las, g.s.hands[0].zboze], [1, 1]); assert.match(p.html(), /Jagna się zgadza: dostajesz 1 × zboże\./); assert.deepEqual(p.faults, []); p.end();
+test('16, 21: the trade I chose is said in the stall', () => {
+  const p = table({ hands: [{ las: 2 }, { zboze: 2 }], seats: 2 }), g = p.st.game; p.tap('sheet:trade'); p.tap('set:trade.tab=gracze'); p.tap('give:las'); p.tap('get:zboze'); p.tap('swap'); p.play({ type: 'accept', player: 1, offer: g.s.offers[0].id }); assert.equal(g.s.hands[0].las, 2); p.tap(`take:${g.s.offers[0].id}:1`);
+  assert.deepEqual([g.s.hands[0].las, g.s.hands[0].zboze], [1, 1]); assert.match(p.html(), /Jagna daje ci 1 × zboże\./); assert.deepEqual(p.faults, []); p.end();
 });
 test('16: "anything" x1 and x2: the offer, the answers in words, and my own choice when it is made to me', async () => quick(async () => {
   const p = table({ hands: [{ las: 5 }, { zboze: 3, owce: 3 }], seats: 2 }), g = p.st.game; p.tap('sheet:trade'); p.tap('set:trade.tab=gracze'); p.tap('give:las'); p.tap('anyget:2'); p.tap('swap'); assert.deepEqual(g.s.offers[0].get, { any: 2 });
@@ -65,15 +66,16 @@ test('16: "anything" x1 and x2: the offer, the answers in words, and my own choi
   q.DO.close(); assert.equal(h.s.offers[0].answers[0], undefined, 'a tap beside does not refuse'); const id = h.s.offers[0].id; q.tap(`reply:${id}`); assert.doesNotMatch(q.html(), /data-a="counter/); q.tap('mark:give:gory'); q.tap('mark:give:glina'); q.DO.mark('give:glina'); q.tap(`counter:${id}`);
   assert.deepEqual(h.s.offers[0]?.answers[0]?.give || h.s.last.find(e => e.type === 'counter')?.give || { gory: 1, glina: 1 }, { gory: 1, glina: 1 }); assert.deepEqual(q.faults, []); q.end();
 }));
-test('16: two offers to me are shown one after the other, with accept, refuse and another proposal', () => {
-  const p = table({ hands: [{ gory: 3 }, { las: 3, owce: 3 }], seats: 2, more: { turn: 1 } }), g = p.st.game; p.play({ type: 'offer', player: 1, to: [0], give: { las: 1 }, get: { gory: 1 } }); p.play({ type: 'offer', player: 1, to: [0], give: { owce: 2 }, get: { glina: 1 } }); p.run();
-  let w = p.html(); assert.match(w, /1 z 2/); for (const t of ['Nie', 'Inaczej', 'Zgoda']) assert.ok(w.includes(t)); const first = g.s.offers[0].id, second = g.s.offers[1].id; p.tap(`accept:${first}`); assert.equal(g.s.hands[0].las, 1);
-  w = p.html(); assert.equal(p.st.sheet, 'offer'); assert.doesNotMatch(w, /1 z 2/); assert.match(w, /Nie masz tych towarów/); assert.doesNotMatch(w, /data-a="accept/); p.tap(`reply:${second}`); assert.match(p.html(), /Dajesz.*Chcesz/s); p.tap('unreply'); p.tap(`refuse:${second}`); assert.equal(p.st.sheet, null); assert.deepEqual(p.faults, []); p.end();
-});
+test('16, 21: an offer to me: accept, refuse and another proposal; a yes keeps my goods until I am chosen, and a new offer asks again', async () => quick(async () => {
+  const p = table({ hands: [{ gory: 3 }, { las: 3, owce: 3 }], seats: 2, more: { turn: 1 } }), g = p.st.game; p.play({ type: 'offer', player: 1, to: [0], give: { las: 1 }, get: { gory: 1 } }); p.run();
+  let w = p.html(); assert.doesNotMatch(w, /1 z 2/); for (const t of ['Nie', 'Inaczej', 'Zgoda']) assert.ok(w.includes(t)); const first = g.s.offers[0].id; p.tap(`accept:${first}`); assert.equal(g.s.hands[0].las, 0); assert.equal(g.s.hands[0].gory, 3); assert.equal(p.st.sheet, null);
+  p.play({ type: 'take', player: 1, offer: first, from: 0 }); assert.deepEqual([g.s.hands[0].las, g.s.hands[0].gory], [1, 2]); p.play({ type: 'offer', player: 1, to: [0], give: { owce: 2 }, get: { glina: 1 } }); await settle(p, () => p.st.sheet === 'offer'); const second = g.s.offers[0].id;
+  w = p.html(); assert.equal(p.st.sheet, 'offer'); assert.match(w, /Nie masz tych towarów/); assert.doesNotMatch(w, /data-a="accept/); p.tap(`reply:${second}`); assert.match(p.html(), /Dajesz.*Chcesz/s); p.tap('unreply'); p.tap(`refuse:${second}`); assert.equal(p.st.sheet, null); assert.deepEqual(p.faults, []); p.end();
+}));
 
 test('19: tale cards: bought while building, held behind the goods, played from their own window', async () => quick(async () => {
-  const p = table({ hands: [{ las: 2, zboze: 2, owce: 2 }, { gory: 3 }, { gory: 1 }] }), g = p.st.game; assert.ok(g.s.tales, 'the setup switched them on');
-  p.tap('sheet:build'); let html = p.see(); assert.match(html, /Opowieść/); assert.doesNotMatch(html, /rycerz|Rycerz/); const had = p.a.st.game.s.deck.length ?? p.st.game.s.deck; p.tap('buy'); assert.equal(Object.values(g.s.tales[0]).reduce((a, b) => a + b, 0), 1);
+  const p = table({ hands: [{ las: 1, gory: 1, zboze: 2, owce: 2 }, { gory: 3 }, { gory: 1 }] }), g = p.st.game; assert.ok(g.s.tales, 'the setup switched them on');
+  p.tap('sheet:build'); let html = p.see(); assert.match(html, /Opowieść/); assert.doesNotMatch(html, /rycerz|Rycerz/); const had = p.a.st.game.s.deck.length ?? p.st.game.s.deck; p.tap('buy'); assert.equal(Object.values(g.s.tales[0]).reduce((a, b) => a + b, 0), 1); assert.deepEqual(hand(g.s.hands[0]), hand({ las: 1, zboze: 1, owce: 1 }), 'paid once');
   g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { danina: 1, wozy: 1, jarmark: 1, drogowcy: 1, kronika: 1 }), fresh: g.s.fresh?.map(() => ({})), bought: undefined, played: false }; html = p.see(); assert.match(html, /class="peeks"/); p.tap('sheet:tales'); html = p.html(); for (const k of ['danina', 'wozy', 'jarmark', 'drogowcy', 'kronika']) assert.ok(html.includes(`data-a="tale:${k}"`), k); assert.match(html, /Punkt na koniec gry/); assert.match(html, /Zagraj/);
   p.tap('tale:danina'); assert.match(p.html(), /Który towar\?/); assert.doesNotMatch(p.html(), /data-a="tell:danina"/); p.tap('askgood:gory'); p.tap('tell:danina'); assert.equal(g.s.hands[0].gory, 2); assert.equal(g.s.hands[1].gory, 2);
   g.s = { ...g.s, played: false }; p.tap('sheet:tales'); p.tap('tale:wozy'); p.tap('mark:take:glina'); p.tap('mark:take:glina'); p.DO.mark('take:glina'); p.tap('tell:wozy'); assert.equal(g.s.hands[0].glina, 2);
@@ -96,7 +98,7 @@ test('11: statistics: a bar for every sum against the usual, the history newest 
 });
 
 test('29: the texts speak only of what is in the game: no thief, no knights, the new trade, tale cards and awards when they are on', () => {
-  const menu = mount(); menu.DO.go('rules'); let html = menu.html(); assert.doesNotMatch(html, /[Zz]łodzi|[Rr]ycer|Dublet/); for (const t of ['Siódemka', 'do 3 ofert', 'cokolwiek', 'Karta opowieści', 'Opowieści', 'Nagrody', 'od 5 dróg', 'od 2']) assert.ok(html.includes(t), t);
+  const menu = mount(); menu.DO.go('rules'); let html = menu.html(); assert.doesNotMatch(html, /[Zz]łodzi|[Rr]ycer|Dublet/); for (const t of ['Siódemka', 'Ty wybierasz, z', 'cokolwiek', 'Karta opowieści', 'Opowieści', 'Nagrody', 'od 5 dróg', 'od 2']) assert.ok(html.includes(t), t);
   const p = table({ set: { tales: false, awards: false } }); p.tap('sheet:pause'); p.tap('go:rules'); html = p.html(); assert.doesNotMatch(html, /Opowieści|Nagrody|Karta opowieści/); assert.match(html, /w tej grze \d+/);
   p.tap('back'); p.tap('sheet:build'); assert.doesNotMatch(p.see(), /Opowieść|rycerz/i); assert.doesNotMatch(p.see(), /sheet:tales/); menu.end(); p.end();
 });
@@ -116,9 +118,9 @@ function step(p, met, random) {
   if (st.sheet === 'cover') { met.add('cover'); assert.ok(g.veil); p.tap('openhand'); st.viewer = g.cover; return true; }
   const who = st.viewer; if (g.veil) return false;
   if (st.sheet === 'offer') { const o = s.offers.find(o => o.to.includes(who) && !o.answers[who]); if (!o) return false; met.add('offer'); const html = p.html(); assert.match(html, /proponuje wymianę/);
-    if (!o.get.any && M.canPay(g.hands[who], o.get) && random() < .5) { p.tap(`accept:${o.id}`); met.add('accept'); } else if (!o.get.any && random() < .3) { p.tap(`reply:${o.id}`); const k = M.GOODS.find(x => g.hands[who][x]); if (k) { p.DO.unreply(); p.DO.reply(o.id); if (p.html().includes(`data-a="counter:${o.id}"`)) { p.tap(`counter:${o.id}`); met.add('counter'); return true; } } p.DO.unreply(); p.tap(`refuse:${o.id}`); } else p.tap(`refuse:${o.id}`); return true; }
+    if (!R.asks(o) && M.canPay(g.hands[who], o.get) && random() < .5) { p.tap(`accept:${o.id}`); met.add('accept'); } else if (!R.asks(o) && random() < .3) { p.tap(`reply:${o.id}`); const k = M.GOODS.find(x => g.hands[who][x]); if (k) { p.DO.unreply(); p.DO.reply(o.id); if (p.html().includes(`data-a="counter:${o.id}"`)) { p.tap(`counter:${o.id}`); met.add('counter'); return true; } } p.DO.unreply(); p.tap(`refuse:${o.id}`); } else p.tap(`refuse:${o.id}`); return true; }
   if (s.phase === 'discard') { if (!s.pending.includes(who) || st.sheet !== 'discard') return false; met.add('discard'); let n = R.due(s, who); for (const k of M.GOODS) for (let i = 0; i < g.hands[who][k] && n; i++, n--) p.tap(`mark:drop:${k}`); p.tap('discard'); return true; }
-  if (s.phase === 'market') { if (st.sheet !== 'market') return false; met.add('market'); const m = OstojaBots.choose(R.view(s, who), 1); if (m.give) { DO.give(m.give); DO.get(m.get); DO.fair(); } else DO.close(); p.draw(); return true; }
+  if (s.phase === 'market') { if (st.sheet !== 'market') return false; met.add('market'); const m = OstojaBots.choose(R.view(s, who), 1); if (m.give) { DO.give(Object.keys(m.give)[0]); DO.get(Object.keys(m.get)[0]); DO.fair(); } else DO.close(); p.draw(); return true; }
   if (s.turn !== who) { if (st.sheet === 'trade') { p.tap('close'); return true; } return false; }
   if (s.phase === 'roll') { p.tap('roll'); return true; }
   if (s.phase === 'start') { if (!g.mode) return false; g.mode.at = g.mode.places[Math.floor(random() * g.mode.places.length)]; DO.put(); p.draw(); return true; }
@@ -129,7 +131,7 @@ function step(p, met, random) {
   if (own.some(o => o.to.some(q => !o.answers[q]))) return false;      // wait for the answers
   if (own.length) { p.DO.sheet('trade'); p.draw(); st.trade.tab = 'gracze'; p.tap(`cancel:${own[0].id}`); DO.close(); return true; }
   // the person is fond of tale cards: plays one when it can, buys one when it can pay
-  const plays = R.legal(s, who).filter(x => x.type === 'play'), m = plays.length && random() < .7 ? plays[0] : M.canPay(g.hands[who], M.COST.karta) && s.deck?.length && random() < .6 ? { type: 'buy' } : OstojaBots.choose(R.view(s, who), 1);
+  const plays = R.legal(s, who).filter(x => x.type === 'play'), m = plays.length && random() < .7 ? plays[0] : M.canPay(g.hands[who], R.cost(s).karta) && s.deck?.length && random() < .6 ? { type: 'buy' } : OstojaBots.choose(R.view(s, who), 1);
   if (m.type === 'build') { if (g.s.free > 0 && g.mode?.kind === 'droga') { g.mode.at = g.mode.places[0]; DO.put(); } else { p.tap('sheet:build'); p.tap(`aim:${m.kind}`); g.mode.at = g.mode.places.find(x => x.id === m.place); assert.ok(g.mode.at, 'the place is lit'); p.tap('put'); } met.add(m.kind); return true; }
   if (m.type === 'buy') { p.tap('sheet:build'); p.tap('buy'); met.add('buy'); return true; }
   if (m.type === 'play') { p.tap('sheet:tales'); p.tap(`tale:${m.kind}`); if (m.kind === 'danina') { p.tap(`askgood:${m.good}`); p.tap('tell:danina'); } else if (m.kind === 'wozy') { for (const [k, n] of Object.entries(m.get)) for (let i = 0; i < n; i++) p.tap(`mark:take:${k}`); p.tap('tell:wozy'); } else if (m.kind === 'dozynki' || m.kind === 'zaciag') { p.tap(`tellat:${m.kind}`); g.mode.at = g.mode.places.find(x => x.id === (m.cell || m.place)); assert.ok(g.mode.at); p.tap('put'); } else p.tap(`tell:${m.kind}`); met.add('tale'); return true; }
@@ -157,8 +159,8 @@ async function game({ seats, people, trade, seed }) {
 }
 test('whole games offline by script: one person against three bots, and two people on one phone with two bots, to the end', async () => quick(async () => {
   const one = new Set(), two = new Set();
-  for (const seed of [11, 27]) for (const x of await game({ seats: 4, people: 1, trade: 'tura', seed })) one.add(x);
-  for (const seed of [5, 43]) for (const x of await game({ seats: 4, people: 2, trade: 'wszyscy', seed })) two.add(x);
+  for (const seed of [11, 27, 35, 52]) for (const x of await game({ seats: 4, people: 1, trade: 'tura', seed })) one.add(x);
+  for (const seed of [5, 43, 61, 78]) for (const x of await game({ seats: 4, people: 2, trade: 'wszyscy', seed })) two.add(x);
   for (const k of ['wies', 'droga', 'discard', 'buy', 'tale', 'offer', 'take', 'made']) assert.ok(one.has(k) || two.has(k), `never seen: ${k} (${[...one]} | ${[...two]})`); assert.ok(two.has('cover')); assert.ok(!one.has('cover'));
 }));
 
@@ -183,16 +185,17 @@ test('online 14: after a seven both phones give goods away; who waits is told wh
   b.tap('sheet:pause'); b.tap('sheet:quit'); b.tap('quit'); await until(() => a.st.game.s.phase !== 'discard', 'the bot gives them away'); assert.equal(Object.values(room().data.state.hands[1]).reduce((x, y) => x + y, 0), 9);
   assert.deepEqual([...a.faults, ...b.faults], []); a.end(); b.end(); relay.end();
 });
-test('online 16: three offers with answers: asked in a small window, the table fills, one tap takes', async () => {
+test('online 16, 21: an offer with answers: asked in a small window, a yes only waits, one tap takes; the next offer asks again', async () => {
   const { relay, a, b, set } = await pair();
   await set(() => ({ phase: 'main', turn: 0, dice: [3, 5], offers: [], pending: [], made: [0, 0, 0], hands: [hand({ las: 4, gory: 4, glina: 4 }), hand({ zboze: 4, owce: 4 }), hand({})] }));
   a.tap('sheet:trade'); a.tap('set:trade.tab=gracze');
-  for (const [give, get] of [['las', 'zboze'], ['gory', 'owce'], ['glina', 'zboze']]) { const n = a.st.game.s.offers.length; if (n) a.tap('newoffer'); a.tap(`give:${give}`); a.tap(`get:${get}`); a.tap('swap'); await until(() => a.st.game.s.offers.length === n + 1, 'the offer is out'); }
-  await until(() => b.st.sheet === 'offer' && b.st.game.s.offers.length === 3, 'the other phone is asked'); let w = b.html(); assert.match(w, /1 z 3/); assert.match(w, /Ola/);
-  const [x, y, z] = b.st.game.s.offers.map(o => o.id); b.tap(`accept:${x}`); await until(() => a.st.game.s.hands[0].zboze === 1 && /Aleksandrowiczka się zgadza/.test(a.html()), 'a yes trades at once');
-  await until(() => b.st.sheet === 'offer' && /1 z 2/.test(b.html()), 'the next one'); b.tap(`refuse:${y}`); await until(() => b.st.sheet === 'offer' && !/1 z/.test(b.html()), 'the last one');
+  const offer = async (give, get) => { const was = a.st.game.s.offers[0]?.id; if (was) a.tap('newoffer'); a.tap(`give:${give}`); a.tap(`get:${get}`); a.tap('swap'); await until(() => a.st.game.s.offers.length === 1 && a.st.game.s.offers[0].id !== was, 'the offer is out'); return a.st.game.s.offers[0].id; };
+  const x = await offer('las', 'zboze'); await until(() => b.st.sheet === 'offer' && b.st.game.s.offers[0]?.id === x, 'the other phone is asked'); let w = b.html(); assert.doesNotMatch(w, /1 z/); assert.match(w, /Ola/);
+  b.tap(`accept:${x}`); await until(() => a.html().includes(`data-a="take:${x}:1"`), 'the yes is seen'); assert.equal(a.st.game.s.hands[0].zboze, 0, 'a yes moves nothing'); assert.equal(b.st.sheet, null); a.tap(`take:${x}:1`); await until(() => a.st.game.s.hands[0].zboze === 1 && b.st.game.s.hands[1].las === 1, 'the goods move on both phones'); assert.equal(a.st.game.s.hands[0].las, 3);
+  const y = await offer('gory', 'owce'); await until(() => b.st.sheet === 'offer' && b.st.game.s.offers[0]?.id === y, 'asked again'); b.tap(`refuse:${y}`); await until(() => a.st.game.s.offers[0].answers[1] === 'nie' && a.st.game.s.offers[0].answers[2], 'all answered'); assert.match(a.html(), /an no/);
+  const z = await offer('glina', 'zboze'); await until(() => b.st.sheet === 'offer' && b.st.game.s.offers[0]?.id === z, 'and once more');
   b.tap(`reply:${z}`); b.DO.unmark('give:zboze'); b.DO.unmark('get:glina'); b.DO.mark('give:owce'); b.DO.mark('get:glina'); b.tap(`counter:${z}`);
-  await until(() => a.st.game.s.offers.length === 2 && a.st.game.s.offers.every(o => o.answers[1] && o.answers[2]), 'all answered'); w = a.html(); assert.match(w, /class="mx n2"/); assert.match(w, new RegExp(`data-a="take:${z}:1"`)); assert.match(w, /an no/);
+  await until(() => a.st.game.s.offers[0]?.answers[1]?.give, 'the other proposal'); w = a.html(); assert.match(w, /class="mx n1"/); assert.match(w, new RegExp(`data-a="take:${z}:1"`));
   a.tap(`take:${z}:1`); await until(() => a.st.game.s.hands[0].owce === 1, 'the goods move'); assert.equal(a.st.game.s.hands[0].glina, 3); await until(() => b.st.game.s.hands[1].glina === 1, 'on both phones');
   assert.deepEqual([...a.faults, ...b.faults], []); a.end(); b.end(); relay.end();
 });

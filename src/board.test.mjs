@@ -22,7 +22,7 @@ let loaded; const pictures = () => loaded ??= (async () => {
     const soft = () => kids[3].children.filter(c => c.getContext); return { V, off, top: kids[6], soft, get sharp() { return kids[3].children.find(c => !c.getContext); }, get land() { return soft().at(-1); }, get lights() { return box.lit; } }; };
   return { art, screen };
 })();
-const built = () => { const M = OstojaMoves, map = OstojaBoard.settle(OstojaMap.make({ seed: 9, size: 'srednia' }), 4), g = M.graph(map), corners = [...g.corners.values()], quay = c => map.ports.some(p => ENDS[p.e].some(i => M.cornerId(p, i) === c.id)), free = c => !map.houses.some(h => near(corner(h, h.c), [c.x, c.y]) < 1.2);
+const built = () => { const M = OstojaMoves, map = OstojaBoard.settle(OstojaMap.make({ seed: 9, size: 'srednia', deal: 'losowy' }), 4), g = M.graph(map), corners = [...g.corners.values()], quay = c => map.ports.some(p => ENDS[p.e].some(i => M.cornerId(p, i) === c.id)), free = c => !map.houses.some(h => near(corner(h, h.c), [c.x, c.y]) < 1.2);
   const inland = corners.find(c => c.cells.length === 3 && free(c) && !quay(c)), port = corners.find(c => free(c) && quay(c)), edge = [...g.edges.values()].find(e => [e.a, e.b].includes(inland.id)), steps = [map];
   for (const [kind, at] of [['wies', inland], ['droga', edge], ['miasto', inland], ['wies', port], ['miasto', port]]) steps.push(M.build(steps.at(-1), 1, kind, at));
   return steps; };

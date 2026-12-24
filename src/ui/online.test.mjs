@@ -47,12 +47,12 @@ async function pair(relay, trade = 'tura') {
 }
 function turn(p, met) {      // one step of a person who plays like a bot, only through buttons
   const { st, DO } = p, g = st.game; if (st.screen !== 'game' || g.out.length) return; const s = g.s, me = s.me, go = f => { f(); p.draw(); };
-  if (st.sheet === 'offer') { const o = s.offers.find(o => o.to.includes(me) && !o.answers[me]); met.add('offer'); return go(() => DO[!o.get.any && OstojaMoves.canPay(g.hands[me], o.get) ? 'accept' : 'refuse'](o.id)); }
+  if (st.sheet === 'offer') { const o = s.offers.find(o => o.to.includes(me) && !o.answers[me]); met.add('offer'); return go(() => DO[!R.asks(o) && OstojaMoves.canPay(g.hands[me], o.get) ? 'accept' : 'refuse'](o.id)); }
   if (s.phase === 'discard') { if (!s.pending.includes(me)) return; met.add('discard'); return go(() => DO.discard(OstojaBots.choose(s, 1).give)); }
-  if (st.sheet === 'market') { met.add('market'); const m = OstojaBots.choose(s, 1); return go(() => { if (m.give) { DO.give(m.give); DO.get(m.get); DO.fair(); } else DO.close(); }); }
-  if (s.turn !== me || s.phase === 'market') return; const own = s.offers.find(o => o.from === me); if (own) { if (own.to.every(q => own.answers[q])) go(() => DO.cancel(own.id)); return; } if (s.phase === 'roll') return go(DO.roll);
+  if (st.sheet === 'market') { met.add('market'); const m = OstojaBots.choose(s, 1); return go(() => { if (m.give) { DO.give(Object.keys(m.give)[0]); DO.get(Object.keys(m.get)[0]); DO.fair(); } else DO.close(); }); }
+  if (s.turn !== me || s.phase === 'market') return; const own = s.offers.find(o => o.from === me); if (own) { if (own.to.every(q => own.answers[q])) { const yes = own.to.find(q => own.answers[q] !== 'nie' && OstojaMoves.canPay(g.hands[me], own.answers[q].get)); if (yes === undefined) go(() => DO.cancel(own.id)); else { met.add('take'); go(() => DO.take(`${own.id}:${yes}`)); } } return; } if (s.phase === 'roll') return go(DO.roll);
   const m = OstojaBots.choose(s, 1); if (m.type === 'build' || m.type === 'thief') return go(() => { if (s.phase === 'main') DO.aim(m.kind); if (!g.mode) return; met.add(m.kind || 'thief'); g.mode.at = g.mode.places.find(x => x.id === (m.place || m.cell)); assert.ok(g.mode.at); DO.put(); if (st.sheet === 'victim') DO.rob(m.from); });
-  if (m.type === 'end') return go(DO.end); if (m.type !== 'bank' && m.type !== 'offer') return go(DO.end); met.add(m.type); go(() => { DO.sheet('trade'); p.draw(); const k = o => typeof o === 'string' ? o : Object.keys(o)[0]; st.trade.tab = m.type === 'bank' ? 'bank' : 'gracze'; DO.give(k(m.give)); DO.get(k(m.get)); DO.swap(); DO.close(); });
+  if (m.type === 'end') return go(DO.end); if (m.type !== 'bank' && (m.type !== 'offer' || R.asks(m))) return go(DO.end); met.add(m.type); go(() => { DO.sheet('trade'); p.draw(); const k = o => typeof o === 'string' ? o : Object.keys(o)[0]; st.trade.tab = m.type === 'bank' ? 'bank' : 'gracze'; DO.give(k(m.give)); DO.get(k(m.get)); DO.swap(); DO.close(); });
 }
 test('two apps and a bot play a whole game in a real room, with broken connections and one app started anew', async () => {
   const relay = OstojaRelay.create({ delay: 0, times: { pause: 1, show: 1, offer: 300, frames: 1e9 } }); let [a, b] = await pair(relay, 'wszyscy'); const met = new Set(), was = [];

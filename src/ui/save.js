@@ -13,7 +13,7 @@
     need(d?.v === VERSION, 'another version'); const { s, names, levels, people, setup } = d, n = s?.players, seat = p => Number.isInteger(p) && p >= 0 && p < n, rows = a => Array.isArray(a) && a.length === n;
     need(s?.v === 1 && !s.over && Number.isInteger(n) && n >= 2 && n <= 6 && PHASES.includes(s.phase) && seat(s.turn) && seat(s.first) && s.target > 0 && Number.isInteger(s.rng), 'the game');
     const map = s.map; need(map && [map.cells, map.ports, map.roads, map.houses, s.offers, s.rolls, s.pending, s.knights].every(Array.isArray) && map.cells.length && map.cells.every(c => Number.isInteger(c.q) && Number.isInteger(c.r) && LAND.includes(c.t) && Number.isInteger(c.n)), 'the island');
-    need(rows(s.hands) && rows(s.made) && s.hands.every(h => Object.entries(h).every(([k, x]) => M.GOODS.includes(k) && Number.isInteger(x) && x >= 0)), 'the hands');
+    need(rows(s.hands) && rows(s.made) && s.hands.every(h => Object.entries(h).every(([k, x]) => M.GOODS.includes(k) && Number.isInteger(x) && x >= 0)), 'the hands'); { const { rycerz, ...cost } = R.cost(s); need(R.prices('wlasne', cost), 'the costs'); }      // a game from before the choice of costs keeps the old ones
     need(rows(names) && names.every(x => typeof x === 'string' && x.length <= 100 && !/[<>"]/.test(x)) && rows(levels) && levels.every(l => [0, 1, 2].includes(l)), 'the players');
     need(Array.isArray(people) && people.length && people.every(seat) && new Set(people).size === people.length && rows(setup?.seats), 'the players');
     const g = R.board(map).g; need(map.houses.every(h => seat(h.team) && ['wies', 'miasto'].includes(h.kind) && g.corners.has(M.cornerId(h, h.c))) && map.roads.every(r => seat(r.team) && g.edges.has(M.edgeId(r, r.e))), 'the pieces');

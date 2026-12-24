@@ -106,7 +106,7 @@ test('a button sounds like what it did', () => {
 
 test('moves are heard, mine at full loudness and the others from afar', () => {
   const p = table([{ las: 9, gory: 9, zboze: 9, owce: 9, glina: 9 }, { las: 5, owce: 5, zboze: 5, gory: 5 }, { las: 5 }]), g = p.st.game; p.play({ type: 'bank', player: 0, give: 'las', get: 'owce' }); assert.deepEqual(p.take(), ['deal']);
-  p.play({ type: 'offer', player: 0, to: [1, 2], give: { gory: 1 }, get: { las: 1 } }); assert.deepEqual(p.take(), []); p.play({ type: 'refuse', player: 2, offer: g.s.offers[0].id }); assert.deepEqual(p.take(), ['no']); p.play({ type: 'accept', player: 1, offer: g.s.offers[0].id }); assert.deepEqual(p.take(), ['deal']);
+  p.play({ type: 'offer', player: 0, to: [1, 2], give: { gory: 1 }, get: { las: 1 } }); assert.deepEqual(p.take(), []); p.play({ type: 'refuse', player: 2, offer: g.s.offers[0].id }); assert.deepEqual(p.take(), ['no']); const id = g.s.offers[0].id; p.play({ type: 'accept', player: 1, offer: id }); assert.deepEqual(p.take(), ['offer'], 'a yes is an answer, no trade yet'); p.play({ type: 'take', player: 0, offer: id, from: 1 }); assert.deepEqual(p.take(), ['deal']);
   p.play({ type: 'buy', player: 0 }); assert.equal(p.take()[0], 'buy'); p.play({ type: 'end', player: 0 }); g.s = { ...g.s, phase: 'main', dice: [3, 5] }; p.take(); p.play({ type: 'offer', player: 1, to: [0], give: { owce: 1 }, get: { las: 1 } }); assert.deepEqual(p.take(), ['offer']); p.play({ type: 'refuse', player: 0, offer: g.s.offers[0].id }); assert.deepEqual(p.take(), []);
   p.play({ type: 'buy', player: 1 }); assert.equal(p.take()[0], 'buy far'); p.play({ type: 'end', player: 1 }); p.take(); g.s = { ...g.s, phase: 'main', dice: [3, 5] }; p.play({ type: 'end', player: 2 }); assert.deepEqual(p.take(), ['turn'], 'my turn');
   p.st.play.fast = true; g.s = { ...g.s, turn: 1, phase: 'main', dice: [3, 5] }; p.play({ type: 'bank', player: 1, give: 'gory', get: 'las' }); assert.ok(p.heard[0][2].loud < .3, 'quick bots are quieter still'); assert.deepEqual(p.faults, []); p.end();
@@ -114,7 +114,7 @@ test('moves are heard, mine at full loudness and the others from afar', () => {
 
 test('a seven: what is given back, and one bell for the market day', async () => {
   const p = table([{ las: 8 }, { gory: 9 }], { phase: 'discard', pending: [0, 1], dice: [3, 4], rolls: [34] }), g = p.st.game; p.play({ type: 'discard', player: 1, give: { gory: R().due(g.s, 1) } }); assert.deepEqual(p.take(), ['away far']); p.play({ type: 'discard', player: 0, give: { las: R().due(g.s, 0) } }); await wait(5); assert.deepEqual(p.take(), ['away', 'market']);
-  p.play({ type: 'market', player: 1, give: null, get: null }); p.play({ type: 'market', player: 0, give: 'las', get: 'owce' }); await wait(5); assert.deepEqual(p.take(), ['card']); p.end();
+  p.play({ type: 'market', player: 1, give: null, get: null }); p.play({ type: 'market', player: 0, give: { las: 1 }, get: { owce: 1 } }); await wait(5); assert.deepEqual(p.take(), ['card']); p.end();
 });
 const R = () => OstojaRules;
 
