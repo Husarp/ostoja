@@ -3,8 +3,8 @@
 // The finished game itself is kept too (save.js), so that its end screen, its island and this summary can be opened from the menu later.
 (root => {
   root.OstojaStats = c => {
-    const { G, R, M, me, cot, pic, hue, T, TEAM, DYES, B, sq, ic, pts, botOf, face, keep, inGame } = c, KEY = 'ostoja.stats', Save = () => root.OstojaSave, say = c.words.say, yous = root.OstojaWords.TEXT.you;
-    const scored = (points, names) => Array.isArray(points) && points.length === names.length && points.every(Number.isInteger) ? points : null, final = () => { const g = G(); return g?.s.over ? g.names.map((_, p) => g.s.over.points?.[p] ?? R.points(g.s, p)) : null; };
+    const { G, R, M, me, cot, pic, hue, T, TEAM, DYES, B, sq, ic, wide, pts, botOf, face, keep, inGame } = c, KEY = 'ostoja.stats', Save = () => root.OstojaSave, say = c.words.say, yous = root.OstojaWords.TEXT.you;
+    const scored = (points, names) => Array.isArray(points) && points.length === names.length && points.every(Number.isInteger) ? points : null, each = g => g.names.map((_, p) => g.s.over?.points?.[p] ?? R.points(g.s, p)), final = () => G()?.s.over ? each(G()) : null;
     const read = () => { try { const x = JSON.parse(keep.getItem(KEY)); return x && Array.isArray(x.rolls) && Array.isArray(x.names) && x.rolls.every(Number.isInteger) && (x.rolls.length || scored(x.points, x.names)) ? { rolls: x.rolls, hues: Array.isArray(x.hues) ? x.hues : [], names: x.names.map(n => yous.includes(n) ? say('you') : String(n).replace(/</g, '&#60;')), points: scored(x.points, x.names) } : null; } catch { return null; } };
     // Kept after every roll, so that a game that was never finished has its numbers too; after the end, with the points.
     const save = () => { const g = G(), points = final(); if (g?.s.rolls?.length || points) try { keep.setItem(KEY, JSON.stringify({ rolls: g.s.rolls || [], names: g.real || g.names, hues: g.names.map((_, i) => hue(i)), ...(points ? { points } : {}) })); } catch { /* a full or closed store: the numbers are a nicety */ } if (points) { newest = undefined; try { keep.setItem(Save().LAST, Save().packEnd(record(g))); } catch { try { keep.removeItem(Save().LAST); } catch { /* closed */ } } } };      // no room for it: better none than an older one
@@ -22,11 +22,11 @@
     }
     const time = ms => { const m = Math.max(1, Math.round(ms / 60_000)), h = Math.floor(m / 60); return h ? say('sum.hours', { h, m: m % 60 }) : say('sum.minutes', { n: m }); };
     // Everybody in order: { t: seat, p: points, place }. The winner first; the same points are the same place.
-    const ranks = () => { const all = final(), w = G().s.over.winner, key = t => (t === w ? 1e6 : 0) + all[t]; return all.map((p, t) => ({ t, p, place: 1 + all.filter((_, q) => key(q) > key(t)).length })).sort((a, b) => a.place - b.place || a.t - b.t); };
+    const ranks = () => { const all = each(G()), w = G().s.over?.winner, key = t => (t === w ? 1e6 : 0) + all[t]; return all.map((p, t) => ({ t, p, place: 1 + all.filter((_, q) => key(q) > key(t)).length })).sort((a, b) => a.place - b.place || a.t - b.t); };
     function summary() {
       const g = G(), s = g.s, names = g.real || g.names;
       const why = { zasieg: 'end.reach', zastoj: 'end.still', poddanie: 'end.gaveup' }[s.over.reason], rounds = Math.max(1, s.round - 1);
-      const row = ({ t: p, p: n, place }) => { const from = sources(s, p); return `<li style="--c:${TEAM[p]}"><s>${place}.</s><span class="wh" style="--c:${TEAM[p]}">${face(p)}</span><p>${names[p]}</p><b>${pts(n)}</b>${from.length ? `<div class="from">${from.map(([html, name, x]) => `<span class="g" role="img" aria-label="${say(name)}: ${pts(x)}">${html}<s>+${x}</s></span>`).join('')}</div>` : ''}</li>`; };
+      const row = ({ t: p, p: n, place }) => { const from = sources(s, p); return `<li style="--c:${TEAM[p]}"><s>${place}.</s><span class="wh" style="--c:${TEAM[p]}">${face(p)}</span><p class="${wide(names[p]).trim()}">${names[p]}</p><b>${pts(n)}</b>${from.length ? `<div class="from">${from.map(([html, name, x]) => `<span class="g" role="img" aria-label="${say(name)}: ${pts(x)}">${html}<s>+${x}</s></span>`).join('')}</div>` : ''}</li>`; };
       return `<ol class="sums">${ranks().map(row).join('')}</ol><p class="note long_">${why ? `${say(why)}<br>` : ''}${say(g.spent === undefined ? 'sum.length' : 'sum.length.time', { rounds, time: g.spent === undefined ? '' : time(g.spent) })}</p><h5>${say('sum.dice')}</h5>`;
     }
     function stats() {
