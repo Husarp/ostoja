@@ -65,7 +65,7 @@
     };
     function show(what) { state.status = state.room && state.room.phase !== 'lobby' && state.view ? 'playing' : 'waiting'; state.error = null; tell(what); }
     function answer(id, out) { if (queue[0]?.id !== id) return; const q = queue.shift(); sent = false; q.done(out); pump(); }
-    function pump() { if (!up || sent || !queue.length) return; const q = queue[0]; q.id ??= nextId++; sent = true; box(() => ws.send(JSON.stringify({ ...q.body, id: q.id }))); }      // one at a time, so the number alone says what was done
+    function pump() { if (!up || sent || !queue.length) return; const q = queue[0]; q.id ??= nextId++; sent = true; const since = Date.now(), s = ws; box(() => ws.send(JSON.stringify({ ...q.body, id: q.id }))); const t = setTimeout(() => { if (ws === s && up && sent && queue[0] === q && heard <= since) failed(); }, T.wake); t.unref?.(); }      // one at a time, so the number alone says what was done. Not a word back for a while: the connection has died without saying so (a phone that changed its net); a new one brings the answer
     const ask = body => key ? new Promise(done => { queue.push({ body, n, done }); pump(); }) : Promise.resolve({ ok: false, why: 'gone' });
     function enter(k) { finish(null); key = k; met = false; tries = 0; n = 0; nextId = 1; state.code = k.code; state.error = null; status('connecting', null); return new Promise(ok => { entered = ok; dial(); }); }
 

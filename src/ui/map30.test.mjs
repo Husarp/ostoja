@@ -143,3 +143,8 @@ test('43: what is painted on the page waits while a finger moves the island, but
   const s = screen(), { V } = s, map = isle(9, 'duza'); V.set(map); V.flush(); s.finger('pointerdown', 1, 200, 400); const c = map.cells[5]; V.set({ ...map, houses: [{ q: c.q, r: c.r, c: 0, team: 0 }] }); await tick(500); assert.ok(V.busy, 'the finger comes first'); s.finger('pointerup', 1, 200, 400);
   for (let i = 0; i < 200 && V.busy; i++) await tick(20); assert.ok(!V.busy, 'then it goes on'); s.off.abort();
 });
+
+test('111: a quick tap whose finger rolls a little is a tap; a drag, or a finger that stays and moves, is not', async () => {
+  const s = screen(), { V } = s; V.set(isle(9, 'srednia')); V.flush(); const go = async (dx, ms = 0) => { const n = s.taps.length; s.finger('pointerdown', 1, 200, 400); s.finger('pointermove', 1, 200 + dx, 400); if (ms) await tick(ms); s.finger('pointerup', 1, 200 + dx, 400); return s.taps.length - n; };
+  assert.equal(await go(0), 1); assert.equal(await go(6), 1); assert.equal(await go(13), 1); assert.equal(await go(30), 0); assert.equal(await go(13, 350), 0); s.off.abort();
+});

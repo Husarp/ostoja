@@ -92,12 +92,12 @@
     }
 
     const at = v => { const [tab, name, k] = v.split(':'), t = T()[tab]; return { tab, k, o: t[name], other: t[name === 'give' ? 'get' : 'give'], give: name === 'give' }; };
-    const ask = (give, get) => { const t = T(); if (!open() || !now()) return; Object.assign(t, { make: false, note: '' }); act({ type: 'offer', to: R.partners(G().s, me()), give, get }); };
+    const ask = (give, get) => { const t = T(); if (!open() || !now()) return c.note(say(now() ? 'offers.none' : 'dice.first')); const again = !give && !get && mine() && silent(mine()); Object.assign(t, { make: false, note: '' }); act({ type: 'offer', to: R.partners(G().s, me()), give, get }); if (again) c.note(say('offer.wait')); };
     const actions = {
       tab(k) { const t = T(); Object.assign(t, { tab: k, make: false, note: '' }); st.play.stall = k; settle(); },
       plus(v) {
         const { tab, k, o, other, give } = at(v), hand = my(), n = o[k] || 0, no = (key, more) => { c.note(say(key, { good: NAMES[k], ...more })); c.nudge(); }; T().note = '';
-        if (k === 'any') { if (n < Math.min(R.ANY, give ? sum(hand) : R.ANY)) { for (const x of GOODS) delete o[x]; o.any = n + 1; } return; }
+        if (k === 'any') { if (n < Math.min(R.ANY, give ? sum(hand) : R.ANY)) { for (const x of GOODS) delete o[x]; o.any = n + 1; } else no('no.more'); return; }
         if (other[k]) return no('no.side'); const step = tab === 'port' && give ? rate(k) : 1; if (give && hand[k] < n + step) return tab === 'port' && !n ? no('no.rate', { n: step }) : no('no.more');
         if (tab === 'port' && !give && sum(o) >= (lots() || GOODS.reduce((s, x) => s + Math.floor(hand[x] / rate(x)), 0))) return lots() ? no('port.over', { things: things(lots()) }) : no('no.bank');      // no more than the bank will give
         delete o.any; o[k] = n + step;
@@ -105,7 +105,10 @@
       minus(v) { const { tab, k, o, give } = at(v); T().note = ''; const n = (o[k] || 0) - (tab === 'port' && give ? rate(k) : 1); if (n > 0) o[k] = n; else delete o[k]; },
       open(name) { const t = T(); t.gracze[name] = {}; t.note = ''; }, newoffer() { Object.assign(T(), { make: true, note: '' }); }, offers() { Object.assign(T(), { make: false, note: '' }); },
       ask() { ask(null, null); }, hush() { act({ type: 'wish', give: null, get: null }); },
-      announce() { const t = T(), { give, get } = t.gracze; Object.assign(t, { tab: 'targ', note: '', gracze: { give: {}, get: {} } }); act({ type: 'wish', give: sum(give) ? copy(give) : null, get: sum(get) ? copy(get) : null }); },
+      announce() {
+        const t = T(), { give, get } = t.gracze, s = G().s, w = s.wishes?.[me()], same = (a, b) => [...GOODS, 'any'].every(k => (a?.[k] || 0) === (b?.[k] || 0)); if (!sum(give) && !sum(get)) return c.nudge(); if (w && same(w.give, give) && same(w.get, get)) return c.note(say('wish.same')); if (s.wished?.[me()] >= R.WISHES) return c.note(say('wish.many'));
+        Object.assign(t, { tab: 'targ', note: '', gracze: { give: {}, get: {} } }); act({ type: 'wish', give: sum(give) ? copy(give) : null, get: sum(get) ? copy(get) : null });
+      },
       have(p) {      // I have what this player looks for: the offer lies ready, I only send it
         const w = G().s.wishes?.[p], t = T(); if (!w) return; const give = w.get?.any ? { any: Math.min(w.get.any, sum(my())) } : Object.fromEntries(Object.entries(w.get || {}).map(([k, n]) => [k, Math.min(n, my()[k])])); Object.assign(t, { tab: 'gracze', make: true, note: '', gracze: { give: clean(give), get: { ...w.give } } });
       },
