@@ -20,39 +20,43 @@
     }
     if (sheet) zero(sheet); return out;
   }
+  // parts of the whole island, drawn anew because somebody has built there: rects [[x, y, w, h] in canvas pixels, s of them for one picture pixel] -> ground and lights of each, one after the other
+  function* patches(want, W, F, art, s, rects) { const out = {}; for (const [i, [x, y, w, h]] of rects.entries()) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s, x: x / s, y: y / s, w: w / s, h: h / s, half: true, bands: ROWS }); zero(d.coast, d.mirror, d.shoal); out[`${i}a`] = d.land; out[`${i}b`] = d.lights; } return out; }
   // a small flat piece of a map, for the settings
   function* scrap(want, W, F, art) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s: 1, x: 0, y: 0, w: F.w, h: F.h, whole: true, bare: true, bands: ROWS }); zero(d.coast, d.mirror, d.shoal); return { land: d.land, lights: d.lights }; }
-  const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), pieces: (o, art) => pieces(o.want, o.W, o.F, art, o.list) };
+  // only the pictures this island needs are held: its fields, its coast, the harbours, and the houses of those who play
+  const needs = want => { const teams = new Set(want.houses.map(h => String(h.team))), fields = new Set(want.cells.map(c => c.t + c.v)), ground = /^(klif|skarpa|skala|tyl|pl-|rzecz|droga-|nr-|trawa$|zwir$|piasek$|brzeg-)/; return n => { if (fields.has(n) || ground.test(n)) return true; const m = /^(?:port[abc](?:-m)?|wies\d|miasto\d)-(n|n-l|l|\d)$/.exec(n); return !!m && (!/\d/.test(m[1]) || teams.has(m[1])); }; };
+  const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), patches: (o, art) => patches(o.want, o.W, o.F, art, o.s, o.rects), pieces: (o, art) => pieces(o.want, o.W, o.F, art, o.list) };
 
   // ---- in the Worker. Jobs come one after the other; between two short turns it listens, so a job nobody wants any more ends at once
   if (inside) {
     root.document = { createElement: () => new OffscreenCanvas(300, 150) }; root.OSTOJA_SND = root.OSTOJA_DATA = null;
-    const loaded = { parts: new Map(), big: new Map() }, jobs = [], cells = new Map(), QUIET = 40_000; let now = null, tidy = 0;
+    const loaded = { parts: new Map(), big: new Map(), far: new Map() }, jobs = [], cells = new Map(), running = [], QUIET = 40_000; let tidy = 0;
     const load = (dir, n) => { const m = loaded[dir]; if (!m.has(n)) m.set(n, fetch(`${dir}/${n}.webp`).then(r => { if (!r.ok) throw new Error(`picture missing: ${n}`); return r.blob(); }).then(b => createImageBitmap(b))); return m.get(n); };
-    // only the pictures this island needs are held: its fields, its coast, the harbours, and the houses of those who play
-    const needs = want => { const teams = new Set(want.houses.map(h => String(h.team))), fields = new Set(want.cells.map(c => c.t + c.v)), ground = /^(klif|skarpa|skala|tyl|pl-|rzecz|droga-|nr-|trawa$|zwir$|piasek$|brzeg-)/; return n => { if (fields.has(n) || ground.test(n)) return true; const m = /^(?:port[abc](?:-m)?|wies\d|miasto\d)-(n|n-l|l|\d)$/.exec(n); return !!m && (!/\d/.test(m[1]) || teams.has(m[1])); }; };
-    const pictures = { parts: {}, big: {} };      // name -> picture; one list each, so that what is made from them (src/roads.js) is kept
-    async function gather(want, big) {
+    const pictures = { parts: {}, big: {}, far: {} };      // name -> picture; one list each, so that what is made from them (src/roads.js) is kept
+    async function gather(want, big, far) {      // far: the plain pictures for the whole island; what has none is taken from the others
       const need = needs(want), get = async (dir, names) => { await Promise.all(names.filter(n => need(n) && !(n in pictures[dir])).map(async n => { pictures[dir][n] = await load(dir, n); })); };
+      if (far) { const plain = root.OSTOJA_FAR || [], all = new Set(plain); await Promise.all([get('far', plain), get('parts', Object.keys(OSTOJA_PARTS).filter(n => !all.has(n)))]); for (const n in pictures.parts) if (!all.has(n)) pictures.far[n] = pictures.parts[n]; return pictures.far; }
       await Promise.all([get('parts', Object.keys(OSTOJA_PARTS)), big && get('big', OSTOJA_BIG)]); if (!big) return pictures.parts;
       const near = pictures.near ??= {}; for (const l of [pictures.parts, pictures.big]) for (const n in l) near[n] = l[n]; return near;
     }
     const free = () => { for (const p of loaded.big.values()) p.then(b => b.close(), () => {}); loaded.big.clear(); pictures.big = {}; pictures.near = null; };      // the large pictures are given back when nobody has looked closely for a while
+    const breath = (() => { const c = new MessageChannel(), line = []; c.port1.onmessage = () => line.shift()(); return () => new Promise(ok => { line.push(ok); c.port2.postMessage(0); }); })();      // what has come in meanwhile is heard now (a timer would wait 4 ms every time)
     const flush = c => c?.width && c.height ? createImageBitmap(c, 0, 0, 1, 1).then(b => b.close()) : 0;
-    async function next() {
-      if (now || !jobs.length) return; const o = now = jobs.shift();
-      try {
-        if (o.big) { clearTimeout(tidy); tidy = setTimeout(free, QUIET); } const steps = KINDS[o.kind](o, await gather(o.want, o.big)); let r = null;
-        while (!o.off) { const t = performance.now(); do r = steps.next(); while (!r.done && performance.now() - t < 12); if (r.done) break; await flush(r.value); await new Promise(ok => setTimeout(ok, 0)); }
+    async function next() { while (!running.length && jobs.length) await run(jobs.shift()); }
+    async function run(o) {      // o.first: somebody is looking at that place now, so it is done before what is just being drawn
+      running.push(o); try {
+        if (o.big) { clearTimeout(tidy); tidy = setTimeout(free, QUIET); } const steps = KINDS[o.kind](o, await gather(o.want, o.big, o.want.plain && o.kind !== 'pieces')); let r = null;
+        while (!o.off) { const t = performance.now(); do r = steps.next(); while (!r.done && performance.now() - t < 12); if (r.done) break; await flush(r.value); await breath(); const i = o.first ? -1 : jobs.findIndex(j => j.first); if (i >= 0) await run(jobs.splice(i, 1)[0]); }
         if (o.off) steps.return(); else { const out = Object.entries(r.value).map(([k, c]) => [k, c.transferToImageBitmap()]); zero(...Object.values(r.value)); postMessage({ id: o.id, out }, out.map(x => x[1])); }
       } catch (e) { postMessage({ id: o.id, error: String(e?.message || e) }); }
-      now = null; next();
+      running.splice(running.indexOf(o), 1);
     }
     root.onmessage = ({ data: o }) => {
       if (o.isle && o.cells) { cells.set(o.isle, o.cells); for (const k of cells.keys()) if (cells.size > 3) cells.delete(k); }
-      if (o.stop) { if (now?.id === o.stop) now.off = true; const i = jobs.findIndex(j => j.id === o.stop); if (i >= 0) jobs.splice(i, 1); } else if (o.kind) { o.want.cells = cells.get(o.isle); jobs.push(o); next(); }
+      if (o.stop) { const r = running.find(j => j.id === o.stop); if (r) r.off = true; const i = jobs.findIndex(j => j.id === o.stop); if (i >= 0) jobs.splice(i, 1); } else if (o.kind) { o.want.cells = cells.get(o.isle); jobs.push(o); next(); }
     };
-    try { const g = new OffscreenCanvas(8, 8).getContext('2d'); g.filter = 'blur(1px)'; if (g.filter !== 'blur(1px)') throw new Error('no filter'); postMessage({ ready: true }); gather({ houses: [], cells: [] }).catch(() => {}); } catch (e) { postMessage({ error: String(e?.message || e) }); }      // the pictures every island needs are fetched and decoded before the first one is asked for
+    try { const g = new OffscreenCanvas(8, 8).getContext('2d'); g.filter = 'blur(1px)'; if (g.filter !== 'blur(1px)') throw new Error('no filter'); postMessage({ ready: true }); gather({ houses: [], cells: [] }, false, true).then(() => gather({ houses: [], cells: [] })).catch(() => {}); } catch (e) { postMessage({ error: String(e?.message || e) }); }      // the pictures every island needs are fetched and decoded before the first one is asked for
   }
 
   // ---- a finished picture on the page: a canvas that only shows it (moving it costs the browser far less than moving a canvas somebody may draw on, and nothing is copied when it arrives); where there is no such thing, a plain canvas.
@@ -79,5 +83,5 @@
     function close() { die('closed'); desk = null; }
     return desk;
   }
-  root.OstojaEasel = { whole, pieces, scrap, open, edit, ROWS };
+  root.OstojaEasel = { needs, whole, pieces, patches, scrap, open, edit, ROWS };
 })(globalThis);

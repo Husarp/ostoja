@@ -9,3 +9,4 @@
 .ost img.ghost.at{transform-origin:0 0;transform:scale(var(--k,1)) var(--at)}
 .ost .hexa{transform-origin:0 0;transform:var(--m,) translate(-50%,-50%)}
 .ost .v-new>.v-top,.ost .v-new>.v-lights{visibility:hidden}      /* a new island: its signs and windows wait for it */
+@keyframes v-in{from{opacity:0}}@keyframes v-out{to{opacity:0}}      /* from the plain island to its detailed pieces and back */

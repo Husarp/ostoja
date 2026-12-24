@@ -1,5 +1,6 @@
 """Review page of the app screens. Every frame on it is the same live app from src/ui, started at another place."""
 import base64, json, os, shutil
+import far_parts
 from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__)); S = f'{H}/../src/'; D = f'{H}/../design/'; P = os.environ.get('OUT', f'{D}round10/app').rstrip('/') + '/'
 PARTS = next(p for p in (f'{D}round10/page/', f'{D}round9/page/') if os.path.exists(p + 'parts.js'))      # the newest cut board parts
@@ -16,7 +17,8 @@ for f in sorted(os.listdir(f'{D}round28/parts')):
 shutil.rmtree(P + 'big', ignore_errors=True); shutil.copytree(PARTS + 'big', P + 'big', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa', 'wies'))])
 village = {}      # the picked village (round 39), in place of the first one: on grass, on a mountain, in the forest
 for f in sorted(os.listdir(f'{D}round39/parts')): village[f[:-5]] = Image.open(f'{D}round39/parts/{f}').size; shutil.copy(f'{D}round39/parts/{f}', P + 'parts'); shutil.copy(f'{D}round39/big/{f}', P + 'big')
-open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps({**sky, **beach, **village})});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};globalThis.OSTOJA_SND=null;\n')
+shutil.rmtree(P + 'far', ignore_errors=True); far = far_parts.build(P + 'parts', P + 'far')      # the plain ones for the island seen from far
+open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps({**sky, **beach, **village})});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};globalThis.OSTOJA_FAR={json.dumps(far)};globalThis.OSTOJA_SND=null;\n')
 import numpy as np
 a = np.array(Image.open(PARTS + 'parts/morze.webp').convert('RGB').resize((1200, 800))).astype(float); m = 200      # the sea repeats without a seam: its end fades into its beginning
 f = np.linspace(0, 1, m); a[:, :m] = a[:, :m] * f[None, :, None] + a[:, -m:] * (1 - f)[None, :, None]; a = a[:, :-m]; a[:m] = a[:m] * f[:, None, None] + a[-m:] * (1 - f)[:, None, None]; Image.fromarray(a[:-m].clip(0, 255).astype('uint8')).save(P + 'ui/morze.webp', quality=84)
