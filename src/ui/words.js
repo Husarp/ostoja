@@ -33,6 +33,9 @@
     // ---- a new game: what things cost, what may be done before the roll
     'costs': 'Koszty', 'costs.klasyczne': 'klasyczne', 'costs.ostoja': 'z Ostoi', 'costs.wlasne': 'własne', 'costs.title': 'Własne koszty', 'costs.edit': 'Zmień koszty', 'costs.done': 'Gotowe', 'costs.hint': 'Każda rzecz kosztuje od 1 do {n} towarów', 'costs.fact': 'koszty {name}', 'early': 'Handel i budowa przed rzutem', 'early.fact': 'budowa przed rzutem', 'early.rule': 'W tej grze możesz handlować i budować także przed rzutem.',
     'thing.droga': 'Droga', 'thing.wies': 'Wioska', 'thing.miasto': 'Miasto', 'thing.karta': 'Opowieść',
+    // ---- the levels of the computer players: names, and what they do (src/bots.js)
+    'level.0': 'Bardzo łatwy', 'level.0.line': 'Dopiero się uczy', 'level.1': 'Łatwy', 'level.1.line': 'Gra spokojnie', 'level.2': 'Średni', 'level.2.line': 'Planuje i handluje', 'level.3': 'Trudny', 'level.3.line': 'Pamięta, co kto zbiera', 'level.4': 'Mistrz', 'level.4.line': 'Rozważa każdy ruch',
+    'level.open': 'Gracz', 'level.open.line': 'Ktoś przy tym telefonie', 'level.open.room': 'Ktoś dołączy do pokoju',
     // ---- how fast the others move
     'pace': 'Tempo ruchów innych', 'pace.spokojne': 'Spokojne', 'pace.szybkie': 'Szybkie', 'pace.bardzo': 'Bardzo szybkie',
   };

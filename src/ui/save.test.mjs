@@ -64,7 +64,7 @@ test('30: a whole game, closed and opened again every few moves, ends; a finishe
     let p = mount(); Object.assign(p.st.set, { size: 'srednia', trade: 'wszyscy', seed: 3, seats: [{ me: 1 }, { bot: 2 }, { bot: 1 }, { bot: 0 }] }); p.begin(false); const seen = new Set(); let moves = 0, opened = 0;
     while (!p.st.game.s.over) {
       const s = p.st.game.s, w = R.waiting(s)[0]; seen.add(s.phase + (s.free ? '+free' : '') + (s.offers.some(o => Object.keys(o.answers).length) ? '+answers' : ''));
-      p.play(OstojaBots.choose(R.view(s, w), 1)); assert.ok(++moves < 20000);
+      p.play(OstojaBots.choose(R.view(s, w), 2)); assert.ok(++moves < 20000);
       if (moves % 7 === 0 && !p.st.game.s.over) { p = reopen(p); opened++; }
     }
     assert.ok(opened > 20, `opened ${opened} times`); for (const k of ['roll', 'main', 'discard', 'market', 'main+answers']) assert.ok(seen.has(k), `never seen: ${k} (${[...seen]})`);
@@ -94,7 +94,7 @@ test('30: a full or closed storage: the game goes on, reported once', () => {
 });
 test('30: small and quick on the largest island', t => {
   let seed = 1; while (OstojaMap.make({ seed, size: 'ogromna' }).cells.length < 91) seed++;
-  const p = table({ seats: 6, set: { size: 'ogromna', seed } }), g = p.st.game; for (let i = 0; i < 200 && !g.s.over; i++) p.play(OstojaBots.choose(R.view(g.s, R.waiting(g.s)[0]), 1));
+  const p = table({ seats: 6, set: { size: 'ogromna', seed } }), g = p.st.game; for (let i = 0; i < 200 && !g.s.over; i++) p.play(OstojaBots.choose(R.view(g.s, R.waiting(g.s)[0]), 2));
   const text = Save.pack(g, 0), from = performance.now(); for (let i = 0; i < 200; i++) Save.pack(g, 0); const each = (performance.now() - from) / 200, readFrom = performance.now(); Save.unpack(text); const read = performance.now() - readFrom;
   t.diagnostic(`${g.s.map.cells.length} fields: ${text.length} bytes, ${each.toFixed(2)} ms to write, ${read.toFixed(1)} ms to read and check`); assert.ok(g.s.map.cells.length >= 91); assert.ok(text.length < 30_000); assert.ok(each < 5); p.end();
 });

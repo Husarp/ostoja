@@ -45,7 +45,7 @@
     // What is done for a player whose time is over (v: what that player sees): roll, a good place in the opening, the most plentiful goods given back, no swap, or the end of the turn, which also ends offers and paths from a card.
     late(v) {
       if (v.phase === 'roll' || v.phase === 'main') return { type: v.phase === 'roll' ? 'roll' : 'end', player: v.me }; const l = R.legal(v, v.me);
-      if (!sided(v)) try { const m = B.choose(v, 1); if (m) return m; } catch {} return l[0];
+      if (!sided(v)) try { const m = B.choose(v, 2); if (m) return m; } catch {} return l[0];
     },
   };
 
@@ -97,7 +97,7 @@
     function empty() { if (!here.size && data.clock) data.clock = clock.stop(data.clock, now()); }      // nobody looks on: time stands still
     function remove(id) {      // for good; in a running game a bot keeps the seat
       const i = seatOf(id), p = person(id); here.delete(id); empty(); frames.delete(id); data.people = data.people.filter(x => x !== p);
-      if (i >= 0) data.seats[i] = data.phase === 'lobby' ? {} : { bot: 1, name: p.name, left: true };
+      if (i >= 0) data.seats[i] = data.phase === 'lobby' ? {} : { bot: 2, name: p.name, left: true };
       if (!data.people.length) { room.closed = true; return; }
       if (data.host === id) data.host = (data.people.find(x => here.has(x.id)) || data.people[0]).id;
     }
@@ -129,7 +129,7 @@
       sit(id, m) { inLobby(); const s = seatNo(m.seat); need(!s.who && s.bot === undefined, 'taken'); const old = seatOf(id); if (old >= 0) data.seats[old] = {}; data.seats[m.seat] = { who: id }; tellRoom(); },
       stand(id) { inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); data.seats[i] = {}; tellRoom(); },
       seat(id, m) {      // the host puts a bot on a seat or empties it; a person who sat there is out of the room
-        inLobby(); hostOnly(id); const s = seatNo(m.seat); need(m.bot === null || [0, 1, 2].includes(m.bot), 'bad'); need(s.who !== id, 'seat'); if (!s.who && (s.bot ?? null) === m.bot) return false;
+        inLobby(); hostOnly(id); const s = seatNo(m.seat); need(m.bot === null || [0, 1, 2, 3, 4].includes(m.bot), 'bad'); need(s.who !== id, 'seat'); if (!s.who && (s.bot ?? null) === m.bot) return false;
         if (s.who) { drop(s.who, 'removed'); remove(s.who); }
         data.seats[m.seat] = {}; if (m.bot !== null) data.seats[m.seat] = { ...(s.bot === undefined ? drawn() : s), bot: m.bot }; tellRoom();
       },
@@ -167,7 +167,7 @@
       if (s.over) data.phase = 'over'; for (const id of here) tellGame(id, false, s.map !== old.map); if (s.over) tellRoom();
     }
     function think(seat, sure = true) {      // a bot's move; if the bot fails, any simple legal move keeps the game going
-      let m = null; const v = R.view(data.state, seat); try { m = B.choose(v, data.seats[seat].bot ?? 1); if (m || !sure) return m; } catch (e) { fault('bot', e); if (!sure) return null; }
+      let m = null; const v = R.view(data.state, seat); try { m = B.choose(v, data.seats[seat].bot ?? 2); if (m || !sure) return m; } catch (e) { fault('bot', e); if (!sure) return null; }
       return simple(R.legal(v, seat));
     }
     function byBot(seat, move) { try { play(seat, move); } catch (e) { fault('bot move', e); play(seat, simple(R.legal(R.view(data.state, seat), seat))); } }

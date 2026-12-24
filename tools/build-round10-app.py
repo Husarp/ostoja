@@ -37,9 +37,9 @@ def take(n): shutil.copy(f'{L}a/{n}.webp', P + 'a'); return meta[n]
 data = lambda f, kind: f'url(data:image/{kind};base64,{base64.b64encode(open(f, "rb").read()).decode()})'      # a mask from another file is refused on the sandboxed review page
 for n in sorted(f[2:-4] for f in os.listdir(f'{D}round21/look/a') if f.startswith('i-') and f.endswith('.svg')): css += f'.ost .i-{n}{{--i:{data(f"{D}round21/look/a/i-{n}.svg", "svg+xml")}}}\n'      # the icons of round 21
 for f in sorted(os.listdir(f'{D}round42/look/a')): css += f'.ost .{f[:-4]}{{--i:{data(f"{D}round42/look/a/{f}", "svg+xml")}}}\n'      # outlines beside the words of buttons
-# the faces of the turning dice and the picked bot badges (cards-dice page, 6A: lamb, fox, bear)
-for n in [f'sc-{i}' for i in range(1, 7)] + [f'bz-zwierz-{i}' for i in (1, 2, 3)]:
-    shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
+# the faces of the turning dice, and the seats of the bot levels (round 48, 1D): bt large, bs for small places, with a dark rim
+for n in [f'sc-{i}' for i in range(1, 7)] + [f'{k}-{i}' for k in ('bt', 'bs') for i in range(1, 6)]:
+    shutil.copy(f'{D}{"round16" if n.startswith("sc") else "round51"}/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
 # round 16 (cards-dice page), taken over as picked: tale cards (1A), the back of a card, the award medals (3A), the doors of the house (7B); round 21: the start pictures
 for n in [f'tk-lupek-{k}' for k in ('danina', 'zaciag', 'drogowcy', 'wozy', 'jarmark', 'dozynki', 'kronika')] + ['tb-lupek', 'aw-a-droga', 'aw-a-porty', 'aw-a-rycerze', 'kb-lipa']:
     shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
