@@ -162,17 +162,17 @@
     function step(now) {
       loop = 0; let one = true; try { for (const o of [...list]) try {
         if (!o.show) { if (one && !list.some(x => x.job && !x.show) && !list.slice(0, list.indexOf(o)).some(x => meet(x.box, o.box))) { one = false; o.job = true; if (env.prepare) env.prepare(guarded(o)); else root.OstojaBoard.run(begin(o)); } continue; }      // pieces that touch come one after the other, all others together, but made ready one by one; the clock starts with the first moment that is seen
-        o.start ??= now; const t = (now - o.start) * o.rate; if (t < o.ms) o.show(t); else settle(o);
+        if (o.start === undefined) { o.start = now; o.heard?.(o); } const t = (now - o.start) * o.rate; if (t < o.ms) o.show(t); else settle(o);
       } catch (e) { setTimeout(() => { throw e; }); if (list.includes(o)) settle(o); } } finally { if (list.length) run(); else env.done(); }      // a fault is reported, and the piece stands there all the same
     }
     const run = () => { loop ||= root.requestAnimationFrame(step); };
     return {
       get busy() { return list.length > 0; }, list,
       shown: spec => list.length ? undo(spec, list) : spec,
-      // added and gone: what changed on the map. false: this is not something that can be built, or nobody sees it; then the board is simply drawn anew
+      // added and gone: what changed on the map; speed.heard: told when a piece begins to arrive, for its sound. false: this is not something that can be built, or nobody sees it; then the board is simply drawn anew
       play(added, gone, speed) {
         if (!speed || !added.length || !root.requestAnimationFrame || document.hidden || !env.world.offsetParent) return false; const left = [...gone], more = [];
-        for (const one of added) { const rate = speed(one.team); if (!rate) return false; const i = one.kind === 'miasto' ? left.findIndex(o => o.kind === 'wies' && o.team === one.team && same(corner(o), corner(one))) : -1, [old] = i < 0 ? [] : left.splice(i, 1), at = place(one, old); if (!at) return false; more.push({ ...at, one, old, rate }); }
+        for (const one of added) { const rate = speed(one.team); if (!rate) return false; const i = one.kind === 'miasto' ? left.findIndex(o => o.kind === 'wies' && o.team === one.team && same(corner(o), corner(one))) : -1, [old] = i < 0 ? [] : left.splice(i, 1), at = place(one, old); if (!at) return false; more.push({ ...at, one, old, rate, heard: speed.heard }); }
         if (left.length) return false; list.push(...more); run(); return true;
       },
       stop() { root.cancelAnimationFrame?.(loop); loop = 0; env.prepare?.(null); const l = list.splice(0); l.forEach(clean); return l.map(o => o.one); },      // the pieces that had not arrived: whoever calls this draws them

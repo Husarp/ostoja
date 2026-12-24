@@ -22,8 +22,8 @@ const island_ = (box, V) => (c, W, H) => {
 function warm(skin = last) { last = lookOf(skin).id; spare(); flat.load(last); return gl.usable(last) ? gl.ready(last).then(() => true, () => false) : Promise.resolve(false); }
 
 // One roll, drawn into `layer`. dice = [a, b]; corner = the middle of the small dice, in the layer's own pixels; speed > 1 is faster; thief = the picture of the thief, shown on a double (none: no night);
-// skin = the look; behind(c, W, H) paints what lies under the layer (for glass); size < 1 makes everything smaller; patience = how long to wait for the 3D in ms, then the pictures play; pictures = never the 3D (tests).
-function roll(layer, { dice: val, corner, speed = 1, thief = '', skin = last, behind, size = 1, patience = 350, pictures = false }) {
+// skin = the look; heard(throw, speed) is told when the dice begin to fly, for their sound; behind(c, W, H) paints what lies under the layer (for glass); size < 1 makes everything smaller; patience = how long to wait for the 3D in ms, then the pictures play; pictures = never the 3D (tests).
+function roll(layer, { dice: val, corner, speed = 1, thief = '', skin = last, heard, behind, size = 1, patience = 350, pictures = false }) {
   if (act && layer !== stage.children[1]) act.stop();      // a throw in the settings makes room for a real one
   let live = true, done, over, brush = null; const look = lookOf(skin), anims = [], nodes = [], shown = new Promise(ok => { done = ok; }), gone = new Promise(ok => { over = ok; });
   const wait = ms => new Promise(ok => setTimeout(() => live && ok(), ms / speed)), ani = (el, frames, ms, o = {}) => { const a = el.animate(frames, { duration: ms, fill: 'both', easing: 'cubic-bezier(.3,.7,.3,1)', ...o }); a.playbackRate = speed; anims.push(a); return new Promise(ok => { a.onfinish = () => live && ok(); }); };
@@ -45,7 +45,7 @@ function roll(layer, { dice: val, corner, speed = 1, thief = '', skin = last, be
       if (brush.lost?.()) { brush.end(); take(flat.open({ box, look, sharp: k, img: pics })); }
       try { brush.draw(s); } catch (e) { if (!brush.lost) throw e; root.ostojaLog?.report('dice', e); brush.end(); take(flat.open({ box, look, sharp: k, img: pics })); brush.draw(s); }
     };
-    cv.style.opacity = 0; await tick(frames / 60 * 950, t => { cv.style.opacity = Math.min(1, t * 12); paint(fly(t)); });
+    cv.style.opacity = 0; heard?.(th, speed); await tick(frames / 60 * 950, t => { cv.style.opacity = Math.min(1, t * 12); paint(fly(t)); });
     await wait(70); await tick(260, t => paint(rise(t)));
     sum.style.visibility = ''; await ani(sum, [{ transform: 'translateX(-50%) scale(.3)', opacity: 0 }, { transform: 'translateX(-50%) scale(1.12)', opacity: 1, offset: .6 }, { transform: 'translateX(-50%) scale(1)', opacity: 1 }], 240);
     done(); let walker = null;
@@ -67,9 +67,9 @@ const face = (skin, n) => `<i class="ko" style="background-image:url(${flat.pict
 // The slot for the piece of the island and seven tiles; action is what a tile tells the app (data-a) with the name of its look behind it.
 const tiles = (skin, action = 'set:look.dice=') => `<div class="ko-stol"></div><div class="ko-rzad">${LOOKS.map(l => `<button type="button" class="ko-kafel${l.id === lookOf(skin).id ? ' on' : ''}" data-a="${action}${l.id}" aria-pressed="${l.id === lookOf(skin).id}"><u class="x-on"></u><u class="x-off"></u><i style="${pair(l.id)}"></i><span>${l.name}</span></button>`).join('')}</div>`;
 // Puts the piece of the island into el and, with play, throws two dice of that look on it. It is one element that moves along when the app draws its window anew, so a throw is never cut.
-function preview(el, skin, play = true) {
+function preview(el, skin, play = true, heard) {
   const id = lookOf(skin).id; if (!stage) { stage = document.createElement('div'); stage.className = 'ko-scena'; stage.innerHTML = '<i></i><div class="fx"></div>'; }
   if (stage.parentNode !== el) el.replaceChildren(stage); const [still, fx] = stage.children; still.style.cssText = pair(id); if (!play && act && stage.dataset.skin === id) return act; act?.stop(); act = null; stage.dataset.skin = id; stage.classList.remove('gra'); if (!play || quiet()) { warm(id); return null; }
-  stage.classList.add('gra'); const d = () => 1 + Math.floor(Math.random() * 6), W = fx.offsetWidth || 300, H = fx.offsetHeight || 150, r = act = roll(fx, { dice: [d(), d()], skin: id, size: .9, patience: 5000, corner: { x: W / 2, y: H / 2 }, behind: (c, w, h) => cover(c, w, h) }); r.gone.then(() => { if (act === r) { act = null; stage.classList.remove('gra'); } }); return r;
+  stage.classList.add('gra'); const d = () => 1 + Math.floor(Math.random() * 6), W = fx.offsetWidth || 300, H = fx.offsetHeight || 150, r = act = roll(fx, { dice: [d(), d()], skin: id, heard, size: .9, patience: 5000, corner: { x: W / 2, y: H / 2 }, behind: (c, w, h) => cover(c, w, h) }); r.gone.then(() => { if (act === r) { act = null; stage.classList.remove('gra'); } }); return r;
 }
 root.OstojaDice = { roll, warm, face, tiles, preview, LOOKS, DEFAULT, under: island_, state: gl.state };

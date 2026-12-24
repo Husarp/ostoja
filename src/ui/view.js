@@ -3,7 +3,7 @@
 // All drawing comes in steps (OstojaBoard.drawing), a few milliseconds at a time, so the screen answers in between; what is on the screen stays until the new picture is complete.
 (root => {
   const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
-  const LOOK = { tilt: .26, bend: .10, roll: .42, road: 'barwa', beach: 2 }, SKY = { moon: 'a', stars: 'milky', glow: 'gold', clouds: 'lofty' };      // the picked look; a map may say otherwise (map.sky for the sky)
+  const LOOK = { tilt: .26, bend: .10, roll: .42, road: 'barwa', beach: 2, sand: 'jasna' }, SKY = { moon: 'a', stars: 'milky', glow: 'gold', clouds: 'lofty' };      // the picked look; a map may say otherwise (map.sky for the sky)
   const tone = L => mix(mix([255, 255, 255], [226, 172, 178], L.glow), [112, 128, 178], L.night);      // the light of an hour on land and water
   const dusk = hour => { const L = OstojaScene.light(hour); return { tint: `rgb(${tone(L)})`, lamps: L.night * .8 + L.glow * .25 }; };      // the same as css, and how bright the windows are
   // the sky's own size (it is stretched to the screen), the height of its hills and of the water under them; a sharp piece, how many are kept
@@ -46,7 +46,7 @@
   function piece(map, art, w, h, W) {      // a few fields from the middle of a map, drawn like the board itself but flat: the most varied spot, if possible with houses; the two canvases are filled a moment later
     const near = (c, d) => map.cells.filter(o => Math.abs(o.q - c.q) <= d * 2 + 1 && Math.abs(o.r - c.r) <= d + 1), worth = c => { const l = near(c, 1); return l.length * 3 + new Set(l.map(o => o.t)).size * 2 + (c.n ? 1 : 0) + 2 * map.houses.filter(o => Math.abs(o.q - c.q) < 3 && Math.abs(o.r - c.r) < 2).length; };
     const c = map.cells.reduce((a, b) => worth(b) > worth(a) ? b : a), cells = near(c, 2), at = new Set(cells.map(o => `${o.q},${o.r}`)), on = o => at.has(`${o.q},${o.r}`), [x, y] = OstojaBoard.centre(c);
-    const spec = { road: LOOK.road, beach: LOOK.beach, ...map, cells, ports: [], houses: map.houses.filter(on), roads: map.roads.filter(on) }, now = { land: sized(w, h), lights: sized(w, h) }, last = preview, lay = (to, from) => { const g = to.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(from, 0, 0); g.globalCompositeOperation = 'source-over'; };
+    const spec = { road: LOOK.road, beach: LOOK.beach, sand: LOOK.sand, ...map, cells, ports: [], houses: map.houses.filter(on), roads: map.roads.filter(on) }, now = { land: sized(w, h), lights: sized(w, h) }, last = preview, lay = (to, from) => { const g = to.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(from, 0, 0); g.globalCompositeOperation = 'source-over'; };
     if (last) { lay(now.land, last.land); lay(now.lights, last.lights); zero(last.land, last.lights); }      // the piece that was there until the new one is ready
     preview = now; previews.run('piece', OstojaBoard.drawing(spec, W, w / 2 - x * W, h / 2 - y * W, w, h, art, { s: 1, x: 0, y: 0, w, h, whole: true, bare: true, bands: ROWS }), d => { lay(now.land, d.land); lay(now.lights, d.lights); zero(d.land, d.lights); });
     return now;
@@ -118,12 +118,14 @@
       for (let j = Math.floor(y0 / t); j * t < y1; j++) for (let i = Math.floor(x0 / t); i * t < x1; i++) out.push({ id: `${S.toFixed(3)} ${i} ${j}`, S, x: i * t, y: j * t, t, d: Math.hypot((i + .5) * t - mx, (j + .5) * t - my) });
       return out.sort((a, b) => a.d - b.d);
     }
-    const cover = () => { if (!land) return; const S = level(); land.style.visibility = S && seen(S).every(k => tiles.has(k.id)) ? 'hidden' : ''; };      // under a full set of sharp pieces the soft picture would only shine out around their edges
-    const drop = id => { for (const k of id ? [id] : [...tiles.keys()]) { const c = tiles.get(k); if (!c) continue; c.remove(); zero(c); tiles.delete(k); } if (land) land.style.visibility = ''; };
+    const hole = () => { land.style.clipPath = tiles.size && !land.style.visibility ? `path(evenodd,"M0 0H${F.w}V${F.h}H0Z${[...tiles.values()].map(({ at: [x, y], side }) => `M${x} ${y}h${side}v${side}h${-side}Z`).join('')}")` : ''; };      // the soft picture makes room for the sharp pieces: two half-clear shallows on top of each other would be darker
+    const cover = () => { if (!land) return; const S = level(); land.style.visibility = S && seen(S).every(k => tiles.has(k.id)) ? 'hidden' : ''; hole(); };      // under a full set of sharp pieces the soft picture would only shine out around their edges
+    const drop = id => { for (const k of id ? [id] : [...tiles.keys()]) { const c = tiles.get(k); if (!c) continue; c.remove(); zero(c); tiles.delete(k); } if (land) { land.style.visibility = ''; hole(); } };
     function* sharpening(want, list) {      // the pieces asked for, each a canvas in its place
       const out = [];
       for (const { id, S, x, y, t } of list) {
         const d = yield* shot(want, { s: S, x, y, w: t + 8 / S, h: t + 8 / S, dark: true, bands: ROWS }, S * V.W > 360 ? closer(art) : art), c = d.land; zero(d.lights, d.coast, d.mirror, d.shoal);      // 8 pixels under the neighbour, or a hairline of water shows between two pieces
+        const g = c.getContext('2d'); g.globalCompositeOperation = 'destination-in'; for (let k = 0; k < 4; k++) { const e = TILE + (k > 1); for (const [i, j, w, h] of [[e, 0, c.width - e, c.height], [0, e, e, c.height - e]]) { g.save(); g.beginPath(); g.rect(i, j, w, h); g.clip(); g.drawImage(c, i, j, w, h, i, j, w, h); g.restore(); } } g.globalCompositeOperation = 'source-over'; yield c;      // but nothing half-clear there: the shallows would lie on the neighbour's a second time (the first of the 8 pixels keeps a part, for the soft edge of the neighbour)
         Object.assign(c, { S, at: [x, y], side: t }); c.style.cssText = `left:0;top:0;width:${c.width}px;height:${c.height}px;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${1 / S})`; out.push([id, c]);      // placed by a transform: left and top would be rounded to whole pixels, and the lines of two pieces would not meet
       }
       return out;

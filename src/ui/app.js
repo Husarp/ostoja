@@ -55,6 +55,8 @@
     let me = 0; const G = () => st.game, my = () => G().hands[me], canAct = () => { const g = G(); return !!g && !g.veil && !g.air && g.turn === me && g.rolled; };      // air: the dice have not landed yet; veil: several people on this phone and none of them has it in hand: no cards are shown
     // Offers are made by the player on turn; with "each with each" also by the others, once the dice lie.
     const canTrade = () => { const g = G(); return !!g && !g.veil && !g.air && (g.turn === me ? g.rolled : g.s.phase === 'main' && g.s.tradeRule === 'wszyscy'); }, hot = () => G()?.people?.length > 1;
+    // What is heard (sound.js): what I do at its full loudness, bots and other players clearly quieter, quick bots more quietly still.
+    const Snd = root.OstojaSound?.create({ set: () => st.sound, log }), whose = p => G()?.people.includes(p) ? {} : { loud: st.play.fast ? .22 : .35, far: true };
     const near = () => 96 * u / V.W, safe = () => ({ top: 44 * u - (box.offsetTop || 0), bottom: (st.sheet === 'build' ? 262 : FOOT) * u });      // near: a field is as big as on the picked picture
     const goal = (n = st.set.seats.length) => OstojaRules.target(st.set.size, n, st.set.tales && st.set.awards);      // points to win follow the map and the number of players
     const PAGES = { menu, setup, online, join, lobby, rules, result };
@@ -109,7 +111,16 @@
       if (r && (g.rolling = seen_ ? tumble(r.dice, r.player) : null)) {      // until the dice lie (air), nothing of the turn can be done
         const roll = g.air = g.rolling; g.held = mine; roll.then(() => { if (g.air !== roll) return; g.air = null; if (G() === g) draw(); });
         g.rolling = roll.then(() => G() === g && st.screen === 'game' && fly(pay)).then(() => { g.held = null; if (G() === g) { speak(); draw(); } });
-      } else { if (seen_ && pay && Fx?.can(fx)) { g.held = mine; setTimeout(() => G() === g && fly(pay).then(() => { g.held = null; if (G() === g) draw(); })); } speak(); } ended(false);
+      } else { if (r && seen_) Snd?.fx('settle', whose(r.player)); if (seen_ && pay && Fx?.can(fx)) { g.held = mine; setTimeout(() => G() === g && fly(pay).then(() => { g.held = null; if (G() === g) draw(); })); } speak(); } if (Snd && seen_) hear(ev); ended(false);
+    }
+    function hear(ev) {      // the dice, the cards in the air and the pieces that arrive are heard from where they move
+      const g = G(), deal = e => Snd.fx('deal', whose(e.from === me ? me : e.player));
+      for (const e of ev) {
+        const o = whose(e.player), t = e.type; if (t === 'accept' || t === 'take') deal(e); if (t === 'bank') Snd.fx('deal', o); if (t === 'discard') Snd.fx('away', o); if (t === 'market' && e.give) Snd.fx('card', o); if (t === 'buy' || t === 'play') Snd.fx(t, o); if (t === 'award' && e.player !== null) Snd.fx('award', { ...o, at: 900 });
+        if (t === 'offer' && !g.veil && g.s.offers.find(x => x.id === e.offer)?.to.includes(me)) Snd.fx('offer'); if (t === 'counter' && e.from === me) Snd.fx('offer', { loud: .7 }); if (t === 'refuse' && e.from === me) Snd.fx('no', { loud: .7 });
+        if (t === 'thief' && e.from !== null) Snd.fx(e.from === me ? 'away' : 'card', e.from === me ? {} : o); if (t === 'build' && e.kind === 'rycerz') Snd.fx('stone', o); if (t === 'build' && e.kind !== 'rycerz' && quiet()) Snd.beats({ droga: 'road', wies: 'village', miasto: 'town' }[e.kind], 1, o);      // nothing moves: heard at once
+      }
+      if (g.s.phase === 'market' && g.fair !== g.s.rolls.length) { g.fair = g.s.rolls.length; Promise.resolve(g.air).then(() => G() === g && Snd.fx('market', { loud: g.s.pending.includes(me) ? 1 : .5 })); }      // once a seven, when the dice lie
     }
     // A word in the stall about what has just happened: the next tap there takes it away, or a few seconds.
     let noted = 0; const note = text => { const t = st.trade; if (!t) return; const n = ++noted; t.note = text; const timer = setTimeout(() => { if (!off.signal.aborted && n === noted && st.trade === t && t.note === text) { t.note = ''; draw(); } }, 4000); timer.unref?.(); };
@@ -131,7 +142,7 @@
       return Fx.harvest(fx, {
         cards, hexes: cells.map(k => Array.from({ length: 6 }, (_, i) => spot(...M.at(cellAt(k), i)))),
         goal: c => { const hand = c.player === me && !g.veil && !row.hidden && middleOf(hud.querySelector?.(`.hand [data-good="${c.good}"] .pc`)); if (hand) return { ...hand, k: 1 }; const p = plate(c.player); return p ? { x: p.x, y: p.y + 20, k: .45, plate: true } : { x: fx.offsetWidth / 2, y: 24, k: .3 }; },
-        land: c => { if (c.player === me && g.held?.[c.good]) { g.held = { ...g.held, [c.good]: g.held[c.good] - c.n }; if (G() === g) draw(); } },
+        land: c => { Snd?.fx('card', whose(c.player)); if (c.player === me && g.held?.[c.good]) { g.held = { ...g.held, [c.good]: g.held[c.good] - c.n }; if (G() === g) draw(); } },
       });
     }
     // A tale card somebody plays (or the one I have just bought) is shown large; an award that changes hands flies from plate to plate.
@@ -145,7 +156,7 @@
     const quiet = () => !!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches; let toss = false, dice = null;      // dice: the roll that is on the screen right now
     function tumble(values, player) {      // the picked roll over the island (dice.js); null where nothing can or should move
       if (!fx?.append || !root.OstojaDice || !root.requestAnimationFrame || quiet()) return null; dice?.stop();
-      const g = G(), roll = dice = OstojaDice.roll(fx, { skin: st.look.dice, behind: OstojaDice.under?.(box, V), dice: values, corner: { x: fx.offsetWidth - 34, y: fx.offsetHeight - FOOT - 8 }, speed: player === me || g.people.includes(player) ? 1 : st.play.fast ? 2.4 : 1.4, thief: R.on(g.s, 'thief') && g.s.thief !== null ? 'ui/zlodziej.webp' : '' });
+      const g = G(), roll = dice = OstojaDice.roll(fx, { skin: st.look.dice, heard: (th, speed) => Snd?.dice(th, speed, whose(player)), behind: OstojaDice.under?.(box, V), dice: values, corner: { x: fx.offsetWidth - 34, y: fx.offsetHeight - FOOT - 8 }, speed: player === me || g.people.includes(player) ? 1 : st.play.fast ? 2.4 : 1.4, thief: R.on(g.s, 'thief') && g.s.thief !== null ? 'ui/zlodziej.webp' : '' });
       el.classList.add('rolling'); roll.gone.then(() => { if (dice === roll) el.classList.remove('rolling'); }); return roll.shown;
     }
     function ended(at_once = true) {      // the end screen; after the last building a moment later, so that it is seen standing
@@ -154,7 +165,7 @@
       g.air = pause(1800).then(() => safely(() => { if (gone.signal.aborted) return; show(); draw(); }));      // air: nothing can be tapped meanwhile
     }
     // "Wibracja na moją turę": a short buzz when the turn comes to me from somebody else (not on a phone that goes from hand to hand).
-    function called() { const g = G(), now = g.s.turn === me && !g.s.over && !hot(); if (now && g.called === false && st.play.turns) buzz(); g.called = now; }
+    function called() { const g = G(), now = g.s.turn === me && !g.s.over && !hot(); if (now && g.called === false) { Snd?.fx('turn'); if (st.play.turns) buzz(); } g.called = now; }
     const buzz = () => box0(() => root.navigator?.vibrate?.(60));
     const pace = () => st.play.fast ? .35 : 1; let running = false;
     // What may take the place of an open window when somebody else does something: none, the build list, or the stall with nothing chosen yet. The others it waits for.
@@ -206,11 +217,11 @@
     function act(move, done) {      // my own move. Offline at once; online the server decides, and done() runs after its answer
       const g = G(); if (!g.online) { play({ player: me, ...move }); run(); done?.(); return; }
       const key = `${move.type} ${move.offer ?? ''}`; if (g.out.includes(key)) return; g.out.push(key);      // a second tap on the same button before the answer; another offer has its own
-      client.move(move).then(r => safely(() => { g.out = g.out.filter(t => t !== key); if (G() !== g) return; if (r.ok) done?.(); else say(textOf(r.why), 3200); run(); draw(); }));
+      client.move(move).then(r => safely(() => { g.out = g.out.filter(t => t !== key); if (G() !== g) return; if (r.ok) done?.(); else { Snd?.fx('no'); say(textOf(r.why), 3200); } run(); draw(); }));
     }
 
     // ---- playing online: the server holds the game (src/room.js) and plays the bots, src/online.js keeps the connection; here only what the screens show of it
-    let client = null, going = Promise.resolve(), leaving = false;      // going: the last goodbye on its way to the server; nothing new starts before it
+    let guests = null, client = null, going = Promise.resolve(), leaving = false;      // going: the last goodbye on its way to the server; nothing new starts before it
     const net = () => client ??= (connect || (onchange => OstojaOnline.create({ url: SERVER, store: keep, onchange })))(onNet), textOf = why => root.OstojaOnline?.TEXT[why] || 'Coś poszło nie tak.';
     const saved = () => !leaving && (connect || root.OstojaOnline) ? net().saved() : null, seeking = () => !!client && !st.inside && ['connecting', 'lost'].includes(client.state.status), hush = () => { if (st.opening || seeking()) { st.opening = false; client.close(); } };      // hush: whoever goes elsewhere no longer waits for the connection
     const fault = why => { if (why !== 'left') { st.fault = textOf(why); st.sheet = 'fault'; } }, ask = job => Promise.resolve(job).then(r => safely(() => { if (!r.ok) fault(r.why); draw(); }), e => { log?.report('online', e); });
@@ -218,6 +229,7 @@
     function out(screen) { if (st.game?.online) { st.game = st.kept || null; st.kept = null; me = 0; } st.inside = st.host = false; st.sheet = null; st.screen = screen; }      // a game against bots that was open before comes back
     function quit() { leaving = true; going = client.leave().catch(e => { log?.report('online', e); }).then(() => { leaving = false; if (!gone.signal.aborted) draw(); }); out('menu'); }
     function onNet(state, what) {
+      const all = state.room?.phase === 'lobby' ? state.room.seats.filter(s => s.who).length : null; if (guests !== null && all > guests && !leaving) Snd?.fx('join'); guests = all;      // somebody came into the room
       if (leaving) return; safely(() => {
         if (what === 'status') { if (state.status === 'lost') st.lost = true; if (state.status === 'off') { if (st.inside) out('online'); if (state.error) fault(state.error); } }
         else if (st.opening) return; else if (state.room.phase === 'lobby') toLobby(); else if (what === 'view') seen(state.view); else if (G()?.online) people(state.room);
@@ -397,7 +409,8 @@
     const mail = () => { if (report && st.send) log?.flush?.(list => OstojaOnline.report(SERVER)(hide(list))); }, post = report ? setInterval(mail, MAIL) : 0; post?.unref?.();
 
     // ---- time of day: only a picture, it changes nothing in the game
-    let clock = 9, show = 11; const hour = () => st.look.time === 'zmienna' ? clock : HOURS[st.look.time], tick = setInterval(() => { if (st.screen !== 'game' || !V || st.look.time !== 'zmienna') return; clock = (clock + 24 / 60 / DAYS[st.look.speed]) % 24; V.time(clock); }, 1000); tick.unref?.();
+    let clock = 9, show = 11; const hour = () => st.look.time === 'zmienna' ? clock : HOURS[st.look.time], tick = setInterval(() => { if (st.screen !== 'game' || !V || st.look.time !== 'zmienna') return; clock = (clock + 24 / 60 / DAYS[st.look.speed]) % 24; V.time(clock); air(); }, 1000); tick.unref?.();
+    const air = () => { const game = st.screen === 'game'; Snd?.scene({ music: game ? 'game' : 'menu', night: game ? Math.min(1, (OstojaView.dusk?.(hour()).lamps || 0) / .6) : null, wait: st.screen === 'result' ? 6 : 0 }); };      // the sea and the crickets follow the light; the end has its own sound first
     // the piece of the island in the settings: drawn by the same code as the board; a changing day passes there within seconds
     let part = null, partOf = '', film = null; const light = () => { const p = page.querySelector('.prev'); if (!p?.children[2]) return; const o = OstojaView.dusk(st.look.time === 'zmienna' ? show : HOURS[st.look.time]); p.children[1].style.backgroundColor = o.tint; p.children[2].style.opacity = o.lamps; };
     function piece(p) {
@@ -413,7 +426,7 @@
 
     // ---- drawing
     let drawn = '', shot = '';
-    let seat = null, back = 0;
+    let seat = null, back = 0, heard = st.screen;
     function turnRow() {      // the row of name plates stands there five times and slides so that the player on move is in the middle
       const g = G(), n = g.names.length, open = st.sheet === 'build' || g.mode && !g.opening && g.mode.kind !== 'zlodziej'; row.hidden = open || !!st.sheet && !['offer', 'discard'].includes(st.sheet); const prizes = JSON.stringify(g.s.awards || null); el.classList.toggle('medals', Object.values(g.s.awards || {}).some(x => x !== null));
       if (seat?.g !== g) { seat = { g, at: 2 * n + g.turn, prizes }; row.innerHTML = `<div class="tape jump">${Array.from({ length: 5 * n }, (_, i) => btn(`who:${i % n}`, `<u class="x-off"></u><u class="x-on"></u>${dom(i % n)}<b>${g.names[i % n]}</b><span class="aws">${Tales.medals(i % n)}</span>`, 's')).join('')}</div>`; }
@@ -433,15 +446,16 @@
     const press = e => { clearTimeout(lift); finger = [row, hud, page].some(x => x.contains?.(e.target)); };
     const lifted = () => { clearTimeout(lift); lift = setTimeout(() => { finger = false; if (missed) safely(draw); }, 150); lift.unref?.(); };      // the click comes first
     function draw() {
+      if (heard === 'game' && st.screen === 'result') Snd?.fx(Number.isInteger(st.winner) ? 'win' : 'draw', G().people.includes(st.winner) ? {} : { loud: .7 }); heard = st.screen; air();
       if (st.screen !== 'game') { dice?.stop(); Fx?.stop(fx); } fit(); el.style.setProperty('--ts', { zwykly: 1, duzy: 1.12, wielki: 1.25 }[st.look.text]); const game = st.screen === 'game', g = G(); box.hidden = !game;
-      if (game) { if (!V && !quiet()) root.OstojaDice?.warm?.(st.look.dice); V ??= OstojaView.create(box, art, { tap, safe, signal: off.signal }); const m = { ...g.map, ...lookOf(), houses: g.map.houses.map(h => ({ ...h, team: art[`wies1-${h.team}`] ? h.team : h.team % 4 })), roads: g.map.roads.map(h => ({ ...h, team: art[`wies1-${h.team}`] ? h.team : h.team % 4 })) }, k = [st.look.mark, st.look.line, g.map.houses.length, g.map.roads.length, g.hands.map((_, t) => M.points(g.map, t)), isle(g.map)].join(); if (k !== drawn) { drawn = k; V.set(m, t => quiet() ? 0 : t === me || g.online && g.seats[t]?.who && !g.seats[t].auto ? 1 : 2); } V.time(hour()); signs(); }
+      if (game) { if (!V && !quiet()) root.OstojaDice?.warm?.(st.look.dice); V ??= OstojaView.create(box, art, { tap, safe, signal: off.signal }); const m = { ...g.map, ...lookOf(), houses: g.map.houses.map(h => ({ ...h, team: art[`wies1-${h.team}`] ? h.team : h.team % 4 })), roads: g.map.roads.map(h => ({ ...h, team: art[`wies1-${h.team}`] ? h.team : h.team % 4 })) }, k = [st.look.mark, st.look.line, g.map.houses.length, g.map.roads.length, g.hands.map((_, t) => M.points(g.map, t)), isle(g.map)].join(); if (k !== drawn) { drawn = k; const speed = t => quiet() ? 0 : t === me || g.online && g.seats[t]?.who && !g.seats[t].auto ? 1 : 2; speed.heard = o => Snd?.beats(o.kind, o.rate, whose(o.one.team)); V.set(m, speed); } V.time(hour()); signs(); }
       OstojaView.ahead?.(st.screen === 'setup' && !st.host ? { ...OstojaMap.make(st.set), ...lookOf(), houses: [], roads: [] } : g && !V && ['menu', 'setup'].includes(st.screen) ? { ...g.map, ...lookOf() } : null, art);      // the island somebody is about to play on is painted already now
       if (finger) { missed = true; return; } missed = false;
       row.hidden = true; hud.hidden = !game; if (game) { write(hud, screenGame(), true); hud.hidden = !!st.sheet && !['build', 'offer', 'discard'].includes(st.sheet); turnRow(); }
       const cover = st.sheet === 'cover' && game, sheet = !cover && st.sheet && SHEETS[st.sheet]?.(), was = page.dataset.is, now = `${st.screen}/${st.sheet || ''}`, f = root.document?.activeElement, typing = f?.tagName === 'INPUT' && f.type !== 'range' && page.contains(f) ? [f.className, f.selectionStart] : null, [cls, html] = game ? ['', ''] : PAGES[st.screen](), aside = game && st.sheet === 'offer'; page.className = `page ${cls}${game && !cover && (!sheet || aside) ? ' none' : ''}${sheet ? ' under' : ''}`;      // an offer lies over the game and leaves the island to the finger
       const fresh = write(page, cover ? SHEETS.cover() : html + (sheet ? `${aside ? '' : `<div class="shade${st.sheet === 'discard' ? ' thin' : ''}" data-a="close"></div>`}<div class="fr" style="pointer-events:none">${sheet}</div>` : '') + (st.inside && client.state.status === 'lost' ? `<div class="fr" style="pointer-events:none"><div class="lost pn-maly">${ic('klepsydra')}Wracam do gry…</div></div>` : ''), was === now); page.dataset.is = now;
       const i = !fresh ? null : typing ? page.querySelector(`input.${typing[0]}`) : was !== now && st.sheet === 'name' ? page.querySelector('.nick') : null; if (i) { i.focus({ preventScroll: true }); const k = typing ? typing[1] : i.value.length; i.setSelectionRange(k, k); }      // drawn anew while somebody types
-      const c = page.querySelector('[data-map]'); if (c) preview(c); const p = page.querySelector('.prev'); if (p) piece(p); const k = page.querySelector('.ko-stol'); if (k) { OstojaDice.preview(k, st.look.dice, toss); toss = false; }
+      const c = page.querySelector('[data-map]'); if (c) preview(c); const p = page.querySelector('.prev'); if (p) piece(p); const k = page.querySelector('.ko-stol'); if (k) { OstojaDice.preview(k, st.look.dice, toss, (th, speed) => Snd?.dice(th, speed)); toss = false; }
     }
     let small; function preview(c) {      // the real map, small
       const s = st.set, k = [s.seed, s.size, s.shape, s.deal].join(); if (k !== shot) { shot = k; const m = OstojaMap.make(s), cw = Math.max(...m.cells.map(x => x.q)) / 2 + 1, ch = Math.max(...m.cells.map(x => x.r)) * .54 + .72, W = Math.min(620 / (cw + 1.1), 400 / (ch + .9)); small = OstojaBoard.draw({ ...m, mark: st.look.mark, harbour: 'nic' }, W, (660 - cw * W) / 2, (430 - ch * W) / 2 - W * .05, 660, 430, art).land; } c.width = 660; c.height = 430; c.getContext('2d').drawImage(small, 0, 0);
@@ -474,15 +488,17 @@
     Object.assign(SHEETS, Trade.sheets, Tales.sheets, Stats.sheets); Object.assign(DO, Trade.actions, Tales.actions);
     const safely = fn => { try { fn(); } catch (e) { log?.report('app', e); el.dataset.error = e.message; } };
     const gone = { signal: off.signal };
+    const clack = (a, was) => { if (a === 'none' || a === 'roll') return; const now = st.sheet; Snd?.fx(a === 'cant' || a === 'aim' && !G()?.mode || now === 'fault' ? 'no' : a === 'openhand' || now && now !== was ? 'open' : was && !now && a !== 'aim' ? 'close' : 'tap'); };      // what a button sounds like: what it did
+    for (const k of ['pointerup', 'touchend', 'click', 'keydown']) el.addEventListener(k, () => Snd?.touch(), { ...gone, capture: true, passive: true });      // sound may only begin with a touch
     el.addEventListener('pointerdown', press, gone); el.addEventListener('touchstart', press, { ...gone, passive: true });
     // the finger is up: a touch that scrolls cancels its pointer while it is still down, so there only the touch itself counts
     for (const k of ['pointerup', 'pointercancel']) root.addEventListener?.(k, e => { if (e.pointerType !== 'touch') lifted(); }, gone); for (const k of ['touchend', 'touchcancel']) root.addEventListener?.(k, lifted, gone);
-    el.addEventListener('click', e => { e.stopPropagation(); finger = false; const b = e.target.closest('[data-a]'); if (!b || !el.contains(b)) return; const [a, ...v] = b.dataset.a.split(':'); log?.step(`tap ${a}`); safely(() => { DO[a](v.join(':')); draw(); }); }, gone);
-    el.addEventListener('input', e => { if (e.target.dataset.range) { const v = +e.target.value, bar = e.target.parentNode, t = bar.parentNode?.querySelector?.('.sv'); setPath(e.target.dataset.range, v); settle(); bar.style.setProperty('--v', v); if (t) t.textContent = loud(v); } if (e.target.classList.contains('nick')) st.nick = e.target.value; if (e.target.classList.contains('code')) { const was = st.code.length; st.code = e.target.value = [...e.target.value.toUpperCase()].filter(c => OstojaRoom.LETTERS.includes(c)).slice(0, LENGTH).join(''); if ((was === LENGTH) !== (st.code.length === LENGTH)) draw(); } }, gone);
+    el.addEventListener('click', e => { e.stopPropagation(); finger = false; const b = e.target.closest('[data-a]'); if (!b || !el.contains(b)) return; const [a, ...v] = b.dataset.a.split(':'); log?.step(`tap ${a}`); safely(() => { const was = st.sheet; DO[a](v.join(':')); draw(); clack(a, was); }); }, gone);
+    el.addEventListener('input', e => { if (e.target.dataset.range) { const v = +e.target.value, bar = e.target.parentNode, t = bar.parentNode?.querySelector?.('.sv'); setPath(e.target.dataset.range, v); settle(); bar.style.setProperty('--v', v); if (t) t.textContent = loud(v); Snd?.update(); if (e.target.dataset.range === 'sound.fx') Snd?.fx('tap'); } if (e.target.classList.contains('nick')) st.nick = e.target.value; if (e.target.classList.contains('code')) { const was = st.code.length; st.code = e.target.value = [...e.target.value.toUpperCase()].filter(c => OstojaRoom.LETTERS.includes(c)).slice(0, LENGTH).join(''); if ((was === LENGTH) !== (st.code.length === LENGTH)) draw(); } }, gone);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && ['nick', 'code'].includes(e.target.className)) safely(() => { if (e.target.className === 'nick') DO.named(); else if (st.code.length === LENGTH && !seeking()) DO.enter(); draw(); }); if (e.key === 'Escape') safely(() => { if (st.sheet) DO.close(); else if (G()?.mode && !G().opening) DO.stop(); draw(); }); }, gone);
     root.addEventListener?.('resize', () => { fit(); if (seat) { seat.set = false; row.querySelector('.tape')?.classList.add('jump'); if (G() && st.screen === 'game') turnRow(); } }, gone);
-    root.document?.addEventListener?.('visibilitychange', () => { if (root.document.hidden) lifted(); else client?.wake(); }, gone); root.addEventListener?.('online', () => { client?.wake(); mail(); }, gone);
-    const end = () => { off.abort(); leaving = true; client?.close(); [tick, film, loading, post].forEach(clearInterval); clearTimeout(lift); clearTimeout(back); clearTimeout(unflash); clearTimeout(st.game?.timer); dice?.stop(); Fx?.stop(fx); st.game = null; el.querySelectorAll('canvas').forEach(c => { c.width = 0; }); el.innerHTML = ''; };      // gives the memory back
+    root.document?.addEventListener?.('visibilitychange', () => { Snd?.rest(root.document.hidden); if (root.document.hidden) lifted(); else client?.wake(); }, gone); root.addEventListener?.('online', () => { client?.wake(); mail(); }, gone);
+    const end = () => { off.abort(); leaving = true; client?.close(); [tick, film, loading, post].forEach(clearInterval); clearTimeout(lift); clearTimeout(back); clearTimeout(unflash); clearTimeout(st.game?.timer); dice?.stop(); Fx?.stop(fx); Snd?.end(); st.game = null; el.querySelectorAll('canvas').forEach(c => { c.width = 0; }); el.innerHTML = ''; };      // gives the memory back
     const app = { st, DO, offer: NEW, drawBar, end, begin, aim, draw, near, get V() { return V; }, free, tap, play, run }; safely(() => { recall(); if (at !== 'menu') st.screen = at; demo?.(app); draw(); }); app.after?.(); mail(); return app;
   }
   root.OstojaApp = { mount, picture, seaAt, qrOf };

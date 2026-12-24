@@ -9,8 +9,12 @@ for n, f in (('zlodziej', 'zlodziej-x0'), ('rycerz', 'rycerz-x0')): im = Image.o
 # ---- the island (src/ui/view.js): the new sky's pictures beside the board parts, and the twice as large ones for the closest zoom (big/, loaded when asked for)
 sky = {f[:-5]: Image.open(f'{D}round17/sky-parts/{f}').size for f in sorted(os.listdir(f'{D}round17/sky-parts')) if f.endswith('.webp')}
 for n in sky: shutil.copy(f'{D}round17/sky-parts/{n}.webp', P + 'parts')
+beach = {}      # the painted beach (src/beach.js) and what lies on it, drawn twice as large as shown
+for f in sorted(os.listdir(f'{D}round28/parts')):
+    n = f[:-5]
+    if n == 'brzeg-jasna' or n in [f'pl-trawa{i}' for i in range(8)] or n.startswith(('pl-kam', 'pl-glaz', 'pl-sznur')): w, h = Image.open(f'{D}round28/parts/{f}').size; beach[n] = [w / 2, h / 2] if n.startswith('pl-') else [w, h]; shutil.copy(f'{D}round28/parts/{f}', P + 'parts')
 shutil.rmtree(P + 'big', ignore_errors=True); shutil.copytree(PARTS + 'big', P + 'big', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa'))])
-open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps(sky)});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};\n')
+open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps({**sky, **beach})});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};globalThis.OSTOJA_SND=null;\n')
 import numpy as np
 a = np.array(Image.open(PARTS + 'parts/morze.webp').convert('RGB').resize((1200, 800))).astype(float); m = 200      # the sea repeats without a seam: its end fades into its beginning
 f = np.linspace(0, 1, m); a[:, :m] = a[:, :m] * f[None, :, None] + a[:, -m:] * (1 - f)[None, :, None]; a = a[:, :-m]; a[:m] = a[:m] * f[:, None, None] + a[-m:] * (1 - f)[:, None, None]; Image.fromarray(a[:-m].clip(0, 255).astype('uint8')).save(P + 'ui/morze.webp', quality=84)
@@ -54,8 +58,13 @@ for cls, n, t, r, k in (('pn-okno', 'p-kamien', 110, 110, .4), ('pn-maly', 'p-ka
     take(n); css += f".ost .{cls}{{position:relative;isolation:isolate}}.ost .{cls}::before{{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border:solid transparent;border-width:{t * k:.1f}px {r * k:.1f}px;border-image:url(a/{n}.webp) {t} {r} fill stretch}}\n"
 open(P + 'app.css', 'w').write(css + open(f'{S}ui/app.css').read() + open(f'{S}ui/view.css').read() + open(f'{S}ui/dice3d.css').read() + open(L21 + 'icons-painted.css').read())
 throws = 'globalThis.OstojaThrows=' + json.dumps({'wyspa': json.load(open(f'{D}round16/src/throws.json'))['wyspa']}, separators=(',', ':')) + ';'      # baked dice throws of the picked roll
-open(P + 'app.js', 'w').write('\n'.join([throws] + [open(S + f).read() for f in ('errors.js', 'map.js', 'roads.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/moves.js', 'rules.js', 'bots.js', 'room.js', 'online.js', 'ui/placing.js', 'ui/view.js', 'ui/dice3d.js', 'ui/fx.js', 'ui/trade.js', 'ui/tales.js', 'ui/stats.js', 'ui/save.js', 'ui/app.js', '../tools/page-relay.js')])); shutil.copy(f'{H}/page-round10-app.js', P + 'page.js')
+open(P + 'app.js', 'w').write('\n'.join([throws] + [open(S + f).read() for f in ('errors.js', 'map.js', 'roads.js', 'beach.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/moves.js', 'rules.js', 'bots.js', 'room.js', 'online.js', 'ui/placing.js', 'ui/view.js', 'ui/dice3d.js', 'ui/fx.js', 'ui/trade.js', 'ui/tales.js', 'ui/stats.js', 'ui/save.js', 'ui/sound.js', 'ui/app.js', '../tools/page-relay.js')])); shutil.copy(f'{H}/page-round10-app.js', P + 'page.js')
+import re; picks = re.findall(r"^    (\w+): '(\w)',", open(S + 'ui/sound.js').read(), re.M); shutil.rmtree(P + 'snd', ignore_errors=True); os.makedirs(P + 'snd')      # the sounds: only the picked ones (PICK in src/ui/sound.js)
+for f in sorted(os.listdir(f'{D}round29/a')):
+    if tuple(f[:-4].split('-')[:2]) in picks: shutil.copy(f'{D}round29/a/{f}', P + 'snd')
 if os.environ.get('APP_ONLY'): raise SystemExit      # the phone app needs no review page (phone/scripts/build-web.mjs)
+open(P + 'parts.js', 'a').write(f'globalThis.OSTOJA_DATA={{"brzeg-jasna":"data:image/webp;base64,{base64.b64encode(open(P + "parts/brzeg-jasna.webp", "rb").read()).decode()}"}};\n')      # the sandboxed review page may not read the pixels of a file
+open(P + 'parts.js', 'a').write('globalThis.OSTOJA_SND=' + json.dumps({f: 'data:audio/ogg;base64,' + base64.b64encode(open(P + f'snd/{f}', 'rb').read()).decode() for f in sorted(os.listdir(P + 'snd'))}) + ';\n')      # nor its sounds
 GROUPS = [
  ('Online: two phones', [('Phone 1', 'one'), ('Phone 2', 'two')]),
  ('Whole app, click through it', [('Start here', 'all')]), ('Main menu', [('First time', 'menu'), ('With a saved game', 'saved'), ('After a restart', 'restart'), ('New version and the room', 'notices'), ('All at once', 'crowded')]), ('New game', [('Map, players, points', 'setup'), ('Large map, six players', 'setup6'), ('Market day off', 'setupoff')]),
