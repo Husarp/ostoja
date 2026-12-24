@@ -60,7 +60,7 @@ Object.assign(globalThis, { document: { createElement: node }, devicePixelRatio:
 function screen(o = {}) {
   const box = node(), kids = Array.from({ length: 7 }, node), taps = [], edge = { top: 44, bottom: 146 }; kids[1].append(node()); Object.assign(box, { offsetWidth: 412, offsetHeight: 892, getBoundingClientRect: () => ({ left: 0, top: 0, width: box.offsetWidth }) }); Object.defineProperty(box, 'children', { get: () => kids });
   const off = new AbortController(), V = real.create(box, art, { tap: (...a) => taps.push(a), safe: () => ({ ...edge }), near: () => 126 / V.W, signal: off.signal, ...o }), finger = (type, id, x, y) => box.on[type]({ pointerId: id, type, clientX: x, clientY: y, target: { closest: () => null } });
-  return { V, box, kids, off, edge, taps, finger, at: () => [V.x, V.y, V.z], shore: kids[0], heaven: kids[1].firstChild, glint: kids[2], world: kids[3], top: kids[6], lit: box.put.find(e => e.className === 'v-lit'), sharp: () => kids[3].children.find(c => c.className === 'v-sharp').children };
+  return { V, box, kids, off, edge, taps, finger, at: () => [V.x, V.y, V.z], shore: kids[0], heaven: kids[1].firstChild, glint: kids[2], world: kids[3], top: kids[6], lit: box.put.find(e => e.className === 'v-lit'), sharp: () => ['v-under', 'v-sharp'].flatMap(n => kids[3].children.find(c => c.className === n).children) };
 }
 const isle = (seed, size, shape = 'losowa') => B.settle(OstojaMap.make({ seed, size, shape }), 4), moved = css => { const m = /translate\((-?[\d.e+-]+)px,(-?[\d.e+-]+)px\) scale\(([\d.e+-]+)\)/.exec(css); return [+m[1], +m[2], +m[3]]; }, close = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) < d, `${a} is not ${b}`);
 const grown = map => { const g = R.board(map).g, free = [...g.corners.values()].find(c => !map.houses.some(h => { const [x, y] = B.corner(h, h.c); return Math.hypot(x - c.x, y - c.y) < 1.2; })); return M.build(map, 1, 'wies', free); };
@@ -103,17 +103,43 @@ const workers = []; class Hand { constructor() { this.jobs = []; workers.push(th
 const tick = (ms = 0) => new Promise(ok => setTimeout(ok, ms)), withWorker = async f => { const old = globalThis.createImageBitmap; Object.assign(globalThis, { Worker: Hand, OffscreenCanvas: class {}, createImageBitmap: async () => ({ close() {} }) }); OstojaEasel.open().close(); try { await f(); } finally { OstojaEasel.open().close(); delete globalThis.Worker; delete globalThis.OffscreenCanvas; globalThis.createImageBitmap = old; } };
 
 test('3: with a Worker the island and its sharp pieces are painted away from the screen, the pieces of the double tap ahead of it, and so many of them at most', () => withWorker(async () => {
-  const s = screen(), { V } = s, map = isle(9, 'ogromna'); V.set(map); const w = workers.at(-1); w.say({ ready: true }); assert.equal(w.jobs[0].kind, 'whole'); assert.equal(w.jobs[0].cells.length, map.cells.length); w.answer(w.jobs[0]); await tick(); assert.equal(s.world.children.length, 4, 'the island is there');
+  const s = screen(), { V } = s, map = isle(9, 'ogromna'); V.set(map); const w = workers.at(-1); w.say({ ready: true }); assert.equal(w.jobs[0].kind, 'whole'); assert.equal(w.jobs[0].cells.length, map.cells.length); w.answer(w.jobs[0]); await tick(); assert.equal(s.world.children.length, 5, 'the island is there');
   for (let i = 1, idle = 0; idle < 12; ) { if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) { assert.equal(o.kind, 'pieces'); assert.equal(o.cells, undefined, 'the fields go over once'); w.answer(o); } } else idle++; await tick(20); }
-  const made = s.sharp(); assert.ok(made.length > 4, `${made.length} ready while the whole island is looked at`); assert.ok(made.reduce((n, c) => n + c.width * c.height, 0) <= 12e6, 'the memory they take is bounded'); assert.ok(made.every(c => c.style.display === 'none'), 'not in the way until they are needed');
+  const made = s.sharp(); assert.ok(made.length > 4, `${made.length} ready while the whole island is looked at`); assert.ok(made.reduce((n, c) => n + c.width * c.height, 0) <= 14e6, 'the memory they take is bounded'); assert.ok(made.every(c => c.style.display === 'none'), 'not in the way until they are needed');
   V.look(6, 3, 126 / V.W); const land = s.world.children[2]; assert.ok(s.sharp().some(c => c.style.display !== 'none'), 'sharp at once'); for (let i = 0, n = w.jobs.length - 1; i < 60 && land.style.visibility !== 'hidden'; i++) { if (w.jobs[n]) w.answer(w.jobs[n++]); await tick(10); } assert.equal(land.style.visibility, 'hidden', 'and with the last pieces the soft picture goes'); s.off.abort();
 }));
 
+test('49c: nothing gets soft when the island is made smaller or moved: the pieces of the double tap stay under all others', () => withWorker(async () => {
+  const s = screen(), { V } = s; V.set(isle(9, 'duza')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); let i = 1; const all = async (turns = 14) => { for (let idle = 0; idle < turns; ) { if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) w.answer(o); } else idle++; await tick(12); } }; await all();
+  const land = s.world.children[2], [under] = ['v-under'].map(n => s.world.children.find(c => c.className === n)), low = under.children.length; assert.ok(low > 5, `${low} pieces for the whole island`); assert.ok(w.jobs.some(o => o.list?.length === 4), 'neighbours are drawn in one go');
+  const two = async (from, to, steps, each) => { s.finger('pointerdown', 1, 206 - from / 2, 430); s.finger('pointerdown', 2, 206 + from / 2, 430); for (let k = 0; k <= steps; k++) { const d = from * (to / from) ** (k / steps); s.finger('pointermove', 1, 206 - d / 2, 430); s.finger('pointermove', 2, 206 + d / 2, 430); each?.(); } s.finger('pointerup', 1, 0, 0); s.finger('pointerup', 2, 0, 0); };
+  await two(60, 380, 12); await two(150, 380, 12); await all(); assert.equal(under.children.length, low, 'none of them went for the sharpest ones'); assert.ok(s.sharp().length > low, 'which are there, too');
+  const z = V.z; let soft = 0; await two(380, 70, 24, () => { if (V.z * 2.625 > 1.3 && land.style.visibility !== 'hidden') soft++; }); assert.ok(V.z < z / 3); assert.equal(soft, 0, 'the soft picture never shows on the way'); s.off.abort();
+}));
+
+test('49b: a day that passes is painted only as often as it can be seen, and ends in its own light', () => {
+  const s = screen(), { V } = s, tint = s.kids[4]; V.set(isle(9, 'srednia')); V.flush(); V.time(16); const seen = new Set(), steps = []; for (let h = 16; h < 23; h += .04) steps.push(h); for (const h of [...steps, 23]) { V.time(h); seen.add(tint.style.backgroundColor); }
+  assert.ok(seen.size > 8, 'evening comes in small steps'); assert.ok(seen.size < steps.length / 2, `${seen.size} lights in ${steps.length} seconds`); assert.equal(tint.style.backgroundColor, real.dusk(23).tint); s.off.abort();
+});
+
 test('3: where the Worker does not start, or fails on the way, the view paints by itself', () => withWorker(async () => {
-  const s = screen(), { V } = s; V.set(isle(9, 'srednia')); assert.equal(s.world.children.length, 1); const w = workers.at(-1); w.onerror({ message: 'blocked' }); assert.ok(w.gone); V.flush(); assert.equal(s.world.children.length, 4, 'did not start'); s.off.abort();
-  OstojaEasel.open().close(); const t = screen(); t.V.set(isle(9, 'srednia')); const v = workers.at(-1); v.say({ ready: true }); assert.equal(v.jobs.length, 1); v.say({ id: v.jobs[0].id, error: 'picture missing' }); for (let i = 0; i < 400 && t.V.busy; i++) await tick(5); assert.equal(t.world.children.length, 4, 'failed on the way'); t.off.abort();
+  const s = screen(), { V } = s; V.set(isle(9, 'srednia')); assert.equal(s.world.children.length, 2); const w = workers.at(-1); w.onerror({ message: 'blocked' }); assert.ok(w.gone); V.flush(); assert.equal(s.world.children.length, 5, 'did not start'); s.off.abort();
+  OstojaEasel.open().close(); const t = screen(); t.V.set(isle(9, 'srednia')); const v = workers.at(-1); v.say({ ready: true }); assert.equal(v.jobs.length, 1); v.say({ id: v.jobs[0].id, error: 'picture missing' }); for (let i = 0; i < 400 && t.V.busy; i++) await tick(5); assert.equal(t.world.children.length, 5, 'failed on the way'); t.off.abort();
 }));
 
 test('3: the soft picture makes way while two fingers zoom, and a finger never waits for a piece drawn here', async () => {
   const s = screen(), { V } = s; V.set(isle(9, 'srednia')); V.flush(); s.finger('pointerdown', 1, 150, 400); s.finger('pointerdown', 2, 250, 400); s.finger('pointermove', 2, 251, 400); const z = V.z; s.finger('pointermove', 2, 351, 400); assert.ok(V.z > z * 1.5); let busy = 0; for (let i = 0; i < 30; i++) { await tick(10); if (V.busy) busy++; } assert.equal(busy + s.sharp().length, 0, 'nothing is drawn under the fingers'); s.finger('pointerup', 1, 150, 400); s.finger('pointerup', 2, 351, 400); for (let i = 0; i < 300 && !s.sharp().length; i++) await tick(10); assert.ok(s.sharp().length, 'but as soon as they are lifted'); assert.deepEqual(s.taps, []); s.off.abort();
+});
+
+test('43: while the Worker only starts, neither the island ahead nor the small map of the settings is painted here', () => withWorker(async () => {
+  const map = isle(9, 'duza'), whole = OstojaEasel.whole, scrap = OstojaEasel.scrap, F = { ox: 0, oy: 0, w: 660, h: 430 }; let here = 0, got = null; OstojaEasel.whole = function* (...a) { here++; return yield* whole(...a); }; OstojaEasel.scrap = function* (...a) { here++; return yield* scrap(...a); };
+  try {
+    real.flat(map, 40, F, {}, () => assert.fail('an older one')); real.flat(map, 50, F, {}, d => { got = d; }); real.ahead(map, {}); await tick(420); const w = workers.at(-1); assert.equal(w.jobs.length, 0); assert.equal(here, 0);
+    w.say({ ready: true }); assert.deepEqual(w.jobs.map(o => o.kind), ['scrap', 'whole'], 'the small map first, and only the last one'); w.say({ id: w.jobs[0].id, out: [['land', { width: 660, height: 430, close() {} }]] }); await tick(); assert.equal(got.land.width, 660); assert.equal(here, 0);
+  } finally { real.ahead(null); Object.assign(OstojaEasel, { whole, scrap }); }
+}));
+
+test('43: what is painted on the page waits while a finger moves the island, but the island itself not for long', async () => {
+  const s = screen(), { V } = s, map = isle(9, 'duza'); V.set(map); V.flush(); s.finger('pointerdown', 1, 200, 400); const c = map.cells[5]; V.set({ ...map, houses: [{ q: c.q, r: c.r, c: 0, team: 0 }] }); await tick(500); assert.ok(V.busy, 'the finger comes first'); s.finger('pointerup', 1, 200, 400);
+  for (let i = 0; i < 200 && V.busy; i++) await tick(20); assert.ok(!V.busy, 'then it goes on'); s.off.abort();
 });

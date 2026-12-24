@@ -133,6 +133,7 @@
       return { kind: old ? 'town' : 'village', house: h, was, box: round([[h.x - h.w / 2, h.y - h.h], [h.x + h.w / 2, h.y], [h.x - near * W * h.z, h.y - .4 * W * h.z], [h.x + near * W * h.z, h.y], ...was ? [[was.x - was.w / 2, was.y - was.h], [was.x + was.w / 2, was.y]] : []], .02, .03, .02, .06) };
     }
 
+    const edit = (c, draw) => root.OstojaEasel ? root.OstojaEasel.edit(c, draw) : draw(c.getContext('2d'));
     const snap = (b, s, more = [0, 0, 0, 0]) => { const x = Math.floor((b.x - more[0]) * s / 2) * 2, y = Math.floor((b.y - more[1]) * s / 2) * 2; return { s, x: x / s, y: y / s, w: Math.ceil((b.x + b.w + more[2] - x / s) * s / 2) * 2 / s, h: Math.ceil((b.y + b.h + more[3] - y / s) * s / 2) * 2 / s }; };      // on whole pixels, and even ones: the lights are half as large
     const small = d => { zero(d.coast, d.mirror, d.shoal); return d; }, crop = (spec, view, pics) => small(env.draw(spec, { ...view, half: true }, pics)), cropping = function* (spec, view, pics) { return env.drawing ? small(yield* env.drawing(spec, { ...view, half: true }, pics)) : crop(spec, view, pics); };
     // The half-clear pixels along the shore are in the board already; laid over it once more they would show as a line, so the pictures for the animation go without them.
@@ -181,14 +182,14 @@
     // A village by the sea reaches out over the water, and nothing laid over the board can hide it there: it is taken out of the board itself when its town begins.
     const coastal = o => { const [x, y] = B.stand(env.now().spec.cells, o), c = corner(o); return Math.hypot(x - c[0], y - c[1]) > 1e-6; };
     function lift({ bare, low }) {
-      const { s0, land, tiles } = env.now(), into = (c, k, dx, dy) => { const x = Math.ceil((low.x - dx) * k - .001), y = Math.ceil((low.y - dy) * k - .001), w = Math.floor((low.x + low.w - dx) * k + .001) - x, h = Math.floor((low.y + low.h - dy) * k + .001) - y, q = low.s / k, g = c.getContext('2d'); g.clearRect(x, y, w, h); g.drawImage(bare, (x / k + dx - low.x) * low.s, (y / k + dy - low.y) * low.s, w * q, h * q, x, y, w, h); };
+      const { s0, land, tiles } = env.now(), into = (c, k, dx, dy) => { const x = Math.ceil((low.x - dx) * k - .001), y = Math.ceil((low.y - dy) * k - .001), w = Math.floor((low.x + low.w - dx) * k + .001) - x, h = Math.floor((low.y + low.h - dy) * k + .001) - y, q = low.s / k; edit(c, g => { g.clearRect(x, y, w, h); g.drawImage(bare, (x / k + dx - low.x) * low.s, (y / k + dy - low.y) * low.s, w * q, h * q, x, y, w, h); }); };
       into(land, s0, 0, 0); for (const c of tiles.values()) if (meet(low, { x: c.at[0], y: c.at[1], w: c.width / c.S, h: c.height / c.S })) into(c, c.S, ...c.at);
     }
     // the piece has arrived: into the picture of the island, and into its sharp pieces if there are any
     function settle(o) {
-      list.splice(list.indexOf(o), 1); const n = env.now(), { s0, land, lights, tiles } = n, at = snap(o.box, s0), same0 = o.d && Math.abs(o.view.s - s0) < 1e-9, d = same0 ? o.d : crop(undo(n.spec, list), at, n.art), [x, y, w, h] = [at.x, at.y, at.w, at.h].map(v => Math.round(v * s0)), g = land.getContext('2d'), l = lights.getContext('2d');
-      g.clearRect(x, y, w, h); g.drawImage(d.land, x, y); l.clearRect(x / 2, y / 2, w / 2, h / 2); l.drawImage(d.lights, x / 2, y / 2, w / 2, h / 2); const b = o.view ?? at;
-      for (const [k, c] of [...tiles]) { if (!meet(b, { x: c.at[0], y: c.at[1], w: c.width / c.S, h: c.height / c.S })) continue; if (!o.d || same0 || c.S !== b.s) { env.drop(k); continue; } const q = c.getContext('2d'), u = Math.round((b.x - c.at[0]) * b.s), v = Math.round((b.y - c.at[1]) * b.s); q.clearRect(u, v, o.d.land.width, o.d.land.height); q.drawImage(o.d.land, u, v); }
+      list.splice(list.indexOf(o), 1); const n = env.now(), { s0, land, lights, tiles } = n, at = snap(o.box, s0), same0 = o.d && Math.abs(o.view.s - s0) < 1e-9, d = same0 ? o.d : crop(undo(n.spec, list), at, n.art), [x, y, w, h] = [at.x, at.y, at.w, at.h].map(v => Math.round(v * s0)), l = lights.getContext('2d');
+      edit(land, g => { g.clearRect(x, y, w, h); g.drawImage(d.land, x, y); }); l.clearRect(x / 2, y / 2, w / 2, h / 2); l.drawImage(d.lights, x / 2, y / 2, w / 2, h / 2); const b = o.view ?? at;
+      for (const [k, c] of [...tiles]) { if (!meet(b, { x: c.at[0], y: c.at[1], w: c.width / c.S, h: c.height / c.S })) continue; if (!o.d || same0 || c.S !== b.s) { env.drop(k); continue; } const u = Math.round((b.x - c.at[0]) * b.s), v = Math.round((b.y - c.at[1]) * b.s); edit(c, q => { q.clearRect(u, v, o.d.land.width, o.d.land.height); q.drawImage(o.d.land, u, v); }); }
       if (d !== o.d) zero(d.land, d.lights); clean(o);
     }
     function clean(o) { o.canvas?.remove(); zero(o.canvas, o.solid, o.d?.land, o.d?.lights, o.bare, o.mask, o.rest, o.lamps?.was, o.lamps?.sheet); }

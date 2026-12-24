@@ -62,3 +62,5 @@ node_modules/
 !/tools/page-relay.js
 !/tools/node-dice.mjs
 !/tools/simulate.mjs
+!/tools/measure.mjs
+!/tools/measure-page.js

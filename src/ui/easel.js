@@ -10,15 +10,19 @@
   }
   // Sharp pieces for a closer zoom: list [{ S canvas pixels per picture pixel, x, y, t side in picture pixels }]. Each reaches 8 pixels under its neighbour, or a hairline of water would show between two of them
   function* pieces(want, W, F, art, list) {
-    const out = [];
-    for (const { S, x, y, t } of list) {
-      const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s: S, x, y, w: t + 8 / S, h: t + 8 / S, dark: true, bands: ROWS }), c = d.land, side = Math.round(t * S); zero(d.lights, d.coast, d.mirror, d.shoal);
+    const out = [], x0 = Math.min(...list.map(k => k.x)), y0 = Math.min(...list.map(k => k.y)), { S, t } = list[0], cols = Math.round((Math.max(...list.map(k => k.x)) - x0) / t) + 1, rows = Math.round((Math.max(...list.map(k => k.y)) - y0) / t) + 1, side = Math.round(t * S);
+    const draw = function* (x, y, w, h) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s: S, x, y, w: w + 8 / S, h: h + 8 / S, dark: true, bands: ROWS }); zero(d.lights, d.coast, d.mirror, d.shoal); return d.land; };
+    const sheet = list.length > 1 && cols * rows === list.length ? yield* draw(x0, y0, cols * t, rows * t) : null;      // neighbours are drawn as one picture and cut: half the work of one after the other
+    for (const { x, y } of list) {
+      let c; if (sheet) { c = document.createElement('canvas'); c.width = c.height = side + 8; c.getContext('2d').drawImage(sheet, Math.round((x0 - x) * S), Math.round((y0 - y) * S)); } else c = yield* draw(x, y, t, t);
       const g = c.getContext('2d'); g.globalCompositeOperation = 'destination-in'; for (let k = 0; k < 4; k++) { const e = side + (k > 1); for (const [i, j, w, h] of [[e, 0, c.width - e, c.height], [0, e, e, c.height - e]]) { g.save(); g.beginPath(); g.rect(i, j, w, h); g.clip(); g.drawImage(c, i, j, w, h, i, j, w, h); g.restore(); } } g.globalCompositeOperation = 'source-over'; yield c;      // but nothing half-clear there: the shallows would lie on the neighbour's a second time (the first of the 8 pixels keeps a part, for the soft edge of the neighbour)
       out.push(c);
     }
-    return out;
+    if (sheet) zero(sheet); return out;
   }
-  const KINDS = { whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), pieces: (o, art) => pieces(o.want, o.W, o.F, art, o.list) };
+  // a small flat piece of a map, for the settings
+  function* scrap(want, W, F, art) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s: 1, x: 0, y: 0, w: F.w, h: F.h, whole: true, bare: true, bands: ROWS }); zero(d.coast, d.mirror, d.shoal); return { land: d.land, lights: d.lights }; }
+  const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), pieces: (o, art) => pieces(o.want, o.W, o.F, art, o.list) };
 
   // ---- in the Worker. Jobs come one after the other; between two short turns it listens, so a job nobody wants any more ends at once
   if (inside) {
@@ -48,20 +52,24 @@
       if (o.isle && o.cells) { cells.set(o.isle, o.cells); for (const k of cells.keys()) if (cells.size > 3) cells.delete(k); }
       if (o.stop) { if (now?.id === o.stop) now.off = true; const i = jobs.findIndex(j => j.id === o.stop); if (i >= 0) jobs.splice(i, 1); } else if (o.kind) { o.want.cells = cells.get(o.isle); jobs.push(o); next(); }
     };
-    try { const g = new OffscreenCanvas(8, 8).getContext('2d'); g.filter = 'blur(1px)'; if (g.filter !== 'blur(1px)') throw new Error('no filter'); postMessage({ ready: true }); } catch (e) { postMessage({ error: String(e?.message || e) }); }
+    try { const g = new OffscreenCanvas(8, 8).getContext('2d'); g.filter = 'blur(1px)'; if (g.filter !== 'blur(1px)') throw new Error('no filter'); postMessage({ ready: true }); gather({ houses: [], cells: [] }).catch(() => {}); } catch (e) { postMessage({ error: String(e?.message || e) }); }      // the pictures every island needs are fetched and decoded before the first one is asked for
   }
+
+  // ---- a finished picture on the page: a canvas that only shows it (moving it costs the browser far less than moving a canvas somebody may draw on, and nothing is copied when it arrives); where there is no such thing, a plain canvas.
+  // edit(canvas, draw): to change such a picture, or a plain canvas
+  const card = b => { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const r = c.getContext('bitmaprenderer'); if (r?.transferFromImageBitmap) { r.transferFromImageBitmap(b); c.card = r; } else { c.getContext('2d').drawImage(b, 0, 0); b.close(); } return c; };
+  const edit = (c, draw) => { if (!c.card) return draw(c.getContext('2d')); const t = new OffscreenCanvas(c.width, c.height), g = t.getContext('2d'); g.drawImage(c, 0, 0); draw(g); c.card.transferFromImageBitmap(t.transferToImageBitmap()); };
 
   // ---- on the page. One for all views. ready: it has answered; when(f): f is called as soon as it has, or has failed; ask(kind, job) -> { then(done, fail), stop() }: done gets the pictures as canvases
   let desk = null, count = 0; const isles = new WeakMap();
   function open() {
     if (desk || inside) return desk; desk = { ready: false, dead: false, get waiting() { return !desk.ready && !desk.dead; }, when: f => late.push(f), ask, close }; const late = [], told = () => late.splice(0).forEach(f => f());
     const waiting = new Map(), die = why => { if (desk.dead) return; desk.dead = true; desk.ready = false; desk.why = why; w?.terminate(); clearTimeout(limit); const lost = [...waiting.values()]; waiting.clear(); told(); for (const j of lost) j.fail?.(); }, known = []; let w = null; const limit = setTimeout(() => die('no answer'), 3000); limit.unref?.();
-    const canvas = b => { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); b.close(); return c; };
     try { if (!root.Worker || !root.OffscreenCanvas || !root.createImageBitmap) throw new Error('no Worker'); w = new Worker('easel.js'); } catch (e) { die(e.message); return desk; }
     w.onerror = e => { e.preventDefault?.(); die(e.message || 'the Worker did not start'); }; w.onmessage = ({ data: o }) => {
       if (o.ready) { clearTimeout(limit); desk.ready = true; return told(); } if (!o.id) return die(o.error); const j = waiting.get(o.id); waiting.delete(o.id);
       if (o.error) { if (j) waiting.set(o.id, j); return die(o.error); } if (!j) { o.out.forEach(([, b]) => b.close()); return; }
-      const out = Object.fromEntries(o.out.map(([k, b]) => [k, canvas(b)])); j.out = j.kind === 'pieces' ? Object.values(out) : out; j.done?.(j.out);
+      const out = Object.fromEntries(o.out.map(([k, b]) => [k, card(b)])); j.out = j.kind === 'pieces' ? Object.values(out) : out; j.done?.(j.out);
     };
     function ask(kind, { want, ...rest }) {
       const { cells, ...more } = want, id = ++count, j = { kind, out: null, done: null, fail: null, then(done, fail) { j.done = done; j.fail = fail; if (j.out) Promise.resolve().then(() => j.done?.(j.out)); }, stop() { j.done = j.fail = null; if (waiting.delete(id)) w.postMessage({ stop: id }); else if (j.out) { zero(...Object.values(j.out)); j.out = null; } } };
@@ -71,5 +79,5 @@
     function close() { die('closed'); desk = null; }
     return desk;
   }
-  root.OstojaEasel = { whole, pieces, open, ROWS };
+  root.OstojaEasel = { whole, pieces, scrap, open, edit, ROWS };
 })(globalThis);

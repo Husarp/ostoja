@@ -527,8 +527,10 @@
       const i = !fresh ? null : typing ? page.querySelector(`input.${typing[0]}`) : was !== now && st.sheet === 'name' ? page.querySelector('.nick') : null; if (i) { i.focus({ preventScroll: true }); const k = typing ? typing[1] : i.value.length; i.setSelectionRange(k, k); }      // drawn anew while somebody types
       const c = page.querySelector('[data-map]'); if (c) preview(c); const p = page.querySelector('.prev'); if (p) piece(p); const k = page.querySelector('.ko-stol'); if (k) { calm(OstojaDice.preview(k, st.look.dice, toss, (th, speed) => Snd?.dice(th, speed))); toss = false; } else if (threw) OstojaDice.preview(null); threw = !!k; Extras.clock({ el, row, page }); snug();
     }
-    let small; function preview(c) {      // the real map, small
-      const s = st.set, k = [s.seed, s.size, s.shape, s.deal].join(); if (k !== shot) { shot = k; const m = OstojaMap.make(s), cw = Math.max(...m.cells.map(x => x.q)) / 2 + 1, ch = Math.max(...m.cells.map(x => x.r)) * .54 + .72, W = Math.min(620 / (cw + 1.1), 400 / (ch + .9)); small = OstojaBoard.draw({ ...m, mark: st.look.mark, harbour: 'nic' }, W, (660 - cw * W) / 2, (430 - ch * W) / 2 - W * .05, 660, 430, art).land; } c.width = 660; c.height = 430; c.getContext('2d').drawImage(small, 0, 0);
+    let small; function preview(c) {      // the real map, small; until a new one is painted the last one stays
+      const s = st.set, k = [s.seed, s.size, s.shape, s.deal].join(), show = c => { if (!c || !small) return; c.width = 660; c.height = 430; c.getContext('2d').drawImage(small, 0, 0); }; show(c); if (k === shot) return; shot = k;
+      const m = OstojaMap.make(s), cw = Math.max(...m.cells.map(x => x.q)) / 2 + 1, ch = Math.max(...m.cells.map(x => x.r)) * .54 + .72, W = Math.min(620 / (cw + 1.1), 400 / (ch + .9));
+      OstojaView.flat?.({ ...m, mark: st.look.mark, harbour: 'nic' }, W, { ox: (660 - cw * W) / 2, oy: (430 - ch * W) / 2 - W * .05, w: 660, h: 430 }, art, d => { if (small) small.width = small.height = 0; small = d.land; show(page.querySelector('[data-map]')); });
     }
     // Another language, at once and in the middle of a game too: the next drawing says everything anew. What is kept with the game is data; only the names that are words ("you", "player 2") and the bots of the next game change.
     function relabel(g) { const l = g.setup?.seats; if (!l) return; g.names = g.names.map((n, i) => l[i] && here(l[i]) ? person(l[i], i, g.people.length > 1) : n); }
@@ -579,7 +581,7 @@
     root.addEventListener?.('resize', () => { fit(); if (seat) { seat.set = false; row.querySelector('.tape')?.classList.add('jump'); if (G() && st.screen === 'game') turnRow(); } }, gone);
     root.document?.addEventListener?.('visibilitychange', () => { Snd?.rest(root.document.hidden); timing(); persist(); Extras.awake(); if (root.document.hidden) lifted(); else client?.wake(); }, gone); root.addEventListener?.('online', () => { client?.wake(); mail(); }, gone);
     const end = () => { Extras.end(); off.abort(); leaving = true; client?.close(); [tick, film, post].forEach(clearInterval); clearTimeout(lift); clearTimeout(back); clearTimeout(unflash); clearTimeout(st.game?.timer); clearTimeout(bell); dice?.stop(); Fx?.stop(fx); Snd?.end(); st.game = null; el.querySelectorAll('canvas').forEach(c => { c.width = 0; }); el.innerHTML = ''; };      // gives the memory back
-    const app = { st, DO, clock: clockNow, beep: () => Snd?.fx('tap'), end, begin, aim, draw, near, get V() { return V; }, free, tap, play, run }; safely(() => { recall(); if (at !== 'menu') st.screen = at; demo?.(app); draw(); }); app.after?.(); mail(); if (!quiet()) setTimeout(() => { if (!gone.signal.aborted) root.OstojaDice?.warm?.(st.look.dice, fx); }, 1200).unref?.(); return app;      // the dice get ready while nobody waits for them
+    const app = { st, DO, clock: clockNow, beep: () => Snd?.fx('tap'), end, begin, aim, draw, near, get V() { return V; }, free, tap, play, run }; safely(() => { recall(); if (at !== 'menu') st.screen = at; demo?.(app); draw(); }); app.after?.(); mail(); if (!quiet()) setTimeout(() => { if (!gone.signal.aborted) { root.OstojaView?.warm?.(); root.OstojaDice?.warm?.(st.look.dice, fx); } }, 1200).unref?.(); return app;      // the dice get ready while nobody waits for them
   }
   root.OstojaApp = { mount, picture, seaAt, qrOf, LEVELS };
 })(globalThis);
