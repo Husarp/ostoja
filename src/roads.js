@@ -28,7 +28,7 @@
       const here = at.get(`${r.q},${r.r}`), there = at.get(`${r.q + STEP[r.e][0]},${r.r + STEP[r.e][1]}`), first = r.e[0] === 'S' || r.e === 'E' ? here : there, second = first === here ? there : here;
       return { ...r, a, b, len, nx, ny, seed, col, row, sides: col ? [first?.t, second?.t] : [second?.t, first?.t], town: api.homes.find(h => h.kind === 'miasto' && col === 0 && spot(h.at) === spot(a)),      // sides: field behind and in front, or right and left; town: it hides this road
         on: (t, off = 0, wind = 1) => { const w = wind * (Math.sin(Math.PI * t) * bend[0] + Math.sin(2 * Math.PI * t) * bend[1]) + off; return [a[0] + dx * t + nx * w, a[1] + dy * t + ny * w]; } }; }); }
-  const clear = (api, p) => api.homes.every(h => Math.hypot(h.at[0] - p[0], (h.at[1] - p[1]) / TILT) > (h.kind === 'miasto' ? .27 : .13));
+  const clear = (api, p) => api.homes.every(h => Math.hypot(h.at[0] - p[0], (h.at[1] - p[1]) / TILT) > (h.kind === 'miasto' ? .27 : .20));
 
   // A road runs over the foot of a mountain; the mountain itself never changes (2026-12-24).
   // The ground of a road is stamped: every direction and bend is painted once for a board. f(g, X, Y, canvas, R) paints it.
@@ -65,7 +65,7 @@
     things: api => [...lie(api).flatMap(r => { const R = rng(r.seed + 4), n = r.col ? 6 : 3; return (r.col ? [-1] : [-1, 1]).flatMap(side => Array.from({ length: n }, (_, i) => { const t = r.town ? .58 + i * .16 + side * .04 : (i + (side > 0 ? .15 : .5)) / n, p = r.on(t, side * .036), v = Math.floor(R() * 4), s = .7 * fat(api) * (.88 + R() * .24), flip = R() < .5, f = () => plant(api, 'drzewka', v, 4, r.team, p, s, flip); return clear(api, p) && { y: p[1], f }; })).filter(Boolean); }), ...beside(api, .04, 1)],
   };
   // lanterns glow in their colour at night, but not through the houses in front of them
-  const lampiony = { ...built('lampiony', .035, .024) }, day = lampiony.things, glow = api => { const l = api.lights; for (const r of lie(api)) piece(api, 'lampiony', r, paint(api, 'lampiony', r.team), l); l.save(); l.globalCompositeOperation = 'destination-out'; for (const h of api.homes) api.put(`${h.kind}${h.v}-${h.team}`, h.at[0], h.at[1] + (h.kind === 'miasto' ? .13 : .075), { to: l }); l.restore(); };
+  const lampiony = { ...built('lampiony', .035, .024) }, day = lampiony.things, glow = api => { const l = api.lights; for (const r of lie(api)) piece(api, 'lampiony', r, paint(api, 'lampiony', r.team), l); l.save(); l.globalCompositeOperation = 'destination-out'; for (const h of api.homes) { const o = root.OstojaBoard.home(api.spec.cells, { ...h, at: null }); api.put(`${o.name}-${h.team}`, o.x, o.y, { ax: o.ax, ay: o.ay, to: l }); } l.restore(); };
   lampiony.things = api => [...day(api), ...(api.lights ? [{ y: -9, f: () => glow(api) }] : [])];
   const platki = built('platki', .045, .03), petals = platki.things; platki.things = api => [...petals(api), ...joints(api, 'platki')];
   // A path with an edge of its own along both sides, in the owner's colour. No pieces: it is painted along the road, so at a crossing the edges open up and the paths run into each other.

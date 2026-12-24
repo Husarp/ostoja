@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, append() {}, appendChild() {}, remove() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 const seen = { sets: [], rests: [], pieces: 0, warm: [], ended: 0 };
-globalThis.OstojaBoard = { stand: (cells, h) => h.at, dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
+globalThis.OstojaBoard = { stand: (cells, h) => h.at, home: (cells, h) => ({ name: h.kind === 'wies' ? 'wies1' : 'miasto0', x: h.at[0], y: h.at[1], ax: .5, ay: .5 }), dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
 globalThis.OstojaView = { rest: ms => seen.rests.push(ms), piece: () => { seen.pieces++; return { land: node(), lights: node() }; }, dusk: () => ({ tint: '', lamps: 0 }), create: () => ({ W: 125, x: 0, y: 0, z: 1, set(m) { seen.sets.push(m.mark); }, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: () => '' }) };
 await import('./save.js'); await import('./app.js');
 const sleep = ms => new Promise(ok => setTimeout(ok, ms)), art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) });

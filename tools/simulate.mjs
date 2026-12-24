@@ -15,7 +15,7 @@ export function play({ size = 'srednia', shape = 'wyspa', deal, levels, target, 
     const [p] = R.waiting(s), main = s.phase === 'main', must = q => { if (!act(q)) throw new Error(`Bot ${q} does not move in phase ${s.phase}`); };
     if (!main || p !== s.turn) { must(p); continue; }
     const read = s.offers.find(o => o.from !== s.turn && o.to.every(q => o.answers[q])); if (read) { const m = B.choose(R.view(s, read.from), levels[read.from]); if (m?.type === 'take') must(read.from); else { s = R.apply(s, { type: 'cancel', player: read.from, offer: read.id }); moves++; } continue; }
-    const turn = `${s.round},${s.turn}`; if (tradeRule === 'wszyscy' && !asked.has(turn)) { asked.add(turn); for (let q = 0; q < s.players; q++) if (q !== s.turn && s.phase === 'main' && !s.over) act(q); continue; }
+    const turn = `${s.round},${s.turn}`; if (R.everyone(s) && !asked.has(turn)) { asked.add(turn); for (let q = 0; q < s.players; q++) if (q !== s.turn && s.phase === 'main' && !s.over) act(q); continue; }
     must(p);
   }
   return { rounds: s.round, ...s.over, target: s.target, moves, slowest, spent, gap, made, knights: s.knights.length, ...(extras ? { played, deck: s.deck.length, awards: s.awards } : {}) };
