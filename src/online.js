@@ -34,7 +34,7 @@
     function dial() {
       cut(); let s; try { s = new Socket(`${base.replace(/^http/, 'ws')}${API}socket?code=${key.code}`); } catch { return failed(); }
       ws = s; limit = setTimeout(failed, T.answer);
-      s.onopen = () => s.send(JSON.stringify({ t: 'hello', v: ROOM.VERSION, name: key.name, ticket: key.ticket, ...(key.join ? { join: true } : {}) }));
+      s.onopen = () => s.send(JSON.stringify({ t: 'hello', v: ROOM.VERSION, name: key.name, ticket: key.ticket, ...(key.join ? { join: true, hue: key.hue } : {}) }));
       s.onclose = s.onerror = () => failed(); s.onmessage = e => { heard = Date.now(); if (e.data === 'pong') return; const m = box(() => JSON.parse(e.data)); if (m && Object.hasOwn(GOT, m.t)) GOT[m.t](m); };
     }
     function listen() { clearInterval(beat); heard = Date.now(); beat = setInterval(() => { if (Date.now() - heard > T.silent) failed(); else ping(); }, T.ping); }
@@ -52,7 +52,7 @@
     };
     function show(what) { state.status = state.room && state.room.phase !== 'lobby' && state.view ? 'playing' : 'waiting'; state.error = null; tell(what); }
     function answer(id, out) { if (queue[0]?.id !== id) return; const q = queue.shift(); sent = false; q.done(out); pump(); }
-    function pump() { if (!up || sent || !queue.length) return; const q = queue[0]; q.id ??= nextId++; sent = true; box(() => ws.send(JSON.stringify({ ...q.body, id: q.id }))); }      // one at a time, so the number alone says what was done
+    function pump() { if (!up || sent || !queue.length) return; const q = queue[0]; q.id ??= nextId++; sent = true; const since = Date.now(), s = ws; box(() => ws.send(JSON.stringify({ ...q.body, id: q.id }))); const t = setTimeout(() => { if (ws === s && up && sent && queue[0] === q && heard <= since) failed(); }, T.wake); t.unref?.(); }      // one at a time, so the number alone says what was done. Not a word back for a while: the connection has died without saying so (a phone that changed its net); a new one brings the answer
     const ask = body => key ? new Promise(done => { queue.push({ body, n, done }); pump(); }) : Promise.resolve({ ok: false, why: 'gone' });
     function enter(k) { finish(null); key = k; met = false; tries = 0; n = 0; nextId = 1; state.code = k.code; state.error = null; status('connecting', null); return new Promise(ok => { entered = ok; dial(); }); }
 
@@ -64,9 +64,9 @@
         if (mine !== turn) return { ok: false, why: 'left' }; if (!r?.ok || !body?.ticket) { const why = body?.error || 'network'; finish(why); return { ok: false, why }; }
         return enter({ code: body.code, ticket: body.ticket, name });
       },
-      join(code, name) { code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!ROOM.CODE.test(code)) { finish('code'); return Promise.resolve({ ok: false, why: 'code' }); } const old = saved(); return enter({ code, name, ticket: old?.code === code ? old.ticket : ROOM.newTicket(), join: true }); },
+      join(code, name, hue) { code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!ROOM.CODE.test(code)) { finish('code'); return Promise.resolve({ ok: false, why: 'code' }); } const old = saved(); return enter({ code, name, ticket: old?.code === code ? old.ticket : ROOM.newTicket(), join: true, hue }); },
       resume() { const k = saved(); return k ? enter(k) : Promise.resolve({ ok: false, why: 'gone' }); },
-      name: name => ask({ t: 'name', name }), sit: seat => ask({ t: 'sit', seat }), stand: () => ask({ t: 'stand' }), move: move => ask({ t: 'move', move }), hold: on => ask({ t: 'hold', on }),      // hold: this phone's player puts an offer together, a bot on turn waits for it
+      name: name => ask({ t: 'name', name }), hue: hue => ask({ t: 'hue', hue }), sit: seat => ask({ t: 'sit', seat }), stand: () => ask({ t: 'stand' }), move: move => ask({ t: 'move', move }), hold: on => ask({ t: 'hold', on }),      // hold: this phone's player puts an offer together, a bot on turn waits for it
       seat: (seat, bot = null) => ask({ t: 'seat', seat, bot, lang: lang() }), seats: count => ask({ t: 'seats', count }), set: set => ask({ t: 'set', set }), start: () => ask({ t: 'start' }), again: () => ask({ t: 'again', lang: lang() }),      // these only for the host
       async leave() { if (up) { await Promise.race([ask({ t: 'leave' }), new Promise(ok => setTimeout(ok, T.wake))]); } keep(null); finish(null); },      // for good: a bot gets the seat
       close() { finish(null); },      // only this phone stops; resume() comes back to the same seat

@@ -138,5 +138,5 @@ test('16: while the dice are in the air the turn cannot be ended, nothing traded
 
 test('17: after Drogowcy the task is on the screen at once, over whatever was just said', () => {
   const p = table({ hands: [{ las: 1 }] }), g = p.st.game; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { drogowcy: 1 }) }; g.say = 'Jagna buduje drogę';
-  p.tap('sheet:tales'); p.tap('tale:drogowcy'); p.tap('tell:drogowcy'); assert.match(p.see(), /class="say"><p>Drogowcy: droga 1 z 2<\/p>/); assert.deepEqual(p.faults, []); p.end();
+  p.tap('sheet:tales'); p.tap('tale:drogowcy'); p.tap('tell:drogowcy'); assert.match(p.see(), /class="say aim"><p>Drogowcy: droga 1 z 2<\/p>/); assert.deepEqual(p.faults, []); p.end();
 });

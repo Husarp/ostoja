@@ -5,7 +5,7 @@
 // Needs map.js, ui/moves.js, rules.js, bots.js.
 (root => {
   const R = root.OstojaRules, B = root.OstojaBots, Map_ = root.OstojaMap;
-  const VERSION = 5;      // raise it whenever rules, map making or messages change so that an old phone and a new server no longer understand each other
+  const VERSION = 6;      // raise it whenever rules, map making or messages change so that an old phone and a new server no longer understand each other
   const LETTERS = 'ACDEFGHJKMNPRTUWXY3479', CODE = new RegExp(`^[${LETTERS}]{6}$`), TICKET = /^[0-9a-f]{32}$/;      // no 0 O Q, 1 I L, 2 Z, 5 S, 6, 8 B, V
   // First names for the computer players, by the language of whoever starts the game; she: which form of a verb goes with the name ("zbudowała", "zbudował").
   const named = (she, he) => [...she.map(name => ({ name, she: true })), ...he.map(name => ({ name, she: false }))], BOTS = {
@@ -27,6 +27,14 @@
   function read(raw) { if (typeof raw !== 'string' || raw.length > MAX_TEXT) return null; try { const m = JSON.parse(raw); return m && typeof m === 'object' && !Array.isArray(m) && typeof m.t === 'string' ? m : null; } catch { return null; } }
   class Refused extends Error { constructor(why, text = '') { super(text || why); this.why = why; } }
   const need = (ok, why, text) => { if (!ok) throw new Refused(why, text); };
+
+  // The colour of a seat (hue): 0 to 5, as the app has them. Only a taken seat has one, and no two the same. dye gives seat i the colour it wants: a bot makes room for a person, a person never has to;
+  // without a wish, or when a person has that one, the seat keeps its own or gets the first that is free.
+  const HUES = 6, isHue = h => Number.isInteger(h) && h >= 0 && h < HUES;
+  function dye(seats, i, want) {
+    const holds = h => seats.findIndex((s, j) => j !== i && s.hue === h), own = seats[i].hue ?? Array.from({ length: HUES }, (_, h) => h).find(h => holds(h) < 0), j = isHue(want) ? holds(want) : -1, ok = isHue(want) && (j < 0 || seats[j].bot !== undefined);
+    return seats.map((s, k) => k === i ? { ...s, hue: ok ? want : own } : ok && k === j ? { ...s, hue: own } : s);
+  }
 
   const simple = all => all.find(x => ['end', 'refuse', 'market', 'discard', 'cancel'].includes(x.type)) || all[0];      // a move that always brings the game on (app.js, too)
 
@@ -54,7 +62,7 @@
 
   function make({ code, name, now = Date.now() }) {      // a new room; its maker is the host and sits on the first seat
     const ticket = newTicket();
-    return { ticket, data: { v: VERSION, code, host: 1, nextId: 2, people: [{ id: 1, name: cleanName(name), ticket, done: 0, gone: now }], seats: [{ who: 1 }, {}, {}, {}], set: { ...SET, seed: 1 + number() % 1e6 }, phase: 'lobby', n: 0, state: null, at: now, pause: 0, waited: 0, talked: '', seen: now, day: now, changes: 0 } };
+    return { ticket, data: { v: VERSION, code, host: 1, nextId: 2, people: [{ id: 1, name: cleanName(name), ticket, done: 0, gone: now }], seats: [{ who: 1, hue: 0 }, {}, {}, {}], set: { ...SET, seed: 1 + number() % 1e6 }, phase: 'lobby', n: 0, state: null, at: now, pause: 0, waited: 0, talked: '', seen: now, day: now, changes: 0 } };
   }
 
   // send(personId, message), drop(personId, why): given by the host. fault(place, error): something broke inside; the text holds no player data.
@@ -67,7 +75,7 @@
     // ---- what the phones are told
     function lobby() {      // public things only: no tickets
       return { t: 'room', code: data.code, phase: data.phase, host: data.host, set: data.set, people: data.people.map(p => ({ id: p.id, name: p.name, here: here.has(p.id) })),
-        seats: data.seats.map(s => { if (s.bot !== undefined) return { bot: s.bot, name: s.name, ...(s.she === undefined ? {} : { she: s.she }) }; if (!s.who) return {}; const p = person(s.who); return { who: p.id, name: p.name, here: here.has(p.id) }; }) };
+        seats: data.seats.map(s => { if (s.bot !== undefined) return { bot: s.bot, name: s.name, hue: s.hue, ...(s.she === undefined ? {} : { she: s.she }) }; if (!s.who) return {}; const p = person(s.who); return { who: p.id, name: p.name, hue: s.hue, here: here.has(p.id) }; }) };
     }
     const tellRoom = () => { const m = lobby(); for (const id of here) send(id, playing() ? { ...m, clock: time(seatOf(id)) } : m); };
     // The time as a phone may show it: how many ms from now until the game goes on without `seats`, of how many; null when it waits as long as it takes. Never a moment of the server's own clock.
@@ -88,7 +96,7 @@
       if (spent() || data.lobby >= LOBBY) return { bye: 'busy' };
       if (data.phase !== 'lobby') return { bye: 'started' };
       const free = data.seats.findIndex(s => !s.who && s.bot === undefined); if (free < 0 || data.people.length >= MAX_PEOPLE) return { bye: 'full' };
-      const p = { id: data.nextId++, name: cleanName(m.name), ticket: m.ticket, done: 0, gone: now() }; data.lobby = (data.lobby || 0) + 1; data.people.push(p); data.seats[free] = { who: p.id }; rename(); data.changes++; touch(); return { id: p.id };
+      const p = { id: data.nextId++, name: cleanName(m.name), ticket: m.ticket, done: 0, gone: now() }; data.lobby = (data.lobby || 0) + 1; data.people.push(p); data.seats[free] = { who: p.id }; data.seats = dye(data.seats, free, m.hue); rename(); data.changes++; touch(); return { id: p.id };
     }
     function arrive(id) {      // the connection of this person is up
       const p = person(id), t = now(); if (!p) return;
@@ -100,7 +108,7 @@
     function empty() { if (!here.size && data.clock) data.clock = clock.stop(data.clock, now()); }      // nobody looks on: time stands still
     function remove(id) {      // for good; in a running game a bot keeps the seat
       const i = seatOf(id), p = person(id); here.delete(id); empty(); frames.delete(id); data.people = data.people.filter(x => x !== p);
-      if (i >= 0) data.seats[i] = data.phase === 'lobby' ? {} : { bot: 2, name: p.name, left: true };
+      if (i >= 0) data.seats[i] = data.phase === 'lobby' ? {} : { bot: 2, name: p.name, hue: data.seats[i].hue, left: true };
       if (!data.people.length) { room.closed = true; return; }
       if (data.host === id) data.host = (data.people.find(x => here.has(x.id)) || data.people[0]).id;
     }
@@ -131,12 +139,15 @@
     const tongue = m => { if (Object.hasOwn(BOTS, m.lang)) data.lang = m.lang; };
     const DO = {      // false: nothing has changed
       name(id, m, p) { inLobby(); if (cleanName(m.name) === p.name) return false; p.name = cleanName(m.name); rename(); tellRoom(); },
-      sit(id, m) { inLobby(); const s = seatNo(m.seat); need(!s.who && s.bot === undefined, 'taken'); const old = seatOf(id); if (old >= 0) data.seats[old] = {}; data.seats[m.seat] = { who: id }; tellRoom(); },
+      sit(id, m) { inLobby(); const s = seatNo(m.seat); need(!s.who && s.bot === undefined, 'taken'); const old = seatOf(id), { hue } = data.seats[old] || {}; if (old >= 0) data.seats[old] = {}; data.seats[m.seat] = { who: id }; data.seats = dye(data.seats, m.seat, hue); tellRoom(); },
+      hue(id, m) {      // everybody chooses their own colour, from those no other person has; of two who want the same one the first gets it
+        inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); need(isHue(m.hue), 'bad'); if (data.seats[i].hue === m.hue) return false; const next = dye(data.seats, i, m.hue); need(next[i].hue === m.hue, 'hue'); data.seats = next; tellRoom();
+      },
       stand(id) { inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); data.seats[i] = {}; tellRoom(); },
       seat(id, m) {      // the host puts a bot on a seat or empties it; a person who sat there is out of the room
         inLobby(); hostOnly(id); const s = seatNo(m.seat); need(m.bot === null || [0, 1, 2, 3, 4].includes(m.bot), 'bad'); need(s.who !== id, 'seat'); if (!s.who && (s.bot ?? null) === m.bot) return false;
         tongue(m); if (s.who) { drop(s.who, 'removed'); remove(s.who); }
-        data.seats[m.seat] = {}; if (m.bot !== null) data.seats[m.seat] = { ...(s.bot === undefined ? drawn() : s), bot: m.bot }; tellRoom();
+        data.seats[m.seat] = {}; if (m.bot !== null) { data.seats[m.seat] = { ...(s.bot === undefined ? drawn() : s), bot: m.bot }; data.seats = dye(data.seats, m.seat); } tellRoom();
       },
       seats(id, m) { inLobby(); hostOnly(id); need(Number.isInteger(m.count) && m.count >= 2 && m.count <= MAX_SEATS, 'bad'); if (m.count === data.seats.length) return false; need(!data.seats.slice(m.count).some(s => s.who), 'taken'); data.seats = Array.from({ length: m.count }, (_, i) => data.seats[i] || {}); tellRoom(); },
       set(id, m) {
@@ -156,7 +167,7 @@
         need(playing(), 'phase'); need(typeof m.on === 'boolean', 'bad'); const seat = seatOf(id), turn = turnNow(), held = data.held?.turn === turn ? data.held.seats : {};
         if (m.on ? !botAt(data.state.turn) || seat in held : !(held[seat] > now())) return false; data.held = { turn, seats: { ...held, [seat]: m.on ? now() + T.offer : 0 } };
       },
-      again(id, m) { hostOnly(id); need(data.phase === 'over', 'phase'); tongue(m); data.phase = 'lobby'; data.state = data.clock = null; for (const s of data.seats) delete s.missed; data.seats = data.seats.map(s => s.left ? {} : s); for (const s of data.seats) if (s.bot !== undefined) delete s.name; data.seats = data.seats.map(s => s.bot === undefined ? s : { ...drawn(), bot: s.bot }); tellRoom(); },      // a new game, new bots
+      again(id, m) { hostOnly(id); need(data.phase === 'over', 'phase'); tongue(m); data.phase = 'lobby'; data.state = data.clock = null; for (const s of data.seats) delete s.missed; data.seats = data.seats.map(s => s.left ? {} : s); for (const s of data.seats) if (s.bot !== undefined) delete s.name; data.seats = data.seats.map(s => s.bot === undefined ? s : { ...drawn(), bot: s.bot, hue: s.hue }); tellRoom(); },      // a new game, new bots
       leave(id) { drop(id, 'left'); remove(id); tellRoom(); },
     };
 
@@ -229,5 +240,5 @@
     }
     return room;
   }
-  root.OstojaRoom = { simple, clock, BOTS, botNames, VERSION, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, open, read, cleanName, newCode };
+  root.OstojaRoom = { simple, clock, BOTS, botNames, VERSION, HUES, isHue, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, open, read, cleanName, newCode };
 })(globalThis);

@@ -177,3 +177,8 @@ test('103: after a new game the pictures are loaded a few at a time, and with a 
   const made = [], were = globalThis.Image; globalThis.Image = class { constructor() { made.push(this); } set src(v) { this.name = v; setTimeout(() => this.onload(), 1); } }; globalThis.OSTOJA_BIG = Array.from({ length: 185 }, (_, i) => `gross${i}`); globalThis.OSTOJA_FAR = Array.from({ length: 40 }, (_, i) => `fern${i}`);
   try { const s = screen(); s.V.set(isle(9, 'duza')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); let most = 0; for (let i = 0, n = 0; i < 90; i++) { await tick(10); most = Math.max(most, made.length - n); n = made.length; } assert.ok(most <= 8, `${most} at once`); assert.ok(!made.some(i => i.name.startsWith('big/')), 'the Worker has those'); s.off.abort(); } finally { globalThis.Image = were; delete globalThis.OSTOJA_BIG; delete globalThis.OSTOJA_FAR; }
 }));
+
+test('111: a quick tap whose finger rolls a little is a tap; a drag, or a finger that stays and moves, is not', async () => {
+  const s = screen(), { V } = s; V.set(isle(9, 'srednia')); V.flush(); const go = async (dx, ms = 0) => { const n = s.taps.length; s.finger('pointerdown', 1, 200, 400); s.finger('pointermove', 1, 200 + dx, 400); if (ms) await tick(ms); s.finger('pointerup', 1, 200 + dx, 400); return s.taps.length - n; };
+  assert.equal(await go(0), 1); assert.equal(await go(6), 1); assert.equal(await go(13), 1); assert.equal(await go(30), 0); assert.equal(await go(13, 350), 0); s.off.abort();
+});

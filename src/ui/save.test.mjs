@@ -71,12 +71,12 @@ test('30: a whole game, closed and opened again every few moves, ends; a finishe
     assert.equal(p.store.getItem(Save.KEY), null); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game, null); assert.doesNotMatch(q.html(), /Wróć do gry/); q.end();
   } finally { Math.random = real_; }
 });
-test('30: a game given up is not offered again; a new game takes the place of the saved one; "Wyjdź" keeps it', () => {
+test('30: a game given up is not offered again; a new game lies beside the saved one; "Wyjdź" keeps it', () => {
   const store = memory(), p = table({ store }); p.play({ type: 'end', player: 0 }); const first = store.getItem(Save.KEY); assert.ok(first);
   p.tap('sheet:pause'); assert.match(p.html(), /Wyjdź<\/button><p class="note kept">Gra sama się zapisuje<\/p>/); assert.doesNotMatch(p.html(), /Zapisz i wyjdź/); p.tap('leave'); assert.match(p.html(), /Wróć do gry/); assert.equal(store.getItem(Save.KEY), first);
-  p.tap('go:setup'); p.st.set.seats = [{ me: 1 }, { bot: 0 }]; p.tap('start'); p.tap('anew'); assert.notEqual(store.getItem(Save.KEY), first); const q = reopen(p); assert.equal(q.st.game.s.players, 2); assert.equal(q.st.set.seats.length, 2);
-  q.tap('back'); q.tap('sheet:pause'); q.tap('sheet:giveup'); q.tap('lose'); assert.equal(store.getItem(Save.KEY), null); q.tap('home'); q.end();
-  const r = mount({ store }); assert.equal(r.st.game, null); r.end();
+  p.tap('go:setup'); p.st.set.seats = [{ me: 1 }, { bot: 0 }]; p.tap('start'); assert.equal(store.getItem(Save.KEY), first); assert.ok(store.getItem(Save.KEYS[1])); const q = reopen(p); assert.equal(q.st.game.s.players, 2); assert.equal(q.st.set.seats.length, 2);
+  q.tap('back'); q.tap('sheet:pause'); q.tap('sheet:giveup'); q.tap('lose'); assert.equal(store.getItem(Save.KEYS[1]), null); assert.equal(store.getItem(Save.KEY), first); q.tap('home'); assert.match(q.html(), /Wróć do gry/); q.end();
+  const r = mount({ store }); assert.equal(r.st.game.s.players, JSON.parse(first).s.players); r.end();
 });
 test('30: a damaged, older or impossible save is dropped quietly and reported once, without anything from inside it', () => {
   const p = table(); p.st.set.seats[0].name = 'Aleksandra'; p.play({ type: 'end', player: 0 }); const good = p.store.getItem(Save.KEY); p.end(); assert.doesNotThrow(() => Save.unpack(good));

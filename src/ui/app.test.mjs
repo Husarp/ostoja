@@ -30,4 +30,4 @@ test('the end: the island picks the picture, the winner its colour', () => {
   for (const w of [0, 1, 3]) { const c = 'rbyw'[w]; assert.match(end(SUN, w), /bg-w-swit/); assert.match(end(FEAST, w), /bg-w-uczta/); assert.equal(end(SUN, w), end(SUN, w)); if (w) { assert.ok(end(SUN, w).includes(`p-c-swit-${c}`)); assert.ok(end(FEAST, w).includes(`p-c-uczta-${c}`)); } assert.ok(end(SUN, w).includes(`p-t-wstega-${c}`)); }
   const d = end(FEAST, null); assert.match(d, /bg-w-remis/); assert.match(d, /Remis/); assert.match(d, /p-c-remis2-y/); assert.equal(d.match(/class="rib"/g).length, 2);
 });
-test('the turn row slides on to the player on move', () => { const { a, row } = mount(); a.begin(false); a.draw(); assert.equal(row.innerHTML.match(/data-a="who:0"/g).length, 5); assert.doesNotMatch(row.innerHTML, /punkt/); });
+test('everybody stands once in the row of players, nobody with points', () => { const { a, row } = mount(); a.begin(false); a.draw(); assert.equal(row.innerHTML.match(/data-a="who:0"/g).length, 1); assert.doesNotMatch(row.innerHTML, /punkt/); });
