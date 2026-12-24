@@ -16,14 +16,13 @@
   const hurry = layer => [...scenes.get(layer) || []].forEach(s => s.brisk && s.quicken());      // only what a roll or a payment shows
   const arc = (a, b, lift, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, c = { x: (a.x + b.x) / 2 + (b.x - a.x) * .12, y: Math.min(a.y, b.y) - lift }, u = 1 - t; return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y, t }; });
 
-  // cards: [{ key, good, team, player, n, from: { x, y } }], hexes: outlines of the paying fields, goal(card) -> { x, y, k, plate }, land(card): it has arrived.
+  // cards: [{ key, good, team, player, n, from: { x, y } }], goal(card) -> { x, y, k, plate }, land(card): it has arrived.
   // Gives a promise that is done when the last card lies (under a second and a half); it is done, too, when the animation is stopped.
-  function harvest(layer, { cards, hexes, goal, land, rate }) {
+  function harvest(layer, { cards, goal, land, rate }) {      // the fields themselves shine on the map (V.glow in src/ui/view.js)
     const rest = new Set(cards), all = () => { rest.forEach(land); rest.clear(); };
     if (!can(layer) || !cards.length) { all(); return Promise.resolve(); }
     const s = scene(layer, rate); s.brisk = true; let done; const landed = new Promise(ok => { done = ok; }); s.onstop(() => { all(); done(); if (![...scenes.get(layer)].some(x => x !== s && x.low)) layer.classList?.remove('low'); }); s.low = true; layer.classList?.add('low');      // low: the cards fly behind the words at the top (app.css)
     (async () => {
-      const glow = s.add('gw', `<svg viewBox="0 0 ${layer.offsetWidth} ${layer.offsetHeight}">${hexes.map(h => `<polygon points="${h.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}"/>`).join('')}</svg>`); s.ani(glow, [{ opacity: 0 }, { opacity: 1 }], 200);
       const groups = new Map(); for (const c of cards) { if (!groups.has(c.key)) groups.set(c.key, []); groups.get(c.key).push(c); }
       const flies = [...groups.values()].flatMap(l => l.map((c, i) => { const m = i - (l.length - 1) / 2; return { c, i, dx: m * 25, dy: -34 + m * m * 3, r: m * 7, e: s.add('fly', `<i class="p-k-lipa-${c.good}"></i><u class="p-dom-${c.team}"></u>${c.n > 1 ? `<b>${c.n}</b>` : ''}`, `left:${c.from.x}px;top:${c.from.y}px`) }; }));
       await Promise.all(flies.map(x => s.ani(x.e, [{ transform: 'translate(-50%,0%) scale(.2)', opacity: 0 }, { transform: `translate(${x.dx}px,${x.dy}px) translate(-50%,-50%) rotate(${x.r}deg) scale(1)`, opacity: 1 }], 260, { delay: x.i * 30, easing: 'cubic-bezier(.2,1.25,.4,1)' }))); await s.wait(180);
@@ -34,7 +33,7 @@
         x.e.remove(); if (to.plate) { if (!piles.has(x.c.player)) piles.set(x.c.player, s.add('got', '', `left:${to.x}px;top:${to.y}px`)); const c = root.document.createElement('i'); c.className = `p-k-lipa-${x.c.good}`; piles.get(x.c.player).append(c); s.ani(c, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], 180); }
         rest.delete(x.c); land(x.c);
       }));
-      done(); s.ani(glow, [{ opacity: 1 }, { opacity: 0 }], 300); await s.wait(700); for (const p of piles.values()) s.ani(p, [{ opacity: 1 }, { opacity: 0 }], 260); await s.wait(280); s.stop();
+      done(); await s.wait(700); for (const p of piles.values()) s.ani(p, [{ opacity: 1 }, { opacity: 0 }], 260); await s.wait(280); s.stop();
     })().catch(e => { s.stop(); root.ostojaLog?.report('harvest', e); });
     return landed;
   }

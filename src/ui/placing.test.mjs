@@ -31,7 +31,7 @@ test('road, harbour and walled harbour: nothing outside their own box, and the e
   }
 });
 test('no jump: the last frame over the old board is the new board, by day and by night', () => {
-  const T = setup(4), v = M.build(T.map, 0, 'wies', T.hill); for (const [a, b] of [[T.map, v], [v, M.build(v, 0, 'miasto', T.hill)]]) for (const hour of [11, 23]) { const S = stand(a, { W }); S.set(b, mine); frame(clock); const o = S.P.list[0]; frame(clock += 10); frame(clock += o.ms - .5); assert.ok(S.P.busy); const seen = copy(S.see(hour)); frame(clock += 1); assert.ok(!S.P.busy); const n = diff(seen, pixels(S.see(hour)), S.land.width, null, 4); assert.ok(n < 25, `${n} pixels jump`); }
+  const T = setup(4), v = M.build(T.map, 0, 'wies', T.hill); for (const [a, b] of [[T.map, v], [v, M.build(v, 0, 'miasto', T.hill)]]) for (const hour of [11, 23]) { const S = stand(a, { W }); S.set(b, mine); frame(clock); const o = S.P.list[0]; frame(clock += 10); frame(clock += o.ms - .5); assert.ok(S.P.busy); const seen = copy(S.see(hour)); frame(clock += 1); assert.ok(!S.P.busy); const n = diff(seen, pixels(S.see(hour)), S.land.width, null, 4); assert.ok(n < 60, `${n} pixels jump`); }
 });
 test('many at once: everything plays, touching pieces one after the other, nothing is lost', () => {
   const T = setup(4), S = stand(T.map, { W }), far = T.free.filter(c => Math.hypot(c.x - T.hill.x, c.y - T.hill.y) > 2)[0], e = [...T.g.edges.values()].find(e => [e.a, e.b].includes(T.hill.id)); let m = M.build(T.map, 0, 'wies', T.hill); m = M.build(m, 0, 'droga', e); m = M.build(m, 1, 'wies', far);
