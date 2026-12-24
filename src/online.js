@@ -2,8 +2,9 @@
 // Needs room.js (version, code letters). Works in the browser, in the phone app and in Node.
 //   const o = OstojaOnline.create({ url: 'https://...', store: localStorage, onchange: (state, what) => draw(state) });
 //   await o.host('Ola')  /  await o.join('ACDEFG', 'Ola')  /  await o.resume()      -> { ok: true } or { ok: false, why }; texts for why in OstojaOnline.TEXT
-//   o.state = { status, code, me, seat, host, room, view, error }      status: off, connecting, waiting (in the room), playing, lost (coming back by itself)
-// onchange's `what` is 'status', 'room' or 'view'. It comes once per move, so view.last can be shown move by move.
+//   o.state = { status, code, me, seat, host, room, view, clock, error }      status: off, connecting, waiting (in the room), playing, lost (coming back by itself)
+// onchange's `what` is 'status', 'room', 'view' or 'clock'. 'view' comes once per move, so view.last can be shown move by move; 'clock' once, when the last ten seconds begin.
+// state.clock = { ends, of, seats }: the moment (by this phone's own Date.now(), however wrong it is) at which the game goes on without these seats, of how many ms; null = it waits as long as it takes.
 (root => {
   const ROOM = root.OstojaRoom, KEY = 'ostoja.online', API = '/v1/ostoja/', TIMES = { ping: 20_000, silent: 45_000, answer: 10_000, wake: 4000, retry: [500, 1000, 2000, 4000, 8000, 15_000, 30_000] }, TRIES = 4;
   const TEXT = {
@@ -14,20 +15,24 @@
 
   function create({ url, store = null, onchange = () => {}, Socket = root.WebSocket, fetch = root.fetch?.bind(root), times = {} }) {
     const T = { ...TIMES, ...times }, base = String(url).replace(/\/+$/, ''), box = f => { try { return f(); } catch { return null; } };      // the storage may be blocked
-    const state = { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, error: null };
-    let ws = null, up = false, key = null, tries = 0, met = false, turn = 0, heard = 0, nextId = 1, n = 0, retry, beat, limit, queue = [], sent = false, entered = null;      // turn: counts entries, so that an answer to an older one is ignored
+    const state = { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null, error: null };
+    let ws = null, up = false, key = null, tries = 0, met = false, turn = 0, heard = 0, nextId = 1, n = 0, retry, beat, limit, last, queue = [], sent = false, entered = null;      // turn: counts entries, so that an answer to an older one is ignored
 
     const tell = what => onchange(state, what), status = (s, error = state.error) => { if (state.status === s && state.error === error) return; state.status = s; state.error = error; tell('status'); };
+    function timed(m) {      // the server says how long is left, never when: only the way of the message is missing in it
+      if (m.clock === undefined) return; clearTimeout(last); if (!m.clock) { state.clock = null; return; } const { left, of, seats } = m.clock; state.clock = { ends: Date.now() + left, of, seats };
+      if (left > ROOM.clock.LAST) { last = setTimeout(() => tell('clock'), left - ROOM.clock.LAST); last.unref?.(); }
+    }
     const saved = () => { const k = box(() => JSON.parse(store.getItem(KEY))); return k && typeof k.ticket === 'string' && ROOM.CODE.test(k.code) ? k : null; };
     const keep = k => box(() => k ? store.setItem(KEY, JSON.stringify(k)) : store.removeItem(KEY));
     const settle = out => { entered?.(out); entered = null; };
     function cut() { up = sent = false; clearTimeout(retry); clearTimeout(limit); clearInterval(beat); const old = ws; ws = null; if (old) { old.onopen = old.onmessage = old.onclose = old.onerror = null; box(() => old.close()); } }
     function finish(why) {      // out of the room, no coming back by itself
-      cut(); turn++; key = null; Object.assign(state, { code: null, me: null, seat: -1, host: false, room: null, view: null }); const left = queue; queue = [];
+      cut(); clearTimeout(last); turn++; key = null; Object.assign(state, { code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null }); const left = queue; queue = [];
       status('off', why); settle({ ok: false, why: why || 'left' }); for (const q of left) q.done({ ok: false, why: why || 'left' });
     }
     function failed(least = 0) {      // the connection broke or never came up
-      cut(); if (!key) return; tries++; if (!met && key.join && tries >= TRIES) return finish('network');
+      cut(); clearTimeout(last); if (!key) return; tries++; if (!met && key.join && tries >= TRIES) return finish('network');
       status(met || !key.join ? 'lost' : 'connecting'); const wait = Math.max(least, T.retry[Math.min(tries, T.retry.length) - 1]); retry = setTimeout(dial, wait * (.75 + Math.random() * .5));      // not all phones at the same moment
     }
     function dial() {
@@ -44,8 +49,8 @@
         const all = queue; queue = []; for (const [i, q] of all.entries()) if (i === 0 && q.id && m.done >= q.id) q.done({ ok: true }); else if (q.n !== m.n) q.done({ ok: false, why: 'late' }); else queue.push(q);      // done before the break; overtaken by the game; or still to do
         settle({ ok: true, code: m.code }); pump();
       },
-      room(m) { state.room = m; state.host = m.host === state.me; state.seat = m.seats.findIndex(s => s.who === state.me); if (m.phase === 'lobby') state.view = null; show('room'); },
-      view(m) { const old = state.view, map = m.view.map ? { ...old?.map, ...m.view.map } : old?.map; if (!map?.cells) return failed(); n = m.n; state.view = { ...m.view, map }; show('view'); },      // the fields stay the same object: the rules keep their tables by it
+      room(m) { state.room = m; state.host = m.host === state.me; state.seat = m.seats.findIndex(s => s.who === state.me); if (m.phase !== 'game') state.clock = null; if (m.phase === 'lobby') state.view = null; timed(m); show('room'); },
+      view(m) { const old = state.view, map = m.view.map ? { ...old?.map, ...m.view.map } : old?.map; if (!map?.cells) return failed(); n = m.n; state.view = { ...m.view, map }; timed(m); show('view'); },      // the fields stay the same object: the rules keep their tables by it
       ok(m) { answer(m.id, { ok: true }); }, no(m) { answer(m.id, { ok: false, why: m.why, text: m.text }); },
       bye(m) { if (m.why === 'busy' && (met || !key.join)) return failed(30_000); if (['gone', 'left', 'removed', 'started'].includes(m.why)) keep(null); finish(m.why); },
     };
