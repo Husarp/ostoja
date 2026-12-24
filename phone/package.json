@@ -1,7 +1,7 @@
 {
   "name": "ostoja-phone",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Ostoja on Android: the web part, the shared update shell and the release scripts",
   "scripts": {

@@ -1,3 +1,4 @@
 [
-  { "version": "0.1.0", "notes": ["Pierwsza wersja Ostoi na telefon."], "en": ["The first version of Ostoja for phones."] }
+  {"version": "0.2.0", "notes": ["Pięć poziomów botów, od bardzo łatwego po mistrza.", "Polski i angielski.", "Nowe wioski, które budują się na oczach, i nowy wygląd okien i przycisków.", "Muzyka i dźwięki.", "Nowe okno wymiany: ogłaszanie, czego szukasz, i odpowiadanie na oferty.", "Limit czasu na turę, cofanie ruchu, podpowiedzi, statystyki i lista ruchów.", "Własne koszty budowania.", "Oglądanie wyspy po zakończonej grze."], "en": ["Five bot levels, from very easy to master.", "Polish and English.", "New villages that are built before your eyes, and a new look of windows and buttons.", "Music and sounds.", "A new trade window: announce what you are looking for and answer offers.", "A time limit for a turn, undo, hints, statistics and a list of moves.", "Your own building costs.", "See the island after the game has ended."]},
+  {"version": "0.1.0", "notes": ["Pierwsza wersja Ostoi na telefon."], "en": ["The first version of Ostoja for phones."]}
 ]
