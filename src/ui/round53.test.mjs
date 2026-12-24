@@ -61,3 +61,54 @@ test('111: a connection that has died without a word is noticed as soon as a mov
   const o = OstojaOnline.create({ url: 'http://page', store, Socket, fetch: relay.fetch, times: { ping: 60_000, silent: 60_000, answer: 1000, wake: 60, retry: [5] } }), was = []; assert.ok((await o.host('Ola')).ok); await sleep(20); const say = o.name('Ela'); assert.ok((await say).ok);
   deaf = true; const name = o.name('Iga'); await sleep(20); deaf = false; const r = await Promise.race([name, sleep(800).then(() => 'never')]); assert.deepEqual(r, { ok: true }); assert.equal(o.state.room.people[0].name, 'Iga'); o.close(); relay.end();
 });
+
+// ---- 112: the X on a market day
+test('112: a market day: the X and "Bez wymiany" pass the swap with the bank only; the trade with the players opens as for everybody else, on this phone and in a room', async () => quick(async () => {
+  for (const how of ['close', 'skip', 'fair']) {
+    const p = table({ hands: [{ las: 2 }, { owce: 1 }, { gory: 1 }], more: { phase: 'market', pending: [0, 1, 2], dice: [3, 4] } }), g = p.st.game; p.run(); p.draw(); assert.equal(p.st.sheet, 'market'); assert.match(p.seen(), /Potem handel z graczami/); assert.match(p.seen(), /data-a="close" aria-label="Bez wymiany"/);
+    if (how === 'fair') { p.tap('give:las'); p.tap('get:glina'); } p.tap(how); await settle(() => g.s.phase === 'main'); await settle(); p.draw(); assert.deepEqual([g.hands[0].las, g.hands[0].glina], how === 'fair' ? [1, 1] : [2, 0]);
+    assert.equal(p.st.sheet, 'trade', how); assert.equal(p.st.trade.tab, 'gracze'); assert.match(p.seen(), /class="fair"/); assert.match(p.seen(), /Ogłoś/); ok(p);
+  }
+}));
+
+// ---- 107-110: the row of players and the time
+test('107: every player once, a person as the house and a bot as its chair on the plate in their colour; the ring and the words say who is on move, also while building', () => {
+  for (const seats of [2, 4, 6]) {
+    const p = table({ seats, hands: [RICH] }), g = p.st.game, each = () => [...p.row.innerHTML.matchAll(/data-a="who:(\d)".*?<\/button>/g)].map(m => m[0]); assert.equal(each().length, seats); assert.equal(new Set(each().map(b => /--c:(#\w+)/.exec(b)[1])).size, seats);
+    each().forEach((b, i) => { assert.equal(/p-dom-/.test(b), i === 0); assert.equal(/p-bs-/.test(b), i > 0); assert.equal(/class="ring"/.test(b), i === 0); }); assert.match(p.row.innerHTML, /class="now">Twoja tura</); assert.doesNotMatch(p.row.innerHTML, /class="tape/);
+    g.s = { ...g.s, turn: 1 }; p.draw(); assert.deepEqual(each().map(b => /class="ring"/.test(b)), each().map((_, i) => i === 1)); assert.match(p.row.innerHTML, /class="now">Gra Jagna</); g.s = { ...g.s, turn: 0 }; p.draw(); p.tap('sheet:build'); assert.ok(!p.row.hidden); p.tap('aim:droga'); assert.ok(!p.row.hidden); ok(p);
+  }
+});
+test('107: the awards and a lost connection stand on the plate, and are read aloud with it', () => {
+  const p = table({ more: { awards: { droga: 1, rycerze: 1, porty: null } } }); assert.equal(p.row.innerHTML.match(/p-aw-a-/g).length, 2); assert.match(p.row.innerHTML, /aria-label="Jagna, [^"]*najdłuższa droga[^"]*"/); ok(p);
+});
+test('108: in a game with a clock the seconds are on every window: in the row where it is seen, else alone at the top; without a clock nowhere', () => {
+  const was = globalThis.document, made = []; globalThis.document = { createElement: () => made[made.push(node()) - 1], hidden: false };
+  try {
+    const p = mount(); Object.assign(p.st.set, { size: 'srednia', clock: 60, tales: true, seats: [{ me: 1 }, { bot: 1, name: 'Jagna' }] }); p.begin(false); const g = p.st.game; g.s = { ...g.s, phase: 'main', dice: [3, 5] }; p.draw(); const chip = () => made.find(x => x.className === 'tick'); assert.ok(chip().hidden, 'the row says it');
+    for (const s of ['trade', 'pause', 'moves', 'stats', 'prices', 'settings', 'quit', 'giveup', 'tales']) { p.DO.sheet(s); g.clock = { ...g.clock, left: 42_000, from: null }; p.draw(); assert.equal(p.st.sheet, s); assert.ok(p.row.hidden, s); assert.ok(!chip().hidden, s); assert.equal(chip().textContent, '42 s', s); p.DO.close(); p.draw(); }
+    p.DO.go('rules'); g.clock = { ...g.clock, left: 9_000, from: null }; p.draw(); assert.ok(!chip().hidden, 'the rules page'); assert.equal(chip().textContent, '9 s'); p.DO.back(); p.draw(); p.DO.sheet('build'); p.draw(); assert.ok(chip().hidden); ok(p);
+    made.length = 0; const q = mount(); Object.assign(q.st.set, { size: 'srednia', clock: 0, seats: [{ me: 1 }, { bot: 1 }] }); q.begin(false); q.DO.sheet('pause'); q.draw(); assert.ok(made.every(x => x.className !== 'tick' || x.hidden)); assert.ok(!q.el.cls.has('clocked')); ok(q);
+  } finally { if (was === undefined) delete globalThis.document; else globalThis.document = was; }
+});
+
+// ---- 113: what happens, as pictures
+const rows = p => [...p.seen().matchAll(/<div class="(ev[^"]*)" role="img" aria-label="(.*?)">(.*?)<\/div>/g)].map(m => ({ mine: / mine/.test(m[1]), label: m[2].replace(/\u00a0/g, ' '), html: m[3], text: m[3].replace(/<[^>]+>/g, ' ').trim() }));
+test('113: trades, buildings, the bank and gains are pictures with numbers and no words, each with its sentence to be read aloud; mine come first and are larger', () => {
+  const p = table({ seats: 4, hands: [{ owce: 3 }, RICH, RICH, RICH], more: { turn: 1 } }), g = p.st.game; p.play({ type: 'offer', player: 1, to: [2], give: { las: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 2, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 2 }); p.draw(); let l = rows(p);
+  const deal = l.find(x => /wymieniają/.test(x.label)); assert.ok(!deal.mine); assert.match(deal.html, /--c:#3e7cce.*<s>2<\/s><i class="p-g-las".*i-wymiana.*--c:.*<s>1<\/s><i class="p-g-owce"/); assert.doesNotMatch(deal.text, /[a-zń]/i, 'no words');
+  p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id }); p.play({ type: 'bank', player: 1, give: 'glina', get: 'gory' }); p.draw(); l = rows(p); assert.ok(l.some(x => /p-o-droga/.test(x.html) && x.label === 'Jagna: nowa droga' || /drog/.test(x.label))); assert.ok(l.some(x => /<s>4<\/s><i class="p-g-glina"/.test(x.html))); assert.ok(l.length <= 3, 'never more than three');
+  p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 0, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 0 }); p.draw(); l = rows(p); assert.ok(l[0].mine); assert.match(l[0].html, /--c:#d8463c.*p-g-owce.*i-wymiana.*--c:#3e7cce.*p-g-zboze/, 'what I give stands beside me'); assert.equal(l.filter(x => x.mine).length, 1); ok(p);
+});
+test('113: what a thief took is seen by the two it concerns and by nobody else', () => {
+  for (const [from, seen] of [[0, true], [2, false]]) {
+    const p = table({ hands: [{ las: 1 }, {}, { las: 1 }], more: { turn: 1, phase: 'thief' } }), g = p.st.game; const cell = g.map.cells.find(c => c.t !== 'pust' && R.victims(g.s, R.cellKey(c), 1).includes(from)); g.s = { ...g.s, on: { ...g.s.on, thief: true }, thief: R.board(g.s.map).near.get(R.cellKey(cell))[0] };
+    p.play({ type: 'thief', player: 1, cell: R.cellKey(cell), from }); p.draw(); const l = rows(p).find(x => /zlodziej/.test(x.html)); assert.ok(l); assert.equal(/p-g-las/.test(l.html), seen); assert.equal(l.mine, seen); assert.equal(/drewno/.test(l.label), seen); p.tap('sheet:moves'); assert.doesNotMatch(rows(p).filter(x => /zlodziej/.test(x.html)).map(x => x.html).join(), /p-g-las/); ok(p);
+  }
+});
+
+// ---- 114: nothing secret after a tap on a player
+test('114: a tap on a player tells the level or "człowiek", roads and awards, never goods, cards or points', () => {
+  const p = table({ hands: [RICH, RICH, { las: 7 }], more: { awards: { droga: 1, rycerze: null, porty: null } }, set: { tales: true } }), g = p.st.game; g.s = { ...g.s, tales: g.s.tales.map(() => ({ danina: 2, kronika: 1 })) }; p.draw();
+  for (const i of [0, 1, 2]) { p.tap(`who:${i}`); const said = g.say; assert.ok(said.startsWith(g.names[i])); assert.doesNotMatch(said, /towar|kart|punkt|pkt|wiosk|miast|×/); assert.match(said, i ? /bot/ : /człowiek/); } p.tap('who:1'); assert.match(g.say, /najdłuższa droga/); assert.doesNotMatch(p.row.innerHTML, /towar|kart|punkt/); ok(p);
+});
