@@ -55,7 +55,7 @@ test('16, 21: one open offer: who answered what, a yes only waits, I choose with
 }));
 test('16, 21: the trade I chose is said in the stall', () => {
   const p = table({ hands: [{ las: 2 }, { zboze: 2 }], seats: 2 }), g = p.st.game; p.tap('sheet:trade'); p.tap('tab:gracze'); p.tap('plus:gracze:give:las'); p.tap('plus:gracze:get:zboze'); p.tap('swap'); p.play({ type: 'accept', player: 1, offer: g.s.offers[0].id }); assert.equal(g.s.hands[0].las, 2); p.tap(`take:${g.s.offers[0].id}:1`);
-  assert.deepEqual([g.s.hands[0].las, g.s.hands[0].zboze], [1, 1]); assert.match(p.html(), /Jagna: dostajesz 1 × zboże za 1 × drewno/); assert.deepEqual(p.faults, []); p.end();
+  assert.deepEqual([g.s.hands[0].las, g.s.hands[0].zboze], [1, 1]); assert.match(p.html(), /Jagna: dostajesz 1\s×\szboże za 1\s×\sdrewno/); assert.deepEqual(p.faults, []); p.end();
 });
 test('16: "anything" x1 and x2: the offer, the answers in words, and my own choice when it is made to me', async () => quick(async () => {
   const p = table({ hands: [{ las: 5 }, { zboze: 3, owce: 3 }], seats: 2 }), g = p.st.game; p.tap('sheet:trade'); p.tap('tab:gracze'); p.tap('plus:gracze:give:las'); p.tap('plus:gracze:get:any'); p.tap('plus:gracze:get:any'); p.tap('swap'); assert.deepEqual(g.s.offers[0].get, { any: 2 });

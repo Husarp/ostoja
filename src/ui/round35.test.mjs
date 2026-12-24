@@ -56,7 +56,7 @@ test('22: a wish stands at the player; "I have it" lays the offer ready; my own 
 test('23, 24: everybody who agrees is shown, I choose one or nobody, a line says what came of it', () => {
   const p = table({ seats: 4, hands: [{ las: 4 }, { zboze: 2 }, { zboze: 2 }, {}] }), g = p.st.game; Object.assign(g.setup.seats[2], { she: false }); const offer = () => { plus(p, 'gracze', 'give', 'las'); plus(p, 'gracze', 'get', 'zboze'); p.tap('swap'); const { id } = g.s.offers[0]; for (const q of [1, 2]) p.play({ type: 'accept', player: q, offer: id }); p.play({ type: 'refuse', player: 3, offer: id }); return id; };
   p.tap('sheet:trade'); p.tap('tab:gracze'); let id = offer(); assert.equal(p.html().match(/data-a="take:/g).length, 2); assert.match(p.html(), /rowp no/); p.tap(`cancel:${id}`); assert.deepEqual([g.s.offers.length, g.s.hands[0].las], [0, 4], 'with nobody');
-  id = offer(); p.tap(`take:${id}:2`); assert.deepEqual([g.s.hands[0].las, g.s.hands[0].zboze, g.s.hands[1].las, g.s.hands[2].las], [3, 1, 0, 1]); assert.match(p.html(), /Borys dał ci 1 × zboże za 1 × drewno/); assert.deepEqual(p.faults, []); p.end();
+  id = offer(); p.tap(`take:${id}:2`); assert.deepEqual([g.s.hands[0].las, g.s.hands[0].zboze, g.s.hands[1].las, g.s.hands[2].las], [3, 1, 0, 1]); assert.match(p.html(), /Borys dał ci 1\s×\szboże za 1\s×\sdrewno/); assert.deepEqual(p.faults, []); p.end();
 });
 test('25: an offer never covers what I am doing: it waits with a number on the trade button and comes when I am done', async () => quick(async () => {
   const p = table({ hands: [{ las: 9, gory: 9 }, { zboze: 3 }], more: { turn: 1 } }), g = p.st.game; p.tap('sheet:pause'); p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 1 }, get: { las: 1 } }); p.run(); await settle(undefined, 10); assert.equal(p.st.sheet, 'pause'); assert.match(p.see(), /class="badge[^"]*"><s>1</); p.tap('close'); p.run(); assert.equal(p.st.sheet, 'offer');
@@ -67,7 +67,7 @@ test('26: in a bot\'s turn I offer only to the one on turn', () => {
 });
 test('20: the harbour changes several goods at once, never more than was paid for', () => {
   const p = table({ hands: [{ las: 9, gory: 4 }] }), g = p.st.game; g.s = { ...g.s, map: { ...g.s.map, ports: [] } }; p.tap('sheet:trade'); p.tap('tab:port'); plus(p, 'port', 'give', 'las', 'las'); assert.equal(p.st.trade.port.give.las, 8); plus(p, 'port', 'give', 'gory'); plus(p, 'port', 'get', 'zboze', 'zboze'); assert.doesNotMatch(p.html(), /data-a="swap"/); assert.match(p.html(), /Wybierz jeszcze 1 towar/); plus(p, 'port', 'get', 'owce'); p.DO.plus('port:get:owce'); assert.equal(p.st.trade.port.get.owce, 1);
-  p.tap('swap'); assert.deepEqual({ ...hand(), ...g.s.hands[0] }, hand({ las: 1, zboze: 2, owce: 1 })); assert.match(p.html(), /Wymienione: 8 × drewno, 4 × kamień na 2 × zboże, 1 × owce/); assert.deepEqual(p.faults, []); p.end();
+  p.tap('swap'); assert.deepEqual({ ...hand(), ...g.s.hands[0] }, hand({ las: 1, zboze: 2, owce: 1 })); assert.match(p.html(), /Wymienione: 8\s×\sdrewno, 4\s×\skamień na 2\s×\szboże, 1\s×\sowce/); assert.deepEqual(p.faults, []); p.end();
 });
 test('the stall keeps its bones whatever is chosen: the same parts, buttons and cards in the same order on every tab', () => {
   const p = table({ hands: [FULL] }), bones = () => p.html().replace(/<div class="cnt">.*?<\/div><\/div>/s, '').match(/<(?:section|h5|img|div class="(?:tb3|mid|hn|gds|pk|two)|button[^>]*class="gd)/g).join(); p.tap('sheet:trade');
