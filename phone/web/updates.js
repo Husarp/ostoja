@@ -99,7 +99,7 @@
     function place() {
       const slot = page.querySelector('.ota-slot');
       if (!slot && panel) { panel = null; offline = 0; updates.settingsClosed(); }
-      else if (slot && slot !== panel) { const again = !!panel; panel = slot; updates.renderSettings(slot); arrange(); const list = slot.closest('.pg'); if (list && again) list.scrollTop = scroll; }
+      else if (slot && slot !== panel) { const again = !!panel; panel = slot; updates.renderSettings(slot); arrange(); buttons(slot); const list = slot.closest('.pg'); if (list && again) list.scrollTop = scroll; }
       else if (slot && !slot.querySelector('.ota-more')) arrange();      // drawn anew by the template, in another language
       if (panel) buttons(panel);
     }
