@@ -4,12 +4,12 @@
   const SERVER = 'https://app-relay-ostoja.small-app-relay-90dc22b9.workers.dev';
   const { version, news } = window.BUNDLE, cap = window.Capacitor, android = cap?.getPlatform?.() === 'android', plugin = n => android ? cap.Plugins?.[n] : null, ota = plugin('Ota');
   let app = null; const shown = () => new Promise(ok => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 1500); });      // a hidden page draws no frames
-  // The shell waits for this word: without it the start counts as failed and the version before comes back.
-  const ready = async checkNotices => { if (!ota) return; const { token } = await ota.info(); await ota.appReady({ version, token, checkNotices }); };
 
   if (window.OstojaBoot.old) {
     window.OstojaBoot.stop('Ta wersja Androida jest za stara', 'Zaktualizuj „Android System WebView” w Sklepie Play i otwórz Ostoję ponownie.');
-    ready(false).catch(() => {}); return;
+    // The shell waits for this word (else ota-ui.js says it): without it the start counts as failed and the version before comes back.
+    if (ota) ota.info().then(({ token }) => ota.appReady({ version, token })).catch(() => {});
+    return;
   }
 
   let store; try { store = window.localStorage; store.getItem('ostoja'); } catch { const m = new Map(); store = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; }
@@ -31,19 +31,8 @@
     window.OstojaBack = () => { try { return OstojaPhoneBack.press(app, page); } catch (e) { log.report('back', e); return true; } };
     window.addEventListener('ota-window-insets', () => window.dispatchEvent(new Event('resize')));      // the free part of the screen changed
 
-    if (ota) {
-      const updates = OstojaUpdates.create({ ota, app, version, news, keep: store });
-      // A game on the screen is never interrupted by an update.
-      let safe = null; const calm = () => { const now = app.st.screen !== 'game'; if (now !== safe) { safe = now; ota.setSafeToInterrupt({ safe }).catch(() => {}); } };
-      new MutationObserver(calm).observe(page, { attributes: true, attributeFilter: ['data-is'] });
-      ota.addListener('updateStateChanged', () => updates.refresh());
-      // Holding the version in the settings opens the shell's own screen: logs, limits, back to the stable version.
-      let hold = 0; const drop = () => clearTimeout(hold);
-      el.addEventListener('pointerdown', e => { drop(); if (e.target.closest('.ver')) hold = setTimeout(() => ota.settings().catch(() => {}), 700); });
-      for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(n, drop);
-      app.draw(); await shown(); await ready(updates.has); calm();
-      updates.refresh();
-    } else { app.draw(); await shown(); }
+    app.draw(); await shown();
+    if (ota) window.ostojaUpdates = OstojaUpdates.create({ app, el, page, version, news });
     document.body.dataset.ready = 'yes';
   }
   start().catch(e => {

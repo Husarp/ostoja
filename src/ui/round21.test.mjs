@@ -25,11 +25,10 @@ test('1: the room code has one copy and one share button; share without the syst
 test('8: the waiting room stands on its own picture, six plots in two rows', () => {
   const p = lobby(), html = p.see(); assert.equal(html.match(/class="plot back"/g).length, 3); assert.equal(html.match(/class="plot front"/g).length, 3); assert.doesNotMatch(html, /g-ulica|class="street"/); assert.equal(p.page.className, 'page bg-room'); p.a.end();
 });
-test('2, 6: the new version tablet and the way back stand in one column, none over another', () => {
-  for (const step of ['new', 'load', 'ready']) for (const room of [false, true]) for (const game of [false, true]) {
-    const c = fake(); if (room) c.room = 'ACDEFG'; const p = mount({ connect: c.connect }); if (game) { p.begin(false); p.DO.leave(); } p.st.upd.step = step; const html = p.see();
-    const stk = html.slice(html.indexOf('class="stk')); assert.match(stk, /^class="stk[^"]* noted"><div class="nt pn-maly">/, `${step} ${room} ${game}`); if (step === 'new') assert.match(stk, /class="[^"]*\bx-kw\b[^"]*" data-a="later"/);
-    assert.equal(/Wróć do pokoju/.test(stk), room); assert.equal(/Wróć do gry/.test(stk), game); p.a.end();
+test('2, 6: the ways back stand in one column with the other buttons; the notice about a new version joins them there (phone/test/updates.test.mjs)', () => {
+  for (const room of [false, true]) for (const game of [false, true]) {
+    const c = fake(); if (room) c.room = 'ACDEFG'; const p = mount({ connect: c.connect }); if (game) { p.begin(false); p.DO.leave(); } const html = p.see(), stk = html.slice(html.indexOf('class="stk'));
+    assert.match(html, /class="fr home"/); assert.equal(/Wróć do pokoju/.test(stk), room); assert.equal(/Wróć do gry/.test(stk), game); p.a.end();
   }
 });
 test('4: no rectangle on a button, the keyboard focus follows the shape', () => {

@@ -1,0 +1,35 @@
+/* The update screens (ota-ui.js, updates.js) in the look of the app: the tablet in the menu, the panel in Settings > Aplikacja, two windows.
+   Buttons, windows and sliders wear the app's own classes (app.css, the skin); here is only what they do not have. */
+.ost .ota-muted{display:block;margin:0;font:600 calc(14px*var(--tx,1))/1.25 var(--b)}.ost .ota-muted:empty,.ost .ota-action:empty{display:none}
+.ost .ota-button{--h:42px;--s:17px;width:100%}.ost .ota-button:disabled,.ost .ota-slot .arr:disabled{opacity:.5}
+.ost .ota-icon{display:block;width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* the notice: the tablet among the buttons of the menu */
+.ost .ota-banner{display:block}.ost .ota-banner .ota-symbol{display:none}
+.ost .ota-body{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.ost .ota-body>strong{flex:1 1 120px;font:800 calc(17px*var(--k)*var(--tx,1))/1.15 var(--f)}
+.ost .ota-body>.ota-muted{order:1;flex:1 0 100%;margin-top:-4px}.ost .ota-body>.ota-progress{order:2;flex:1 0 100%}.ost .ota-action{flex:none}.ost .ota-action .ota-button{--h:38px;--s:16px;width:auto;padding:0 12px}
+.ost .ota-banner:is([data-notice=retry],[data-notice=rollback],[data-notice=failed]) .ota-action{order:3;flex:1 0 100%}.ost .ota-banner:is([data-notice=retry],[data-notice=rollback],[data-notice=failed]) .ota-button{width:100%}
+@media (prefers-reduced-motion:no-preference){.ost .ota-banner.ota-in{animation:ota-in .22s ease-out}}@keyframes ota-in{from{opacity:0;transform:translateY(-10px)}}
+
+/* a download: the golden bar of the app, the numbers under it */
+.ost .ota-progress{display:grid;gap:5px;font:600 calc(14px*var(--tx,1))/1.2 var(--b)}.ost .ota-progress progress{position:absolute;width:1px;height:1px;opacity:0}
+.ost .ota-track{position:relative;height:12px;border-radius:6px;background:rgba(112,42,20,.42);box-shadow:inset 0 1px 2px rgba(45,16,4,.6),0 1px 0 rgba(255,250,232,.7)}
+.ost .ota-track::before{content:'';position:absolute;inset:0;border-radius:6px;background:linear-gradient(#f6dc93,#d09a38 50%,#9a6219);box-shadow:inset 0 0 0 1px rgba(84,42,8,.55);clip-path:inset(0 calc(100% - var(--ota-done,0)*100%) 0 0);transition:clip-path .2s linear}
+
+/* the panel */
+.ost .ota-slot,.ost .ota-more{display:flex;flex-direction:column;gap:12px}.ost .ota-slot>*,.ost .ota-more>*{flex:none}.ost .ota-slot{padding-bottom:12px;border-bottom:1.5px solid rgba(112,42,20,.25)}
+.ost .ota-check{display:flex;align-items:center;gap:10px;min-height:40px}.ost .ota-check>div{flex:1;min-width:0}.ost .ota-check strong{display:block;font:800 calc(18px*var(--k)*var(--tx,1))/1.15 var(--f)}
+.ost .ota-check .ota-symbol{font-size:26px}.ost .ota-check .ota-symbol:empty{display:none}
+.ost .ota-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}.ost .ota-row>span:first-child{flex:1;min-width:0;font:800 calc(17px*var(--k)*var(--tx,1))/1.15 var(--f)}.ost .ota-row .ota-muted{margin-top:2px}
+.ost .ota-row input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:40px;height:36px;margin:0;cursor:pointer;background:url(skins/skin-9/sw-off.webp) center/contain no-repeat}.ost .ota-row input[type=checkbox]:checked{background-image:url(skins/skin-9/sw-on.webp)}
+.ost .ota-row input[type=checkbox]:focus{outline:0}.ost .ota-row input[type=checkbox]:focus-visible{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 4px #ffd45e)}
+.ost .ota-row .step{margin-right:-10px}.ost .ota-row .step span{min-width:82px}
+.ost .ota-group{min-width:0;margin:0;padding:0;border:0;display:grid;gap:9px}.ost .ota-group legend{padding:10px 0 7px;font:700 calc(16px*var(--tx,1))/1.2 var(--b);text-decoration:underline;text-decoration-color:rgba(112,42,20,.35);text-underline-offset:4px}
+.ost .ota-open{justify-content:center;color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px;min-height:36px}
+.ost .ota-versions{display:grid;gap:8px}.ost .ota-versions b{font:800 calc(16px*var(--k)*var(--tx,1))/1.2 var(--f)}
+.ost .ota-links{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ost .ota-links .ota-button{--h:38px;--s:14.5px;padding:0 4px;gap:5px}
+
+/* the first question and "what is new": the app's window over the whole screen */
+dialog.ota-dialog.ost{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none}dialog.ota-dialog::backdrop{background:rgba(5,22,28,.5)}
+.ost.ota-dialog>.win{max-width:348px;margin:auto;zoom:var(--u,1);outline:0}.ost.ota-dialog h2{margin:0;font:800 calc(25px*var(--k)*var(--tx,1))/1.05 var(--f)}.ost.ota-dialog p{line-height:1.3}
+.ost.ota-dialog ul{margin:0;padding:0;display:grid;gap:9px}.ost.ota-dialog li{list-style:none;display:flex;gap:9px;align-items:center;font:600 calc(16px*var(--tx,1))/1.2 var(--b)}.ost.ota-dialog li .ic{width:15px;height:15px;opacity:.8;flex:none}

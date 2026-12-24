@@ -15,7 +15,7 @@ test('46: a capital letter stands in the middle of its line in every font of the
   assert.match(build, /ascent-override:\{CAP\[f\]:\.1%\};descent-override:0%/);
 });
 test('47: every outline has its picture and none lies unused; all of one family', () => {
-  const used = new Set([...ui.matchAll(/'k-([a-z]+)'/g)].map(x => x[1])), files = readdirSync(new URL('design/round42/look/a/', ROOT)).map(f => f.slice(4, -4)); assert.deepEqual([...used, ...(used.has('lista') ? [] : ['lista'])].sort(), files.sort());      // lista waits for the list of the last moves
+  const used = new Set([...(ui + read('phone/web/updates.js')).matchAll(/'k-([a-z]+)'/g)].map(x => x[1])), files = readdirSync(new URL('design/round42/look/a/', ROOT)).map(f => f.slice(4, -4)); assert.deepEqual([...used].sort(), files.sort());
   for (const f of files) assert.match(String(read(`design/round42/look/a/i-k-${f}.svg`)), /viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/, f);
 });
 test('47: a painted icon never stands beside the word of a button', () => {
