@@ -25,7 +25,7 @@
 
   async function start() {
     const art = Object.fromEntries(await Promise.all(Object.keys(OSTOJA_PARTS).filter(n => !/duze|portret|mewa/.test(n)).map(load)));
-    app = window.app = OstojaApp.mount(el, art, { store, log, report: true, camera: !android, connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
+    app = window.app = OstojaApp.mount(el, art, { store, log, report: true, camera: !android, greet: true, connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
     app.st.version = version;
     if (ota) ota.info().then(i => { if (i.camera === true && OstojaScan.can()) { app.st.camera = true; app.draw(); } }).catch(() => {});      // only a shell that has the permission says so; 0.2.0 and older do not, and there the button stays away
     if (el.dataset.error) throw new Error(el.dataset.error);

@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { readdirSync } from 'node:fs'; import './errors.js'; import './map.js'; import './roads.js'; import './beach.js'; import './board.js'; import './scene.js'; import '../design/round10/page/parts.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { readdirSync, readFileSync } from 'node:fs'; import './errors.js'; import './map.js'; import './roads.js'; import './beach.js'; import './board.js'; import './scene.js'; import '../design/round10/page/parts.js';
 const all = Array.from({ length: 60 }, (_, i) => OstojaBoard.settle(OstojaMap.make({ seed: i + 1, size: ['srednia', 'duza', 'ogromna'][i % 3] }), 4)), { corner, ENDS } = OstojaBoard, near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 test('light: day is bright, night is dark, no jumps', () => { const L = OstojaScene.light; assert.equal(L(12).night, 0); assert.equal(L(1).night, 1); for (let h = 0; h < 24; h += .05) assert.ok(Math.abs(L(h).night - L(h + .05).night) < .06 && Math.abs(L(h).glow - L(h + .05).glow) < .06); });
 test('sun by day, moon by night', () => { const { bodies } = OstojaScene; assert.equal(bodies(12).sun.seen, 1); assert.equal(bodies(1).sun.seen, 0); assert.equal(bodies(1).moon.seen, 1); assert.equal(bodies(12).moon.seen, 0); });
@@ -67,4 +67,11 @@ test('an island painted ahead (setup screen, saved game) is there at once, the s
 test('the small map of the settings is the same picture, though it is painted in turns', { skip }, async () => {
   const { art } = await pictures(), map = { ...OstojaMap.make({ seed: 5, size: 'srednia' }), harbour: 'nic' }, F = { ox: 60, oy: 40, w: 660, h: 430 }; let got = null; OstojaView.flat(map, 60, F, art, d => { got = d; }); for (let i = 0; !got; i++) { assert.ok(i < 3000, 'never ready'); await new Promise(ok => setTimeout(ok, 5)); }
   assert.equal(differ(got.land, OstojaBoard.draw(map, 60, F.ox, F.oy, F.w, F.h, art).land, 2), 0);
+});
+
+test('121: the chosen size of the numbers is painted on the island; seen from far a number stops shrinking at 20 points across, times that size', { skip }, async () => {
+  const { art, screen } = await pictures(), map = { ...OstojaMap.make({ seed: 5, size: 'srednia' }), harbour: 'nic' }, F = { ox: 60, oy: 40, w: 660, h: 430 }, draw = more => OstojaBoard.draw({ ...map, ...more }, 60, F.ox, F.oy, F.w, F.h, art).land;
+  const plain = draw(); assert.equal(differ(plain, draw({ nums: 1 })), 0); assert.ok(differ(plain, draw({ nums: 1.5 }), 8) > 500, 'larger markers'); assert.ok(differ(plain, draw({ nums: .7 }), 8) > 500, 'smaller markers');
+  const S = screen(), set = {}; S.top.style.setProperty = (k, v) => { set[k] = v; }; for (const nums of [1, 1.5, .7]) { S.V.set({ ...map, nums }); S.V.flush(); assert.ok(Math.abs(set['--nf'] * 17 * S.V.z - 20 * nums) < 1e-6, `${nums}: ${set['--nf']}`); } S.off.abort();
+  assert.match(readFileSync(new URL('./ui/view.css', import.meta.url), 'utf8'), /\.far \.num\{[^}]*scale\(max\(var\(--ns\)\*var\(--k,1\),var\(--nf,0\)\)\)/);
 });

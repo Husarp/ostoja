@@ -1,4 +1,4 @@
-// Dice of the game: OstojaDice.roll(layer, { dice, corner, speed, thief, skin, behind }), the same promises as before ({ shown, gone, stop }), now with the seven picked looks.
+// Dice of the game: OstojaDice.roll(layer, { dice, corner, speed, thief, skin, behind }), the same promises as before ({ shown, gone, stop }), now with the seven picked looks and a plain white one.
 // Built into src/ui/dice3d.js by tools/build-round25-dice.py. Needs OstojaThrows (design/round16/src/throws.json) and the pictures a/ko-*.webp.
 import island from './island.webp';
 import { DEFAULT, LOOKS, lookOf } from './looks.js';
@@ -72,7 +72,7 @@ function roll(layer, { dice: val, corner, speed = 1, thief = '', skin = last, he
 
 // ---- the dice at rest, and the part "Kości" of the settings
 const face = (skin, n) => `<i class="ko" style="background-image:url(${flat.pictures(lookOf(skin).id, n)})"></i>`, pair = id => `background-image:url(a/ko-${id}-para.webp),url(a/ko-wyspa.webp)`;
-// The slot for the piece of the island and seven tiles; action is what a tile tells the app (data-a) with the id of its look behind it; name gives the word for an id.
+// The slot for the piece of the island and eight tiles; action is what a tile tells the app (data-a) with the id of its look behind it; name gives the word for an id.
 const tiles = (skin, action = 'set:look.dice=', name = id => id) => `<div class="ko-stol"></div><div class="ko-rzad">${LOOKS.map(l => `<button type="button" class="ko-kafel${l.id === lookOf(skin).id ? ' on' : ''}" data-a="${action}${l.id}" aria-pressed="${l.id === lookOf(skin).id}"><u class="x-on"></u><u class="x-off"></u><i style="${pair(l.id)}"></i><span>${name(l.id)}</span></button>`).join('')}</div>`;
 // Puts the piece of the island into el and, with play, throws two dice of that look on it. It is one element that moves along when the app draws its window anew, so a throw is never cut. No el: it is not on the screen any more, the throw ends.
 function preview(el, skin, play = true, heard) {

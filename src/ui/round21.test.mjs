@@ -78,7 +78,7 @@ test('26, 27: road places lie along the road; all stay lit, a tap elsewhere move
   assert.match(p.see(), /data-a="put"/); assert.doesNotMatch(p.see(), /data-a="unpick"/);
 });
 test('a button set is loaded by look.skin', () => { const p = mount({ look: { skin: '3' } }); assert.ok(p.el.classList.list.has('skin-3')); assert.ok(mount().el.classList.list.has('skin-9'));
-  const old = { 'ostoja.settings': JSON.stringify({ 'look.skin': '4', 'look.text': 'duzy' }) }, q = mount({ store: { getItem: k => old[k] ?? null, setItem() {}, removeItem() {} } }); assert.ok(q.el.classList.list.has('skin-9')); assert.equal(q.st.look.text, 'duzy');      // settings kept from the time of another button set
+  const old = { 'ostoja.settings': JSON.stringify({ 'look.skin': '4', 'look.text': 'duzy' }) }, q = mount({ store: { getItem: k => old[k] ?? null, setItem() {}, removeItem() {} } }); assert.ok(q.el.classList.list.has('skin-9')); assert.equal(q.st.look.text, 7, 'the large text of before keeps its size');      // settings kept from the time of another button set
 });
 
 test('r30, 6: choosing what to build never moves the island, also when no free place is in the picture', () => {
