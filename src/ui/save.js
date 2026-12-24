@@ -6,7 +6,7 @@
   const PHASES = ['start', 'roll', 'discard', 'market', 'thief', 'main'], LAND = ['las', 'gory', 'glina', 'zboze', 'owce', 'pust'];
   const need = (ok, what) => { if (!ok) throw new Error(`bad save: ${what}`); };
   // g: the game as app.js holds it (s, names, levels, people, ...); me: who had the phone
-  const pack = (g, me) => JSON.stringify({ v: VERSION, s: { ...g.s, last: [] }, me, names: g.names, levels: g.levels, people: g.people, waited: g.waited, asked: g.asked, shown: g.shown, setup: g.setup, clock: g.clock && root.OstojaRoom.clock.stop(g.clock, Date.now()) });
+  const pack = (g, me) => JSON.stringify({ v: VERSION, s: { ...g.s, last: [] }, me, names: g.names, levels: g.levels, people: g.people, waited: g.waited, asked: g.asked, shown: g.shown, setup: g.setup, log: g.log, clock: g.clock && root.OstojaRoom.clock.stop(g.clock, Date.now()) });
   // Gives back what pack() was given; throws when the text is damaged, from another version, or a game that cannot go on.
   function unpack(text) {
     const R = root.OstojaRules, M = root.OstojaMoves; let d; try { d = JSON.parse(text); } catch { throw new Error('bad save: not readable'); }      // the reader's own message could quote the text, names and all

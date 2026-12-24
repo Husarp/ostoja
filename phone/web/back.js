@@ -9,10 +9,11 @@
       // one step back, to the window it was opened from
       if (['settings', 'stats'].includes(st.sheet) && st.screen === 'menu' && page?.querySelector('[data-a="sheet:mgear"]')) DO.sheet('mgear');
       else if (st.sheet === 'fault' || !playing) DO.close();
-      else if (ANSWERS.includes(st.sheet) || ['settings', 'stats', 'giveup', 'quit'].includes(st.sheet)) DO.sheet('pause');
+      else if (ANSWERS.includes(st.sheet) || ['settings', 'stats', 'giveup', 'quit', 'moves', 'prices'].includes(st.sheet)) DO.sheet('pause');
       else if (st.sheet === 'tale') DO.sheet('tales');
       else DO.close();
-    } else if (playing) {
+    } else if (playing && g?.s?.over) DO.toresult();      // looking at the island after the end
+    else if (playing) {
       const m = g?.mode;
       if (m && !g.opening && m.kind !== 'zlodziej') DO.stop();
       else if (g?.port) DO.noport();

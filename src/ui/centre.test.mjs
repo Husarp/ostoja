@@ -1,6 +1,6 @@
 // Words in the middle of their buttons, the outlines beside them and the look of the whole app (App review 4, points 44, 46, 47). The rendered pictures themselves are measured with tools/check-centre.js.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readdirSync, readFileSync } from 'node:fs'; import { brotliDecompressSync } from 'node:zlib';
-const ROOT = new URL('../../', import.meta.url), read = f => readFileSync(new URL(f, ROOT)), build = String(read('tools/build-round10-app.py')), ui = ['app', 'trade', 'tales', 'stats'].map(f => String(read(`src/ui/${f}.js`))).join('\n'), css = String(read('src/ui/app.css'));
+const ROOT = new URL('../../', import.meta.url), read = f => readFileSync(new URL(f, ROOT)), build = String(read('tools/build-round10-app.py')), ui = ['app', 'trade', 'tales', 'stats', 'costs', 'extras', 'hints'].map(f => String(read(`src/ui/${f}.js`))).join('\n'), css = String(read('src/ui/app.css'));
 // The height of a capital letter over the size of the font, as the font file itself says (WOFF2: a list of tables, all packed together; OS/2 and head are never transformed).
 function capOf(file) {
   const b = read(file); let at = 48, start = 0; const long = () => { let v = 0, x; do { x = b[at++]; v = v << 7 | x & 127; } while (x & 128); return v; }, tables = {};
@@ -15,7 +15,7 @@ test('46: a capital letter stands in the middle of its line in every font of the
   assert.match(build, /ascent-override:\{CAP\[f\]:\.1%\};descent-override:0%/);
 });
 test('47: every outline has its picture and none lies unused; all of one family', () => {
-  const used = new Set([...ui.matchAll(/'k-([a-z]+)'/g)].map(x => x[1])), files = readdirSync(new URL('design/round42/look/a/', ROOT)).map(f => f.slice(4, -4)); assert.deepEqual([...used, ...(used.has('lista') ? [] : ['lista'])].sort(), files.sort());      // lista waits for the list of the last moves
+  const used = new Set([...ui.matchAll(/'k-([a-z]+)'/g)].map(x => x[1])), files = readdirSync(new URL('design/round42/look/a/', ROOT)).map(f => f.slice(4, -4)); assert.deepEqual([...used].sort(), files.sort());
   for (const f of files) assert.match(String(read(`design/round42/look/a/i-k-${f}.svg`)), /viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/, f);
 });
 test('47: a painted icon never stands beside the word of a button', () => {

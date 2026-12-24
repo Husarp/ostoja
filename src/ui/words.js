@@ -35,6 +35,26 @@
     'thing.droga': 'Droga', 'thing.wies': 'Wioska', 'thing.miasto': 'Miasto', 'thing.karta': 'Opowieść',
     // ---- how fast the others move
     'pace': 'Tempo ruchów innych', 'pace.spokojne': 'Spokojne', 'pace.szybkie': 'Szybkie', 'pace.bardzo': 'Bardzo szybkie',
+    // ---- round 47: the market day, the clock, lost phones, taking back
+    'market.how': 'Każdy wymienia jeden towar z\u00a0bankiem. Potem handluje każdy z\u00a0każdym.', 'market.free': 'Wymień jeden towar za darmo', 'market.open': 'Dziś handluje każdy z każdym',
+    'clock': 'Czas na turę', 'clock.0': 'bez limitu', 'clock.n': '{n} s', 'clock.fact': 'tura do {n} s', 'clock.fact.0': 'bez zegara', 'clock.tick': 'Tykanie pod koniec czasu',
+    'late.roll': 'Czas minął: kości rzucone za ciebie', 'late.end': 'Czas minął: tura przeszła dalej', 'late.build': 'Czas minął: gra wybrała miejsce za ciebie', 'late.discard': 'Czas minął: gra oddała za ciebie {things}', 'late.market': 'Czas minął: bez wymiany', 'late.other': '{who}: czas minął',
+    'away': 'bez połączenia', 'away.missed': '{who}: bez połączenia, tura przepada',
+    'undo': 'Cofnij', 'undo.droga': 'Cofnij drogę', 'undo.wies': 'Cofnij wioskę', 'undo.miasto': 'Cofnij miasto', 'undo.done': 'Cofnięte',
+    'undone.droga': ['{who} cofnął drogę', '{who} cofnęła drogę', '{who}: cofnięta droga'], 'undone.wies': ['{who} cofnął wioskę', '{who} cofnęła wioskę', '{who}: cofnięta wioska'], 'undone.miasto': ['{who} cofnął miasto', '{who} cofnęła miasto', '{who}: cofnięte miasto'],
+    // ---- why something is not possible
+    'no.phone': 'Telefon czeka na innego gracza', 'no.air': 'Kości jeszcze się toczą', 'no.opening': 'Najpierw wszyscy stawiają po dwie wioski', 'no.seven': 'Poczekaj, aż wszyscy skończą po siódemce', 'no.turn': 'Teraz gra {who}', 'no.roll': 'Najpierw rzuć kośćmi', 'no.rolled': 'Kości już rzucone, graj dalej', 'no.build': 'Budujesz w swojej turze', 'no.deck': 'Nie ma już opowieści', 'no.goods': 'Brakuje: {goods}',
+    'no.room.droga': 'Nie ma teraz miejsca na drogę', 'no.room.wies': 'Nie ma teraz miejsca na wioskę', 'no.room.miasto': 'Nie masz wioski, która może być miastem', 'no.room.rycerz': 'Nie ma teraz miejsca na rycerza',
+    'no.more': 'Nie masz więcej: {good}', 'no.rate': '{good}: potrzeba {n} za 1', 'no.side': 'Ten towar jest już po drugiej stronie', 'no.bank': 'Najpierw dołóż coś, co oddajesz',
+    'place.corner': 'Wioska staje na rogu pól', 'place.taken': 'To miejsce jest zajęte', 'place.close': 'Za blisko innej wioski', 'place.far': 'Nie dochodzi tu twoja droga', 'place.village': 'Miasto powstaje z twojej wioski', 'place.town': 'Tu już stoi miasto', 'place.edge': 'Droga biegnie między polami', 'place.road': 'Tu już jest droga', 'place.start': 'Droga musi wychodzić z nowej wioski', 'place.line': 'Droga musi się łączyć z twoją', 'place.thief': 'Złodziej tam nie dojdzie', 'place.dozynki': 'Wybierz pole przy swoim domu', 'place.zaciag': 'Wybierz swój dom',
+    'tale.why.kronika': 'Punkt na koniec gry', 'tale.why.turn': 'Zagrasz w swojej turze', 'tale.why.roll': 'Zagrasz po rzucie', 'tale.why.one': 'Jedna karta na turę', 'tale.why.next': 'Od następnej tury', 'tale.why.no': 'Teraz nie da się zagrać',
+    // ---- the last moves, the costs, the numbers of the dice, after the end
+    'moves': 'Ostatnie ruchy', 'moves.menu': 'Ruchy', 'moves.none': 'Jeszcze nic się nie wydarzyło.', 'prices': 'Koszty', 'prices.red': 'Na czerwono: tyle jeszcze nie masz.',
+    'stats.none': 'Jeszcze nikt nie rzucał kośćmi.', 'stats.note': 'Rzutów: {n}. Nad słupkiem: ile razy wypadło.', 'stats.usual': 'przeciętnie',
+    'result.island': 'Obejrzyj wyspę', 'result.back': 'Wróć do wyniku',
+    // ---- hints of the first game
+    'hints': 'Podpowiedzi w grze', 'hint.off': 'Wyłącz podpowiedzi', 'hint.close': 'Rozumiem',
+    'hint.place': 'Wioska zbiera towary z pól, których dotyka. Najczęściej wypadają 6 i 8.', 'hint.map': 'Mapę przesuwasz palcem. Dwoma palcami ją przybliżysz.', 'hint.roll': 'Pola z numerem, który wypadnie, dają towary.', 'hint.build': 'Stać cię na budowę. Młotek pokaże, na co.', 'hint.trade': 'Brakuje towaru? Wymień go z bankiem albo z graczami.', 'hint.end': 'Gdy skończysz, oddaj turę tutaj.',
   };
   const TABLES = { pl: PL }; let table = PL;
   const say = (key, o = {}) => { const t = table[key]; if (t === undefined) throw new Error(`no words: ${key}`); return (Array.isArray(t) ? t[o.she === undefined ? 2 : o.she ? 1 : 0] : t).replace(/\{(\w+)\}/g, (_, k) => o[k] ?? ''); };

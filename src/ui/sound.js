@@ -60,6 +60,9 @@
         s.connect(g); g.connect(bus.fx); voices.add(v); s.onended = () => { voices.delete(v); g.disconnect(); }; s.start(t); if (long) s.stop(t + long / 1000 + .02);
       });
     }
+    function tick(left) {      // a soft wooden tick made here, no file: the last seconds of my time, the very last three a little firmer
+      if (!ctx || asleep || !on('fx')) return; safe(() => { const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(1250, t); o.frequency.exponentialRampToValueAtTime(620, t + .03); g.gain.setValueAtTime(left > 3 ? .2 : .32, t); g.gain.exponentialRampToValueAtTime(.001, t + .07); o.connect(g); g.connect(bus.fx); o.onended = () => g.disconnect(); o.start(t); o.stop(t + .08); });
+    }
     const beats = (kind, rate = 1, o = {}) => { const was = {}; for (const [at, name, loud = 1] of BEATS[kind] || []) if (!(at / rate - was[name] < BLOW)) { was[name] = at / rate; fx(name, { ...o, at: at / rate, loud: loud * (o.loud ?? 1) }); } };
     function dice(th, rate = 1, o = {}) {      // the throw th as it is seen; of the others only the hard blows
       const k = o.loud ?? 1; if (!o.far) fx('shake', { ...o, long: 330 / rate }); for (const [at, hard] of o.far ? [...hits(th)].sort((a, b) => b[1] - a[1]).slice(0, 3) : hits(th)) fx(hard > .3 ? 'hit' : 'settle', { ...o, at: at / rate, loud: k * (.35 + .65 * hard) });
@@ -92,7 +95,7 @@
     }
     function rest(yes) { if (!yes && live !== me) return; asleep = yes; if (!ctx || over) return; safe(() => { if (yes) { music(); ctx.suspend()?.catch?.(() => {}); } else { ctx.resume()?.catch?.(() => {}); update(); } }); }      // the app went to the background, or came back
     function end() { if (over) return; over = true; if (live === me) live = null; safe(() => { for (const s of Object.values(songs)) { clearTimeout(s.off); s.two.forEach(a => { a.pause(); a.removeAttribute?.('src'); }); } ctx?.close?.()?.catch?.(() => {}); }); }
-    const me = { fx, beats, dice, scene, update, touch, rest, end, state: () => ({ on: !!ctx && !none, state: ctx?.state, asleep, voices: voices.size, ready: ready.size, music: want, playing: Object.entries(songs).filter(([, s]) => s.two.some(a => !a.paused)).map(([k]) => k), faults: told }) }; return me;
+    const me = { fx, tick, beats, dice, scene, update, touch, rest, end, state: () => ({ on: !!ctx && !none, state: ctx?.state, asleep, voices: voices.size, ready: ready.size, music: want, playing: Object.entries(songs).filter(([, s]) => s.two.some(a => !a.paused)).map(([k]) => k), faults: told }) }; return me;
   }
   root.OstojaSound = { create, hits, file, PICK, SOUNDS, BEATS };
 })(globalThis);

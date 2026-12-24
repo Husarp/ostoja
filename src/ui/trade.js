@@ -24,7 +24,7 @@
     const picker = (name, shown, none) => cards({ name, chosen: picks(name), held: k => shown(k, picks(name)[k] || 0), none });
 
     // ---- the market stall
-    const fresh = () => ({ tab: waiting() ? silent(mine()) ? 'targ' : 'gracze' : st.play.stall, port: { give: {}, get: {} }, gracze: { give: {}, get: {} }, note: '', make: false });
+    const fresh = tab => ({ tab: tab || (waiting() ? silent(mine()) ? 'targ' : 'gracze' : st.play.stall), port: { give: {}, get: {} }, gracze: { give: {}, get: {} }, note: '', make: false });
     const T = () => st.trade?.port ? st.trade : st.trade = fresh();
     const signs = tab => `<div class="tb3">${TABS.map(k => btn(`tab:${k}`, `<img src="a/szyldy-${k}.webp" alt=""><span>${say(`tab.${k}`)}</span>${k === 'targ' && asked().length ? `<b class="badge p-n-kolo-lipa"><s>${asked().length}</s></b>` : ''}`, k === tab ? 'on' : '', say(`tab.${k}`), ` aria-pressed="${k === tab}"`)).join('')}</div>`;
     const counter = (html, note) => `<div class="cnt"><div>${note ? `<p class="note">${note.replace(/(\d) × /g, '$1\u00a0×\u00a0')}</p>` : html}</div></div>`, line = (a, b = '') => `<p class="note">${a}${b ? ` ${b}` : ''}</p>`, deal = (give, get, mine) => `<div class="deal">${list(give, mine)}${ic('wymiana')}${list(get)}</div>`;
@@ -66,7 +66,7 @@
       const hint = own ? `<div class="own2"><p class="note">${say('wants.mine')}</p><div class="deal">${own.give ? list(own.give) : ''}${ic('wymiana')}${own.get ? list(own.get) : ''}</div>${B('on', 'hush', ic('krzyzyk'), 'drop', say('wants.stop'))}</div>` : line(say('wants.hint'));
       return [`<div class="hn"><h5>${say('wants')}</h5></div><div class="wl">${others().map(about).join('')}</div>`, counter(hint, t.note || (!now() ? say('dice.first') : !open() ? say('offers.none') : '')), `<div class="two solo">${go('ask', ic('k-wyslij') + say(R.partners(s, me()).length > 1 ? 'wants.ask' : 'wants.askOne'), able)}</div>`];
     }
-    function trade() { const t = T(), [body, note, buttons] = { port, gracze: players, targ: wants }[t.tab](t); return stand(`${signs(t.tab)}<div class="mid">${body}</div>${note}${buttons}`); }
+    function trade() { const t = T(), [body, note, buttons] = { port, gracze: players, targ: wants }[t.tab](t); return stand(`${G().s.fair ? `<p class="fair">${say('market.open')}</p>` : ''}${signs(t.tab)}<div class="mid">${body}</div>${note}${buttons}`); }
 
     // ---- an offer somebody made to me: a small window, the island stays in sight
     const panel = (html, cls = '') => `<section class="pn ofw pn-okno ${cls}">${html}</section>`;
@@ -88,7 +88,7 @@
     // ---- a seven: more than seven goods, half of what is above goes back to the bank; the window stays until that is done
     function discard() {
       const g = G(), n = R.due(g.s, me()), chosen = sum(picks('drop')), ok = chosen === n;
-      return panel(`<div class="hd2"><h4>Siódemka</h4>${sq('sheet:pause', 'zebatka', 'Menu gry', 'gear')}</div><p class="note">Masz ${things(R.count(g.s, me()))}. Oddaj <b>${n}</b>: połowę tego, co ponad ${R.HAND}.</p>${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}Oddaję ${chosen} z ${n}`, `go${ok ? '' : ' off'}`)}`, 'low');
+      return panel(`<div class="hd2"><h4>Siódemka</h4>${sq('sheet:pause', 'zebatka', 'Menu gry', 'gear')}</div><p class="note">Masz ${things(R.count(g.s, me()))}. Oddaj <b>${n}</b>: połowę tego, co ponad ${R.HAND}.</p>${c.left()}${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}Oddaję ${chosen} z ${n}`, `go${ok ? '' : ' off'}`)}`, 'low');
     }
 
     const at = v => { const [tab, name, k] = v.split(':'), t = T()[tab]; return { tab, k, o: t[name], other: t[name === 'give' ? 'get' : 'give'], give: name === 'give' }; };
@@ -96,10 +96,10 @@
     const actions = {
       tab(k) { const t = T(); Object.assign(t, { tab: k, make: false, note: '' }); st.play.stall = k; settle(); },
       plus(v) {
-        const { tab, k, o, other, give } = at(v), hand = my(), n = o[k] || 0; T().note = '';
+        const { tab, k, o, other, give } = at(v), hand = my(), n = o[k] || 0, no = (key, more) => { c.note(say(key, { good: NAMES[k], ...more })); c.nudge(); }; T().note = '';
         if (k === 'any') { if (n < Math.min(R.ANY, give ? sum(hand) : R.ANY)) { for (const x of GOODS) delete o[x]; o.any = n + 1; } return; }
-        if (other[k]) return; const step = tab === 'port' && give ? rate(k) : 1; if (give && hand[k] < n + step) return;
-        if (tab === 'port' && !give && sum(o) >= (lots() || GOODS.reduce((s, x) => s + Math.floor(hand[x] / rate(x)), 0))) return;      // no more than the bank will give
+        if (other[k]) return no('no.side'); const step = tab === 'port' && give ? rate(k) : 1; if (give && hand[k] < n + step) return tab === 'port' && !n ? no('no.rate', { n: step }) : no('no.more');
+        if (tab === 'port' && !give && sum(o) >= (lots() || GOODS.reduce((s, x) => s + Math.floor(hand[x] / rate(x)), 0))) return lots() ? no('port.over', { things: things(lots()) }) : no('no.bank');      // no more than the bank will give
         delete o.any; o[k] = n + step;
       },
       minus(v) { const { tab, k, o, give } = at(v); T().note = ''; const n = (o[k] || 0) - (tab === 'port' && give ? rate(k) : 1); if (n > 0) o[k] = n; else delete o[k]; },
@@ -113,7 +113,7 @@
       mark(v) {
         const [name, k] = v.split(':'), p = picks(name), o = st.sheet === 'offer' ? asked()[0] : null, total = sum(p);
         const most = st.sheet === 'discard' ? R.due(G().s, me()) : name === 'take' ? 2 : o && (name === 'give' ? o.get : o.give)?.any || Infinity;
-        if (total >= most || name !== 'get' && name !== 'take' && (p[k] || 0) >= my()[k]) return; if (o && (picks(name === 'give' ? 'get' : 'give')[k] || left(name === 'give' ? o.get : o.give) && (name === 'give' ? o.give : o.get)?.[k])) return;
+        if (total >= most || name !== 'get' && name !== 'take' && (p[k] || 0) >= my()[k]) return c.nudge(); if (o && (picks(name === 'give' ? 'get' : 'give')[k] || left(name === 'give' ? o.get : o.give) && (name === 'give' ? o.give : o.get)?.[k])) return c.nudge();
         p[k] = (p[k] || 0) + 1;
       },
       unmark(v) { const [name, k] = v.split(':'), p = picks(name); if (p[k]) p[k]--; },
@@ -128,6 +128,6 @@
         const out = Object.entries(give).flatMap(([k, n]) => Array(n / rate(k)).fill(k)), back = Object.entries(get).flatMap(([k, n]) => Array(n).fill(k)), next = i => i === out.length ? c.note(say('port.done', { give: words(give), get: words(get) })) : act({ type: 'bank', give: out[i], get: back[i] }, () => next(i + 1)); next(0);
       },
     };
-    return { sheets: { trade, offer, discard }, actions, waiting, asked, picker, cards, words };
+    return { sheets: { trade, offer, discard }, actions, fresh, waiting, asked, picker, cards, words };
   };
 })(globalThis);

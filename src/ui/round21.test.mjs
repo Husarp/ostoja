@@ -1,5 +1,5 @@
 // Round 21: the screen changes of the app (copy and share, menu notice, new game, build list, dice, hand and bottom bar, sliders, places to build), checked on the markup it draws.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { list: new Set(), add(c) { this.list.add(c); }, remove(c) { this.list.delete(c); }, toggle() {} }, addEventListener() {}, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 let view; globalThis.OstojaView = { create: (box, art, o) => view = { W: 125, z: 1, html: '', tap: o.tap, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs(h) { this.html = h; }, pos: (x, y) => `left:${x}px;top:${y}px` } };
 await import('./save.js'); await import('./app.js'); const R = OstojaRules, art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), wait = () => new Promise(ok => setTimeout(ok, 0));
@@ -61,9 +61,9 @@ test('13, 22: on my turn the dice are large with their words; the hand keeps the
 });
 test('15: cards are stacks with at most five edges, one bar at the bottom ends with the gear', () => {
   const p = mine({ las: 25, gory: 5, glina: 2, zboze: 1, owce: 0 }), html = p.see();
-  const stack = k => html.match(new RegExp(`<div class="stack[^>]*data-good="${k}".*?(?=<div class="stack|<div class="dock)`, 's'))[0], edges = k => (stack(k).match(/class="peek /g) || []).length;
+  const stack = k => html.match(new RegExp(`<div class="stack[^>]*data-good="${k}".*?(?=<div class="stack|<button type="button" class="stack|<div class="dock)`, 's'))[0], edges = k => (stack(k).match(/class="peek /g) || []).length;
   assert.deepEqual(['las', 'gory', 'glina', 'zboze', 'owce'].map(edges), [5, 4, 1, 0, 0]); assert.match(stack('owce'), /stack zero/);
-  const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'sheet:tales', 'end', 'sheet:pause']);
+  const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'sheet:prices', 'end', 'sheet:pause']);
   p.DO.sheet('tales'); assert.match(p.see(), /Nie masz jeszcze żadnej opowieści\.<br>Kupisz ją przy budowaniu: kamień, zboże, owce\.<\/p>/); const g = p.st.game, k = Object.keys(R.TALES)[0]; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { [k]: 2 }) }; assert.match(p.see(), new RegExp(`data-a="tale:${k}" aria-label="${R.TALES[k].name} × 2".*data-tale="${k}"`));
 });
 test('20: sound goes in ten steps with its number, 0 is off; the switches are another thing', () => {
