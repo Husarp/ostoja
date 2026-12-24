@@ -1,5 +1,5 @@
 // App review 4 (tickets of round 31) as the app shows it: goods paid once and seen at once, whom to trade with, open questions, a bot that waits, the names of the bots.
-import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../errors.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './trade.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../errors.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, contains(t) { return t === this; }, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), innerHTML: '', offsetHeight: 700, offsetWidth: 340 });
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
 globalThis.OstojaView = { create: () => ({ W: 125, x: 0, y: 0, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: (x, y) => `left:${x}px;top:${y}px` }) };
@@ -45,7 +45,7 @@ test('21: a question of a bot ("I look for clay, what do you want?") is answered
 
 test('22: I propose something in a bot\'s turn: it waits while my stall is open, and goes on when I close it', async () => quick(async () => {
   const p = table({ hands: [{ las: 4 }, {}], seats: 2, more: { turn: 1 } }), g = p.st.game; p.tap('sheet:trade'); assert.equal(p.st.sheet, 'trade'); p.run(); await settle(undefined, 30); assert.equal(g.turn, 1); assert.equal(g.s.turn, 1, 'the bot waits');
-  p.tap('give:las'); p.tap('get:zboze'); p.tap('swap'); assert.deepEqual(g.s.offers.map(o => [o.from, o.to, o.give, o.get]), [[0, [1], { las: 1 }, { zboze: 1 }]]); await settle(() => g.s.offers[0]?.answers[1]); assert.ok(g.s.offers[0].answers[1], 'the bot on turn answers');
+  p.tap('tab:gracze'); p.tap('plus:gracze:give:las'); p.tap('plus:gracze:get:zboze'); p.tap('swap'); assert.deepEqual(g.s.offers.map(o => [o.from, o.to, o.give, o.get]), [[0, [1], { las: 1 }, { zboze: 1 }]]); await settle(() => g.s.offers[0]?.answers[1]); assert.ok(g.s.offers[0].answers[1], 'the bot on turn answers');
   if (g.s.offers[0].answers[1] !== 'nie') p.tap(`cancel:${g.s.offers[0].id}`); p.tap('close'); await settle(() => g.s.turn === 0); assert.equal(g.s.turn, 0, 'the bot has gone on'); assert.deepEqual(p.faults, []); p.end();
 }));
 

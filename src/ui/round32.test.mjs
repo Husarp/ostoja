@@ -1,5 +1,5 @@
 // Round 32, speed of the dice and of the settings: what may not be done while dice fly or while somebody tries the looks. Each test fails without its fix.
-import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './trade.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, append() {}, appendChild() {}, remove() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 const seen = { sets: [], rests: [], pieces: 0, warm: [], ended: 0 };
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };

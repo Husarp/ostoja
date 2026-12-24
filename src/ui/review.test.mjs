@@ -1,5 +1,5 @@
 // Faults a reviewer and a tester found in round 21 of the app (numbered as in their list). Each test fails with the fault and passes without it.
-import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../errors.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './trade.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../errors.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, contains(t) { return t === this; }, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), innerHTML: '', offsetHeight: 700, offsetWidth: 340 });
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
 globalThis.OstojaView = { create: () => ({ W: 125, x: 0, y: 0, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: (x, y) => `left:${x}px;top:${y}px` }) };
@@ -114,15 +114,15 @@ test('11: the goods chosen for a seven are still chosen after a look into the me
 }));
 
 test('14: the stall opens with my offers when an answer to one of them waits', () => {
-  const p = table({ hands: [{ las: 3 }, { zboze: 3 }] }), g = p.st.game; p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'bank'); p.tap('close');
+  const p = table({ hands: [{ las: 3 }, { zboze: 3 }] }), g = p.st.game; p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'port'); p.tap('close');
   p.play({ type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { zboze: 1 } }); p.play({ type: 'counter', player: 1, offer: g.s.offers[0].id, give: { zboze: 1 }, get: { las: 2 } });
   p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'gracze'); assert.match(p.html(), /Twoja oferta/); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('15: the note in the stall goes with the next action, and after a while by itself', async () => {
-  const yes = p => { const g = p.st.game; p.tap('sheet:trade'); p.tap('set:trade.tab=gracze'); p.tap('give:las'); p.tap('get:zboze'); p.tap('swap'); const id = g.s.offers[0].id; p.play({ type: 'accept', player: 1, offer: id }); p.tap(`take:${id}:1`); assert.match(p.html(), /Jagna daje ci/); };
-  const p = table({ hands: [{ las: 3 }, { zboze: 3 }] }); yes(p); p.tap('give:las'); assert.doesNotMatch(p.html(), /Jagna daje ci/); assert.deepEqual(p.faults, []); p.end();
-  await quick(async () => { const q = table({ hands: [{ las: 3 }, { zboze: 3 }] }); yes(q); await settle(); assert.doesNotMatch(q.html(), /Jagna daje ci/); q.end(); });
+  const yes = p => { const g = p.st.game; p.tap('sheet:trade'); p.tap('tab:gracze'); p.tap('plus:gracze:give:las'); p.tap('plus:gracze:get:zboze'); p.tap('swap'); const id = g.s.offers[0].id; p.play({ type: 'accept', player: 1, offer: id }); p.tap(`take:${id}:1`); assert.match(p.html(), /Jagna: dostajesz/); };
+  const p = table({ hands: [{ las: 3 }, { zboze: 3 }] }); yes(p); p.tap('plus:gracze:give:las'); assert.doesNotMatch(p.html(), /Jagna: dostajesz/); assert.deepEqual(p.faults, []); p.end();
+  await quick(async () => { const q = table({ hands: [{ las: 3 }, { zboze: 3 }] }); yes(q); await settle(); assert.doesNotMatch(q.html(), /Jagna: dostajesz/); q.end(); });
 });
 
 test('16: while the dice are in the air the turn cannot be ended, nothing traded, built or played; at once when they land', async () => {

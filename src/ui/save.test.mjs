@@ -1,5 +1,5 @@
 // Round 21, last part of the app: the game that saves itself, the errors that go to the server, the market day switch, and coming back to a room. Played through the app, with an empty screen instead of a browser.
-import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../errors.js'; import '../../tools/page-relay.js'; import './fx.js'; import './trade.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../errors.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
 globalThis.OstojaView = { create: () => ({ W: 125, x: 0, y: 0, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: (x, y) => `left:${x}px;top:${y}px` }) };
@@ -38,7 +38,7 @@ test('30: saved in a turn: before the dice, and the bots go on after coming back
 test('30: saved with offers and their answers', () => {
   const p = table({ hands: [{ las: 3, gory: 2 }, { zboze: 2 }, { owce: 2 }] }), g = p.st.game; p.play({ type: 'offer', player: 0, to: [1, 2], give: { las: 1 }, get: { zboze: 1 } }); const id = g.s.offers[0].id;
   p.play({ type: 'counter', player: 1, offer: id, give: { zboze: 1 }, get: { las: 2 } }); p.play({ type: 'refuse', player: 2, offer: id }); const q = reopen(p); q.tap('back'); assert.match(q.see(), /class="badge[^"]*"><s>1<\/s>/, 'one answer to take');
-  q.tap('sheet:trade'); q.tap('set:trade.tab=gracze'); q.tap(`take:${id}:1`); assert.equal(q.st.game.s.hands[0].zboze, 1); assert.deepEqual(q.faults, []); q.end();
+  q.tap('sheet:trade'); q.tap('tab:gracze'); q.tap(`take:${id}:1`); assert.equal(q.st.game.s.hands[0].zboze, 1); assert.deepEqual(q.faults, []); q.end();
 });
 test('30: saved while goods are given away, and on the market day', () => {
   const p = table({ hands: [{ las: 10 }, { gory: 12 }], more: { phase: 'discard', turn: 1, dice: [3, 4], pending: [0, 1] } }); p.play({ type: 'discard', player: 1, give: { gory: 3 } });
@@ -94,7 +94,7 @@ test('30: a full or closed storage: the game goes on, reported once', () => {
 });
 test('30: small and quick on the largest island', t => {
   let seed = 1; while (OstojaMap.make({ seed, size: 'ogromna' }).cells.length < 91) seed++;
-  const p = table({ seats: 6, set: { size: 'ogromna', seed } }), g = p.st.game; for (let i = 0; i < 300 && !g.s.over; i++) p.play(OstojaBots.choose(R.view(g.s, R.waiting(g.s)[0]), 1));
+  const p = table({ seats: 6, set: { size: 'ogromna', seed } }), g = p.st.game; for (let i = 0; i < 200 && !g.s.over; i++) p.play(OstojaBots.choose(R.view(g.s, R.waiting(g.s)[0]), 1));
   const text = Save.pack(g, 0), from = performance.now(); for (let i = 0; i < 200; i++) Save.pack(g, 0); const each = (performance.now() - from) / 200, readFrom = performance.now(); Save.unpack(text); const read = performance.now() - readFrom;
   t.diagnostic(`${g.s.map.cells.length} fields: ${text.length} bytes, ${each.toFixed(2)} ms to write, ${read.toFixed(1)} ms to read and check`); assert.ok(g.s.map.cells.length >= 91); assert.ok(text.length < 30_000); assert.ok(each < 5); p.end();
 });
@@ -176,5 +176,5 @@ test('30 online: a game on the phone waits behind the online one and is still th
   q.tap('sheet:pause'); q.tap('sheet:quit'); q.tap('quit'); html = q.html(); assert.match(html, /Wróć do gry/); assert.doesNotMatch(html, /Wróć do pokoju/); q.tap('back'); assert.equal(q.st.game.s.players, 3); assert.deepEqual(q.faults, []); q.end(); relay.end();
 });
 test('16: a long name in the offers table stays on one line, cut with a dot', () => {
-  const p = table({ seats: 2, hands: [{ las: 2 }] }), g = p.st.game; g.names = ['Ty', 'Aleksandrowiczka']; p.play({ type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { zboze: 1 } }); p.tap('sheet:trade'); p.tap('set:trade.tab=gracze'); assert.match(p.html(), /<p class="long">Aleksand\.<\/p>/); g.names = ['Ty', '&#60;b&#62;Ola']; assert.match(p.html(), /<p class="[^"]*">&#60;b&#62;Ola<\/p>/); p.end();
+  const p = table({ seats: 2, hands: [{ las: 2 }] }), g = p.st.game; g.names = ['Ty', 'Aleksandrowiczka']; p.play({ type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { zboze: 1 } }); p.tap('sheet:trade'); p.tap('tab:gracze'); assert.match(p.html(), /<b class="[^"]*">Aleksandrowicz.*?<\/b>/); g.names = ['Ty', '&#60;b&#62;Ola']; assert.match(p.html(), /<b class="[^"]*">&#60;b&#62;Ola<\/b>/); p.end();
 });

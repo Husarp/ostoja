@@ -1,5 +1,5 @@
 // Round 27, the look through the whole game: faults found by playing it, and small comforts. Each test fails without its fix.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './trade.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
 const classes = () => { const s = new Set(); return { s, add: c => s.add(c), remove: c => s.delete(c), toggle(c, on) { on ? s.add(c) : s.delete(c); } }; };
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: classes(), on: {}, addEventListener(k, f) { this.on[k] = f; }, append() {}, appendChild() {}, remove() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
@@ -28,10 +28,10 @@ const relay = () => { const c = { state: { status: 'off', code: null, me: null, 
 const ROOM = { phase: 'lobby', host: 1, set: { size: 'duza', shape: 'losowa', deal: 'losowy', trade: 'tura', seed: 5, tales: true, awards: true, market: true }, people: [{ id: 1, name: 'Ola' }], seats: [{ who: 1, name: 'Ola', here: true }, {}, {}, {}] };
 
 test('the settings are still there after the app was closed; a damaged or foreign value is left out', () => {
-  const p = mount(), q0 = p.store; for (const x of ['look.text=wielki', 'look.mark=glaz', 'look.line=mocne', 'look.time=noc', 'look.speed=szybko', 'look.ports=zawsze', 'sound.all=false', 'play.confirm=false', 'play.fast=true', 'play.turns=false']) p.DO.set(x);
+  const p = mount(), q0 = p.store; for (const x of ['look.text=wielki', 'look.mark=glaz', 'look.line=mocne', 'look.time=noc', 'look.speed=szybko', 'look.ports=zawsze', 'sound.all=false', 'play.confirm=false', 'play.pace=bardzo', 'play.turns=false']) p.DO.set(x); p.DO.set('play.stall=gracze');
   p.el.on.input({ target: { dataset: { range: 'sound.music' }, value: '9', classList: { contains: () => false }, parentNode: { style: { setProperty() {} } } } }); p.end();
-  const q = mount({ store: q0 }); assert.deepEqual([q.st.look.text, q.st.look.mark, q.st.look.line, q.st.look.time, q.st.look.speed, q.st.look.ports], ['wielki', 'glaz', 'mocne', 'noc', 'szybko', 'zawsze']); assert.deepEqual(q.st.sound, { all: false, music: 9, fx: 7 }); assert.deepEqual(q.st.play, { confirm: false, fast: true, turns: false }); q.end();
-  const w = mount({ store: memory({ 'ostoja.settings': '{"look.text":"ogromny","sound.music":99,"play.fast":"tak","look.mark":"plyta"}' }) }); assert.deepEqual([w.st.look.text, w.st.sound.music, w.st.play.fast, w.st.look.mark], ['zwykly', 4, false, 'plyta']); assert.deepEqual(w.faults, []); w.end();
+  const q = mount({ store: q0 }); assert.deepEqual([q.st.look.text, q.st.look.mark, q.st.look.line, q.st.look.time, q.st.look.speed, q.st.look.ports], ['wielki', 'glaz', 'mocne', 'noc', 'szybko', 'zawsze']); assert.deepEqual(q.st.sound, { all: false, music: 9, fx: 7 }); assert.deepEqual(q.st.play, { confirm: false, turns: false, pace: 'bardzo', stall: 'gracze' }); q.end();
+  const w = mount({ store: memory({ 'ostoja.settings': '{"look.text":"ogromny","sound.music":99,"play.pace":"tak","look.mark":"plyta"}' }) }); assert.deepEqual([w.st.look.text, w.st.sound.music, w.st.play.pace, w.st.look.mark], ['zwykly', 4, 'spokojne', 'plyta']); assert.deepEqual(w.faults, []); w.end();
   const b = mount({ store: memory({ 'ostoja.settings': '{{' }) }); assert.equal(b.st.look.text, 'zwykly'); b.end(); assert.equal(mount({ store: q0, look: { text: 'duzy' } }).st.look.text, 'duzy', 'what the page asks for goes first');
 });
 
@@ -51,7 +51,7 @@ test('what a roll gave me keeps its own line while the bots go on', async () => 
   const p = table({ more: { phase: 'roll', turn: 1, dice: null } }), g = p.st.game, cell = g.map.cells.find(c => c.t !== 'pust' && c.n);
   const [corner] = [...R.board(g.s.map).g.corners.values()].filter(c => c.cells.includes(cell)); g.s = { ...g.s, map: OstojaMoves.build(g.s.map, 0, 'wies', corner) };
   let s; for (let rng = 1; ; rng++) { s = R.apply({ ...g.s, rng }, { type: 'roll', player: 1 }); if (s.dice[0] + s.dice[1] === cell.n) { g.s = { ...g.s, rng }; break; } }
-  p.play({ type: 'roll', player: 1 }); let say = /<div class="say">(.*?)<\/div>/.exec(p.see())[1]; assert.match(say, /^<p>Jagna: \d+<\/p><p>Zbierasz: [^<]+<\/p>$/);
+  p.play({ type: 'roll', player: 1 }); let say = /<div class="say">(.*?)<\/div>/.exec(p.see())[1]; assert.match(say, /^<p>Jagna: wypadło \d+<\/p><p>Zbierasz: [^<]+<\/p>$/);
   g.s = { ...g.s, hands: g.s.hands.map((h, i) => i === 1 ? hand({ gory: 9 }) : h) }; p.play({ type: 'offer', player: 1, to: [2], give: { gory: 1 }, get: { las: 1 } }); p.play({ type: 'refuse', player: 2, offer: g.s.offers[0].id }); p.play({ type: 'bank', player: 1, give: 'gory', get: 'owce' }); g.say = 'Jagna: droga';
   say = /<div class="say">(.*?)<\/div>/.exec(p.see())[1]; assert.match(say, /^<p>Jagna: droga<\/p><p>Zbierasz: [^<]+<\/p>$/, 'still there after the next words'); assert.deepEqual(p.faults, []); p.end();
 });

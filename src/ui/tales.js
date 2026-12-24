@@ -2,14 +2,14 @@
 // playing each of them, the card everybody is shown when somebody plays one, and who holds which award (medallions, 3A). app.js makes it with its helpers (c).
 (root => {
   root.OstojaTales = c => {
-    const { st, G, my, me, R, M, NAMES, B, sq, btn, ic, pic, dom, card, cost, count, act, aim, field, picker, things } = c, GOODS = M.GOODS;
+    const { st, G, my, me, R, M, NAMES, B, sq, btn, ic, pic, dom, card, cost, count, act, aim, field, picker, things } = c, GOODS = M.GOODS, say = root.OstojaWords.say;
     const tc = (k, cls = '') => `<div class="tc ${cls}" data-tale="${k}"><i class="p-tk-lupek-${k}"></i>${cls === 'mini' ? '' : `<div class="tx"><b>${R.TALES[k].name}</b><small>${R.TALES[k].text}</small></div>`}</div>`;      // the small ones behind the hand are the picture alone
     const held = () => Object.entries(G().s.tales?.[me()] || {}).filter(x => x[1]);      // my cards: [kind, how many]
     const total = p => { const s = G().s; return s.tales?.[p] ? Object.values(s.tales[p]).reduce((a, b) => a + b, 0) : s.cards?.[p] || 0; };
     const deck = () => { const d = G().s.deck; return typeof d === 'number' ? d : d?.length || 0; };
     const moves = k => R.legal(G().s, me()).filter(m => m.type === 'play' && m.kind === k);
     // Why a card cannot be played now; '' when it can.
-    const why = k => { const s = G().s; if (k === 'kronika') return 'Punkt na koniec gry'; if (s.turn !== me()) return 'Zagrasz w swojej turze'; if (s.phase !== 'main') return 'Zagrasz po rzucie'; if (s.played) return 'Jedna karta na turę'; if (!R.ready(s, me(), k)) return 'Od następnej tury'; return moves(k).length ? '' : 'Teraz nie da się zagrać'; };
+    const why = k => { const s = G().s; if (k === 'kronika') return 'Punkt na koniec gry'; if (s.turn !== me()) return 'Zagrasz w swojej turze'; if (!R.acting(s)) return 'Zagrasz po rzucie'; if (s.played) return 'Jedna karta na turę'; if (!R.ready(s, me(), k)) return 'Od następnej tury'; return moves(k).length ? '' : 'Teraz nie da się zagrać'; };
 
     function tales() {
       const l = held();
@@ -39,9 +39,9 @@
     // The card shown to everybody when somebody plays one, and my own when I have just bought it. who = the player's name, e = the event.
     function shown(e, who, mine) {
       const plate = t => `<span class="pn pn-maly">${dom(e.player)}<b>${t}</b></span>`;
-      if (e.type === 'buy') return `${tc(e.kind, 'big')}${plate('Nowa opowieść')}<p>${e.kind === 'kronika' ? 'Zostaje tajemnicą do końca.' : 'Zagrasz ją od następnej tury.'}</p>`;
-      const what = { danina: () => `Daninę płacą wszyscy, którzy mają: ${NAMES[e.good]}.`, wozy: () => `Z banku: ${Object.entries(e.get).map(([g, n]) => `${n} × ${NAMES[g]}`).join(', ')}.`, jarmark: () => 'Bank bierze teraz 2 za 1.', drogowcy: () => 'Dwie drogi za darmo.', dozynki: () => 'Pole daje plon jeszcze raz.', zaciag: () => 'Nowy rycerz.' }[e.kind]?.() || '';
-      return `${tc(e.kind, 'big')}${plate(`${who} opowiada`)}<p>${mine && e.from?.includes(me()) ? `Tracisz: 1 × ${NAMES[e.good]}.` : what}</p>`;
+      if (e.type === 'buy') return `${tc(e.kind, 'big')}${plate(say('tale.new'))}<p>${say(e.kind === 'kronika' ? 'tale.secret' : 'tale.next')}</p>`;
+      const what = say(`tale.${e.kind}`, { good: NAMES[e.good], goods: Object.entries(e.get || {}).map(([g, n]) => `${n} × ${NAMES[g]}`).join(', ') });
+      return `${tc(e.kind, 'big')}${plate(say('tale.tells', { who }))}<p>${mine && e.from?.includes(me()) ? say('tale.lose', { goods: `1 × ${NAMES[e.good]}` }) : what}</p>`;
     }
 
     const actions = {

@@ -1,5 +1,5 @@
 // Round 21: the screen changes of the app (copy and share, menu notice, new game, build list, dice, hand and bottom bar, sliders, places to build), checked on the markup it draws.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import './fx.js'; import './trade.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { list: new Set(), add(c) { this.list.add(c); }, remove(c) { this.list.delete(c); }, toggle() {} }, addEventListener() {}, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 let view; globalThis.OstojaView = { create: (box, art, o) => view = { W: 125, z: 1, html: '', tap: o.tap, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs(h) { this.html = h; }, pos: (x, y) => `left:${x}px;top:${y}px` } };
 await import('./save.js'); await import('./app.js'); const R = OstojaRules, art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), wait = () => new Promise(ok => setTimeout(ok, 0));
@@ -54,7 +54,7 @@ test('13, 22: on my turn the dice are large with their words; the hand keeps the
       const p = mount(); p.st.set.seed = seed; p.begin(false); const g = p.st.game; g.s = { ...g.s, phase: 'roll', seed: seed * 7919 }; let html = p.see(); assert.match(html, /class="[^"]*dice now/); assert.match(html, /Rzuć kośćmi/);
       const before = { ...g.s.hands[0] }; p.DO.roll(); const got = g.s.last.find(e => e.type === 'harvest')?.got[0]; if (!got || !Object.values(got).some(Boolean)) { p.a.end(); continue; }
       const k = Object.keys(got).find(x => got[x]), shows = () => +p.see().match(new RegExp(`data-good="${k}" role="img" aria-label="[^:]*: (\\d+)"`))[1];
-      assert.equal(shows(), before[k] || 0); assert.doesNotMatch(p.see(), /dice now/); land(); await wait(); await wait(); assert.equal(shows(), (before[k] || 0) + got[k]); p.a.end(); return;
+      assert.equal(shows(), before[k] || 0); assert.doesNotMatch(p.see(), /dice now/); land(); await new Promise(ok => setTimeout(ok, 600)); assert.equal(shows(), (before[k] || 0) + got[k]); p.a.end(); return;
     }
     assert.fail('no roll brought me anything');
   } finally { delete globalThis.OstojaDice; delete globalThis.requestAnimationFrame; }

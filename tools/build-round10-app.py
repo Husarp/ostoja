@@ -39,6 +39,7 @@ for n in [f'sc-{i}' for i in range(1, 7)] + [f'bz-zwierz-{i}' for i in (1, 2, 3)
 for n in [f'tk-lupek-{k}' for k in ('danina', 'zaciag', 'drogowcy', 'wozy', 'jarmark', 'dozynki', 'kronika')] + ['tb-lupek', 'aw-a-droga', 'aw-a-porty', 'aw-a-rycerze', 'kb-lipa']:
     shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
 shutil.copy(f'{D}round16/look/a/drzwi.webp', P + 'a')
+for n in ('g-stoisko', 'szyldy-port', 'szyldy-gracze', 'szyldy-targ'): shutil.copy(f'{D}round34/look/trade/{n}.webp', P + 'a')      # the market stall and its hanging signs (round 34, 8B)
 for n in ('start-mgla', 'start-port', 'start-las', 'start-zima'): shutil.copy(f'{D}round21/look/a/{n}.webp', P + 'a'); css += f'.ost .bg-{n}{{background-image:url(a/{n}.webp)}}\n'
 shutil.rmtree(P + 'skins', ignore_errors=True)      # other button sets (look.skin); today's stone needs none
 if os.path.isdir(f'{D}round21/look/skins'): shutil.copytree(f'{D}round21/look/skins', P + 'skins', ignore=(lambda d, l: [f for f in l if d.endswith('skins') and f.split('.')[0] != 'skin-4']) if os.environ.get('APP_ONLY') else None)      # the phone app takes only the button look it uses
@@ -48,7 +49,7 @@ L21 = f'{D}round21/look/'      # round 21: the waiting room, the notice tablet, 
 for n in ['room', 'dom-cien', 'tablet', 'tablet-x'] + sorted(f[:-5] for f in os.listdir(L21 + 'a') if f.startswith('ip-') and f.endswith('.webp')): shutil.copy(f'{L21}a/{n}.webp', P + 'a')
 css += '.ost .bg-room{background-image:url(a/room.webp)}\n'
 GOODS = ('las', 'gory', 'glina', 'zboze', 'owce'); T = 'rbywvk'
-for n in [f'kosc{i}' for i in range(1, 7)] + [f'g-{g}' for g in GOODS] + [f'k-lipa-{g}' for g in GOODS] + ['n-kolo-lipa', 'o-droga', 'o-stragan', 'g-ulica', 'bot-pacynka', 'dom-pusty'] + [f'{k}-{t}' for t in T for k in ('dom', 'miasto', 't-tarcza', 't-wstega', 'c-swit', 'c-uczta', 'c-remis1', 'c-remis2')]:
+for n in [f'kosc{i}' for i in range(1, 7)] + [f'g-{g}' for g in GOODS] + [f'k-lipa-{g}' for g in GOODS] + ['n-kolo-lipa', 'o-droga', 'g-ulica', 'bot-pacynka', 'dom-pusty'] + [f'{k}-{t}' for t in T for k in ('dom', 'miasto', 't-tarcza', 't-wstega', 'c-swit', 'c-uczta', 'c-remis1', 'c-remis2')]:
     w, h = take(n); css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
 for n in ('c-swit', 'c-uczta', 'c-remis1', 'c-remis2'): x, y, w, h = meta[n]; css += f'.ost .at-{n}{{left:{x * 100:.2f}%;top:{y * 100:.2f}%;width:{w * 100:.2f}%}}\n'
 for n, cap in (('1', 110), ('2', 110), ('on', 90), ('off', 90), ('row', 45), ('kw', 0), ('gal', 0)):      # --h is the height of the solid body, uneven ends hang outside the box; cap = how much of each end keeps its shape
@@ -58,7 +59,7 @@ for cls, n, t, r, k in (('pn-okno', 'p-kamien', 110, 110, .4), ('pn-maly', 'p-ka
     take(n); css += f".ost .{cls}{{position:relative;isolation:isolate}}.ost .{cls}::before{{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border:solid transparent;border-width:{t * k:.1f}px {r * k:.1f}px;border-image:url(a/{n}.webp) {t} {r} fill stretch}}\n"
 open(P + 'app.css', 'w').write(css + open(f'{S}ui/app.css').read() + open(f'{S}ui/view.css').read() + open(f'{S}ui/dice3d.css').read() + open(L21 + 'icons-painted.css').read())
 throws = 'globalThis.OstojaThrows=' + json.dumps({'wyspa': json.load(open(f'{D}round16/src/throws.json'))['wyspa']}, separators=(',', ':')) + ';'      # baked dice throws of the picked roll
-open(P + 'app.js', 'w').write('\n'.join([throws] + [open(S + f).read() for f in ('errors.js', 'map.js', 'roads.js', 'beach.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/moves.js', 'rules.js', 'bots.js', 'room.js', 'online.js', 'ui/placing.js', 'ui/view.js', 'ui/dice3d.js', 'ui/fx.js', 'ui/trade.js', 'ui/tales.js', 'ui/stats.js', 'ui/save.js', 'ui/sound.js', 'ui/app.js', '../tools/page-relay.js')])); shutil.copy(f'{H}/page-round10-app.js', P + 'page.js')
+open(P + 'app.js', 'w').write('\n'.join([throws] + [open(S + f).read() for f in ('errors.js', 'map.js', 'roads.js', 'beach.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/moves.js', 'rules.js', 'bots.js', 'room.js', 'online.js', 'ui/placing.js', 'ui/view.js', 'ui/dice3d.js', 'ui/words.js', 'ui/fx.js', 'ui/trade.js', 'ui/costs.js', 'ui/tales.js', 'ui/stats.js', 'ui/save.js', 'ui/sound.js', 'ui/app.js', '../tools/page-relay.js')])); shutil.copy(f'{H}/page-round10-app.js', P + 'page.js')
 import re; picks = [(g, l) for g, ls in re.findall(r"^    (\w+): '(\w+)',", open(S + 'ui/sound.js').read(), re.M) for l in ls]; shutil.rmtree(P + 'snd', ignore_errors=True); os.makedirs(P + 'snd')      # the sounds: only the picked ones (PICK in src/ui/sound.js)
 for f in sorted(os.listdir(f'{D}round29/a')):
     if tuple(f[:-4].split('-')[:2]) in picks: shutil.copy(f'{D}round29/a/{f}', P + 'snd')

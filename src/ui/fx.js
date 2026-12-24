@@ -3,23 +3,25 @@
 (root => {
   const can = layer => !!(layer?.append && root.document?.createElement && root.requestAnimationFrame && !root.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const scenes = new WeakMap();      // what is moving in a layer: stop() takes it all away
-  function scene(layer) {
-    let live = true; const anims = [], nodes = [], timers = [], ends = [];
-    const wait = ms => new Promise(ok => timers.push(setTimeout(() => live && ok(), ms)));
-    const ani = (el, frames, ms, o = {}) => new Promise(ok => { const a = el.animate(frames, { duration: ms, fill: 'both', easing: 'cubic-bezier(.3,.7,.3,1)', ...o }); anims.push(a); a.onfinish = () => live && ok(); });
+  function scene(layer, rate = 1) {      // rate: how fast everything in it goes; hurry() makes the rest of it quick
+    let live = true; const anims = [], nodes = [], timers = [], ends = [], waits = new Set();
+    const wait = ms => new Promise(ok => { const done = () => { waits.delete(done); if (live) ok(); }; waits.add(done); timers.push(setTimeout(done, ms / rate)); });
+    const ani = (el, frames, ms, o = {}) => new Promise(ok => { const a = el.animate(frames, { duration: ms, fill: 'both', easing: 'cubic-bezier(.3,.7,.3,1)', ...o }); a.playbackRate = rate; anims.push(a); a.onfinish = () => live && ok(); });
     const add = (cls, html = '', style = '') => { const e = root.document.createElement('div'); e.className = cls; e.innerHTML = html; e.style.cssText = style; layer.append(e); nodes.push(e); return e; };
     const stop = () => { if (!live) return; live = false; anims.forEach(a => a.cancel()); timers.forEach(clearTimeout); nodes.forEach(e => e.remove()); ends.forEach(f => f()); scenes.get(layer)?.delete(s); };
-    const s = { wait, ani, add, stop, onstop: f => ends.push(f) }; (scenes.get(layer) || scenes.set(layer, new Set()).get(layer)).add(s); return s;
+    const quicken = () => { rate = 6; for (const a of anims) a.playbackRate = rate; for (const f of [...waits]) f(); };
+    const s = { wait, ani, add, stop, quicken, onstop: f => ends.push(f) }; (scenes.get(layer) || scenes.set(layer, new Set()).get(layer)).add(s); return s;
   }
   const stop = layer => [...scenes.get(layer) || []].forEach(s => s.stop());
+  const hurry = layer => [...scenes.get(layer) || []].forEach(s => s.brisk && s.quicken());      // only what a roll or a payment shows
   const arc = (a, b, lift, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, c = { x: (a.x + b.x) / 2 + (b.x - a.x) * .12, y: Math.min(a.y, b.y) - lift }, u = 1 - t; return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y, t }; });
 
   // cards: [{ key, good, team, player, n, from: { x, y } }], hexes: outlines of the paying fields, goal(card) -> { x, y, k, plate }, land(card): it has arrived.
   // Gives a promise that is done when the last card lies (under a second and a half); it is done, too, when the animation is stopped.
-  function harvest(layer, { cards, hexes, goal, land }) {
+  function harvest(layer, { cards, hexes, goal, land, rate }) {
     const rest = new Set(cards), all = () => { rest.forEach(land); rest.clear(); };
     if (!can(layer) || !cards.length) { all(); return Promise.resolve(); }
-    const s = scene(layer); let done; const landed = new Promise(ok => { done = ok; }); s.onstop(() => { all(); done(); if (![...scenes.get(layer)].some(x => x !== s && x.low)) layer.classList?.remove('low'); }); s.low = true; layer.classList?.add('low');      // low: the cards fly behind the words at the top (app.css)
+    const s = scene(layer, rate); s.brisk = true; let done; const landed = new Promise(ok => { done = ok; }); s.onstop(() => { all(); done(); if (![...scenes.get(layer)].some(x => x !== s && x.low)) layer.classList?.remove('low'); }); s.low = true; layer.classList?.add('low');      // low: the cards fly behind the words at the top (app.css)
     (async () => {
       const glow = s.add('gw', `<svg viewBox="0 0 ${layer.offsetWidth} ${layer.offsetHeight}">${hexes.map(h => `<polygon points="${h.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}"/>`).join('')}</svg>`); s.ani(glow, [{ opacity: 0 }, { opacity: 1 }], 200);
       const groups = new Map(); for (const c of cards) { if (!groups.has(c.key)) groups.set(c.key, []); groups.get(c.key).push(c); }
@@ -35,6 +37,20 @@
       done(); s.ani(glow, [{ opacity: 1 }, { opacity: 0 }], 300); await s.wait(700); for (const p of piles.values()) s.ani(p, [{ opacity: 1 }, { opacity: 0 }], 260); await s.wait(280); s.stop();
     })().catch(e => { s.stop(); root.ostojaLog?.report('harvest', e); });
     return landed;
+  }
+
+  // Goods that change hands, a card for every kind with its number: { good, n, from: { x, y }, to: { x, y, k } }.
+  function pass(layer, cards) {
+    if (!can(layer) || !cards.length) return; const s = scene(layer); s.brisk = true;
+    Promise.all(cards.map(async (c, i) => {
+      await s.wait(i * 80); const e = s.add('fly', `<i class="p-k-lipa-${c.good}"></i>${c.n > 1 ? `<b>${c.n}</b>` : ''}`, `left:${c.from.x}px;top:${c.from.y}px`);
+      await s.ani(e, arc(c.from, c.to, 14).map(p => ({ transform: `translate(${p.x - c.from.x}px,${p.y - c.from.y}px) translate(-50%,-50%) scale(${1 + (c.to.k - 1) * p.t})`, opacity: p.t > .85 ? 1 - (p.t - .85) * 4 : 1 })), 620, { easing: 'cubic-bezier(.4,0,.4,1)' }); e.remove();
+    })).then(s.stop).catch(e => { s.stop(); root.ostojaLog?.report('pass', e); });
+  }
+  // A few words under the large number of a roll.
+  function word(layer, text) {
+    if (!can(layer)) return; const s = scene(layer); s.brisk = true;
+    (async () => { const e = s.add('word', `<p>${text}</p>`); await s.ani(e, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220); await s.wait(1100); await s.ani(e, [{ opacity: 1 }, { opacity: 0 }], 260); s.stop(); })().catch(e => { s.stop(); root.ostojaLog?.report('word', e); });
   }
 
   // The medal leaves the plate it lay on, turns over in the middle with its name, and lands on the new plate. from, to: { x, y } or null.
@@ -66,5 +82,5 @@
   }
   // and the cards of the new holder turn their faces up
   const flip = list => [...list].forEach((e, i) => e.animate?.([{ transform: 'rotateY(180deg)', filter: 'brightness(.5)' }, { transform: 'translateY(-12px) rotateY(90deg)', filter: 'brightness(.8)' }, { transform: 'rotateY(0deg)', filter: 'none' }], { duration: 420, delay: 380 + i * 80, fill: 'backwards' }));
-  root.OstojaFx = { harvest, award, card, doors, flip, stop, can };
+  root.OstojaFx = { hurry, pass, word, harvest, award, card, doors, flip, stop, can };
 })(globalThis);
