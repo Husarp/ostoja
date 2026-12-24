@@ -132,7 +132,7 @@
       if (g.s.phase === 'market' && g.fair !== g.s.rolls.length) { g.fair = g.s.rolls.length; Promise.resolve(g.air).then(() => G() === g && Snd.fx('market', { loud: g.s.pending.includes(me) ? 1 : .5 })); }      // once a seven, when the dice lie
     }
     // A word in the stall about what has just happened: the next tap there takes it away, or a few seconds.
-    let noted = 0; const note = text => { const t = st.trade; if (!t) return; const n = ++noted; t.note = text; const timer = setTimeout(() => { if (!off.signal.aborted && n === noted && st.trade === t && t.note === text) { t.note = ''; draw(); } }, 6000); timer.unref?.(); };
+    let noted = 0; const note = text => { const t = st.trade; if (!t) return; const n = ++noted; t.note = text; const timer = setTimeout(() => { if (!off.signal.aborted && n === noted && st.trade === t && t.note === text) { t.note = ''; draw(); } }, 5000); timer.unref?.(); };
     // How fast what this player does is shown, 1 = the pace of a person's own moves; and a tap that hurries the show after a roll.
     const haste = p => G().people.includes(p) ? 1 : { spokojne: 1, szybkie: .8, bardzo: .4 }[st.play.pace];
     function hurry() { const show = G()?.show; if (!show || show.fast) return false; show.fast = true; dice?.stop(); show.skip?.(); Fx?.hurry(fx); return true; }
