@@ -295,3 +295,8 @@ test('somebody puts an offer together during a bot\'s turn: the bot waits, once 
   const u = trading('tura', 'bot', v => ({ type: 'end', player: v.me })); try { u.h.say(1, 'hold', { on: true }); u.h.pass(2 * SEC); u.h.say(1, 'hold', { on: false }); u.h.pass(T.pause); assert.notEqual(u.h.room.data.state.turn, u.other, 'closed again: it goes on'); } finally { u.done(); }
   const w = trading('tura', 'bot', v => ({ type: 'end', player: v.me })); try { w.h.say(1, 'hold', { on: true }); w.h.pass(T.offer + T.pause); assert.notEqual(w.h.room.data.state.turn, w.other, 'nothing came: it goes on'); } finally { w.done(); }
 });
+
+test('leaving and coming back under a new ticket does not give a new share of the changes', () => {
+  const h = table(); let n = 0, k = 0; for (; k < 60; k++) { const r = h.hello(`N${k}`); if (r.bye) { assert.equal(r.bye, 'busy'); break; } h.room.arrive(r.id); for (let i = 0; i < 3000 && h.room.here().includes(r.id); i++) { h.t += 300; h.say(r.id, 'name', { name: `n${k}x${i}` }); n++; } if (h.room.data.people.some(p => p.id === r.id)) { h.room.data.people.find(p => p.id === r.id).used -= 1; h.room.arrive(r.id); h.say(r.id, 'leave'); } }
+  assert.equal(k, 30, 'so many new people a day'); assert.ok(h.room.data.changes < 6000, `${h.room.data.changes} changes`); assert.equal(h.say(1, 'name', { name: 'Ala' }).t, 'ok', 'the host still can'); h.t += 86_400_001; assert.ok(h.hello('Next').id, 'the next day everything is free again');
+});
