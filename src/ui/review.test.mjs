@@ -27,8 +27,8 @@ const dock = p => /<div class="dock[\s\S]*/.exec(p.hud.innerHTML)[0], off = (p, 
 test('1: giving up and the end screen count awards and cards, not houses alone', () => {
   const p = table({ more: { awards: { droga: 2, rycerze: null, porty: 2 } } }), g = p.st.game, points = g.hands.map((_, t) => R.points(g.s, t)); assert.ok(points[2] > points[0], 'the awards count');
   p.tap('sheet:pause'); p.tap('sheet:giveup'); p.tap('lose'); assert.equal(p.st.screen, 'result'); assert.equal(p.st.winner, 2); assert.deepEqual(g.s.over.points, points);
-  const html = p.html(); assert.match(html, new RegExp(`class="big">${points[2]} punkt`)); assert.match(html, /Borys/);
-  g.s = { ...g.s, over: { reason: 'cel', winner: 1, best: [1], points: [3, 9, 1] } }; p.st.winner = 1; const end = p.html(); assert.match(end, /class="big">9 punktów/); assert.ok(end.indexOf('3 punkty') < end.indexOf('1 punkt<'), 'the order follows the points'); assert.deepEqual(p.faults, []); p.end();
+  const html = p.html(); assert.match(html, new RegExp(`Borys</b><small>${points[2]} punkt`)); assert.match(html, /class="won"><span class="from">.*?aria-label="Najdłuższa droga".*?aria-label="Najwięcej portów"/);
+  g.s = { ...g.s, over: { reason: 'cel', winner: 1, best: [1], points: [3, 9, 1] } }; p.st.winner = 1; const end = p.html(); assert.match(end, /<small>9 punktów|class="big">9 punktów/); assert.ok(end.indexOf('3 punkty') < end.indexOf('1 punkt"'), 'the order follows the points'); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('2: a new game begun while a bot of the old one still moves goes on by itself', async () => quick(async () => {

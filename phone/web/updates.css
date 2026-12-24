@@ -6,9 +6,8 @@
 
 /* the notice: the tablet among the buttons of the menu */
 .ost .ota-banner{display:block}.ost .ota-banner .ota-symbol{display:none}
-.ost .ota-body{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.ost .ota-body>strong{flex:99 1 110px;font:800 calc(17px*var(--k)*var(--tx,1))/1.15 var(--f)}
-.ost .ota-body>.ota-muted{order:1;flex:1 0 100%;margin-top:-4px}.ost .ota-body>.ota-progress{order:2;flex:1 0 100%}.ost .ota-action{flex:1 0 auto}.ost .ota-action .ota-button{--h:38px;--s:16px;padding:0 12px}
-.ost .ota-banner:is([data-notice=retry],[data-notice=rollback],[data-notice=failed]) .ota-action{order:3;flex:1 0 100%}.ost .ota-banner:is([data-notice=retry],[data-notice=rollback],[data-notice=failed]) .ota-button{width:100%}
+.ost .ota-body{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.ost .ota-body>strong{padding-right:26px;text-wrap:balance;font:800 calc(17px*var(--k)*var(--tx,1))/1.2 var(--f)}
+.ost .ota-body>.ota-muted{margin-top:-4px}.ost .ota-action .ota-button{--h:42px;--s:18px;width:100%;padding:0 8px}
 @media (prefers-reduced-motion:no-preference){.ost .ota-banner.ota-in{animation:ota-in .22s ease-out}}@keyframes ota-in{from{opacity:0;transform:translateY(-10px)}}
 
 /* a download: the golden bar of the app, the numbers under it */
