@@ -30,6 +30,8 @@ float box2(vec3 d, vec3 c, vec3 u, vec2 h, float e){ float z = dot(d, c); if (z 
 const vec3 WC = vec3(-.62017, .74420, -.24807), WU = vec3(.76822, .64018, 0.), KC = vec3(.80322, .44624, -.39449), KU = vec3(.44090, 0., .89756), BC = vec3(-.30, .42, .8564), BU = vec3(.94378, 0., .33060);
 vec3 lamps(vec3 d, float e){ return vec3(5.2, 4.35, 3.2) * box2(d, WC, WU, vec2(.34, .22), .05 + e) + vec3(1.5, 2.1, 2.9) * box2(d, KC, KU, vec2(.62, .10), .05 + e) + vec3(1.5, 1.32, 1.1) * box2(d, BC, BU, vec2(.42, .16), .10 + e); }
 `;
+// the random numbers of h31 and h33 in JavaScript, for what never changes
+export const h31 = (x, y, z) => { let n = Math.imul(Math.imul(x, 1597334673) ^ Math.imul(y, 3812015801) ^ Math.imul(z, 2798796415), 1597334673) >>> 0; n = Math.imul(n ^ n >>> 15, 2246822519) >>> 0; return ((n ^ n >>> 13) >>> 0) / 4294967295; }, h33 = (x, y, z) => [h31(x, y, z), h31(x + 71, y + 13, z + 5), h31(x + 17, y + 97, z + 41)];
 export const LIGHT = /* glsl */`
 uniform sampler2D tEnv, tEnvR, tFloor, tPic; uniform int uMode; uniform mat4 uVP, uInvA, uInvB; uniform vec4 uPicR; uniform vec3 uShA, uGlowA; uniform float uTime, uHalf, uRad, uDice;
 vec2 eq(vec3 d){ return vec2(atan(d.z, d.x) * .15915494 + .5, asin(clamp(d.y, -1., 1.)) * .31830989 + .5); }
@@ -41,13 +43,18 @@ float shade1(vec3 P, mat4 M){ vec3 o = (M * vec4(P, 1.)).xyz, d = mat3(M) * SUN;
 float occ1(vec3 P, mat4 M){ vec3 o = (M * vec4(P, 1.)).xyz; if (dot(o, o) > 9.) return 1.; vec3 u = mat3(M) * vec3(0., 1., 0.); float a = 0., w = .55; for (int i = 1; i < 5; i++) { float h = .13 * float(i); a += w * max(0., h - sdRB(o + u * h, uHalf, uRad)) / h; w *= .72; } return clamp(1. - a * .72, 0., 1.); }
 vec3 floorBlur(vec3 g, float l){ if (uMode == 1) { vec4 c = uVP * vec4(g, 1.); vec2 u = clamp(c.xy / c.w * .5 + .5, .002, .998); vec3 q = textureLod(tPic, uPicR.xy + u * uPicR.zw, 0.).rgb; return q * q; } vec3 q = textureLod(tFloor, g.xz * .125 + .5, l).rgb; return q * q; }
 vec3 floorCol(vec3 g){ return floorBlur(g, .7); }
+// what one die does to a point of the floor: x = how much sun gets past it, y = how much sky, z = how much of the sun it gathers there if it is glass
+float through1(vec3 g, mat4 M){ vec3 o = (M * vec4(g, 1.)).xyz, d = mat3(M) * SUN, q = o - d * dot(o, d); float l = length(q), w = .5 + .5 * sin(l * 26. + 2.5 * sin(q.x * 9. + q.y * 7.)); return (1.25 * exp(-l * l * 9.) + .55 * w * exp(-l * 3.4)) * step(dot(o, d), 0.); }
+vec3 veil(vec3 g, mat4 M){ return vec3(shade1(g, M), occ1(g, M), uShA.x + uShA.y + uShA.z > 0. ? through1(g, M) : 0.); }
 // light arriving at a point of the floor: sun with soft shadow (coloured under glass), open sky, glow of burning dice
-vec3 floorLight(vec3 g, float occ){
-  float s = shade1(g, uInvA), a = occ1(g, uInvA); if (uDice > 1.5) { s *= shade1(g, uInvB); a *= occ1(g, uInvB); }
-  vec3 through = vec3(0.); if (uShA.x + uShA.y + uShA.z > 0.) { for (int i = 0; i < 2; i++) { if (i == 1 && uDice < 1.5) break; mat4 M = i == 0 ? uInvA : uInvB; vec3 o = (M * vec4(g, 1.)).xyz, d = mat3(M) * SUN, q = o - d * dot(o, d); float l = length(q), h = dot(o, o); float w = .5 + .5 * sin(l * 26. + 2.5 * sin(q.x * 9. + q.y * 7.)); through += uShA * (1.25 * exp(-l * l * 9.) + .55 * w * exp(-l * 3.4)) * step(dot(o, d), 0.); } }
-  vec3 L = uMode == 1 ? mix(vec3(.30, .33, .42) * mix(.55, 1., a), vec3(1.), s) + through * (1. - s) * .8 : vec3(1.22, 1.04, .82) * (s + through * (1. - s)) * occ + vec3(.24, .29, .37) * a;
+vec3 floorSum(vec3 a, vec3 b, float occ){ float s = a.x * b.x, o = a.y * b.y; vec3 through = uShA * (a.z + b.z); return uMode == 1 ? mix(vec3(.30, .33, .42) * mix(.55, 1., o), vec3(1.), s) + through * (1. - s) * .8 : vec3(1.22, 1.04, .82) * (s + through * (1. - s)) * occ + vec3(.24, .29, .37) * o; }
+vec3 floorLight(vec3 g, float occ){ vec3 L = floorSum(veil(g, uInvA), uDice > 1.5 ? veil(g, uInvB) : vec3(1., 1., 0.), occ);
   if (uGlowA.x > 0.) { float d = length((uInvA * vec4(g, 1.)).xyz) - .5; float e = exp(-d * 3.2); if (uDice > 1.5) e += exp(-(length((uInvB * vec4(g, 1.)).xyz) - .5) * 3.2); L += uGlowA * e; }
   return L; }
+// the same for the many rays inside glass, out of a small picture made once for every picture of the throw (kit.js, pool): a square of the floor around the shadow of each die
+uniform sampler2D tPool; uniform vec4 uPool; const float POOL = 4.2;
+vec3 pooled(vec2 g, vec2 c, float x){ vec2 u = (g - c) / POOL + .5, e = abs(u - .5); if (max(e.x, e.y) > .49) return vec3(1., 1., 0.); vec3 q = textureLod(tPool, vec2((u.x + x) * .5, u.y), 0.).rgb; return vec3(q.xy, q.z * 2.); }
+vec3 poolLight(vec2 g){ return floorSum(pooled(g, uPool.xy, 0.), uDice > 1.5 ? pooled(g, uPool.zw, 1.) : vec3(1., 1., 0.), 1.); }
 // keeps the hue of bright gold and fire; only a part of the very bright light runs towards yellow and white
 vec3 tone(vec3 c){ float x = min(c.r, min(c.g, c.b)), o = x < .08 ? x - 6.25 * x * x : .04; c = max(c - o, 0.); float p = max(c.r, max(c.g, c.b)); if (p > .72) { const float d = .28; vec3 e = mix(c, 1. - d * d / (max(c, .72) + d - .72), step(.72, c)); float n = 1. - d * d / (p + d - .72); c = mix(c * n / p, e, .26); } return c; }
 vec3 srgb(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
