@@ -111,3 +111,18 @@ test('a move of the best levels on the biggest map takes well under 50 ms', () =
 test('the weakest level builds on and never gets stuck: games of nobody else end in the usual time, and nobody sits on a heap of goods', () => {
   for (const tradeRule of ['tura', 'wszyscy']) for (let i = 0; i < 12; i++) { let most = 0; const o = play({ levels: Array(2 + i % 4).fill(0), seed: 70 + i, size: ['srednia', 'duza'][i % 2], shape: OstojaMap.SHAPES[i % 4], tradeRule, extras: i % 3 > 0, each: s => { most = Math.max(most, total(s.hands[s.turn])); } }); assert.equal(o.reason, 'cel'); assert.ok(o.rounds < 45, `${o.rounds} rounds`); assert.ok(most < 30, `${most} goods`); }
 });
+test('147: bots understand an offer with a choice: they name the way that suits them, and say no when none does', () => {
+  for (const level of [0, 1, 2, 3, 4]) {
+    const s = main(level, [{ zboze: 1 }, { gory: 3, zboze: 1, las: 1, owce: 1 }, {}]), m = choose(R.apply(s, { type: 'offer', player: 0, to: [1], give: { zboze: 1 }, get: [{ las: 1 }, { gory: 1 }] }), 1, level); if (level > 1) { assert.equal(m.type, 'counter', 'level ' + level); assert.deepEqual([m.give, m.get], [{ las: 1 }, { zboze: 1 }], 'not the stone of its own town'); } else assert.ok(['counter', 'refuse'].includes(m.type));
+    const other = main(level, [{ zboze: 1, glina: 1 }, { gory: 3, zboze: 1, las: 1 }, {}]), n = choose(R.apply(other, { type: 'offer', player: 0, to: [1], give: [{ glina: 1 }, { zboze: 1 }], get: { las: 1 } }), 1, level); if (level > 1) assert.deepEqual([n.type, n.get], ['counter', { zboze: 1 }], 'level ' + level);
+    const none = main(level, [{ zboze: 1 }, { gory: 3, zboze: 2 }, {}]); assert.notDeepEqual(choose(R.apply(none, { type: 'offer', player: 0, to: [1], give: { zboze: 1 }, get: [{ gory: 1 }, { las: 1 }] }), 1, level).give, { gory: 1 });
+  }
+});
+test('152: "I want this, what do you want for it?": a price worth it, more goods when one or two are not enough, and never more than the asker can have', () => {
+  const ask = (level, mine, his, get, known) => { const s = main(level, [mine, his, {}], {}, known ? { known: [known, his, {}] } : {}); return choose(R.apply(s, { type: 'offer', player: 0, to: [1], give: null, get }), 1, level); }, paid = {};
+  for (const level of [2, 3, 4]) {
+    const town = { gory: 3, zboze: 2 }, m = ask(level, { owce: 9 }, town, { zboze: 1 }); if (m.type === 'counter') { assert.deepEqual(m.give, { zboze: 1 }); paid[level] = total(m.get); assert.ok(total(m.get) > 2, `level ${level}: a grain of its town is dear, ${JSON.stringify(m.get)}`); assert.ok(total(m.get) <= 7); }
+    const poor = ask(level, { owce: 2 }, town, { zboze: 1 }); assert.ok(poor.type === 'refuse' || total(poor.get) <= 2, 'nobody is asked for more than they hold'); const cheap = ask(level, { gory: 2, zboze: 2 }, { gory: 2, zboze: 2, owce: 4 }, { owce: 2 }); assert.equal(cheap.type, 'counter', 'level ' + level); assert.deepEqual(cheap.give, { owce: 2 });
+  }
+  console.log('goods asked for a grain of the next town, by level:', JSON.stringify(paid)); assert.ok(Object.keys(paid).length > 0, 'somebody names a price above two');
+});
