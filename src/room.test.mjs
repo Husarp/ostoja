@@ -199,7 +199,7 @@ const set = (h, more) => { h.room.data.state = { ...h.room.data.state, ...more }
 const send = (h, id, move) => { h.t += 300; return h.say(id, 'move', { move }); };
 
 test('new rooms: tale cards and awards on, both can be switched off', () => {
-  const h = table(); assert.deepEqual([h.room.data.set.tales, h.room.data.set.awards, h.room.data.v], [true, true, 5]); assert.equal(h.say(1, 'set', { set: { tales: false, awards: false } }).t, 'ok'); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); const s = h.room.data.state; assert.ok(!('deck' in s) && !('awards' in s)); assert.deepEqual(s.rolls, []);
+  const h = table(); assert.deepEqual([h.room.data.set.tales, h.room.data.set.awards, h.room.data.v], [true, true, 6]); assert.equal(h.say(1, 'set', { set: { tales: false, awards: false } }).t, 'ok'); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); const s = h.room.data.state; assert.ok(!('deck' in s) && !('awards' in s)); assert.deepEqual(s.rolls, []);
 });
 
 test('new rooms: thief and knights are paused, a room can still be set to have them', () => {

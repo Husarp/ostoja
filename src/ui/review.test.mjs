@@ -114,7 +114,7 @@ test('11: the goods chosen for a seven are still chosen after a look into the me
 }));
 
 test('14: the stall opens with my offers when an answer to one of them waits', () => {
-  const p = table({ hands: [{ las: 3 }, { zboze: 3 }] }), g = p.st.game; p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'port'); p.tap('close');
+  const p = table({ hands: [{ las: 3 }, { zboze: 3 }] }), g = p.st.game; p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'gracze'); assert.doesNotMatch(p.html(), /Twoja oferta/); p.tap('close');
   p.play({ type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { zboze: 1 } }); p.play({ type: 'counter', player: 1, offer: g.s.offers[0].id, give: { zboze: 1 }, get: { las: 2 } });
   p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'gracze'); assert.match(p.html(), /Twoja oferta/); assert.deepEqual(p.faults, []); p.end();
 });

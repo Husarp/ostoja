@@ -14,7 +14,8 @@ function onlooker(levels, seen) {
     if (m.type === 'offer') {
       const key = JSON.stringify([sorted(m.give), sorted(m.get)]), turn = `${s.round},${s.turn},${m.player}`, list = turns.get(turn) || []; turns.set(turn, list);
       assert.ok(list.length < (m.player === s.turn ? LIMIT[level] : 1), `level ${level} makes too many offers in a turn`); for (const x of list) assert.ok(x.key !== key || x.traded, 'the same offer again in one turn: ' + key);
-      const n = m.get?.any || total(m.get), open = R.asks(m); for (const q of m.to) { assert.ok(R.count(s, q) >= n, 'asked for more goods than the player holds'); if (level > 2 && !open) { const unseen = R.count(s, q) - total(s.known[q]); for (const [g, x] of Object.entries(m.get)) assert.ok((s.known[q][g] || 0) + unseen >= x, 'hard and master ask for a good the player cannot have'); } }
+      const ways = m.get?.any ? [] : R.ways(m.get), n = m.get?.any || Math.min(...ways.map(total)), open = R.open(m); for (const q of m.to) { assert.ok(R.count(s, q) >= n, 'asked for more goods than the player holds'); if (level > 2 && !open) { const unseen = R.count(s, q) - total(s.known[q]); assert.ok(ways.some(w => Object.entries(w).every(([g, x]) => (s.known[q][g] || 0) + unseen >= x)), 'hard and master ask for a good the player cannot have'); } }
+      if (!open && R.asks(m)) { seen.choice[level]++; assert.ok(level > 1, 'easy names one swap'); }
       if (level < 2) assert.ok(!open && total(m.give) === 1 && total(m.get) === 1, 'easy asks one for one'); if (open) seen.open[level]++;
       const o = { key, traded: false }; list.push(o); offers.set(s.nextOffer, o); seen.offer[level]++;
     }
@@ -24,7 +25,7 @@ function onlooker(levels, seen) {
 }
 
 test('whole games: every move is legal, made from the view alone, the same view gives the same move, and offers are few, new and possible', () => {
-  const zero = () => [0, 0, 0, 0, 0], seen = { offer: zero(), trade: zero(), open: zero(), yes: zero(), counter: zero() }; let unseen = 0;
+  const zero = () => [0, 0, 0, 0, 0], seen = { offer: zero(), trade: zero(), open: zero(), choice: zero(), yes: zero(), counter: zero() }; let unseen = 0;
   for (const tradeRule of ['tura', 'wszyscy']) for (let i = 0; i < 10; i++) {
     let k = 0; const levels = Array.from({ length: 2 + i % 5 }, (_, p) => (p + i) % 5), look = onlooker(levels, seen);
     const o = play({ size: ['srednia', 'duza', 'ogromna'][i % 3], shape: OstojaMap.SHAPES[i % 4], levels, tradeRule, seed: 40 + i, extras: i % 2 > 0, more: i % 3 ? {} : { thief: true, knights: true }, each: (s, m, v) => {
@@ -35,8 +36,8 @@ test('whole games: every move is legal, made from the view alone, the same view 
       if (k % 25 === 0) { const hands = s.hands.map((h, q) => { if (q === m.player) return h; const out = { ...s.known[q] }, n = total(h) - total(out); for (let x = 0; x < n; x++) { const g = GOODS[(k + q + x) % 5]; out[g] = (out[g] || 0) + 1; } if (JSON.stringify(Object.entries(out).sort()) !== JSON.stringify(Object.entries(h).sort())) unseen++; return out; }), hidden = R.view({ ...s, hands }, m.player); assert.deepEqual(hidden, v); assert.deepEqual(B.choose(hidden, levels[m.player]), m); }
     } }); assert.ok(o.winner !== null || o.draw);
   }
-  console.log('offers, trades, open questions, yeses and answers with other goods by level:', JSON.stringify(seen), 'other hands tried:', unseen); assert.ok(unseen > 20);
-  for (const level of [1, 2, 3, 4]) assert.ok(seen.offer[level] > 10 && seen.trade[level] > 3, `level ${level} trades`); assert.equal(seen.offer[0], 0); assert.ok(seen.yes[0] > 3, 'the weakest never asks, but it does agree'); assert.ok(seen.counter[2] + seen.counter[3] + seen.counter[4] > 5); assert.equal(seen.open[0] + seen.open[1], 0); assert.ok(seen.open[2] + seen.open[3] > 3);
+  console.log('offers, trades, open questions, offers with a choice, yeses and answers with other goods by level:', JSON.stringify(seen), 'other hands tried:', unseen); assert.ok(unseen > 20);
+  for (const level of [1, 2, 3, 4]) assert.ok(seen.offer[level] > 10 && seen.trade[level] > 3, `level ${level} trades`); assert.equal(seen.offer[0], 0); assert.ok(seen.yes[0] > 3, 'the weakest never asks, but it does agree'); assert.ok(seen.counter[2] + seen.counter[3] + seen.counter[4] > 5); assert.equal(seen.open[0] + seen.open[1], 0); assert.ok(seen.open[2] + seen.open[3] > 3); assert.ok(seen.choice[2] + seen.choice[3] + seen.choice[4] > 5, 'offers with a choice');
 });
 test('first village: normal and hard take a corner with good odds and different goods', () => {
   for (const level of [2, 3, 4]) for (let seed = 1; seed < 9; seed++) { const s = R.create({ map: OstojaMap.make({ seed }), players: 4, target: 20, seed }), b = R.board(s.map), sum = c => c.cells.reduce((a, f) => a + OstojaMap.pips(f.n), 0), all = [...b.g.corners.values()].map(sum).sort((x, y) => y - x), c = b.g.corners.get(B.choose(R.view(s, 0), level).place); assert.ok(sum(c) >= all[Math.floor(all.length * .2)], `level ${level}, map ${seed}: ${sum(c)}`); assert.ok(new Set(c.cells.map(f => f.t)).size >= 2); }
@@ -47,7 +48,7 @@ test('they swap with the bank only when it buys something', () => {
 });
 test('normal and hard ask the others before they pay the bank four for one; easy goes to the bank', () => {
   const hands = [{ gory: 3, zboze: 1, owce: 4 }, { las: 4, zboze: 2 }, { las: 2, zboze: 2 }];
-  for (const level of [2, 3, 4]) { const s = main(level, hands), m = choose(s, 0, level); assert.equal(m.type, 'offer', 'level ' + level); assert.deepEqual(m.get, { zboze: 1 }); assert.ok(m.give === null || Object.keys(m.give).join() === 'owce', 'owce, or: what do you want for it?'); const gone = { ...s, made: [LIMIT[level], 0, 0] }; assert.equal(choose(gone, 0, level).type, 'bank', 'no offers left: the bank after all'); }
+  for (const level of [2, 3, 4]) { const s = main(level, hands), m = choose(s, 0, level); assert.equal(m.type, 'offer', 'level ' + level); assert.deepEqual(R.ways(m.get)[0], { zboze: 1 }); assert.ok(m.give === null || Object.keys(m.give).join() === 'owce', 'owce, or: what do you want for it?'); const gone = { ...s, made: [LIMIT[level], 0, 0] }; assert.equal(choose(gone, 0, level).type, 'bank', 'no offers left: the bank after all'); }
   assert.equal(choose(main(1, hands), 0, 1).type, 'bank');
 });
 test('normal and hard do not trade with a player close to winning', () => {
