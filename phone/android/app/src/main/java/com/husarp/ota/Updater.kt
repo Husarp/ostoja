@@ -296,6 +296,7 @@ class Updater(private val context: Context, val engine: Engine, private val veri
         put("updateChecks", checks.snapshot(checkingPair))
         put("webVersion", launch.version); put("shellVersion", BuildConfig.VERSION_NAME); put("shellApi", BuildConfig.SHELL_API)
         put("runningShellVersionCode", BuildConfig.VERSION_CODE)
+        put("camera", true) // this shell declares the camera permission: the web app may offer to scan a room code
         val webDates = engine.dates.get("web", launch.version)
         val shellDates = engine.dates.get("shell", BuildConfig.VERSION_CODE.toString())
         put("webTimestamps", JSObject(json.toJson(webDates)))
