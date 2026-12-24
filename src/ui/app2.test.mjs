@@ -109,7 +109,7 @@ test('3: another start picture at every start, the same one on the screens aroun
 });
 test('new game: with six players the way back to five is a button of its own; people on one phone have names', () => {
   const p = mount(); p.DO.go('setup'); for (let i = 0; i < 2; i++) p.DO.more(); assert.match(p.html(), /class="b kon x-on lt only" data-a="less"[^>]*><i class="ic i-k-usun i-k"><\/i>Usuń gracza</); p.DO.less(); assert.doesNotMatch(p.html(), /lt only/);
-  p.tap('seat:1=open'); assert.match(p.html(), /data-a="nameseat:1"/); p.tap('nameseat:1'); p.page.innerHTML; p.st.nick = '<b>Aleksandra Maria'; p.tap('named'); assert.match(p.html(), /&#60;b&#62;Aleksandra/); p.tap('start'); assert.deepEqual(p.st.game.people, [0, 1]); assert.doesNotMatch(p.see(), /<b>Aleksandra/); p.end();
+  p.tap('level:1'); p.tap('seat:1=open'); assert.match(p.html(), /data-a="nameseat:1"/); p.tap('nameseat:1'); p.page.innerHTML; p.st.nick = '<b>Aleksandra Maria'; p.tap('named'); assert.match(p.html(), /&#60;b&#62;Aleksandra/); p.tap('start'); assert.deepEqual(p.st.game.people, [0, 1]); assert.doesNotMatch(p.see(), /<b>Aleksandra/); p.end();
 });
 
 // ---- whole games by script: one person (or two on one phone) who only taps buttons, against bots
@@ -120,7 +120,7 @@ function step(p, met, random) {
   if (st.sheet === 'offer') { const o = s.offers.find(o => o.to.includes(who) && !o.answers[who]); if (!o) return false; met.add('offer'); const html = p.html(); assert.match(html, /proponuje wymianę/);
     if (!R.asks(o) && M.canPay(g.hands[who], o.get) && random() < .5) { p.tap(`accept:${o.id}`); met.add('accept'); } else if (!R.asks(o) && random() < .3) { p.tap(`reply:${o.id}`); const k = M.GOODS.find(x => g.hands[who][x]); if (k) { p.DO.unreply(); p.DO.reply(o.id); if (p.html().includes(`data-a="counter:${o.id}"`)) { p.tap(`counter:${o.id}`); met.add('counter'); return true; } } p.DO.unreply(); p.tap(`refuse:${o.id}`); } else p.tap(`refuse:${o.id}`); return true; }
   if (s.phase === 'discard') { if (!s.pending.includes(who) || st.sheet !== 'discard') return false; met.add('discard'); let n = R.due(s, who); for (const k of M.GOODS) for (let i = 0; i < g.hands[who][k] && n; i++, n--) p.tap(`mark:drop:${k}`); p.tap('discard'); return true; }
-  if (s.phase === 'market') { if (st.sheet !== 'market') return false; met.add('market'); const m = OstojaBots.choose(R.view(s, who), 1); if (m.give) { DO.give(Object.keys(m.give)[0]); DO.get(Object.keys(m.get)[0]); DO.fair(); } else DO.close(); p.draw(); return true; }
+  if (s.phase === 'market') { if (st.sheet !== 'market') return false; met.add('market'); const m = OstojaBots.choose(R.view(s, who), 2); if (m.give) { DO.give(Object.keys(m.give)[0]); DO.get(Object.keys(m.get)[0]); DO.fair(); } else DO.close(); p.draw(); return true; }
   if (s.turn !== who) { if (st.sheet === 'trade') { p.tap('close'); return true; } return false; }
   if (s.phase === 'roll') { p.tap('roll'); return true; }
   if (s.phase === 'start') { if (!g.mode) return false; g.mode.at = g.mode.places[Math.floor(random() * g.mode.places.length)]; DO.put(); p.draw(); return true; }
@@ -131,7 +131,7 @@ function step(p, met, random) {
   if (own.some(o => o.to.some(q => !o.answers[q]))) return false;      // wait for the answers
   if (own.length) { p.DO.sheet('trade'); p.draw(); p.tap('tab:gracze'); p.tap(`cancel:${own[0].id}`); DO.close(); return true; }
   // the person is fond of tale cards: plays one when it can, buys one when it can pay
-  const plays = R.legal(s, who).filter(x => x.type === 'play'), m = plays.length && random() < .7 ? plays[0] : M.canPay(g.hands[who], R.cost(s).karta) && s.deck?.length && random() < .6 ? { type: 'buy' } : OstojaBots.choose(R.view(s, who), 1);
+  const plays = R.legal(s, who).filter(x => x.type === 'play'), m = plays.length && random() < .7 ? plays[0] : M.canPay(g.hands[who], R.cost(s).karta) && s.deck?.length && random() < .6 ? { type: 'buy' } : OstojaBots.choose(R.view(s, who), 2);
   if (m.type === 'build') { if (g.s.free > 0 && g.mode?.kind === 'droga') { g.mode.at = g.mode.places[0]; DO.put(); } else { p.tap('sheet:build'); p.tap(`aim:${m.kind}`); g.mode.at = g.mode.places.find(x => x.id === m.place); assert.ok(g.mode.at, 'the place is lit'); p.tap('put'); } met.add(m.kind); return true; }
   if (m.type === 'buy') { p.tap('sheet:build'); p.tap('buy'); met.add('buy'); return true; }
   if (m.type === 'play') { p.tap('sheet:tales'); p.tap(`tale:${m.kind}`); if (m.kind === 'danina') { p.tap(`askgood:${m.good}`); p.tap('tell:danina'); } else if (m.kind === 'wozy') { for (const [k, n] of Object.entries(m.get)) for (let i = 0; i < n; i++) p.tap(`mark:take:${k}`); p.tap('tell:wozy'); } else if (m.kind === 'dozynki' || m.kind === 'zaciag') { p.tap(`tellat:${m.kind}`); g.mode.at = g.mode.places.find(x => x.id === (m.cell || m.place)); assert.ok(g.mode.at); p.tap('put'); } else p.tap(`tell:${m.kind}`); met.add('tale'); return true; }

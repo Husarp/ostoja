@@ -10,10 +10,10 @@ async function game({ trade, seats }) {
     await wait(); if (faults.length) throw faults[0]; if (st.sheet === 'trade') DO.close(); const g = st.game, s = g.s, mine = s.offers.some(o => o.to.includes(0) && !o.answers[0]);
     if (!(R.waiting(s)[0] === 0 || mine && st.sheet === 'offer')) { assert.ok(++still < 400, `stuck: ${s.phase}, turn ${s.turn}, window ${st.sheet}`); continue; } still = 0; assert.ok(i < 60000);
     if (mine) { if (st.sheet === 'offer') { met.add('offer'); assert.match(page.innerHTML, /proponuje/); const o = s.offers.find(o => o.to.includes(0) && !o.answers[0]); DO[!R.asks(o) && OstojaMoves.canPay(s.hands[0], o.get) && i % 2 ? 'accept' : 'refuse'](o.id); a.draw(); } continue; }
-    if (s.phase === 'discard') { met.add('discard'); DO.discard(OstojaBots.choose(R.view(s, 0), 1).give); }
-    else if (s.phase === 'market') { if (st.sheet !== 'market') continue; met.add('market'); const m = OstojaBots.choose(R.view(s, 0), 1); if (m.give) { DO.give(Object.keys(m.give)[0]); DO.get(Object.keys(m.get)[0]); DO.fair(); } else DO.close(); }
+    if (s.phase === 'discard') { met.add('discard'); DO.discard(OstojaBots.choose(R.view(s, 0), 2).give); }
+    else if (s.phase === 'market') { if (st.sheet !== 'market') continue; met.add('market'); const m = OstojaBots.choose(R.view(s, 0), 2); if (m.give) { DO.give(Object.keys(m.give)[0]); DO.get(Object.keys(m.get)[0]); DO.fair(); } else DO.close(); }
     else if (s.phase === 'roll') DO.roll();
-    else { const m = OstojaBots.choose(R.view(s, 0), 1);
+    else { const m = OstojaBots.choose(R.view(s, 0), 2);
       if (m.type === 'build' || m.type === 'thief') { if (s.phase === 'main') DO.aim(m.kind); else if (!g.mode) continue; met.add(m.kind || 'thief'); assert.ok(g.mode, 'places light up'); g.mode.at = g.mode.places.find(p => p.id === (m.place || m.cell)); assert.ok(g.mode.at, 'the place is one of those lit up'); DO.put(); if (st.sheet === 'victim') { met.add('victim'); DO.rob(m.from); } }
       else if (m.type === 'end') DO.end();
       else if (m.type !== 'bank' && !(m.type === 'offer' && !R.asks(m))) { met.add(m.type); a.play({ ...m, player: 0 }); a.run(); }      // no window for these yet

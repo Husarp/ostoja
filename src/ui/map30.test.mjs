@@ -8,7 +8,7 @@ await import('./save.js'); await import('./app.js'); const R = OstojaRules, M = 
 let view; const noted = { create: (box, _, o) => { const calls = []; view = { calls, W: 125, z: 1, x: 0, y: 0, html: '', lit: [], tap: o.tap, set() {}, time() {}, signs(h) { this.html = h; }, glow(c) { this.lit.push(c); }, pos: (x, y) => `left:${x}px;top:${y}px`, along: () => ({ x: 40, y: 50, angle: 30, length: 100 }) }; for (const k of ['whole', 'look', 'show', 'zoom']) view[k] = (...a) => calls.push([k, ...a]); return view; } };
 function table(o = {}) { globalThis.OstojaView = noted; const el = node(), kids = Array.from({ length: 5 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { ...o, log: { report: (k, e) => faults.push(e), step() {} } }); Object.assign(a.st.set, { seed: 25, size: 'duza', shape: 'losowa' }); return { a, st: a.st, DO: a.DO, faults, see() { a.draw(); return kids.map(k => k.innerHTML).join(''); } }; }
 const portAt = p => { const s = OstojaMap.STEP[p.e]; return [p.q / 2 + .5 + s[0] * .4, p.r * .54 + .36 + s[1] * .5]; };
-async function opening(seed) { const p = table(); if (seed) p.st.set.seed = seed; p.a.begin(true); const g = p.st.game; while (g.s.turn !== 0 || g.s.phase !== 'start') g.s = R.apply(g.s, OstojaBots.choose(R.view(g.s, g.s.turn), 1)); await p.a.run(); p.a.draw(); assert.equal(g.mode?.kind, 'wies'); return { p, g }; }
+async function opening(seed) { const p = table(); if (seed) p.st.set.seed = seed; p.a.begin(true); const g = p.st.game; while (g.s.turn !== 0 || g.s.phase !== 'start') g.s = R.apply(g.s, OstojaBots.choose(R.view(g.s, g.s.turn), 2)); await p.a.run(); p.a.draw(); assert.equal(g.mode?.kind, 'wies'); return { p, g }; }
 
 test('1: a harbour shows its trade during the first placement too, and what was chosen stays', async () => {
   const { p, g } = await opening(), port = g.map.ports[0], ends = M.ENDS[port.e].map(i => M.at(port, i)), [x, y] = portAt(port), far = g.mode.places.find(q => Math.hypot(q.x - x, q.y - y) > 2), list = g.mode.places;
@@ -35,7 +35,7 @@ test('5: nothing lies beside a harbour that is chosen, tapped or lived in: its h
 
 test('6: the game never moves the map: whole turns of bots, the windows, a choice of places', async () => {
   const p = table(); p.a.begin(false); p.a.draw(); const g = p.st.game; g.s = R.create({ map: OstojaMap.make(p.st.set), players: 4, tradeRule: 'tura', thief: true, seed: 5, first: 0 }); p.a.draw(); view.calls.length = 0; let builds = 0, thief = 0;
-  for (let i = 0; i < 700 && !g.s.over; i++) { const t = R.waiting(g.s)[0], m = OstojaBots.choose(R.view(g.s, t), 1); if (m.type === 'build') builds++; if (m.type === 'thief') thief++; p.a.play(m); p.a.draw(); }
+  for (let i = 0; i < 700 && !g.s.over; i++) { const t = R.waiting(g.s)[0], m = OstojaBots.choose(R.view(g.s, t), 2); if (m.type === 'build') builds++; if (m.type === 'thief') thief++; p.a.play(m); p.a.draw(); }
   assert.ok(builds > 10 && thief > 0, `${builds} built, the thief went ${thief} times`); g.s = { ...g.s, over: null, phase: 'main', turn: 0, hands: g.s.hands.map(() => ({ las: 9, gory: 9, glina: 9, zboze: 9, owce: 9 })) }; for (const s of ['build', 'trade', 'pause', 'settings']) { p.DO.sheet(s); p.a.draw(); p.DO.close(); p.a.draw(); } for (const k of ['droga', 'wies', 'miasto']) { p.a.aim(k); p.a.draw(); p.DO.stop(); p.a.draw(); }
   assert.deepEqual(view.calls, []); assert.deepEqual(p.faults, []); clearTimeout(g.timer);
 });
