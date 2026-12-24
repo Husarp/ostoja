@@ -65,7 +65,7 @@
       },
       join(code, name) { code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!ROOM.CODE.test(code)) { finish('code'); return Promise.resolve({ ok: false, why: 'code' }); } const old = saved(); return enter({ code, name, ticket: old?.code === code ? old.ticket : ROOM.newTicket(), join: true }); },
       resume() { const k = saved(); return k ? enter(k) : Promise.resolve({ ok: false, why: 'gone' }); },
-      name: name => ask({ t: 'name', name }), sit: seat => ask({ t: 'sit', seat }), stand: () => ask({ t: 'stand' }), move: move => ask({ t: 'move', move }),
+      name: name => ask({ t: 'name', name }), sit: seat => ask({ t: 'sit', seat }), stand: () => ask({ t: 'stand' }), move: move => ask({ t: 'move', move }), hold: on => ask({ t: 'hold', on }),      // hold: this phone's player puts an offer together, a bot on turn waits for it
       seat: (seat, bot = null) => ask({ t: 'seat', seat, bot }), seats: count => ask({ t: 'seats', count }), set: set => ask({ t: 'set', set }), start: () => ask({ t: 'start' }), again: () => ask({ t: 'again' }),      // these only for the host
       async leave() { if (up) { await Promise.race([ask({ t: 'leave' }), new Promise(ok => setTimeout(ok, T.wake))]); } keep(null); finish(null); },      // for good: a bot gets the seat
       close() { finish(null); },      // only this phone stops; resume() comes back to the same seat

@@ -13,7 +13,7 @@
 
     function tales() {
       const l = held();
-      return `<section class="tlist"><div class="hd2"><h4>Opowieści</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div>${l.length ? `<div class="own">${l.map(([k, n]) => btn(`tale:${k}`, `${tc(k, why(k) ? 'fresh' : 'up')}${n > 1 ? `<b class="badge p-n-kolo-lipa"><s>${n}</s></b>` : ''}${why(k) ? `<span class="why">${why(k)}</span>` : '<span class="b kon x-on lt tag">Zagraj</span>'}`, 'own1', `${R.TALES[k].name}${n > 1 ? ` × ${n}` : ''}`)).join('')}</div>` : '<p class="note">Nie masz jeszcze żadnej opowieści.<br>Kupisz ją przy budowaniu: drewno, zboże, owce.</p>'}</section>`;
+      return `<section class="tlist"><div class="hd2"><h4>Opowieści</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div>${l.length ? `<div class="own">${l.map(([k, n]) => btn(`tale:${k}`, `${tc(k, why(k) ? 'fresh' : 'up')}${n > 1 ? `<b class="badge p-n-kolo-lipa"><s>${n}</s></b>` : ''}${why(k) ? `<span class="why">${why(k)}</span>` : '<span class="b kon x-on lt tag">Zagraj</span>'}`, 'own1', `${R.TALES[k].name}${n > 1 ? ` × ${n}` : ''}`)).join('')}</div>` : `<p class="note">Nie masz jeszcze żadnej opowieści.<br>Kupisz ją przy budowaniu: ${Object.keys(R.cost(G().s).karta).map(k => NAMES[k]).join(', ')}.</p>`}</section>`;
     }
     // One card large, with what it asks for under it.
     function tale() {
@@ -30,8 +30,8 @@
 
     // ---- for the other screens
     const buyItem = may => {      // in the build list
-      if (!G().s.tales) return ''; const can = M.canPay(my(), M.COST.karta), ready = may && can && deck() > 0;
-      return btn(ready ? 'buy' : 'cant:karta', `<i class="nar p-tb-lupek"></i><p>Opowieść</p>${cost(M.COST.karta, my())}${ic('wprawo')}`, `li${ready ? '' : ' poor'}${can && deck() ? '' : ' short'}`);
+      if (!G().s.tales) return ''; const can = M.canPay(my(), R.cost(G().s).karta), ready = may && can && deck() > 0;
+      return btn(ready ? 'buy' : 'cant:karta', `<i class="nar p-tb-lupek"></i><p>Opowieść</p>${cost(R.cost(G().s).karta, my())}${ic('wprawo')}`, `li${ready ? '' : ' poor'}${can && deck() ? '' : ' short'}`);
     };
     const peek = () => { const l = held(); return l.length ? btn('sheet:tales', l.slice(0, 3).map(([k]) => tc(k, 'mini')).join(''), 'peeks', 'Twoje opowieści') : ''; };      // behind the goods in the hand
     const medals = p => Object.keys(R.AWARDS).filter(k => G().s.awards?.[k] === p).map(k => `<i class="p-aw-a-${k}" title="${R.AWARDS[k].name}"></i>`).join('');
