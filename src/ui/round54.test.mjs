@@ -13,7 +13,7 @@ function mount({ store = memory(), connect } = {}) {
 }
 // ---- 115: everybody's points, on the win screen and in the statistics
 const table = (seats, { store } = {}) => { const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i ? { bot: 1, name: ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'][i - 1] } : { me: 1 }) }); p.begin(false); const g = p.st.game; g.s = { ...g.s, phase: 'main', dice: [3, 5], rolls: [35] }; p.draw(); return p; };
-const tally = html => [...(/<ol class="sums">(.*?)<\/ol>/.exec(html)?.[1] ?? '').matchAll(/<p[^>]*>([^<]*)<\/p><b>(\d+) punkt[^<]*<\/b>/g)].map(m => [m[1], +m[2]]);      // since round 60 the window after the end is the summary
+const tally = html => [...(/<ol class="sums">(.*?)<\/ol>/.exec(html)?.[1] ?? '').matchAll(/<p[^>]*>([^<]*)<\/p><b>(\d+) <small>punkt[^<]*<\/small><\/b>/g)].map(m => [m[1], +m[2]]);      // since round 60 the window after the end is the summary
 const listed = (p, points) => { const first = p.st.game.names[p.st.winner]; return p.st.game.names.map((n, t) => [n, points[t]]).sort((a, b) => (b[0] === first) - (a[0] === first) || b[1] - a[1]); };      // the winner first, as on the end screen
 function finish(p, points, winner) {      // the game ends as the rules leave it, and the end screen comes
   const g = p.st.game, best = points.flatMap((x, t) => x === Math.max(...points) ? [t] : []); g.s = { ...g.s, over: { reason: winner === null ? 'zastoj' : 'cel', points, winner, best: winner === null ? best : [winner] } }; p.a.DO.back();
