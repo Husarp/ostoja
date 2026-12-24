@@ -23,7 +23,7 @@
   const MUSIC = 1, level = v => (v / 10) ** 1.3;      // the files themselves are made as loud as they should be next to each other
   // What is heard while a piece arrives (src/ui/placing.js): [when in ms at full speed, sound, loudness, how long].
   const BEATS = {
-    village: [[330, 'village'], [610, 'hammer', .8], [860, 'hammer', 1]], port: [[290, 'pile'], [310, 'splash'], [560, 'pile', .8], [790, 'pile', 1]], road: [[40, 'spade'], [240, 'gravel'], [460, 'pat', .8], [690, 'pat', 1]],
+    village: [[240, 'hammer', .7], [500, 'hammer', .85], [790, 'hammer', 1], [960, 'pile', .7], [1150, 'village', .8]], port: [[290, 'pile'], [310, 'splash'], [560, 'pile', .8], [790, 'pile', 1]], road: [[40, 'spade'], [240, 'gravel'], [460, 'pat', .8], [690, 'pat', 1]],
     town: [[90, 'stone', .9], [300, 'chip', .8], [530, 'chip', 1], [745, 'tower'], [980, 'hammer', .8]], walls: [[80, 'stone', .9], [250, 'chip', .8], [450, 'chip', 1], [625, 'tower'], [880, 'hammer', .8]],
   };
   const file = (group, what = '', take = 0, letter = PICK[group][0]) => { const n = `${group}-${letter}${what && `-${what}-${take}`}.ogg`; return root.OSTOJA_SND?.[n] || `snd/${n}`; };      // OSTOJA_SND: the review page carries them inside

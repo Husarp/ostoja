@@ -71,9 +71,9 @@ test('the menu has three tunes: another one at every start of the menu, also of 
 });
 
 test('building is hammering: blows one after the other, uneven, over soon after the piece stands; at the double speed of the bots no rattle', async () => {
-  const { w, snd } = await engine(), at = () => w.played.splice(0).map(p => [p.src.split('-')[2], Math.round((p.t - w.ctx.currentTime) * 1000)]); w.played.length = 0; await import('./placing.js'); const long = { village: 720, town: 900, road: 700, port: 760, walls: 860 };
+  const { w, snd } = await engine(), at = () => w.played.splice(0).map(p => [p.src.split('-')[2], Math.round((p.t - w.ctx.currentTime) * 1000)]); w.played.length = 0; await import('./placing.js'); const long = { village: 1250, town: 900, road: 700, port: 760, walls: 860 };
   for (const kind of Object.keys(Sound.BEATS)) for (const rate of [1, 2]) { w.ctx.currentTime += 5; snd.beats(kind, rate); const l = at(), tools = l.filter(([n]) => /village|hammer|pile|pat|chip/.test(n)); assert.ok(tools.length >= 1 && l.at(-1)[1] <= (long[kind] + 140) / rate, kind); for (const n of new Set(l.map(x => x[0]))) l.filter(x => x[0] === n).forEach((x, i, m) => assert.ok(!i || x[1] - m[i - 1][1] >= 160, `${kind} ${n}`)); }
-  w.ctx.currentTime += 5; snd.beats('village'); const v = at().map(x => x[1]); assert.equal(v.length, 3); assert.notEqual(v[1] - v[0], v[2] - v[1]); snd.end();
+  w.ctx.currentTime += 5; snd.beats('village'); const v = at().map(x => x[1]); assert.equal(v.length, 5); assert.notEqual(v[1] - v[0], v[2] - v[1]); snd.end();
 });
 
 test('every sound of the app is in the folder the build takes them from, and nothing of the sea, the wind or the crickets', async () => {
