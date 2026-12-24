@@ -42,7 +42,7 @@ test('many at once: everything plays, touching pieces one after the other, nothi
 });
 test('people at full speed, bots twice as fast, and not at all with less motion or when nobody looks', () => {
   const T = setup(4), next = M.build(T.map, 0, 'wies', T.hill), long = speed => { const S = stand(T.map, { W }); assert.ok(S.set(next, speed)); frame(clock); frame(clock += 5); const from = clock; while (S.P.busy) frame(clock += 5); return clock - from; };
-  assert.ok(Math.abs(long(mine) - 1250) <= 5); assert.ok(Math.abs(long(bot) - 625) <= 5); const S = stand(T.map, { W }); assert.equal(S.set(next, () => 0), false); assert.equal(stand(T.map, { W }).set(next), false); document.hidden = true; assert.equal(stand(T.map, { W }).set(next, mine), false); document.hidden = false; assert.ok(!S.P.busy);
+  assert.ok(Math.abs(long(mine) - 1450) <= 5); assert.ok(Math.abs(long(bot) - 725) <= 5); const S = stand(T.map, { W }); assert.equal(S.set(next, () => 0), false); assert.equal(stand(T.map, { W }).set(next), false); document.hidden = true; assert.equal(stand(T.map, { W }).set(next, mine), false); document.hidden = false; assert.ok(!S.P.busy);
 });
 test('stopped in the middle: the canvas goes and the caller hears which pieces it has to draw', () => { const T = setup(4), S = stand(T.map, { W }); S.set(M.build(T.map, 0, 'wies', T.hill), mine); frame(clock); frame(clock += 100); assert.equal(S.over.length, 1); const l = S.P.stop(); assert.equal(l.length, 1); assert.equal(l[0].kind, 'wies'); assert.equal(S.over.length, 0); assert.ok(!S.P.busy); frame(clock += 100); assert.equal(S.over.length, 0); });
 test('at the closest zoom the sharp pieces of the board get the new piece, none is thrown away', () => {
@@ -50,7 +50,7 @@ test('at the closest zoom the sharp pieces of the board get the new piece, none 
   let changed = 0; list.forEach((c, k) => { const box = inside({ ...o.box, x: o.box.x - c.at[0], y: o.box.y - c.at[1] }, sharp); assert.equal(diff(was[k], pixels(c), c.width, box), 0); changed += diff(was[k], pixels(c), c.width, null, 12); const again = S.tile(...c.at, t); assert.ok(diff(pixels(c), pixels(again), c.width, null, 30) < 80); }); assert.ok(changed > 500);
 });
 // ---- the village inside its palisade (review "Villages", 1F and 4C)
-const VIEWS = [{}, { tilt: .30, bend: 0, roll: 0, high: .94 }];      // today's view, and one from further above
+const VIEWS = [{}, { tilt: .12, bend: 0, roll: 0, high: 1.20 }];      // the plain map, and the view of the game (src/ui/view.js, LOOK)
 test('the middle of the palisade lies exactly on the corner, also by the sea and in another view', () => {
   // the outermost stakes on the ground, measured by hand in design/round39/big: left x, right x, the widest place y
   const RINGS = { wies1: [37.5, 265, 101], wies2: [40.5, 250, 99], wies3: [47.5, 256.5, 110] }, seen = new Set(); let many = 0;
@@ -65,12 +65,16 @@ test('drawn there, too: what a village changes on the board is its picture aroun
     const at = B.home(S.spec.cells, next.houses[0]), [pw, ph] = w0[`${at.name}-0`], z = S.L.small(S.F.oy + at.y * W) ** .8 * W / 320 * S.s0, [cx, cy] = S.L.to(S.F.ox + c.x * W, S.F.oy + c.y * W).map(v => v * S.s0), want = [cx - at.ax * pw * z, cy - at.ay * ph * z, cx + (1 - at.ax) * pw * z, cy + (1 - at.ay) * ph * z]; want.forEach((v, i) => assert.ok(i < 2 ? b[i] > v - 3 && b[i] < v + 8 : b[i] < v + 3 && b[i] > v - 8, `side ${i}: ${b[i]} instead of ${v}`));
   }
 });
-test('first the huts one after another, then the palisade; it ends as the standing picture, also over the sea', () => {
+test('first the rocks and trees around, then the huts one after another, then the palisade; it ends as the standing picture, also over the sea', () => {
   const T = setup(4), coast = T.corners.filter(c => c.cells.length === 1 && !T.port.includes(c)).sort((a, b) => b.y - a.y)[0]; for (const c of [T.hill, T.wood, coast]) {
     const S = stand(T.map, { W }), land = copy(S.land); S.set(M.build(T.map, 0, 'wies', c), mine); frame(clock); const o = S.P.list[0]; frame(clock += 1); const t0 = clock, h = o.house, part = OstojaPlacing.village, box = o.all, s = S.s0;
     const drawn = (fx, fy) => { const c = S.over[0], x = Math.round((h.x + (fx / 10 - .5) * h.w - box.x) * s), y = Math.round((h.y + (fy / 10 - 1) * h.h - box.y) * s); return pixels(c, x, y, 1, 1)[3]; }, at = t => { frame(clock = t0 + t); }, HUTS = { wies1: [[5.8, 2], [2.9, 3.4], [8, 3.3], [4.8, 5.2], [6.6, 5.5]], wies2: [[5.4, 2], [2.8, 3.5], [7.2, 3.6], [4.2, 5.2], [6, 5.4]], wies3: [[5.8, 2], [3, 3.5], [7.8, 3.6], [4.8, 5.2], [6.5, 5.4]] }[h.name], STAKE = { wies1: [2.6, 7], wies2: [2.4, 6.6], wies3: [2.6, 6.7] }[h.name];
-    assert.equal(part.ms, 1250); let had = 0; for (const t of [10, 145, 280, 415, 550]) { at(t); const n = HUTS.filter(p => drawn(...p) > 200).length; assert.ok(n <= Math.ceil(t / 135) && n >= had, `${h.name} at ${t}: ${n} huts`); had = n; } at(735); assert.equal(HUTS.filter(p => drawn(...p) > 200).length, 5); assert.ok(drawn(...STAKE) < 150, `no palisade yet: ${drawn(...STAKE)}`); at(1100); assert.ok(drawn(...STAKE) > 230);
-    assert.equal(diff(land, pixels(S.land), S.land.width), 0); at(1249.5); const seen = copy(S.see(11)); at(1250); assert.ok(!S.P.busy); const n = diff(seen, pixels(S.see(11)), S.land.width, null, 6); assert.ok(n < 40, `${h.name}: ${n} pixels jump`);
+    assert.equal(part.ms, 1450);
+    const spot = (fx, fy) => { const c = S.over[0], x = Math.round((h.x + (fx / 10 - .5) * h.w - box.x) * s), y = Math.round((h.y + (fy / 10 - 1) * h.h - box.y) * s); return pixels(c, x - 1, y - 1, 3, 3).slice(); }, off = (a, b) => a.reduce((n, v, k) => n + Math.abs(v - b[k]), 0) / a.length; at(1310); const SEEN = HUTS.filter(p => drawn(...p) > 230), end = SEEN.map(p => spot(...p)), stake = spot(...STAKE), there = () => SEEN.filter((p, k) => off(spot(...p), end[k]) < 3).length;
+    assert.ok(SEEN.length > 2, 'not behind the number'); at(228); { const [x, y] = { wies1: [.8, 6.4], wies2: [1.3, 3.4], wies3: [1, 5] }[h.name]; assert.ok(drawn(x, y) > 225, `${h.name}: rocks and trees are there before the huts: ${drawn(x, y)}`); } assert.equal(there(), 0, 'no hut yet'); let had = 0; for (const t of [240, 400, 560, 690, 815]) { at(t); const n = there(); assert.ok(n <= Math.ceil((t - 230) / 125) && n >= had, `${h.name} at ${t}: ${n} huts`); had = n; }
+    at(905); assert.ok(off(spot(...STAKE), stake) > 8, 'no palisade yet'); at(1065); assert.equal(there(), SEEN.length);
+    { at(1310); const before = copy(S.see(11)); at(1449); const n = diff(before, pixels(S.see(11)), S.land.width, null, 40); assert.ok(n < 60, `${h.name}: ${n} pixels change once everything stands`); }
+    assert.equal(diff(land, pixels(S.land), S.land.width), 0); at(1449.5); const seen = copy(S.see(11)); at(1450); assert.ok(!S.P.busy); const n = diff(seen, pixels(S.see(11)), S.land.width, null, 6); assert.ok(n < 40, `${h.name}: ${n} pixels jump`);
   }
 });
 test('a town for a village by the sea: nothing of the village stays over the water', () => {
