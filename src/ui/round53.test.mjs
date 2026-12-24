@@ -22,9 +22,9 @@ const ok = p => { assert.deepEqual(p.faults, []); p.end(); };
 
 // ---- 111: a button always does something or says why
 test('111: "Ogłoś" a second time with the same goods, and the sixth in one turn: said in the window, the choice stays, the wish is not taken back', () => {
-  const p = table({ hands: [{ las: 3 }] }), g = p.st.game, wish = good => { p.tap('tab:gracze'); if (!p.st.trade.gracze.get[good]) p.tap(`plus:gracze:get:${good}`); p.tap('announce'); }; p.tap('sheet:trade'); wish('owce'); assert.deepEqual(g.s.wishes[0].get, { owce: 1 }); assert.match(p.seen(), /Ogłaszasz:/);
+  const p = table({ hands: [{ las: 3 }] }), g = p.st.game, wish = good => { p.tap('tab:gracze'); if (!p.st.trade.gracze.get[good]) p.tap(`plus:gracze:get:${good}`); p.tap('announce'); }; g.s = { ...g.s, loose: false }; p.tap('sheet:trade'); wish('owce'); assert.deepEqual(g.s.wishes[0].get, { owce: 1 }); assert.match(p.seen(), /Ogłaszasz:/);
   wish('owce'); assert.match(p.seen(), /Już to ogłaszasz/); assert.deepEqual(g.s.wishes[0]?.get, { owce: 1 }); assert.deepEqual(p.st.trade.gracze.get, { owce: 1 }); p.tap('minus:gracze:get:owce');
-  for (const good of ['glina', 'gory', 'zboze', 'las']) { wish(good); assert.deepEqual(g.s.wishes[0].get, { [good]: 1 }); } wish('owce'); assert.match(p.seen(), /W tej turze już nie możesz ogłaszać/); assert.deepEqual(g.s.wishes[0].get, { las: 1 }); ok(p);
+  for (const good of ['glina', 'gory', 'zboze', 'las']) { wish(good); assert.deepEqual(g.s.wishes[0].get, { [good]: 1 }); } wish('owce'); assert.match(p.seen(), /W tej turze już nic nie ogłosisz/); assert.deepEqual(g.s.wishes[0].get, { las: 1 }); ok(p);
 });
 test('111: what is no longer possible when the finger comes down says so and leaves a screen that works: an offer that is gone, a building in a turn that is over', async () => quick(async () => {
   const p = table({ hands: [RICH, { zboze: 3 }], more: { turn: 1 } }), g = p.st.game; p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 1 }, get: { las: 1 } }); p.run(); p.draw(); assert.equal(p.st.sheet, 'offer'); const { id } = g.s.offers[0];

@@ -70,7 +70,7 @@
     const T = { ...TIMES, ...times }, frames = new Map(), here = new Set(data.people.filter(p => p.gone === null).map(p => p.id));
     const room = { data, dirty: false, closed: false, hello, arrive, receive, lost, tick, next, here: () => [...here] };
     const person = id => data.people.find(p => p.id === id), seatOf = id => data.seats.findIndex(s => s.who === id), touch = () => { data.seen = now(); room.dirty = true; };
-    const botAt = i => data.seats[i].bot !== undefined, playing = () => data.phase === 'game';
+    const botAt = i => data.seats[i].bot !== undefined, alone = seats => seats.filter(s => s.who).length < 2, playing = () => data.phase === 'game';
 
     // ---- what the phones are told
     function lobby() {      // public things only: no tickets
@@ -108,7 +108,7 @@
     function empty() { if (!here.size && data.clock) data.clock = clock.stop(data.clock, now()); }      // nobody looks on: time stands still
     function remove(id) {      // for good; in a running game a bot keeps the seat
       const i = seatOf(id), p = person(id); here.delete(id); empty(); frames.delete(id); data.people = data.people.filter(x => x !== p);
-      if (i >= 0) data.seats[i] = data.phase === 'lobby' ? {} : { bot: 2, name: p.name, hue: data.seats[i].hue, left: true };
+      if (i >= 0) { data.seats[i] = data.phase === 'lobby' ? {} : { bot: 2, name: p.name, hue: data.seats[i].hue, left: true }; if (data.state) data.state = { ...data.state, loose: alone(data.seats) }; }
       if (!data.people.length) { room.closed = true; return; }
       if (data.host === id) data.host = (data.people.find(x => here.has(x.id)) || data.people[0]).id;
     }
@@ -157,7 +157,7 @@
       },
       start(id) {
         inLobby(); hostOnly(id); need(seatOf(id) >= 0, 'seat'); const seats = data.seats.filter(s => s.who || s.bot !== undefined), { trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, ...land } = data.set; need(seats.length >= 2, 'players'); need(R.target(land.size, seats.length), 'crowded');
-        const state = R.create({ map: Map_.make(land), players: seats.length, tradeRule: trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, seed: random(), first: random() % seats.length });
+        const state = R.create({ map: Map_.make(land), players: seats.length, tradeRule: trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, loose: alone(seats), seed: random(), first: random() % seats.length });
         for (const p of [...data.people]) if (!seats.some(s => s.who === p.id)) { drop(p.id, 'started'); remove(p.id); }
         Object.assign(data, { seats, state, phase: 'game', n: data.n + 1, at: now(), pause: T.show, waited: 0, talked: '', held: null, clock: clock.follow(null, state, now(), T.show) }); tellRoom(); for (const x of here) tellGame(x, true);
       },
@@ -201,8 +201,9 @@
       if (!playing() || !here.size) return null;      // nobody looks on: the game waits
       const over = Math.min(...due().map(x => x.at)); return [bots(), ...deaf(), over < Infinity ? { at: over, late: true } : null].reduce((a, x) => x && (!a || x.at < a.at) ? x : a, null);
     }
+    const owes = i => data.state.offers.some(o => o.to.includes(i) && !o.answers[i]);
     function bots() {
-      const s = data.state, list = R.waiting(s), soon = data.at + data.pause, seats = data.seats.map((_, i) => i), main = R.acting(s), asked = list.find(i => botAt(i) && !(main && i === s.turn));
+      const s = data.state, list = R.waiting(s), soon = Math.min(data.at + data.pause, clock.ends(data.clock)), seats = data.seats.map((_, i) => i), main = R.acting(s), asked = list.find(i => botAt(i) && (!main || i !== s.turn || owes(i)));      // the bot on turn answers together with the others, too, and does not wait for whoever has asked it
       if (asked !== undefined) return { at: soon, seat: asked };
       const read = main && s.offers.find(o => o.from !== s.turn && botAt(o.from) && o.to.every(p => o.answers[p]));      // every answer is in: the bot takes one or gives its offer up
       if (read) return { at: soon, seat: read.from, read: read.id };
@@ -225,7 +226,7 @@
       if (j.waited) { data.waited = s.nextOffer - 1; room.dirty = true; const own = s.offers.find(o => o.from === j.seat && o.to.some(p => !o.answers[p] && !botAt(p))); if (own) { const m = think(j.seat); return byBot(j.seat, m.type === 'take' ? m : { type: 'cancel', offer: own.id }); } }      // people had their time to answer
       byBot(j.seat, think(j.seat));
       for (let i = 0; i < 12; i++) {      // further bots that answer an offer, or give their goods away or swap one after a seven, do it at once, together
-        const k = job(); if (!k || k.talk || k.late || k.deaf || k.waited || k.read || R.acting(data.state) && k.seat === data.state.turn || !R.acting(data.state) && !['market', 'discard'].includes(data.state.phase)) return;
+        const k = job(); if (!k || k.talk || k.late || k.deaf || k.waited || k.read || R.acting(data.state) && k.seat === data.state.turn && !owes(k.seat) || !R.acting(data.state) && !['market', 'discard'].includes(data.state.phase)) return;
         const m = think(k.seat); if (!['accept', 'counter', 'refuse', 'discard', 'market'].includes(m.type)) return; byBot(k.seat, m);
       }
     }

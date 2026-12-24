@@ -129,7 +129,7 @@ function step(p, met, random) {
   const own = s.offers.filter(o => o.from === who), take = own.flatMap(o => Object.entries(o.answers).filter(([, a]) => a !== 'nie' && M.canPay(g.hands[who], a.get)).map(([q]) => `${o.id}:${q}`))[0];
   if (take) { p.DO.sheet('trade'); p.draw(); p.tap('tab:gracze'); p.tap(`take:${take}`); met.add('take'); DO.close(); return true; }
   if (own.some(o => o.to.some(q => !o.answers[q]))) return false;      // wait for the answers
-  if (own.length) { p.DO.sheet('trade'); p.draw(); p.tap('tab:gracze'); p.tap(`cancel:${own[0].id}`); DO.close(); return true; }
+  if (own.some(o => o.to.some(q => o.answers[q] !== 'nie'))) { p.DO.sheet('trade'); p.draw(); p.tap('tab:gracze'); p.tap(`cancel:${own[0].id}`); DO.close(); return true; }
   // the person is fond of tale cards: plays one when it can, buys one when it can pay
   const plays = R.legal(s, who).filter(x => x.type === 'play'), m = plays.length && random() < .7 ? plays[0] : M.canPay(g.hands[who], R.cost(s).karta) && s.deck?.length && random() < .6 ? { type: 'buy' } : OstojaBots.choose(R.view(s, who), 2);
   if (m.type === 'build') { if (g.s.free > 0 && g.mode?.kind === 'droga') { g.mode.at = g.mode.places[0]; DO.put(); } else { p.tap('sheet:build'); p.tap(`aim:${m.kind}`); g.mode.at = g.mode.places.find(x => x.id === m.place); assert.ok(g.mode.at, 'the place is lit'); p.tap('put'); } met.add(m.kind); return true; }
