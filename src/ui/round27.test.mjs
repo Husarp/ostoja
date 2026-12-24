@@ -49,9 +49,9 @@ test('what a roll gave me keeps its own line while the bots go on', async () => 
   const p = table({ more: { phase: 'roll', turn: 1, dice: null } }), g = p.st.game, cell = g.map.cells.find(c => c.t !== 'pust' && c.n);
   const [corner] = [...R.board(g.s.map).g.corners.values()].filter(c => c.cells.includes(cell)); g.s = { ...g.s, map: OstojaMoves.build(g.s.map, 0, 'wies', corner) };
   let s; for (let rng = 1; ; rng++) { s = R.apply({ ...g.s, rng }, { type: 'roll', player: 1 }); if (s.dice[0] + s.dice[1] === cell.n) { g.s = { ...g.s, rng }; break; } }
-  p.play({ type: 'roll', player: 1 }); let say = /<div [^>]*class="say">(.*?)<\/div>/.exec(p.see())[1]; assert.match(say, /^<p>Jagna: wypadło \d+<\/p><p>Zbierasz: [^<]+<\/p>$/);
+  p.play({ type: 'roll', player: 1 }); const rows = () => [...p.see().matchAll(/<div class="(ev[^"]*)" role="img" aria-label="(.*?)"/g)].map(m => [m[1], m[2]]); let l = rows(); assert.match(l[0][1], /^Zbierasz: /); assert.equal(l[0][0], 'ev mine', 'my own first, and larger'); assert.ok(l.some(x => /^Jagna: wypadło \d+$/.test(x[1])));
   g.s = { ...g.s, hands: g.s.hands.map((h, i) => i === 1 ? hand({ gory: 9 }) : h) }; p.play({ type: 'offer', player: 1, to: [2], give: { gory: 1 }, get: { las: 1 } }); p.play({ type: 'refuse', player: 2, offer: g.s.offers[0].id }); p.play({ type: 'bank', player: 1, give: 'gory', get: 'owce' }); g.say = 'Jagna: droga';
-  say = /<div [^>]*class="say">(.*?)<\/div>/.exec(p.see())[1]; assert.match(say, /^<p>Jagna: droga<\/p><p>Zbierasz: [^<]+<\/p>$/, 'still there after the next words'); assert.deepEqual(p.faults, []); p.end();
+  assert.match(p.see(), /<p>Jagna: droga<\/p>/); l = rows(); assert.match(l[0][1], /^Zbierasz: /, 'still there after what came next'); assert.match(l.at(-1)[1], /w banku/); assert.ok(l.length <= 3); assert.deepEqual(p.faults, []); p.end();
 });
 test('the flying cards pass behind the words: the layer is low while they fly, and the words lie above it', () => {
   const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8'), z = sel => +new RegExp(`${sel.replace(/\./g, '\\.')}\\{[^}]*z-index:(\\d)`).exec(css)?.[1];
