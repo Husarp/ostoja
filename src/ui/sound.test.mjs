@@ -1,5 +1,5 @@
 // The sound: the engine (sound.js) with a pretended browser, and what the app lets be heard. How it sounds can only be heard: design/round29/page.
-import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 await import('./sound.js'); const Sound = OstojaSound, real = setTimeout, wait = (ms = 0) => new Promise(ok => real(ok, ms));
 
 // ---- a browser that only writes down

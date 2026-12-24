@@ -1,6 +1,6 @@
 // Words in the middle of their buttons, the outlines beside them and the look of the whole app (App review 4, points 44, 46, 47). The rendered pictures themselves are measured with tools/check-centre.js.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readdirSync, readFileSync } from 'node:fs'; import { brotliDecompressSync } from 'node:zlib';
-const ROOT = new URL('../../', import.meta.url), read = f => readFileSync(new URL(f, ROOT)), build = String(read('tools/build-round10-app.py')), ui = ['app', 'trade', 'tales', 'stats'].map(f => String(read(`src/ui/${f}.js`))).join('\n'), css = String(read('src/ui/app.css'));
+const ROOT = new URL('../../', import.meta.url), read = f => readFileSync(new URL(f, ROOT)), build = String(read('tools/build-round10-app.py')), ui = ['app', 'trade', 'tales', 'stats', 'costs', 'extras', 'hints'].map(f => String(read(`src/ui/${f}.js`))).join('\n'), css = String(read('src/ui/app.css'));
 // The height of a capital letter over the size of the font, as the font file itself says (WOFF2: a list of tables, all packed together; OS/2 and head are never transformed).
 function capOf(file) {
   const b = read(file); let at = 48, start = 0; const long = () => { let v = 0, x; do { x = b[at++]; v = v << 7 | x & 127; } while (x & 128); return v; }, tables = {};

@@ -9,7 +9,7 @@
     const deck = () => { const d = G().s.deck; return typeof d === 'number' ? d : d?.length || 0; };
     const moves = k => R.legal(G().s, me()).filter(m => m.type === 'play' && m.kind === k);
     // Why a card cannot be played now; '' when it can.
-    const why = k => { const s = G().s; if (k === 'kronika') return 'Punkt na koniec gry'; if (s.turn !== me()) return 'Zagrasz w swojej turze'; if (!R.acting(s)) return 'Zagrasz po rzucie'; if (s.played) return 'Jedna karta na turę'; if (!R.ready(s, me(), k)) return 'Od następnej tury'; return moves(k).length ? '' : 'Teraz nie da się zagrać'; };
+    const why = k => { const s = G().s; if (k === 'kronika') return say('tale.why.kronika'); if (s.turn !== me()) return say('tale.why.turn'); if (!R.acting(s)) return say('tale.why.roll'); if (s.played) return say('tale.why.one'); if (!R.ready(s, me(), k)) return say('tale.why.next'); return moves(k).length ? '' : say('tale.why.no'); };
 
     function tales() {
       const l = held();
@@ -33,7 +33,11 @@
       if (!G().s.tales) return ''; const can = M.canPay(my(), R.cost(G().s).karta), ready = may && can && deck() > 0;
       return btn(ready ? 'buy' : 'cant:karta', `<i class="nar p-tb-lupek"></i><p>Opowieść</p>${cost(R.cost(G().s).karta, my())}${ic('wprawo')}`, `li${ready ? '' : ' poor'}${can && deck() ? '' : ' short'}`);
     };
-    const peek = () => { const l = held(); return l.length ? btn('sheet:tales', l.slice(0, 3).map(([k]) => tc(k, 'mini')).join(''), 'peeks', 'Twoje opowieści') : ''; };      // behind the goods in the hand
+    // The sixth card of the hand: all my tale cards as one pile with their number. It is there from the start, grey like goods I have none of, so nothing moves when the first one comes.
+    const slot = () => {
+      if (!G().s.tales) return ''; const n = total(me()), under = Math.min(5, Math.max(0, n - 1));
+      return btn('sheet:tales', `${Array.from({ length: under }, (_, i) => `<i class="peek p-tb-lupek" style="--d:${under - i}"></i>`).join('')}<i class="kd"><i class="pc p-tb-lupek"></i><b class="p-n-kolo-lipa"><s>${n}</s></b></i>`, `stack tale${n ? '' : ' zero'}`, `Opowieści: ${n}`);
+    };
     const medals = p => Object.keys(R.AWARDS).filter(k => G().s.awards?.[k] === p).map(k => `<i class="p-aw-a-${k}" title="${R.AWARDS[k].name}"></i>`).join('');
     const about = p => { const s = G().s, cards = total(p), prizes = Object.keys(R.AWARDS).filter(k => s.awards?.[k] === p).map(k => R.AWARDS[k].name.toLowerCase()); return `${things(R.count(s, p))}${s.tales && cards ? `, ${count(cards, 'opowieść', 'opowieści', 'opowieści')}` : ''}${prizes.length ? `, ${prizes.join(', ')}` : ''}`; };
     // The card shown to everybody when somebody plays one, and my own when I have just bought it. who = the player's name, e = the event.
@@ -53,6 +57,6 @@
       tellat(k) { const places = moves(k).map(m => m.cell || m.place); st.sheet = null; field(k, places); },
       buy() { st.sheet = null; act({ type: 'buy' }); },
     };
-    return { sheets: { tales, tale }, actions, held, total, deck, tc, buyItem, peek, medals, about, shown };
+    return { sheets: { tales, tale }, actions, held, total, deck, tc, buyItem, slot, medals, about, shown };
   };
 })(globalThis);

@@ -1,5 +1,5 @@
 // The online screens: with a pretended connection, and as two whole apps in one room of the real src/room.js in memory.
-import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 700, offsetWidth: 340 });
 globalThis.OstojaView = { create: () => ({ W: 125, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: () => '' }) };
 await import('./save.js'); await import('./app.js'); const R = OstojaRules, art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), sleep = ms => new Promise(ok => setTimeout(ok, ms));
@@ -47,6 +47,7 @@ async function pair(relay, trade = 'tura') {
 }
 function turn(p, met) {      // one step of a person who plays like a bot, only through buttons
   const { st, DO } = p, g = st.game; if (st.screen !== 'game' || g.out.length) return; const s = g.s, me = s.me, go = f => { f(); p.draw(); };
+  if (st.sheet === 'trade') { met.add('fair'); go(DO.close); }      // opened by itself on a market day
   if (st.sheet === 'offer') { const o = s.offers.find(o => o.to.includes(me) && !o.answers[me]); met.add('offer'); return go(() => DO[!R.asks(o) && OstojaMoves.canPay(g.hands[me], o.get) ? 'accept' : 'refuse'](o.id)); }
   if (s.phase === 'discard') { if (!s.pending.includes(me)) return; met.add('discard'); return go(() => DO.discard(OstojaBots.choose(s, 1).give)); }
   if (st.sheet === 'market') { met.add('market'); const m = OstojaBots.choose(s, 1); return go(() => { if (m.give) { DO.give(Object.keys(m.give)[0]); DO.get(Object.keys(m.get)[0]); DO.fair(); } else DO.close(); }); }
@@ -64,7 +65,7 @@ test('two apps and a bot play a whole game in a real room, with broken connectio
   }
   assert.ok(was[1]); /* a seven with more than seven goods is chance; app2.test.mjs has it for certain */ for (const k of ['wies', 'droga']) assert.ok(met.has(k), `never seen: ${k} (${[...met]})`);
   const look = p => [/bg-w-\w+/.exec(p.page.innerHTML)[0], /<div class="rest.*?<\/div>/.exec(p.page.innerHTML)[0]]; assert.deepEqual(look(a), look(b), 'the same picture and the same places'); assert.match(a.page.innerHTML, /Kuba|Ola/); assert.doesNotMatch(b.page.innerHTML, /data-a="again"/);
-  const old = a.st.game.mark; a.tap('again'); await until(() => a.st.screen === 'lobby' && b.st.screen === 'lobby', 'back in the room'); await sleep(20); a.tap('launch'); await until(() => b.st.screen === 'game', 'the next game'); assert.notEqual(b.st.game.mark, old, 'a new island');
+  const old = a.st.game.mark; a.tap('again'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the next game, without anybody touching anything'); assert.notEqual(b.st.game.mark, old, 'a new island');
   b.tap('sheet:pause'); b.tap('sheet:quit'); b.tap('quit'); await until(() => a.st.game.seats[1].bot !== undefined, 'a bot takes over'); assert.match(a.st.game.say, /Kuba gra teraz bot/); a.end(); b.end(); relay.end(); assert.deepEqual([...a.faults, ...b.faults], []);
 });
 test('no network: hosting says so and nothing hangs', async () => { const relay = OstojaRelay.create({ delay: 0 }); relay.down = true; const p = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: onchange => OstojaOnline.create({ url: 'http://page', onchange, Socket: relay.Socket, fetch: relay.fetch, times: FAST }) }); p.tap('go:online'); p.tap('newroom'); p.tap('host'); await until(() => p.st.sheet === 'fault', 'the window'); assert.match(p.page.innerHTML, /Brak połączenia/); assert.equal(p.st.opening, false); p.end(); });

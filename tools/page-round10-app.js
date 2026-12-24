@@ -51,7 +51,8 @@
     await live;
     const art = Object.fromEntries(list), seen = new IntersectionObserver(all => all.forEach(x => { if (x.isIntersecting) start(x.target); else stop(x.target); }), { rootMargin: '500px' });
     const stop = el => { const k = el.dataset.at; if (!window.apps[k] || el.dataset.used) return; window.apps[k].end(); delete window.apps[k]; };
-    const start = window.startApp = el => { const k = el.dataset.at; if (window.apps[k]) return; const d = DEMO[k], { after, ...o } = typeof d === 'function' ? d(art) : { ...d }; o.store ??= box({}); o.connect ??= client(o.store); const a = window.apps[k] = OstojaApp.mount(el, art, { ...o, log }); try { after?.(a, el); } catch (e) { fail(e); } if (el.dataset.error) fail(new Error(`${k}: ${el.dataset.error}`)); };
+    const start = window.startApp = el => { const k = el.dataset.at; if (window.apps[k]) return; const d = DEMO[k], { after, ...o } = typeof d === 'function' ? d(art) : { ...d }; o.store ??= box({ 'ostoja.settings': '{"play.hints":false}' });      // the hints of the first game only where somebody plays from the start
+      o.connect ??= client(o.store); const a = window.apps[k] = OstojaApp.mount(el, art, { ...o, log }); try { after?.(a, el); } catch (e) { fail(e); } if (el.dataset.error) fail(new Error(`${k}: ${el.dataset.error}`)); };
     document.querySelectorAll('.phone').forEach(e => { seen.observe(e); e.addEventListener('pointerdown', () => { e.dataset.used = 1; }); }); document.body.dataset.ready = 'yes';
   }).catch(fail);
 })();

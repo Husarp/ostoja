@@ -1,5 +1,5 @@
 // Plays whole games through the app itself (its buttons and windows), with an empty screen instead of a browser.
-import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {} }, addEventListener() {}, querySelector: () => null, getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 700, offsetWidth: 340 });
 globalThis.OstojaView = { create: () => ({ W: 125, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: () => '' }) };
 await import('./save.js'); await import('./app.js'); const R = OstojaRules, real = setTimeout, soon = f => real(f, 0), wait = () => new Promise(ok => real(ok, 0)), art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) });
@@ -7,7 +7,7 @@ const mount = () => { const el = node(), kids = [node(), node(), node(), node()]
 async function game({ trade, seats }) {
   const { a, faults, page, hud, row } = mount(), { DO, st } = a, met = new Set(); DO.go('setup'); st.set.seats = [{ me: 1 }, ...Array.from({ length: seats - 1 }, (_, i) => ({ bot: i % 3 }))]; st.set.size = 'srednia'; st.set.trade = trade; DO.start(); a.draw();
   for (let i = 0, still = 0; st.screen === 'game'; i++) {
-    await wait(); if (faults.length) throw faults[0]; const g = st.game, s = g.s, mine = s.offers.some(o => o.to.includes(0) && !o.answers[0]);
+    await wait(); if (faults.length) throw faults[0]; if (st.sheet === 'trade') DO.close(); const g = st.game, s = g.s, mine = s.offers.some(o => o.to.includes(0) && !o.answers[0]);
     if (!(R.waiting(s)[0] === 0 || mine && st.sheet === 'offer')) { assert.ok(++still < 400, `stuck: ${s.phase}, turn ${s.turn}, window ${st.sheet}`); continue; } still = 0; assert.ok(i < 60000);
     if (mine) { if (st.sheet === 'offer') { met.add('offer'); assert.match(page.innerHTML, /proponuje/); const o = s.offers.find(o => o.to.includes(0) && !o.answers[0]); DO[!R.asks(o) && OstojaMoves.canPay(s.hands[0], o.get) && i % 2 ? 'accept' : 'refuse'](o.id); a.draw(); } continue; }
     if (s.phase === 'discard') { met.add('discard'); DO.discard(OstojaBots.choose(R.view(s, 0), 1).give); }
