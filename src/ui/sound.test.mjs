@@ -1,5 +1,5 @@
 // The sound: the engine (sound.js) with a pretended browser, and what the app lets be heard. How it sounds can only be heard: design/round29/page.
-import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './trade.js'; import './tales.js'; import './stats.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js';
 await import('./sound.js'); const Sound = OstojaSound, real = setTimeout, wait = (ms = 0) => new Promise(ok => real(ok, ms));
 
 // ---- a browser that only writes down
@@ -109,7 +109,7 @@ test('moves are heard, mine at full loudness and the others from afar', () => {
   p.play({ type: 'offer', player: 0, to: [1, 2], give: { gory: 1 }, get: { las: 1 } }); assert.deepEqual(p.take(), []); p.play({ type: 'refuse', player: 2, offer: g.s.offers[0].id }); assert.deepEqual(p.take(), ['no']); const id = g.s.offers[0].id; p.play({ type: 'accept', player: 1, offer: id }); assert.deepEqual(p.take(), ['offer'], 'a yes is an answer, no trade yet'); p.play({ type: 'take', player: 0, offer: id, from: 1 }); assert.deepEqual(p.take(), ['deal']);
   p.play({ type: 'buy', player: 0 }); assert.equal(p.take()[0], 'buy'); p.play({ type: 'end', player: 0 }); g.s = { ...g.s, phase: 'main', dice: [3, 5] }; p.take(); p.play({ type: 'offer', player: 1, to: [0], give: { owce: 1 }, get: { las: 1 } }); assert.deepEqual(p.take(), ['offer']); p.play({ type: 'refuse', player: 0, offer: g.s.offers[0].id }); assert.deepEqual(p.take(), []);
   p.play({ type: 'buy', player: 1 }); assert.equal(p.take()[0], 'buy far'); p.play({ type: 'end', player: 1 }); p.take(); g.s = { ...g.s, phase: 'main', dice: [3, 5] }; p.play({ type: 'end', player: 2 }); assert.deepEqual(p.take(), ['turn'], 'my turn');
-  p.st.play.fast = true; g.s = { ...g.s, turn: 1, phase: 'main', dice: [3, 5] }; p.play({ type: 'bank', player: 1, give: 'gory', get: 'las' }); assert.ok(p.heard[0][2].loud < .3, 'quick bots are quieter still'); assert.deepEqual(p.faults, []); p.end();
+  p.st.play.pace = 'bardzo'; g.s = { ...g.s, turn: 1, phase: 'main', dice: [3, 5] }; p.play({ type: 'bank', player: 1, give: 'gory', get: 'las' }); assert.ok(p.heard[0][2].loud < .3, 'quick bots are quieter still'); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('a seven: what is given back, and one bell for the market day', async () => {
