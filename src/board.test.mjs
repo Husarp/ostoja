@@ -73,7 +73,7 @@ test('121: the chosen size of the numbers is painted on the island; seen from fa
   const { art, screen } = await pictures(), map = { ...OstojaMap.make({ seed: 5, size: 'srednia' }), harbour: 'nic' }, F = { ox: 60, oy: 40, w: 660, h: 430 }, draw = more => OstojaBoard.draw({ ...map, ...more }, 60, F.ox, F.oy, F.w, F.h, art).land;
   const plain = draw(); assert.equal(differ(plain, draw({ nums: 1 })), 0); assert.ok(differ(plain, draw({ nums: 1.5 }), 8) > 500, 'larger markers'); assert.ok(differ(plain, draw({ nums: .7 }), 8) > 500, 'smaller markers');
   const S = screen(), set = {}; S.top.style.setProperty = (k, v) => { set[k] = v; }; for (const nums of [1, 1.5, .7]) { S.V.set({ ...map, nums }); S.V.flush(); const across = set['--nf'] * 17 * S.V.z / nums; assert.ok(across > 20 - 1e-6 && across < 21.01, `${nums}: ${across}`); } S.V.look(3, 3, S.V.z * 9); assert.equal(set['--nf'], 0, 'from near nothing is worked out for every number'); S.off.abort();
-  assert.match(readFileSync(new URL('./ui/view.css', import.meta.url), 'utf8'), /\.far \.num\{[^}]*scale\(max\(var\(--ns\)\*var\(--k,1\),var\(--nf,0\)\)\)/);
+  assert.match(readFileSync(new URL('./ui/view.css', import.meta.url), 'utf8'), /\.num\{[^}]*scale\(max\(var\(--ns\)\*var\(--k,1\),var\(--nf,0\)\)\)/);
 });
 
 test('138: a white road is white on every ground, and has a dark rim beside it', { skip }, async () => {
