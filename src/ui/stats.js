@@ -14,7 +14,7 @@
       return `<section class="pn sts pn-okno"><div class="hd2"><h4>Statystyki</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div><p class="note">${s.total ? `Rzutów: ${s.total}. Ciemna kreska pokazuje, jak często suma wypada przeciętnie.` : 'Jeszcze nikt nie rzucał kośćmi.'}</p><div class="chart" role="img" aria-label="${list.map(v => `${v}: ${s.sums[v].n}`).join(', ')}">${bars}<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${line}"/></svg></div><div class="nums">${list.map(v => `<div><b class="${v === 6 || v === 8 ? 'hot' : ''}">${v}</b><small>${Math.round(s.sums[v].share * 100)}%</small></div>`).join('')}</div>${s.total ? `<h5>Ostatnie rzuty</h5><ul class="hist roll">${rows}</ul>` : ''}</section>`;
     }
     // The gear of the main menu, once there is a last game: its numbers beside the settings.
-    const mgear = () => `<section class="pn win pn-okno"><div class="hd2"><h4>Menu</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div>${B('on', 'sheet:settings', `${ic('zebatka')}Ustawienia`)}${B('on', 'sheet:stats', `${ic('statystyki')}Ostatnia gra`)}</section>`;
+    const mgear = () => `<section class="pn win pn-okno"><div class="hd2"><h4>Menu</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div>${B('on', 'sheet:settings', `${ic('k-ustawienia')}Ustawienia`)}${B('on', 'sheet:stats', `${ic('k-statystyki')}Ostatnia gra`)}</section>`;
     return { sheets: { stats, mgear }, actions: {}, save, read };
   };
 })(globalThis);

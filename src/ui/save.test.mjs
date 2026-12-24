@@ -24,7 +24,7 @@ function table({ seats = 3, hands = [], more = {}, set = {}, people = 0, store }
 // The app is closed and opened again with what stayed on the phone.
 function reopen(p) {
   const g = p.st.game, was = { s: same(g.s), names: g.names, levels: g.levels, people: g.people }; p.end(); const q = mount({ store: p.store }); assert.ok(q.st.game, `the game is back (${q.faults})`);
-  assert.deepEqual(same(q.st.game.s), was.s); assert.deepEqual([q.st.game.names, q.st.game.levels, q.st.game.people], [was.names, was.levels, was.people]); assert.equal(q.st.screen, 'menu'); assert.match(q.html(), /data-a="back"[^>]*>Wróć do gry/); assert.deepEqual(q.faults, []); return q;
+  assert.deepEqual(same(q.st.game.s), was.s); assert.deepEqual([q.st.game.names, q.st.game.levels, q.st.game.people], [was.names, was.levels, was.people]); assert.equal(q.st.screen, 'menu'); assert.match(q.html(), /data-a="back"[^>]*>(<i[^>]*><\/i>)?Wróć do gry/); assert.deepEqual(q.faults, []); return q;
 }
 
 test('30: saved after every move: the opening, between a village and its road', () => {
@@ -164,7 +164,7 @@ test('30 online: host and guest close the app in the middle of a game and both c
   for (const who of ['host', 'guest', 'both']) {
     const stores = [a.store, b.store], closed = who === 'host' ? [0] : who === 'guest' ? [1] : [0, 1], seats = [a.st.game.s.me, b.st.game.s.me];
     for (const i of closed) [a, b][i].end(); await sleep(20);
-    for (const i of closed) { const q = phone('', stores[i]); assert.match(q.html(), /data-a="resume">Wróć do pokoju/, who); assert.equal(q.st.game, null); q.tap('resume'); await until(() => q.st.screen === 'game', `${who}: back in the game`); assert.equal(q.st.game.s.me, seats[i]); if (i) b = q; else a = q; }
+    for (const i of closed) { const q = phone('', stores[i]); assert.match(q.html(), /data-a="resume">(<i[^>]*><\/i>)?Wróć do pokoju/, who); assert.equal(q.st.game, null); q.tap('resume'); await until(() => q.st.screen === 'game', `${who}: back in the game`); assert.equal(q.st.game.s.me, seats[i]); if (i) b = q; else a = q; }
     await until(() => room().here().length === 2, 'both here'); assert.equal(room().data.host, host, 'still the same host'); assert.deepEqual([...a.faults, ...b.faults], []);
   }
   a.end(); b.end(); relay.end();

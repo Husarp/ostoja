@@ -4,7 +4,7 @@
 // All drawing comes in steps (OstojaBoard.drawing), a few milliseconds at a time, so the screen answers in between; what is on the screen stays until the new picture is complete.
 (root => {
   const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
-  const LOOK = { tilt: .30, bend: 0, roll: 0, high: .94, road: 'barwa', beach: 2, sand: 'jasna' }, SKY = { moon: 'a', stars: 'milky', glow: 'gold', clouds: 'lofty' };      // the picked look; a map may say otherwise (map.sky for the sky)
+  const LOOK = { tilt: .12, bend: 0, roll: 0, high: 1.20, road: 'barwa', beach: 2, sand: 'jasna' }, SKY = { moon: 'a', stars: 'milky', glow: 'gold', clouds: 'lofty' };      // the picked look; a map may say otherwise (map.sky for the sky)
   const tone = L => mix(mix([255, 255, 255], [226, 172, 178], L.glow), [112, 128, 178], L.night);      // the light of an hour on land and water
   const dusk = hour => { const L = OstojaScene.light(hour); return { tint: `rgb(${tone(L)})`, lamps: L.night * .8 + L.glow * .25 }; };      // the same as css, and how bright the windows are
   // the sky's own size (it is stretched to the screen): all of it, so that it reaches past the screen wherever the island is moved to, and the middle part one sees with the whole island; the height of its hills, of the water under them. A sharp piece in canvas pixels a side (drawn here: small, so one piece never holds a finger up for long; by the Worker), how many pixels of them are kept

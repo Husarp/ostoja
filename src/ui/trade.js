@@ -35,14 +35,14 @@
     function port(t) {
       const { give, get } = t.port, n = lots(), m = sum(get), turn = G().turn === me(), can = GOODS.some(k => my()[k] >= rate(k)), ok = turn && now() && n > 0 && n === m;
       const hint = !turn ? say('port.turn') : !now() ? say('dice.first') : !n && !m ? say(can ? 'port.pick' : 'port.none') : n > m ? say('port.more', { things: things(n - m) }) : n < m ? say('port.over', { things: things(n) }) : '';
-      return [side('port', 'give', say('give'), { none: k => my()[k] < rate(k), under: k => `<small>${say('rate', { n: rate(k) })}</small>` }) + side('port', 'get', say('get'), { none: () => false }), counter(deal(give, get), t.note || hint), `<div class="two solo">${go('swap', say('port.go'), ok)}</div>`];
+      return [side('port', 'give', say('give'), { none: k => my()[k] < rate(k), under: k => `<small>${say('rate', { n: rate(k) })}</small>` }) + side('port', 'get', say('get'), { none: () => false }), counter(deal(give, get), t.note || hint), `<div class="two solo">${go('swap', ic('k-wymien') + say('port.go'), ok)}</div>`];
     }
     function players(t) {
       const o = mine(); if (o && !(t.make && open())) return answers(t, o);
       const { give, get } = t.gracze, a = sum(give), b = sum(get), able = now() && open(), ok = able && (a || b), to = R.partners(G().s, me());
       const what = !a && !b ? line(say('offer.pick')) : !a ? line(say('offer.whatFor'), list(get)) : !b ? line(say('offer.whatGive'), list(give)) : deal(give, get), who = to.length === 1 && G().names.length > 2 && ok ? `<small>${say('offer.to', { who: short(G().names[to[0]]) })}</small>` : '';
       return [side('gracze', 'give', say('give'), { none: k => k !== 'any' && !my()[k] }) + side('gracze', 'get', say('want'), { none: () => false }), counter(what + who, t.note || (!now() ? say('dice.first') : !open() ? say('offers.none') : '')),
-        `<div class="two">${o ? B('on', 'offers', say('back')) : B('on', a || b ? 'announce' : 'none', say('wish.go'), a || b ? '' : 'off')}${go('swap', say(ok && !(a && b) ? 'ask.go' : 'offer.go'), ok)}</div>`];
+        `<div class="two">${o ? B('on', 'offers', ic('k-wroc') + say('back')) : B('on', a || b ? 'announce' : 'none', say('wish.go'), a || b ? '' : 'off')}${go('swap', say(ok && !(a && b) ? 'ask.go' : 'offer.go'), ok)}</div>`];
     }
     // One player in a list: the house, the name, what it is about, and at most one button.
     const row = (p, html, button = '', cls = '') => `<div class="rowp ${cls}">${dom(p)}<p><b class="${c.wide(G().names[p], 12).trim()}">${short(G().names[p], 16)}</b><span class="ex">${html}</span></p>${button}</div>`;
@@ -52,7 +52,7 @@
     function answers(t, o) {      // everybody I asked, one row each: I choose with whom, or nobody
       const l = others().filter(p => o.to.includes(p)), hint = waiting() ? say('offer.choose') : l.every(p => o.answers[p] === 'nie') ? say('offer.allNo') : l.every(p => o.answers[p]) ? say('offer.choose') : say('offer.wait');
       return [`<div class="hn mine"><h5>${say(R.asks(o) ? 'offer.asked' : 'offer.mine')}</h5><div class="deal">${list(o.give)}${ic('wymiana')}${list(o.get)}</div></div><div class="wl">${l.map(p => !o.answers[p] ? thinks(p) : o.answers[p] === 'nie' ? no(p) : take(o, p)).join('')}</div>`, counter(line(hint), t.note),
-        `<div class="two">${B('on', `cancel:${o.id}`, say('offer.nobody'))}${go('newoffer', say('offer.new'), open())}</div>`];
+        `<div class="two">${B('on', `cancel:${o.id}`, ic('k-nie') + say('offer.nobody'))}${go('newoffer', say('offer.new'), open())}</div>`];
     }
     function wants(t) {      // what everybody looks for, without a word about my own goods: their offers to me, the answers to my question, what they have announced
       const s = G().s, o = mine(), q = o && silent(o) ? o : null, own = s.wishes?.[me()], able = now() && open();
@@ -64,7 +64,7 @@
         return a ? no(p) : row(p, `<em>${say('row.silent')}</em>`, '', 'wait');
       };
       const hint = own ? `<div class="own2"><p class="note">${say('wants.mine')}</p><div class="deal">${own.give ? list(own.give) : ''}${ic('wymiana')}${own.get ? list(own.get) : ''}</div>${B('on', 'hush', ic('krzyzyk'), 'drop', say('wants.stop'))}</div>` : line(say('wants.hint'));
-      return [`<div class="hn"><h5>${say('wants')}</h5></div><div class="wl">${others().map(about).join('')}</div>`, counter(hint, t.note || (!now() ? say('dice.first') : !open() ? say('offers.none') : '')), `<div class="two solo">${go('ask', say(R.partners(s, me()).length > 1 ? 'wants.ask' : 'wants.askOne'), able)}</div>`];
+      return [`<div class="hn"><h5>${say('wants')}</h5></div><div class="wl">${others().map(about).join('')}</div>`, counter(hint, t.note || (!now() ? say('dice.first') : !open() ? say('offers.none') : '')), `<div class="two solo">${go('ask', ic('k-wyslij') + say(R.partners(s, me()).length > 1 ? 'wants.ask' : 'wants.askOne'), able)}</div>`];
     }
     function trade() { const t = T(), [body, note, buttons] = { port, gracze: players, targ: wants }[t.tab](t); return stand(`${signs(t.tab)}<div class="mid">${body}</div>${note}${buttons}`); }
 
@@ -74,7 +74,7 @@
       const g = G(), all = asked(), o = all[0]; if (!o) return '';
       const head = `<div class="who1">${dom(o.from)}<p><span class="nme">${g.names[o.from]}</span><small>${say('ofw.head')}</small></p>${all.length > 1 ? `<b class="nr">${say('ofw.count', { n: all.length })}</b>` : ''}</div>`, pickGive = left(o.get), pickGet = left(o.give), any = pickGive || pickGet;      // a question: the answer names what was left open
       if (st.reply?.id === o.id) {
-        const give = picks('give'), get = picks('get'), full = (g, p) => g?.any ? sum(p) === g.any : sum(p) > 0, so = (g, p) => g?.any ? `<br>${say('ofw.chosen', { n: sum(p), of: g.any })}` : '', two = ok => `<div class="two">${B('on', 'unreply', say('back'))}${go(`counter:${o.id}`, say('ofw.send'), ok)}</div>`;
+        const give = picks('give'), get = picks('get'), full = (g, p) => g?.any ? sum(p) === g.any : sum(p) > 0, so = (g, p) => g?.any ? `<br>${say('ofw.chosen', { n: sum(p), of: g.any })}` : '', two = ok => `<div class="two">${B('on', 'unreply', ic('k-wroc') + say('back'))}${go(`counter:${o.id}`, ic('k-wyslij') + say('ofw.send'), ok)}</div>`;
         if (any) {
           const ok = (!pickGive || full(o.get, give)) && (!pickGet || full(o.give, get)) && M.canPay(my(), pickGive ? clean(give) : o.get);
           return panel(`${head}<p class="note">${pickGet ? pickGive ? say('ofw.both') : say('ofw.whatFor', { goods: words(o.get) }) : say('ofw.whatGive', { goods: words(o.give) })}${pickGive ? so(o.get, give) : so(o.give, get)}</p>${pickGive ? `${pickGet ? `<h5>${say('ofw.give')}</h5>` : ''}${picker('give', k => my()[k], k => !!o.give?.[k] || !!get[k] || !my()[k])}` : ''}${pickGet ? `${pickGive ? `<h5>${say('want')}</h5>` : ''}${picker('get', k => my()[k], k => !!o.get?.[k] || !!give[k])}` : ''}${two(ok)}`, 'low');
@@ -82,13 +82,13 @@
         return panel(`${head}<h5>${say('ofw.give')}</h5>${picker('give', k => my()[k], k => !my()[k] || !!get[k])}<h5>${say('want')}</h5>${picker('get', k => my()[k], k => !!give[k])}${two(sum(give) && sum(get) && M.canPay(my(), give))}`, 'low');
       }
       const can = o.get?.any ? GOODS.reduce((n, k) => n + (o.give?.[k] ? 0 : my()[k]), 0) >= o.get.any : !o.get || M.canPay(my(), o.get), short_ = missing(o.get);
-      return panel(`${head}<div class="two lbl"><h5>${say('give')}</h5><h5>${say('get')}</h5></div>${deal(o.get, o.give, true)}<p class="note lackn">${short_ ? say('ofw.lack', { goods: short_ }) : ''}</p><div class="${any ? 'two' : 'three'}">${B('on', `refuse:${o.id}`, say('ofw.no'))}${any ? go(`reply:${o.id}`, say('ofw.pick'), can) : B('on', `reply:${o.id}`, say('ofw.other')) + go(`accept:${o.id}`, say('ofw.yes'), can)}</div>`);
+      return panel(`${head}<div class="two lbl"><h5>${say('give')}</h5><h5>${say('get')}</h5></div>${deal(o.get, o.give, true)}<p class="note lackn">${short_ ? say('ofw.lack', { goods: short_ }) : ''}</p><div class="${any ? 'two' : 'three'}">${B('on', `refuse:${o.id}`, ic('k-nie') + say('ofw.no'))}${any ? go(`reply:${o.id}`, ic('k-dalej') + say('ofw.pick'), can) : B('on', `reply:${o.id}`, say('ofw.other')) + go(`accept:${o.id}`, ic('k-zgoda') + say('ofw.yes'), can)}</div>`);
     }
 
     // ---- a seven: more than seven goods, half of what is above goes back to the bank; the window stays until that is done
     function discard() {
       const g = G(), n = R.due(g.s, me()), chosen = sum(picks('drop')), ok = chosen === n;
-      return panel(`<div class="hd2"><h4>Siódemka</h4>${sq('sheet:pause', 'zebatka', 'Menu gry', 'gear')}</div><p class="note">Masz ${things(R.count(g.s, me()))}. Oddaj <b>${n}</b>: połowę tego, co ponad ${R.HAND}.</p>${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `Oddaję ${chosen} z ${n}`, `go${ok ? '' : ' off'}`)}`, 'low');
+      return panel(`<div class="hd2"><h4>Siódemka</h4>${sq('sheet:pause', 'zebatka', 'Menu gry', 'gear')}</div><p class="note">Masz ${things(R.count(g.s, me()))}. Oddaj <b>${n}</b>: połowę tego, co ponad ${R.HAND}.</p>${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}Oddaję ${chosen} z ${n}`, `go${ok ? '' : ' off'}`)}`, 'low');
     }
 
     const at = v => { const [tab, name, k] = v.split(':'), t = T()[tab]; return { tab, k, o: t[name], other: t[name === 'give' ? 'get' : 'give'], give: name === 'give' }; };

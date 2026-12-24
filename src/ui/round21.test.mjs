@@ -78,7 +78,9 @@ test('26, 27: road places lie along the road; all stay lit, a tap elsewhere move
   at(list[1]); assert.equal(g.mode.at, list[1]); view.tap(-50, -50, 100); assert.equal(g.mode.at, list[1]); assert.equal(view.html.match(/class="hole lane"/g).length, list.length - 1);
   assert.match(p.see(), /data-a="put"/); assert.doesNotMatch(p.see(), /data-a="unpick"/);
 });
-test('a button set is loaded by look.skin', () => { const p = mount({ look: { skin: '3' } }); assert.ok(p.el.classList.list.has('skin-3')); assert.ok(mount().el.classList.list.has('skin-4')); });
+test('a button set is loaded by look.skin', () => { const p = mount({ look: { skin: '3' } }); assert.ok(p.el.classList.list.has('skin-3')); assert.ok(mount().el.classList.list.has('skin-9'));
+  const old = { 'ostoja.settings': JSON.stringify({ 'look.skin': '4', 'look.text': 'duzy' }) }, q = mount({ store: { getItem: k => old[k] ?? null, setItem() {}, removeItem() {} } }); assert.ok(q.el.classList.list.has('skin-9')); assert.equal(q.st.look.text, 'duzy');      // settings kept from the time of another button set
+});
 
 test('r30, 6: choosing what to build never moves the island, also when no free place is in the picture', () => {
   const at = [], p = mine({ las: 9, glina: 9 }); for (const k of ['show', 'look', 'whole', 'zoom']) view[k] = (...a) => at.push([k, ...a]);
