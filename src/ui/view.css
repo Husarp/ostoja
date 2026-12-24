@@ -1,5 +1,5 @@
 /* the bent island (src/ui/view.js): the sky's canvases, the sharp pieces of the closest zoom, and markers that sit as their place on the bent ground does (--k, --m from V.pos) */
-.ost .v-sky canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}.ost .v-glint{left:0;top:0;transform-origin:0 0;will-change:transform}.ost :is(.v-under,.v-sharp)>*{position:absolute}
+.ost .v-sky canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}.ost .v-discs{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;will-change:transform}.ost .v-glint{left:0;top:0;transform-origin:0 0;will-change:transform}.ost :is(.v-under,.v-sharp)>*{position:absolute}
 .ost .v-far{right:auto;top:0;transform-origin:0 0;will-change:transform}
 .ost .v-lit{left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none;mix-blend-mode:color-dodge}.ost .v-lit canvas{position:absolute;animation:ost-shine 1.6s ease-in-out both}@keyframes ost-shine{0%,100%{opacity:0}30%,60%{opacity:1}}      /* the fields that pay */
 .ost .far .num{transform:translate(-50%,-50%) scale(max(var(--ns)*var(--k,1),var(--nf,0)))}
@@ -9,3 +9,4 @@
 .ost img.ghost.at{transform-origin:0 0;transform:scale(var(--k,1)) var(--at)}
 .ost .hexa{transform-origin:0 0;transform:var(--m,) translate(-50%,-50%)}
 .ost .v-new>.v-top,.ost .v-new>.v-lights{visibility:hidden}      /* a new island: its signs and windows wait for it */
+@keyframes v-in{from{opacity:0}}@keyframes v-out{to{opacity:0}}      /* from the plain island to its detailed pieces and back */

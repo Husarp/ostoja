@@ -1,5 +1,6 @@
 """Review page of the app screens. Every frame on it is the same live app from src/ui, started at another place."""
 import base64, json, os, shutil
+import far_parts
 from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__)); S = f'{H}/../src/'; D = f'{H}/../design/'; P = os.environ.get('OUT', f'{D}round10/app').rstrip('/') + '/'
 PARTS = next(p for p in (f'{D}round10/page/', f'{D}round9/page/') if os.path.exists(p + 'parts.js'))      # the newest cut board parts
@@ -16,7 +17,8 @@ for f in sorted(os.listdir(f'{D}round28/parts')):
 shutil.rmtree(P + 'big', ignore_errors=True); shutil.copytree(PARTS + 'big', P + 'big', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa', 'wies'))])
 village = {}      # the picked village (round 39), in place of the first one: on grass, on a mountain, in the forest
 for f in sorted(os.listdir(f'{D}round39/parts')): village[f[:-5]] = Image.open(f'{D}round39/parts/{f}').size; shutil.copy(f'{D}round39/parts/{f}', P + 'parts'); shutil.copy(f'{D}round39/big/{f}', P + 'big')
-open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps({**sky, **beach, **village})});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};globalThis.OSTOJA_SND=null;\n')
+shutil.rmtree(P + 'far', ignore_errors=True); far = far_parts.build(P + 'parts', P + 'far')      # the plain ones for the island seen from far
+open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps({**sky, **beach, **village})});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};globalThis.OSTOJA_FAR={json.dumps(far)};globalThis.OSTOJA_SND=null;\n')
 import numpy as np
 a = np.array(Image.open(PARTS + 'parts/morze.webp').convert('RGB').resize((1200, 800))).astype(float); m = 200      # the sea repeats without a seam: its end fades into its beginning
 f = np.linspace(0, 1, m); a[:, :m] = a[:, :m] * f[None, :, None] + a[:, -m:] * (1 - f)[None, :, None]; a = a[:, :-m]; a[:m] = a[:m] * f[:, None, None] + a[-m:] * (1 - f)[:, None, None]; Image.fromarray(a[:-m].clip(0, 255).astype('uint8')).save(P + 'ui/morze.webp', quality=84)
@@ -66,7 +68,7 @@ open(P + 'app.css', 'w').write(css + open(f'{S}ui/app.css').read() + open(f'{S}u
 throws = 'globalThis.OstojaThrows=' + json.dumps({'wyspa': json.load(open(f'{D}round16/src/throws.json'))['wyspa']}, separators=(',', ':')) + ';'      # baked dice throws of the picked roll
 open(P + 'app.js', 'w').write('\n'.join([throws] + [open(S + f).read() for f in ('errors.js', 'map.js', 'roads.js', 'beach.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/moves.js', 'rules.js', 'bots.js', 'room.js', 'online.js', 'ui/placing.js', 'ui/easel.js', 'ui/view.js', 'ui/dice3d.js', 'ui/words.js', 'ui/fx.js', 'ui/trade.js', 'ui/costs.js', 'ui/tales.js', 'ui/stats.js', 'ui/extras.js', 'ui/hints.js', 'ui/save.js', 'ui/sound.js', 'ui/scan.js', 'ui/app.js', '../tools/page-relay.js')])); shutil.copy(f'{H}/page-round10-app.js', P + 'page.js')
 shutil.copy(f'{S}vendor/jsqr.js', P)      # reads QR codes; loaded by ui/scan.js when somebody scans
-open(P + 'easel.js', 'w').write('\n'.join(["importScripts('parts.js');"] + [open(S + f).read() for f in ('map.js', 'roads.js', 'beach.js', 'board.js', 'sea.js', 'ui/easel.js')]))      # the same drawing code for the Worker that paints the island (src/ui/easel.js)
+open(P + 'easel.js', 'w').write('\n'.join(["importScripts('parts.js');"] + [open(S + f).read() for f in ('map.js', 'roads.js', 'beach.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/easel.js')]))      # the same drawing code for the Workers that paint the island and the sky (src/ui/easel.js)
 import re; picks = [(g, l) for g, ls in re.findall(r"^    (\w+): '(\w+)',", open(S + 'ui/sound.js').read(), re.M) for l in ls]; shutil.rmtree(P + 'snd', ignore_errors=True); os.makedirs(P + 'snd')      # the sounds: only the picked ones (PICK in src/ui/sound.js)
 for f in sorted(os.listdir(f'{D}round29/a')):
     if tuple(f[:-4].split('-')[:2]) in picks: shutil.copy(f'{D}round29/a/{f}', P + 'snd')

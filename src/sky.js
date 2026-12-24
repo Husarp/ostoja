@@ -2,6 +2,7 @@
 //   const sky = OstojaSky.create({ w, core, horizon, art, seed, ratio, style });      // art: name -> picture; without the "n-" pictures it falls back to the old clouds and a plain drawn moon
 //   core: the middle part of the width (else all of it): sun, moon and the size of everything belong to it, to the left and right of it the same sky and shore go on
 //   style: { moon, stars, glow, clouds (a mood), phase, foot(light) -> the colour the water below the far shore is multiplied with }
+//   For a sky whose sun and moon glide by themselves (src/ui/view.js): draw(..., front) leaves the two discs out and paints clouds and hills on front, a second canvas that lies over them; OstojaSky.where says where the discs are, sky.disc paints one
 //   sky.draw(g, hour, seconds, date) -> true when something was painted;  sky.path(g, h) paints the light path on the water below the horizon, on a layer of its own
 // Slow parts (colours, hills, the light on each cloud) are kept and only made again when the light has really changed; a call in between costs next to nothing.
 (root => {
@@ -59,6 +60,10 @@
   // light that falls off as it does around a real lamp in haze: many small steps, no visible edge
   function glow(g, x, y, r, col, f) { const z = g.createRadialGradient(x, y, 0, x, y, r), end = f(1); for (let i = 0; i <= 14; i++) { const d = (i / 14) ** 1.6; z.addColorStop(d, css(col, Math.max(0, (f(d) - end) * (1 - d * d)).toFixed(4))); } g.fillStyle = z; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
 
+  const height = (horizon, y) => horizon + 14 - y * (horizon - 34 * Math.min(1, horizon / 196) - 14 * clamp(horizon / 196 - 1));
+  // the middle of sun and moon in the picture of the sky, and how much of them is seen
+  const where = ({ w, core = w, horizon }, hour) => { const { sun, moon } = root.OstojaScene.bodies(hour), at = (b, seen) => ({ x: (.5 + (b.x - .5) * core / w) * w, y: height(horizon, b.y), seen }); return { sun: at(sun, sun.y > 0 ? 1 : 0), moon: at(moon, moon.seen) }; };
+
   function create({ w, core = w, horizon, art, seed = 1, ratio = 1, style = {} }) {
     const make = (x, y) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(x)); c.height = Math.max(1, Math.round(y)); return c; }, H = horizon + 4, u = core / 1200, broad = w / core, spread = x => .5 + (x - .5) / broad, R = (() => { let n = 0; return () => hash(seed, 77, n++); })(), full = () => { const c = make(w * ratio, H * ratio); c.getContext('2d').scale(ratio, ratio); return c; };
     const o = { moon: 'a', stars: 'milky', glow: 'gold', clouds: null, phase: null, ...style }, sets = {}, plain = {}; for (const n in art) { const m = /^n-(pierz|wieze|pasma|kleby|nocne)(\d+)$/.exec(n); if (m) (sets[m[1]] ||= []).push(n); }
@@ -90,6 +95,18 @@
       const d = g.getImageData(0, 0, n, n), a = (p - .5) * 2 * Math.PI, tilt = -.35, sx = -Math.sin(a), sz = Math.cos(a), whole = Math.abs(p - .5) < .01;
       for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) { const X = (x + .5) / n * 2 - 1, Y = (y + .5) / n * 2 - 1, r = X * X + Y * Y; if (r >= 1) { d.data[i + 3] = 0; continue; } const z = Math.sqrt(1 - r), nx = X * Math.cos(tilt) - Y * Math.sin(tilt), l = whole ? 1 : soft(-.04, .3, nx * sx + z * sz), k = (.075 + .925 * l) * (.72 + .28 * Math.sqrt(z)); d.data[i] *= k; d.data[i + 1] *= k; d.data[i + 2] = Math.min(255, d.data[i + 2] * k * lerp(1.25, 1, l)); d.data[i + 3] *= soft(1, .985, Math.sqrt(r)); }
       g.putImageData(d, 0, 0);
+    }
+    const ball = (g, x, y, low) => { const r = (19 + 5 * low) * u * clamp(horizon / 196, 1, 1.25), white = mix([255, 255, 250], [255, 240, 205], soft(.5, .95, low)), z = g.createRadialGradient(x, y, 0, x, y, r); for (const [d, a] of [[0, 1], [.45, .98], [.6, .88], [.72, .64], [.84, .3], [.93, .09], [1, 0]]) z.addColorStop(d, css(white, a)); g.fillStyle = z; g.fillRect(x - r, y - r, 2 * r, 2 * r); };      // the sun itself
+    function moonBody(ph, y) {      // the moon of tonight on its canvas: golden while it stands low
+      const warm = Math.round(20 * Math.max(.8 * (1 - soft(.2, .62, y)), o.moon === 'c' ? 1 : 0)) / 20, k = `${ph}${o.moon}`, q = body.getContext('2d'); if (!moonMark.startsWith(`${k}/`)) moonFace(ph); if (moonMark !== `${k}/${warm}`) { moonMark = `${k}/${warm}`; q.globalCompositeOperation = 'copy'; q.drawImage(face, 0, 0); q.globalCompositeOperation = 'multiply'; q.globalAlpha = warm; q.fillStyle = o.moon === 'c' ? '#ffcf86' : '#ffd9a0'; q.fillRect(0, 0, 360, 360); q.globalAlpha = 1; q.globalCompositeOperation = 'destination-in'; q.drawImage(face, 0, 0); }
+    }
+    // One disc with the light close around it, on a canvas of its own: { mark, r half its side, paint(canvas) }; it is made anew only when mark changes. As it lies over the sky without being mixed with it, the dark side of the moon is see-through instead of dark
+    function disc(kind) {
+      if (!now) return null; const side = r => Math.max(2, Math.round(2 * r * ratio)), open = (c, r) => { c.width = c.height = side(r); const g = c.getContext('2d'); g.setTransform(c.width / 2 / r, 0, 0, c.width / 2 / r, c.width / 2, c.height / 2); return g; };
+      if (kind === 'sun') { const low = Math.round((1 - now.sun.y) * 40) / 40, r = 122 * u; return { mark: `${low}`, r, paint(c) { const g = open(c, r); glow(g, 0, 0, (96 + 26 * low) * u, mix([255, 250, 234], [255, 176, 92], soft(.35, .95, low)), d => 1.05 * Math.exp(-d * 5)); ball(g, 0, 0, low); } }; }
+      const { ph, full, moon } = now, mr = clamp(horizon * .105, 17 * u, 34 * u) * ({ c: 1.3 }[o.moon] || 1), r = mr * 4.2, warm = Math.round((1 - soft(.25, .7, moon.y)) * 20) / 20; return { mark: `${ph}/${warm}`, r, paint(c) {
+        const g = open(c, r), n = side(mr), m = make(n, n), q = m.getContext('2d', { willReadFrequently: true }); glow(g, (ph < .5 ? 1 : -1) * mr * .8 * (1 - full), 0, mr * 3.4, mix(mix([176, 200, 246], [238, 206, 170], warm), [240, 244, 255], .4), d => (.14 + .86 * full) * .5 * Math.exp(-d * 5));
+        moonBody(ph, moon.y); q.imageSmoothingQuality = 'high'; q.drawImage(body, 0, 0, n, n); const p = q.getImageData(0, 0, n, n), d = p.data; for (let i = 0; i < d.length; i += 4) { const top = Math.max(d[i], d[i + 1], d[i + 2]) || 1; for (let j = 0; j < 3; j++) d[i + j] *= 255 / top; d[i + 3] *= top / 255; } q.putImageData(p, 0, 0); g.drawImage(m, -mr, -mr, 2 * mr, 2 * mr); } };
     }
     const cloudMark = c => `${hillStep}/${Math.round(c.a * 30)}`;
     // pixels of a cloud picture: red = its light, green = which side it faces (left 0, right 255), blue = faces up or down
@@ -127,9 +144,9 @@
     const stars = sprinkle();
     const draw = (...a) => { const steps = drawing(...a); let r; do r = steps.next(); while (!r.done); return r.value; };
     // The same in steps (src/ui/view.js takes them a few at a time), after a step: the canvas that has drawing waiting. The slow work goes onto canvases of its own, g is painted in the last step. -> false: nothing has moved, g is untouched
-    function* drawing(g, hour, seconds = 0, date = 0) {
+    function* drawing(g, hour, seconds = 0, date = 0, front = null) {
       for (let r = stars.next(); !r.done; r = stars.next()) yield r.value;      // (not yield*: a drawing that is given up must not take the half made stars with it)
-      hour = ((hour % 24) + 24) % 24; const { sun, moon, sunPath, moonPath } = root.OstojaScene.bodies(hour); for (const b of [sun, moon]) b.x = spread(b.x); const L = root.OstojaScene.light(hour), ph = o.phase ?? phase(night(hour, date)), full = lit(ph), top = 34 * Math.min(1, horizon / 196) + 14 * clamp(horizon / 196 - 1), Y = p => horizon + 14 - p.y * (horizon - top), sunX = sun.seen > 0 || (hour >= 5 && hour <= 20) ? sun.x : spread(hour > 12 ? .94 : .06);
+      hour = ((hour % 24) + 24) % 24; const { sun, moon, sunPath, moonPath } = root.OstojaScene.bodies(hour); for (const b of [sun, moon]) b.x = spread(b.x); const L = root.OstojaScene.light(hour), ph = o.phase ?? phase(night(hour, date)), full = lit(ph), Y = p => height(horizon, p.y), sunX = sun.seen > 0 || (hour >= 5 && hour <= 20) ? sun.x : spread(hour > 12 ? .94 : .06);
       const q = 2 * ratio, spots = [hour * 16, ...sun.y > 0 ? [sun.x * w * q, Y(sun) * q] : [0, 0], ...moon.seen ? [moon.x * w * q, Y(moon) * q] : [0, 0], seconds * .5 * u * q, date * 9];
       if (mark && !fresh && spots.every((v, i) => Math.abs(v - mark[i]) < 1)) { work(); if (!due.length && today) { fresh = true; today = false; } fast = false; return false; } mark = spots; fresh = today = false;      // while nothing moves, one slow job at a time is done ahead for the next picture
       let finished = false; try {
@@ -145,23 +162,26 @@
       }
 
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, H); g.drawImage(base, 0, 0, w, H); const mx = moon.x * w, my = Y(moon), mr = clamp(horizon * .105, 17 * u, 34 * u) * ({ c: 1.3 }[o.moon] || 1), sx = sun.x * w, sy = Y(sun), low = 1 - sun.y, C = cloud.getContext('2d'); g.save(); g.beginPath(); g.rect(0, 0, w, H); g.clip();
+      if (front) { front.save(); front.globalAlpha = 1; front.globalCompositeOperation = 'source-over'; front.clearRect(0, 0, w, H); front.beginPath(); front.rect(0, 0, w, H); front.clip(); }
       const dark = soft(.35, 1, L.night); if (dark > 0) {      // the light of the moon drowns the stars around it
         C.globalCompositeOperation = 'source-over'; C.globalAlpha = 1; C.clearRect(0, 0, w, H); C.drawImage(starry, 0, 0, w, H); if (moon.seen) { C.globalCompositeOperation = 'destination-out'; glow(C, mx, my, 330 * u, [0, 0, 0], d => moon.seen * (.35 + .65 * full) * 1.25 * Math.exp(-d * 2.4)); C.beginPath(); C.arc(mx, my, mr, 0, 7); C.fillStyle = '#000'; C.globalAlpha = moon.seen; C.fill(); C.globalAlpha = 1; C.globalCompositeOperation = 'source-over'; }
         g.globalAlpha = dark * (1 - .3 * moon.seen * full); g.drawImage(cloud, 0, 0, w, H); g.globalAlpha = 1;
       }
       g.globalCompositeOperation = 'screen'; const hot = mix([255, 250, 234], [255, 176, 92], soft(.35, .95, low)), far = mix([255, 246, 224], [255, 138, 74], soft(.3, .95, low));
-      if (sun.y > 0) { glow(g, sx, sy, (380 + 220 * low) * u, far, d => (.32 + .14 * low) * Math.exp(-d * 4) + .1 * Math.exp(-d * 1.4)); glow(g, sx, sy, (96 + 26 * low) * u, hot, d => 1.05 * Math.exp(-d * 5)); }
-      if (moon.seen) { const p = moon.seen * (.14 + .86 * full), warm = 1 - soft(.25, .7, moon.y), col = mix([176, 200, 246], [238, 206, 170], warm); const lx = mx + (ph < .5 ? 1 : -1) * mr * .8 * (1 - full); glow(g, lx, my, 300 * u, col, d => p * (.17 * Math.exp(-d * 5.5) + .09 * Math.exp(-d * 1.8))); glow(g, lx, my, mr * 3.4, mix(col, [240, 244, 255], .4), d => p * .5 * Math.exp(-d * 5)); }
-      g.globalCompositeOperation = 'source-over'; if (sun.y > 0) { const r = (19 + 5 * low) * u * clamp(horizon / 196, 1, 1.25), white = mix([255, 255, 250], [255, 240, 205], soft(.5, .95, low)), z = g.createRadialGradient(sx, sy, 0, sx, sy, r); for (const [d, a] of [[0, 1], [.45, .98], [.6, .88], [.72, .64], [.84, .3], [.93, .09], [1, 0]]) z.addColorStop(d, css(white, a)); g.fillStyle = z; g.fillRect(sx - r, sy - r, 2 * r, 2 * r); }
-      if (moon.seen) { const warm = Math.round(20 * Math.max(.8 * (1 - soft(.2, .62, moon.y)), o.moon === 'c' ? 1 : 0)) / 20, k = `${ph}${o.moon}`, q = body.getContext('2d'); if (!moonMark.startsWith(`${k}/`)) moonFace(ph); if (moonMark !== `${k}/${warm}`) { moonMark = `${k}/${warm}`; q.globalCompositeOperation = 'copy'; q.drawImage(face, 0, 0); q.globalCompositeOperation = 'multiply'; q.globalAlpha = warm; q.fillStyle = o.moon === 'c' ? '#ffcf86' : '#ffd9a0'; q.fillRect(0, 0, 360, 360); q.globalAlpha = 1; q.globalCompositeOperation = 'destination-in'; q.drawImage(face, 0, 0); }      // golden while it stands low
+      if (sun.y > 0) { glow(g, sx, sy, (380 + 220 * low) * u, far, d => (.32 + .14 * low) * Math.exp(-d * 4) + .1 * Math.exp(-d * 1.4)); if (!front) glow(g, sx, sy, (96 + 26 * low) * u, hot, d => 1.05 * Math.exp(-d * 5)); }
+      if (moon.seen) { const p = moon.seen * (.14 + .86 * full), warm = 1 - soft(.25, .7, moon.y), col = mix([176, 200, 246], [238, 206, 170], warm); const lx = mx + (ph < .5 ? 1 : -1) * mr * .8 * (1 - full); glow(g, lx, my, 300 * u, col, d => p * (.17 * Math.exp(-d * 5.5) + .09 * Math.exp(-d * 1.8))); if (!front) glow(g, lx, my, mr * 3.4, mix(col, [240, 244, 255], .4), d => p * .5 * Math.exp(-d * 5)); }
+      g.globalCompositeOperation = 'source-over'; if (sun.y > 0 && !front) ball(g, sx, sy, low);
+      if (moon.seen && !front) { moonBody(ph, moon.y);
         g.globalCompositeOperation = 'screen'; g.globalAlpha = moon.seen; g.imageSmoothingQuality = 'high'; g.drawImage(body, mx - mr, my - mr, mr * 2, mr * 2); g.globalAlpha = 1; }
 
       // clouds on their own layer, so that the light near the sun or the moon falls on them only
       C.globalCompositeOperation = 'source-over'; C.clearRect(0, 0, w, H);
       for (const { c, k, e, bx, by, bw, bh } of sheets) { C.globalAlpha = (k.fade ? c.a : soft(0, .8, c.a)) * k.a; C.save(); if (c.flip) { C.translate(2 * bx + bw, 0); C.scale(-1, 1); } C.imageSmoothingQuality = 'high'; C.drawImage(e.cv, bx, by, bw, bh); C.restore(); }
       C.globalAlpha = 1; C.globalCompositeOperation = 'source-atop'; if (sun.y > 0 || now.fire > .02) glow(C, sunX * w, sun.y > 0 ? sy : horizon, (330 + 160 * low) * u, far, d => (.2 + .3 * L.glow) * Math.exp(-d * 2.6)); if (moon.seen) glow(C, mx, my, 270 * u, [206, 220, 250], d => now.moonLight * .62 * Math.exp(-d * 4.2));
-      g.globalCompositeOperation = 'source-over'; g.drawImage(cloud, 0, 0, w, H); g.globalCompositeOperation = 'screen'; if (sun.y > 0) glow(g, sx, sy, 150 * u, far, d => .34 * Math.exp(-d * 4)); if (moon.seen) glow(g, mx + (ph < .5 ? 1 : -1) * mr * .8 * (1 - full), my, mr * 4.2, [190, 208, 246], d => moon.seen * L.night * full * .2 * Math.exp(-d * 3.4));
-      g.globalCompositeOperation = 'source-over'; for (const c of hills) g.drawImage(c, 0, 0, w, H); if (sun.y > 0 && L.glow > .05) { g.globalCompositeOperation = 'screen'; glow(g, sx, Math.min(sy, horizon - 40 * u), 260 * u, far, d => .2 * L.glow * Math.exp(-d * 3)); } g.restore(); g.globalCompositeOperation = 'source-over'; if (fast) work(); fast = finished = true; return true;
+      const near = (g, how) => { g.globalCompositeOperation = how; if (sun.y > 0) glow(g, sx, sy, 150 * u, far, d => .34 * Math.exp(-d * 4)); if (moon.seen) glow(g, mx + (ph < .5 ? 1 : -1) * mr * .8 * (1 - full), my, mr * 4.2, [190, 208, 246], d => moon.seen * L.night * full * .2 * Math.exp(-d * 3.4)); }, shine = g => { glow(g, sx, Math.min(sy, horizon - 40 * u), 260 * u, far, d => .2 * L.glow * Math.exp(-d * 3)); };      // light over sky and clouds; and over the hills
+      if (front) { near(g, 'screen'); near(C, 'source-atop'); front.drawImage(cloud, 0, 0, w, H); for (const c of hills) front.drawImage(c, 0, 0, w, H); if (sun.y > 0 && L.glow > .05) { shine(g); front.globalCompositeOperation = 'source-atop'; shine(front); } front.restore(); g.restore(); g.globalCompositeOperation = 'source-over'; if (fast) work(); fast = finished = true; return true; }
+      g.globalCompositeOperation = 'source-over'; g.drawImage(cloud, 0, 0, w, H); near(g, 'screen');
+      g.globalCompositeOperation = 'source-over'; for (const c of hills) g.drawImage(c, 0, 0, w, H); if (sun.y > 0 && L.glow > .05) { g.globalCompositeOperation = 'screen'; shine(g); } g.restore(); g.globalCompositeOperation = 'source-over'; if (fast) work(); fast = finished = true; return true;
       } finally { if (!finished) { mark = null; last = null; } }      // given up half way: the next call does it all
     }
 
@@ -170,7 +190,7 @@
       glints = make(480, deep / u / 2); tinted = make(480, deep / u / 2); const g = glints.getContext('2d'), n = glints.height; g.fillStyle = '#fff'; for (let i = 0; i < 2600; i++) { const t = R() ** 1.9, y = t * n, e = (R() + R() + R() + R() - 2) / 2, spread = 34 + 150 * t; g.globalAlpha = soft(-.004, .02, t) * (1 - t) ** 1.3 * (.25 + .55 * R()) * (1 - .6 * Math.abs(e)); g.beginPath(); g.ellipse(240 + e * spread, y, (2.5 + 15 * t) * (.4 + R()), .3 + 1.5 * t * (.4 + .6 * R()), 0, 0, 7); g.fill(); }
     }
     function path(g, h) {
-      if (!now) return; const deep = h - horizon, list = [[now.sunX, now.sunPath * (.25 + .75 * now.L.glow), mix(T.sun[0], [255, 246, 224], .55), 1 + .5 * (1 - now.L.glow)], [now.moon.x, now.moonPath * (.3 + .7 * now.full), [206, 220, 250], .85]], sign = list.map(([x, k]) => `${k > .01 ? Math.round(x * w) : 0},${Math.round(k * 40)}`).join() + hillStep; if (sign === pathMark) return; pathMark = sign; if (!glints) sparkle(deep); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, horizon - 2, w, deep + 2);
+      if (!now) return; const deep = h - horizon, list = [[now.sunX, now.sunPath * (.25 + .75 * now.L.glow), mix(T.sun[0], [255, 246, 224], .55), 1 + .5 * (1 - now.L.glow)], [now.moon.x, now.moonPath * (.3 + .7 * now.full), [206, 220, 250], .85]], sign = list.map(([x, k]) => `${k > .01 ? Math.round(x * w) : 0},${Math.round(k * 40)}`).join() + hillStep; if (sign === pathMark) return false; pathMark = sign; if (!glints) sparkle(deep); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, horizon - 2, w, deep + 2);
       if (airMark !== hillStep) { airMark = hillStep; const d = pixelsAir.data, C = Array.from({ length: 24 }, (_, x) => here(x / 23 * w, .5)); for (let y = 0, i = 0; y < 24; y++) for (let x = 0; x < 24; x++, i += 4) { const t = y / 23; for (let j = 0; j < 3; j++) d[i + j] = C[x][j]; d[i + 3] = 255 * (.2 + .24 * now.L.glow) * (1 - t) ** 1.2 * soft(0, .16, t); } airy.getContext('2d').putImageData(pixelsAir, 0, 0); }
       g.imageSmoothingQuality = 'high'; g.drawImage(airy, .5, .5, 23, 23, 0, horizon, w, deep);      // the water carries a little of the sky above it
       for (const [x, k, col, wide] of list) if (k > .01) {
@@ -178,7 +198,7 @@
         const tint = css(mix(col, [255, 255, 255], .35)), t = tinted, q = t.getContext('2d'); if (tint !== t.tint) { t.tint = tint; q.globalCompositeOperation = 'copy'; q.drawImage(glints, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = tint; q.fillRect(0, 0, t.width, t.height); } g.globalAlpha = clamp(k * .62); g.drawImage(t, x * w - 240 * u * wide, horizon + 1, 480 * u * wide, deep); g.globalAlpha = 1;
       }
     }
-    return { draw, drawing, path, get now() { return now; } };
+    return { draw, drawing, path, disc, get now() { return now; } };
   }
-  root.OstojaSky = { create, tone, clouds, cast, cover, phase, night, lit, MOODS, GLOW };
+  root.OstojaSky = { create, where, tone, clouds, cast, cover, phase, night, lit, MOODS, GLOW };
 })(globalThis);
