@@ -56,7 +56,7 @@
     // Offers are made by the player on turn; with "each with each" also by the others, once the dice lie.
     const canTrade = () => { const g = G(); return !!g && !g.veil && !g.air && (g.turn === me ? g.rolled : g.s.phase === 'main' && g.s.tradeRule === 'wszyscy'); }, hot = () => G()?.people?.length > 1;
     // What is heard (sound.js): what I do at its full loudness, bots and other players clearly quieter, quick bots more quietly still.
-    const Snd = root.OstojaSound?.create({ set: () => st.sound, log }), whose = p => G()?.people.includes(p) ? {} : { loud: st.play.fast ? .22 : .35, far: true };
+    const Snd = root.OstojaSound?.create({ set: () => st.sound, log, keep }), whose = p => G()?.people.includes(p) ? {} : { loud: st.play.fast ? .22 : .35, far: true };
     const near = () => 96 * u / V.W, safe = () => ({ top: 44 * u - (box.offsetTop || 0), bottom: (st.sheet === 'build' ? 262 : FOOT) * u });      // near: a field is as big as on the picked picture
     const goal = (n = st.set.seats.length) => OstojaRules.target(st.set.size, n, st.set.tales && st.set.awards);      // points to win follow the map and the number of players
     const PAGES = { menu, setup, online, join, lobby, rules, result };
@@ -409,8 +409,8 @@
     const mail = () => { if (report && st.send) log?.flush?.(list => OstojaOnline.report(SERVER)(hide(list))); }, post = report ? setInterval(mail, MAIL) : 0; post?.unref?.();
 
     // ---- time of day: only a picture, it changes nothing in the game
-    let clock = 9, show = 11; const hour = () => st.look.time === 'zmienna' ? clock : HOURS[st.look.time], tick = setInterval(() => { if (st.screen !== 'game' || !V || st.look.time !== 'zmienna') return; clock = (clock + 24 / 60 / DAYS[st.look.speed]) % 24; V.time(clock); air(); }, 1000); tick.unref?.();
-    const air = () => { const game = st.screen === 'game'; Snd?.scene({ music: game ? 'game' : 'menu', night: game ? Math.min(1, (OstojaView.dusk?.(hour()).lamps || 0) / .6) : null, wait: st.screen === 'result' ? 6 : 0 }); };      // the sea and the crickets follow the light; the end has its own sound first
+    let clock = 9, show = 11; const hour = () => st.look.time === 'zmienna' ? clock : HOURS[st.look.time], tick = setInterval(() => { if (st.screen !== 'game' || !V || st.look.time !== 'zmienna') return; clock = (clock + 24 / 60 / DAYS[st.look.speed]) % 24; V.time(clock); }, 1000); tick.unref?.();
+    const air = () => { const game = st.screen === 'game'; Snd?.scene({ music: game ? 'game' : 'menu', wait: st.screen === 'result' ? 6 : 0 }); };      // the end has its own sound first
     // the piece of the island in the settings: drawn by the same code as the board; a changing day passes there within seconds
     let part = null, partOf = '', film = null; const light = () => { const p = page.querySelector('.prev'); if (!p?.children[2]) return; const o = OstojaView.dusk(st.look.time === 'zmienna' ? show : HOURS[st.look.time]); p.children[1].style.backgroundColor = o.tint; p.children[2].style.opacity = o.lamps; };
     function piece(p) {

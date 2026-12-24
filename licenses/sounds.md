@@ -1,6 +1,6 @@
 # Sounds
 
-All recordings below are published under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) on OpenGameArt: the page is https://opengameart.org/content/ and the name after the author. They were cut, mixed, filtered and made equally loud. Notes, bells, drums, wind and single crickets were calculated for this project, without recordings.
+All recordings below are published under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) on OpenGameArt: the page is https://opengameart.org/content/ and the name after the author. They were cut, mixed, filtered and made equally loud. Notes, bells, drums and the soft buttons were calculated for this project, without recordings.
 
 The letter in a file name is a variant. The app holds only the variants named in `PICK` in `src/ui/sound.js`.
 
@@ -90,12 +90,6 @@ The letter in a file name is a variant. The app holds only the variants named in
 | win-a-win-1.ogg | made by this project (no recording in it) |
 | win-b-win-1.ogg | made by this project (no recording in it) |
 | win-c-win-1.ogg | made by this project (no recording in it) |
-| rest-a-open-1.ogg | cloth2.ogg (Kenney, 50-rpg-sound-effects) |
-| rest-a-open-2.ogg | cloth4.ogg (Kenney, 50-rpg-sound-effects) |
-| rest-a-close-1.ogg | bookClose.ogg (Kenney, 50-rpg-sound-effects) |
-| rest-a-close-2.ogg | dropLeather.ogg (Kenney, 50-rpg-sound-effects) |
-| rest-a-no-1.ogg | wood_hammer_01.ogg (rubberduck, 100-cc0-metal-and-wood-sfx) |
-| rest-a-no-2.ogg | wood_hit_04.ogg (rubberduck, 100-cc0-metal-and-wood-sfx) |
 | rest-a-card-1.ogg | card-slide-1.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
 | rest-a-card-2.ogg | card-slide-2.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
 | rest-a-card-3.ogg | card-place-1.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
@@ -113,12 +107,6 @@ The letter in a file name is a variant. The app holds only the variants named in
 | rest-a-award-1.ogg | made by this project (no recording in it) |
 | rest-a-join-1.ogg | wood_hit_04.ogg (rubberduck, 100-cc0-metal-and-wood-sfx); the rest made by this project |
 | rest-a-draw-1.ogg | made by this project (no recording in it) |
-| day-a.ogg | VistulaShort_0.mp3 (RandomMind, sea-and-river-wave-sounds); the rest made by this project |
-| day-b.ogg | VistulaShort_0.mp3 (RandomMind, sea-and-river-wave-sounds); the rest made by this project |
-| day-c.ogg | VistulaShort_0.mp3 (RandomMind, sea-and-river-wave-sounds); the rest made by this project |
-| night-a.ogg | VistulaShort_0.mp3 (RandomMind, sea-and-river-wave-sounds); crickets_1.mp3 (Wolfgang_, crickets-ambient-noise-loopable); the rest made by this project |
-| night-b.ogg | VistulaShort_0.mp3 (RandomMind, sea-and-river-wave-sounds); the rest made by this project |
-| night-c.ogg | made by this project (no recording in it) |
 | menu-a.ogg | Exploration.wav (RandomMind, medieval-exploration) |
 | menu-b.ogg | The_Old_Tower_Inn.mp3 (RandomMind, medieval-the-old-tower-inn) |
 | menu-c.ogg | Kings_Feast_0.mp3 (RandomMind, medieval-kings-feast) |
@@ -126,3 +114,172 @@ The letter in a file name is a variant. The app holds only the variants named in
 | game-b.ogg | Meadow Thoughts.ogg (Écrivain, meadow-thoughts) |
 | game-c.ogg | _style_of_harp.wav (Umplix, style-of-harp) |
 | game-d.ogg | a_small_fire_will_do.wav (Trex0n, a-small-fire-will-do-calming-loop) |
+| build-d-village-1.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep03.ogg (Kenney, 50-rpg-sound-effects) |
+| build-d-village-2.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep08.ogg (Kenney, 50-rpg-sound-effects) |
+| build-d-hammer-1.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-d-hammer-2.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-d-hammer-3.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-d-hammer-4.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-d-stone-1.ogg | stones_01.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-d-stone-2.ogg | stones_04.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-d-stone-3.ogg | sfx100v2_stones_01.ogg (rubberduck, 100-cc0-sfx-2) |
+| build-d-chip-1.ogg | sfx100v2_stones_01.ogg (rubberduck, 100-cc0-sfx-2); workshop - metal hammering 3.wav (bart, 68-workshop-sounds) |
+| build-d-chip-2.ogg | stones_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - metal hammering 3.wav (bart, 68-workshop-sounds) |
+| build-d-chip-3.ogg | stones_04.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - metal hammering 3.wav (bart, 68-workshop-sounds) |
+| build-d-tower-1.ogg | item_stone_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-d-tower-2.ogg | item_stone_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-d-spade-1.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-d-spade-2.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-d-gravel-1.ogg | bfh1_rock_falling_01.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-d-gravel-2.ogg | bfh1_rock_falling_03.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-d-pat-1.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL1.flac (Fantozzi, fantozzis-footsteps-grasssand-stone) |
+| build-d-pat-2.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandR2.flac (Fantozzi, fantozzis-footsteps-grasssand-stone) |
+| build-d-pat-3.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL3.flac (Fantozzi, fantozzis-footsteps-grasssand-stone) |
+| build-d-pile-1.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-d-pile-2.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-d-pile-3.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-d-splash-1.ogg | splash_01.ogg (rubberduck, 100-cc0-sfx) |
+| build-d-splash-2.ogg | splash_02.ogg (rubberduck, 100-cc0-sfx) |
+| build-e-village-1.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep03.ogg (Kenney, 50-rpg-sound-effects) |
+| build-e-village-2.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep08.ogg (Kenney, 50-rpg-sound-effects) |
+| build-e-hammer-1.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-hammer-2.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-hammer-3.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-hammer-4.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-stone-1.ogg | stones_01.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-e-stone-2.ogg | stones_04.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-e-stone-3.ogg | sfx100v2_stones_01.ogg (rubberduck, 100-cc0-sfx-2) |
+| build-e-chip-1.ogg | sfx100v2_stones_01.ogg (rubberduck, 100-cc0-sfx-2); workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-chip-2.ogg | stones_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-chip-3.ogg | stones_04.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-tower-1.ogg | item_stone_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-tower-2.ogg | item_stone_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-spade-1.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-e-spade-2.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-e-gravel-1.ogg | bfh1_rock_falling_01.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-e-gravel-2.ogg | bfh1_rock_falling_03.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-e-pat-1.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL1.flac (Fantozzi, fantozzis-footsteps-grasssand-stone); workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-pat-2.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandR2.flac (Fantozzi, fantozzis-footsteps-grasssand-stone); workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-pat-3.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL3.flac (Fantozzi, fantozzis-footsteps-grasssand-stone); workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-pile-1.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-pile-2.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-pile-3.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds) |
+| build-e-splash-1.ogg | splash_01.ogg (rubberduck, 100-cc0-sfx) |
+| build-e-splash-2.ogg | splash_02.ogg (rubberduck, 100-cc0-sfx) |
+| build-f-village-1.ogg | workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep03.ogg (Kenney, 50-rpg-sound-effects) |
+| build-f-village-2.ogg | workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep08.ogg (Kenney, 50-rpg-sound-effects) |
+| build-f-hammer-1.ogg | workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds) |
+| build-f-hammer-2.ogg | workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds) |
+| build-f-hammer-3.ogg | workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds) |
+| build-f-hammer-4.ogg | workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds) |
+| build-f-stone-1.ogg | stones_01.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-f-stone-2.ogg | stones_04.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-f-stone-3.ogg | sfx100v2_stones_01.ogg (rubberduck, 100-cc0-sfx-2) |
+| build-f-chip-1.ogg | sfx100v2_stones_01.ogg (rubberduck, 100-cc0-sfx-2); workshop - metal hammering 3.wav (bart, 68-workshop-sounds) |
+| build-f-chip-2.ogg | stones_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - metal hammering 3.wav (bart, 68-workshop-sounds) |
+| build-f-chip-3.ogg | stones_04.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - metal hammering 3.wav (bart, 68-workshop-sounds) |
+| build-f-tower-1.ogg | item_stone_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds) |
+| build-f-tower-2.ogg | item_stone_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds) |
+| build-f-spade-1.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-f-spade-2.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-f-gravel-1.ogg | bfh1_rock_falling_01.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-f-gravel-2.ogg | bfh1_rock_falling_03.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-f-pat-1.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL1.flac (Fantozzi, fantozzis-footsteps-grasssand-stone) |
+| build-f-pat-2.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandR2.flac (Fantozzi, fantozzis-footsteps-grasssand-stone) |
+| build-f-pat-3.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL3.flac (Fantozzi, fantozzis-footsteps-grasssand-stone) |
+| build-f-pile-1.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds) |
+| build-f-pile-2.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds) |
+| build-f-pile-3.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - dull hammering.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds) |
+| build-f-splash-1.ogg | splash_01.ogg (rubberduck, 100-cc0-sfx) |
+| build-f-splash-2.ogg | splash_02.ogg (rubberduck, 100-cc0-sfx) |
+| build-g-village-1.ogg | workshop - wood on concrete.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep03.ogg (Kenney, 50-rpg-sound-effects) |
+| build-g-village-2.ogg | workshop - wood on concrete.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep08.ogg (Kenney, 50-rpg-sound-effects) |
+| build-g-hammer-1.ogg | workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-hammer-2.ogg | workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-hammer-3.ogg | workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-hammer-4.ogg | workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-stone-1.ogg | stones_01.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-g-stone-2.ogg | stones_04.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-g-stone-3.ogg | sfx100v2_stones_01.ogg (rubberduck, 100-cc0-sfx-2) |
+| build-g-chip-1.ogg | sfx100v2_stones_01.ogg (rubberduck, 100-cc0-sfx-2); workshop - metal hammering 3.wav (bart, 68-workshop-sounds); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-chip-2.ogg | stones_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - metal hammering 3.wav (bart, 68-workshop-sounds); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-chip-3.ogg | stones_04.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - metal hammering 3.wav (bart, 68-workshop-sounds); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-tower-1.ogg | item_stone_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-tower-2.ogg | item_stone_01.ogg (rubberduck, 80-cc0-rpg-sfx); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-spade-1.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-g-spade-2.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-g-gravel-1.ogg | bfh1_rock_falling_01.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-g-gravel-2.ogg | bfh1_rock_falling_03.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-g-pat-1.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL1.flac (Fantozzi, fantozzis-footsteps-grasssand-stone); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-pat-2.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandR2.flac (Fantozzi, fantozzis-footsteps-grasssand-stone); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-pat-3.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL3.flac (Fantozzi, fantozzis-footsteps-grasssand-stone); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-pile-1.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-pile-2.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-pile-3.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - wood on concrete.wav (bart, 68-workshop-sounds) |
+| build-g-splash-1.ogg | splash_01.ogg (rubberduck, 100-cc0-sfx) |
+| build-g-splash-2.ogg | splash_02.ogg (rubberduck, 100-cc0-sfx) |
+| tap-d-tap-1.ogg | made by this project (no recording in it) |
+| tap-d-tap-2.ogg | made by this project (no recording in it) |
+| tap-d-tap-3.ogg | made by this project (no recording in it) |
+| tap-d-tap-4.ogg | made by this project (no recording in it) |
+| tap-d-open-1.ogg | made by this project (no recording in it) |
+| tap-d-open-2.ogg | made by this project (no recording in it) |
+| tap-d-close-1.ogg | made by this project (no recording in it) |
+| tap-d-close-2.ogg | made by this project (no recording in it) |
+| tap-d-no-1.ogg | made by this project (no recording in it) |
+| tap-d-no-2.ogg | made by this project (no recording in it) |
+| tap-e-tap-1.ogg | made by this project (no recording in it) |
+| tap-e-tap-2.ogg | made by this project (no recording in it) |
+| tap-e-tap-3.ogg | made by this project (no recording in it) |
+| tap-e-tap-4.ogg | made by this project (no recording in it) |
+| tap-e-open-1.ogg | made by this project (no recording in it) |
+| tap-e-open-2.ogg | made by this project (no recording in it) |
+| tap-e-close-1.ogg | made by this project (no recording in it) |
+| tap-e-close-2.ogg | made by this project (no recording in it) |
+| tap-e-no-1.ogg | made by this project (no recording in it) |
+| tap-e-no-2.ogg | made by this project (no recording in it) |
+| tap-f-tap-1.ogg | made by this project (no recording in it) |
+| tap-f-tap-2.ogg | made by this project (no recording in it) |
+| tap-f-tap-3.ogg | made by this project (no recording in it) |
+| tap-f-tap-4.ogg | made by this project (no recording in it) |
+| tap-f-open-1.ogg | made by this project (no recording in it) |
+| tap-f-open-2.ogg | made by this project (no recording in it) |
+| tap-f-close-1.ogg | made by this project (no recording in it) |
+| tap-f-close-2.ogg | made by this project (no recording in it) |
+| tap-f-no-1.ogg | made by this project (no recording in it) |
+| tap-f-no-2.ogg | made by this project (no recording in it) |
+| tap-g-tap-1.ogg | made by this project (no recording in it) |
+| tap-g-tap-2.ogg | made by this project (no recording in it) |
+| tap-g-tap-3.ogg | made by this project (no recording in it) |
+| tap-g-tap-4.ogg | made by this project (no recording in it) |
+| tap-g-open-1.ogg | made by this project (no recording in it) |
+| tap-g-open-2.ogg | made by this project (no recording in it) |
+| tap-g-close-1.ogg | made by this project (no recording in it) |
+| tap-g-close-2.ogg | made by this project (no recording in it) |
+| tap-g-no-1.ogg | made by this project (no recording in it) |
+| tap-g-no-2.ogg | made by this project (no recording in it) |
+| tap-h-tap-1.ogg | made by this project (no recording in it) |
+| tap-h-tap-2.ogg | made by this project (no recording in it) |
+| tap-h-tap-3.ogg | made by this project (no recording in it) |
+| tap-h-tap-4.ogg | made by this project (no recording in it) |
+| tap-h-open-1.ogg | made by this project (no recording in it) |
+| tap-h-open-2.ogg | made by this project (no recording in it) |
+| tap-h-close-1.ogg | made by this project (no recording in it) |
+| tap-h-close-2.ogg | made by this project (no recording in it) |
+| tap-h-no-1.ogg | made by this project (no recording in it) |
+| tap-h-no-2.ogg | made by this project (no recording in it) |
+| tap-i-tap-1.ogg | made by this project (no recording in it) |
+| tap-i-tap-2.ogg | made by this project (no recording in it) |
+| tap-i-tap-3.ogg | made by this project (no recording in it) |
+| tap-i-tap-4.ogg | made by this project (no recording in it) |
+| tap-i-open-1.ogg | made by this project (no recording in it) |
+| tap-i-open-2.ogg | made by this project (no recording in it) |
+| tap-i-close-1.ogg | made by this project (no recording in it) |
+| tap-i-close-2.ogg | made by this project (no recording in it) |
+| tap-i-no-1.ogg | made by this project (no recording in it) |
+| tap-i-no-2.ogg | made by this project (no recording in it) |
+| game-e.ogg | Minstrel_Dance_0.mp3 (RandomMind, medieval-minstrel-dance) |
+| game-f.ogg | The_Bards_Tale.mp3 (RandomMind, medieval-the-bards-tale) |
+| game-g.ogg | Rejoicing_0.mp3 (RandomMind, medieval-rejoicing) |
+| game-h.ogg | harvestseason_2.mp3 (RandomMind, medieval-harvest-season) |
+| game-i.ogg | apple_cider.ogg (Zane Little Music, apple-cider) |
