@@ -1,0 +1,489 @@
+// The whole app as screens that lead to each other (see flow/). A prototype: a real game against real bots (src/rules.js, src/bots.js); and real rooms on the server (src/online.js): there the server holds the game and this file only shows what it sends.
+(root => {
+  const M = OstojaMoves, NAMES = { las: 'drewno', gory: 'kamień', glina: 'glina', zboze: 'zboże', owce: 'owce' }, LAND = { las: 'Las', gory: 'Góry', glina: 'Glina', zboze: 'Pole zboża', owce: 'Pastwisko', pust: 'Pustkowie' }, PIECES = { droga: 'Droga', wies: 'Wioska', miasto: 'Miasto', rycerz: 'Rycerz', karta: 'Karta opowieści' };
+  const TEAM = ['#d8463c', '#3e7cce', '#eeb230', '#f0f0ea', '#925cbe', '#50525f'], T = ['r', 'b', 'y', 'w', 'v', 'k'], BOTS = ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'], LEVELS = ['łatwy', 'średni', 'trudny'], SIZE = { srednia: 'Średnia', duza: 'Duża', ogromna: 'Ogromna' }, SHAPE = { losowa: 'losowy', wyspa: 'wyspa', zatoka: 'zatoka', laguna: 'laguna', dluga: 'długi' }, HOURS = { swit: 6.1, dzien: 11, wieczor: 19.3, noc: 23.5 }, DAYS = { wolno: 20, srednio: 10, szybko: 3 };      // minutes a whole day lasts, when the time of day changes
+  const HOLD = 20_000, FOOT = 146;      // the game screen's lower part: the hand above one bar with the buttons
+  const ARTS = ['menu', 'start-mgla', 'start-port', 'start-las', 'start-zima'], ART = 'ostoja.art';      // the start pictures: another one at each start
+  const NEW = { version: '0.2', mb: 12, news: ['Handel między graczami', 'Nowe wyspy: zatoka i laguna', 'Boty grają szybciej', 'Drobne poprawki'] };      // the pretended update
+  const SERVER = 'https://app-relay-ostoja.small-app-relay-90dc22b9.workers.dev', NAME = 'ostoja.name', SEND = 'ostoja.send', MAIL = 3 * 60_000;      // SEND: the switch for error reports; MAIL: how often new ones may go out
+  const PREFS = 'ostoja.settings', LAST = 'ostoja.setup', YESNO = [true, false], LOUD = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];      // the settings and the last new game stay on the phone; a stored value counts only when it is one of these
+  const CHOICE = { 'look.mark': ['plotno', 'glaz', 'plyta'], 'look.line': ['brak', 'slabe', 'srednie', 'mocne'], 'look.time': ['zmienna', ...Object.keys(HOURS)], 'look.speed': Object.keys(DAYS), 'look.text': ['zwykly', 'duzy', 'wielki'], 'look.ports': ['zawsze', 'dotyk'], 'sound.all': YESNO, 'sound.music': LOUD, 'sound.fx': LOUD, 'play.confirm': YESNO, 'play.fast': YESNO, 'play.turns': YESNO };
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), wide = (html, max = 10) => html.replace(/&[^;]+;/g, 'x').length > max ? ' long' : '';      // names come from other people: they are escaped where they enter, wide = needs smaller letters
+  // One number for an island, the same on every phone: online the seed stays on the server, the fields do not.
+  const isles = new WeakMap(), isle = map => { if (!isles.has(map.cells)) { let h = 2166136261; for (const c of map.cells) for (const x of [c.q, c.r, c.t.charCodeAt(0), c.t.charCodeAt(1), c.n]) h = Math.imul(h ^ x, 16777619); isles.set(map.cells, (h ^ h >>> 15) >>> 0); } return isles.get(map.cells); }, picture = map => isle(map) >>> 7 & 1 ? 'uczta' : 'swit';
+  // Where a harbour's always shown sign floats: on the sea field in front of it, clear of every number. In field widths.
+  const seaAt = p => { const s = OstojaMap.STEP[p.e]; return { x: p.q / 2 + .5 + s[0] * (s[1] ? .5 : .45), y: p.r * .54 + .36 + s[1] * .58 }; };
+  // A real QR code: version 1, error correction M, letters and digits only (up to 20), mask 0. Gives rows of 0 and 1.
+  function qrOf(text) {
+    const abc = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:', v = [...text].map(c => abc.indexOf(c)), n = 21, bits = [], put = (x, len) => { for (let i = len - 1; i >= 0; i--) bits.push(x >> i & 1); };
+    if (v.length > 20 || v.includes(-1)) throw new Error('QR: text'); put(2, 4); put(v.length, 9); for (let i = 0; i < v.length; i += 2) if (i + 1 < v.length) put(v[i] * 45 + v[i + 1], 11); else put(v[i], 6);
+    put(0, Math.min(4, 128 - bits.length)); while (bits.length % 8) bits.push(0); const data = []; for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2)); for (let i = 0; data.length < 16; i++) data.push(i % 2 ? 17 : 236);
+    const mul = (a, b) => { let x = 0; for (let i = 7; i >= 0; i--) { x = x << 1 ^ (x >> 7) * 285; if (b >> i & 1) x ^= a; } return x; }; let gen = [1], power = 1; for (let i = 0; i < 10; i++) { const next = [...gen, 0]; gen.forEach((g, k) => { next[k + 1] ^= mul(g, power); }); gen = next; power = mul(power, 2); }
+    const rest = [...data, ...Array(10).fill(0)]; for (let i = 0; i < 16; i++) { const f = rest[i]; if (f) gen.forEach((g, k) => { rest[i + k] ^= mul(g, f); }); } const all = [...data, ...rest.slice(16)].flatMap(b => [7, 6, 5, 4, 3, 2, 1, 0].map(i => b >> i & 1));
+    const m = Array.from({ length: n }, () => Array(n).fill(null)); for (const [a, b] of [[0, 0], [14, 0], [0, 14]]) for (let y = -1; y < 8; y++) for (let x = -1; x < 8; x++) if (m[b + y]?.[a + x] !== undefined) { const d = Math.max(Math.abs(x - 3), Math.abs(y - 3)); m[b + y][a + x] = d === 4 || d === 2 ? 0 : 1; }
+    for (let i = 8; i < 13; i++) m[6][i] = m[i][6] = i % 2 ? 0 : 1; const F = 0x5412, f = i => F >> i & 1; for (let i = 0; i < 6; i++) m[i][8] = f(i); m[7][8] = f(6); m[8][8] = f(7); m[8][7] = f(8); for (let i = 9; i < 15; i++) m[8][14 - i] = f(i); for (let i = 0; i < 8; i++) m[8][n - 1 - i] = f(i); for (let i = 8; i < 15; i++) m[n - 15 + i][8] = f(i); m[13][8] = 1;
+    let k = 0, up = true; for (let x = n - 1; x > 0; x -= 2) { if (x === 6) x--; for (let j = 0; j < n; j++) { const y = up ? n - 1 - j : j; for (const c of [x, x - 1]) if (m[y][c] === null) m[y][c] = (all[k++] || 0) ^ ((y + c) % 2 ? 0 : 1); } up = !up; } return m;
+  }
+  // The stone look (design/round14): painted parts are CSS classes, see app.css. on / off = pale / dark small button, 1 / 2 the same as a big one, kw = square, gal = round.
+  const ic = n => `<i class="ic i-${n}"></i>`, pic = n => `<i class="p-${n}"></i>`, btn = (a, html, c = '', label = '', more = '') => `<button type="button" class="${c}" data-a="${a}"${label ? ` aria-label="${label}"` : ''}${more}>${html}</button>`, dom = t => pic(`dom-${T[t]}`);
+  const B = (kind, a, html, c = '', label = '') => btn(a, html, `b k${kind} x-${kind} ${['2', 'off'].includes(kind) ? 'dk' : 'lt'} ${c}`, label), sq = (a, i, label, c = '') => B('kw', a, ic(i), c, label), peg = (a, i, label) => B('gal', a, ic(i), '', label);
+  const sw = (a, text, on) => btn(a, `<u class="x-on"></u><u class="x-off"></u><span>${text}</span>`, `b sw lt${on ? ' on' : ''}`, '', ` aria-pressed="${!!on}"`), seg = (path, now, list, c = '') => `<div class="seg ${c}">${list.map(([v, l]) => sw(`set:${path}=${v}`, l, String(now) === String(v))).join('')}</div>`;
+  const arr = (a, i, label) => btn(a, ic(i), 'arr', label);      // a plain drawn arrow with nothing under it, in a finger-sized area
+  const turnTo = (list, now, by) => list[(list.findIndex(x => x[0] === String(now)) + by + list.length) % list.length][0], step = (act, now, list, c = '') => `<div class="step ${c}">${arr(`${act}=${turnTo(list, now, -1)}`, 'wlewo', 'Poprzednie')}<span>${list.find(x => x[0] === String(now))[1]}</span>${arr(`${act}=${turnTo(list, now, 1)}`, 'wprawo', 'Następne')}</div>`, pairs = o => Object.entries(o);
+  // Bot level: the picked badges (lamb, fox, bear) with their names, tapped directly; open: a seat kept for a person.
+  const levels = (act, now, open) => `<div class="lv">${[...(open ? [['open', 'gracz']] : []), ...LEVELS.map((l, i) => [String(i), l])].map(([v, l]) => btn(`${act}=${v}`, `${v === 'open' ? ic('ludzie') : pic(`bz-zwierz-${+v + 1}`)}<small>${l}</small>`, `lvl${v === String(now) ? ' on' : ''}`, '', ` aria-pressed="${v === String(now)}"`)).join('')}</div>`;
+  // on / off is a square stone with a tick; a loudness is a thick groove with ten steps and its number (0 = off): the two must not look alike.
+  const flip = (path, on, l) => btn(`set:${path}=${!on}`, `<span>${l}</span><i class="tgl"><i class="x-kw"></i>${ic('ptaszek')}</i>`, `rw${on ? ' on' : ''}`, l, ` aria-pressed="${!!on}"`), loud = v => v ? String(v) : 'wył.';
+  const slide = (path, v, l) => `<div class="rw sl"><span>${l}</span><b class="sv">${loud(v)}</b><span class="sld" style="--v:${v}"><i class="groove x-row"></i><i class="fil"></i><i class="ticks"></i><i class="gk x-gal"></i><input type="range" min="0" max="10" step="1" value="${v}" data-range="${path}" aria-label="${l}"></span></div>`;
+  const card = (k, n, c = '') => `<i class="kd ${c}"><i class="pc p-k-lipa-${k}"></i><b class="p-n-kolo-lipa"><s>${n}</s></b></i>`, cost = (c, hand) => `<span class="cost">${Object.entries(c).map(([k, n]) => `<span class="${hand && (hand[k] || 0) < n ? 'no' : ''}">${pic(`g-${k}`)}<s>${n}</s></span>`).join('')}</span>`;
+  const count = (n, one, few, many) => `${n} ${n === 1 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many}`, pts = n => count(n, 'punkt', 'punkty', 'punktów'), things = n => count(n, 'towar', 'towary', 'towarów');
+  const pause = ms => new Promise(ok => setTimeout(ok, ms));
+
+  function mount(el, art, { at = 'menu', look = {}, demo, log, store, connect, report } = {}) {      // store: remembers the name, the room and the game; connect(onchange): makes the online client (tests, the review page); report: send the error log (the phone only)
+    const off = new AbortController(), box0 = f => { try { return f(); } catch { return null; } }, keep = store || box0(() => root.localStorage) || { getItem: () => null, setItem() {}, removeItem() {} };
+    const st = { screen: 'menu', sheet: null, tab: 'wyglad', look: { mark: 'plotno', line: 'slabe', time: 'zmienna', speed: 'srednio', text: 'zwykly', ports: 'dotyk', skin: '4', dice: box0(() => keep.getItem('ostoja.dice')) || 'malachite', ...look }, sound: { all: true, music: 4, fx: 7 }, play: { confirm: true, fast: false, turns: true }, set: { size: 'duza', shape: 'losowa', deal: 'losowy', trade: 'tura', tales: true, awards: true, market: true, seed: 4, seats: [{ me: 1 }, { bot: 1 }, { bot: 1 }, { bot: 0 }] }, game: null, code: '', host: false, name: box0(() => keep.getItem(NAME)) || '', version: '0.1', upd: { step: null, at: 0, speed: 2.4 }, art: '', picks: {}, reply: null, tale: null, ask: null, send: box0(() => keep.getItem(SEND)) !== 'off' };
+    { const p = box0(() => JSON.parse(keep.getItem(PREFS))) || {}; for (const [path, list] of Object.entries(CHOICE)) { const [a, b] = path.split('.'); if (list.includes(p[path]) && !(a === 'look' && b in look)) st[a][b] = p[path]; } }
+    const settle = () => box0(() => keep.setItem(PREFS, JSON.stringify(Object.fromEntries(Object.keys(CHOICE).map(path => { const [a, b] = path.split('.'); return [path, st[a][b]]; })))));      // the settings are written down
+    {      // the new-game screen starts with what was played last
+      const d = box0(() => JSON.parse(keep.getItem(LAST))) || {}, s = st.set, ok = { size: Object.keys(SIZE), shape: Object.keys(SHAPE), deal: ['losowy', 'rowny'], trade: ['tura', 'wszyscy'], tales: YESNO, awards: YESNO, market: YESNO }; for (const [k, list] of Object.entries(ok)) if (list.includes(d[k])) s[k] = d[k];
+      if (Array.isArray(d.seats) && d.seats.length > 1 && d.seats.length < 7 && d.seats.every((p, i) => i === 0 ? p?.me : p?.local || [0, 1, 2].includes(p?.bot))) s.seats = d.seats.map((p, i) => ({ ...i === 0 ? { me: 1 } : p.local ? { open: 1, local: 1 } : { bot: p.bot }, ...typeof p.name === 'string' && p.name ? { name: p.name.slice(0, 16) } : {} }));
+    }
+    { const last = box0(() => keep.getItem(ART)), pool = ARTS.filter(a => a !== last); st.art = pool[Math.floor(Math.random() * pool.length)]; box0(() => keep.setItem(ART, st.art)); }
+    el.classList.add('ost'); el.innerHTML = '<div class="view"></div><div class="turn"></div><div class="hud"></div><div class="page"></div><div class="fx"></div>'; const [box, row, hud, page, fx] = el.children; let V, over = 0, u = 1;      // fx: what flies over the game and stays while the screen is drawn anew
+    if (st.look.skin) { el.classList.add(`skin-${st.look.skin}`); const l = root.document?.createElement?.('link'); if (l && el.appendChild) { l.rel = 'stylesheet'; l.href = `skins/skin-${st.look.skin}.css`; el.appendChild(l); } }      // another button set (design/round21/look/skins); no setting in the menu
+    const fit = () => { u = Math.min(el.offsetWidth / 314, el.offsetHeight / 620) || 1; el.style.setProperty('--u', u); for (const x of [row, hud, page, fx]) if (x) x.style.zoom = u; };      // the design is a phone 314 wide
+    let me = 0; const G = () => st.game, my = () => G().hands[me], canAct = () => { const g = G(); return !!g && !g.veil && !g.air && g.turn === me && g.rolled; };      // air: the dice have not landed yet; veil: several people on this phone and none of them has it in hand: no cards are shown
+    // Offers are made by the player on turn; with "each with each" also by the others, once the dice lie.
+    const canTrade = () => { const g = G(); return !!g && !g.veil && !g.air && (g.turn === me ? g.rolled : g.s.phase === 'main' && g.s.tradeRule === 'wszyscy'); }, hot = () => G()?.people?.length > 1;
+    const near = () => 96 * u / V.W, safe = () => ({ top: 44 * u - (box.offsetTop || 0), bottom: (st.sheet === 'build' ? 262 : FOOT) * u });      // near: a field is as big as on the picked picture
+    const goal = (n = st.set.seats.length) => OstojaRules.target(st.set.size, n, st.set.tales && st.set.awards);      // points to win follow the map and the number of players
+    const PAGES = { menu, setup, online, join, lobby, rules, result };
+
+    // ---- the game itself: src/rules.js holds the state, src/bots.js plays the others; here only what is on the screen
+    const R = OstojaRules, FULL = Object.fromEntries(M.GOODS.map(k => [k, 0])), list = o => Object.entries(o).filter(x => x[1]).map(([k, v]) => `${v} × ${NAMES[k]}`).join(', ');
+    const table = more => Object.assign({
+      mode: null, port: null, say: '', asked: '', waited: 0, opened: 0, until: null,      // waited / opened: the newest offer of mine that a bot's turn has waited for / whose answers opened the stall
+      get map() { return this.s.map; }, get g() { return R.board(this.s.map).g; }, get turn() { return this.s.turn; }, get rolled() { return this.s.phase === 'main'; }, get opening() { return this.s.phase === 'start' ? (this.s.start.step >= this.s.players ? 2 : 1) : null; }, get dice() { return this.s.dice || this.shown || [3, 4]; }, get target() { return this.s.target; }, get round() { return this.s.round - 1; }, get hands() { return this.s.hands.map(h => ({ ...FULL, ...h })); },
+    }, more), pictures = () => { if (root.Image) for (const n of ['w-swit', 'w-uczta', 'w-remis']) new Image().src = `a/${n}.webp`; };
+    const person = (p, i, many) => p.me && !many ? 'Ty' : esc(p.name || i === 0 && st.name || `Gracz ${i + 1}`), here = p => p.me || p.open;      // on one phone with others everybody has a name
+    function begin(place = true) {
+      const seats = st.set.seats, n = seats.length, people = seats.flatMap((p, i) => here(p) ? [i] : []), random = () => 1 + Math.floor(Math.random() * 1e6);
+      me = people[0] ?? 0; const g = st.game = table({ s: R.create({ map: OstojaMap.make(st.set), players: n, tradeRule: st.set.trade, tales: st.set.tales, awards: st.set.awards, market: st.set.market, seed: random(), first: Math.floor(Math.random() * n) }), levels: seats.map(p => p.bot ?? 1), names: seats.map((p, i) => here(p) ? person(p, i, people.length > 1) : BOTS[i - 1]), people, veil: people.length > 1, setup: JSON.parse(JSON.stringify(st.set)) });
+      if (!place) { while (g.s.phase === 'start') g.s = R.apply(g.s, OstojaBots.choose(R.view(g.s, g.s.turn), 1)); g.s = { ...g.s, turn: me, first: me }; g.veil = false; } else setTimeout(run);
+      st.screen = 'game'; st.sheet = null; st.trade = st.reply = undefined; st.picks = {}; pictures(); persist(); if (place) box0(() => keep.setItem(LAST, JSON.stringify(st.set)));
+    }
+    // ---- live saving (save.js): the game on this phone is written down after every move; a finished one is forgotten
+    let unsaved = false;
+    function persist() {
+      const g = G(); if (!g || g.online) return;
+      try { if (g.s.over) keep.removeItem(Save.KEY); else keep.setItem(Save.KEY, Save.pack(g, me)); }
+      catch (e) { if (!unsaved) log?.report('save', new Error(`the game was not saved: ${e?.name}`)); unsaved = true; }      // the storage is full or closed: the game goes on, said once
+    }
+    function recall() {      // a game that was on when the app was closed lies on the table again; the menu offers it as "Wróć do gry"
+      const text = box0(() => keep.getItem(Save.KEY)); if (!text) return;
+      try {
+        const d = Save.unpack(text), many = d.people.length > 1; me = many && d.people.includes(d.me) ? d.me : d.people[0];
+        st.game = table({ s: d.s, levels: d.levels, names: d.names, people: d.people, waited: d.waited, asked: d.asked, shown: d.shown, setup: d.setup, veil: many, back: true });      // several people on one phone: the doors first
+        Object.assign(st.set, JSON.parse(JSON.stringify(d.setup))); pictures();
+      } catch (e) { box0(() => keep.removeItem(Save.KEY)); log?.report('save', new Error(`a saved game was dropped: ${e.message}`)); }
+    }
+    const asked = () => G().s.offers.find(o => o.to.includes(me) && !o.answers[me]);      // an offer that waits for my answer
+    const free = (t, k) => R.places({ ...G().s, turn: t }, t, k);
+    const say = (t, ms = 2600) => { const g = G(), n = ++over; g.say = t; setTimeout(() => { if (n === over && G() === g) { g.say = ''; draw(); } }, ms); };
+    const cellAt = k => G().map.cells.find(c => `${c.q},${c.r}` === k), middle = c => ({ x: c.q / 2 + .5, y: c.r * .54 + .36 });
+    function tell(e) {      // one event of the rules as a short line, or nothing
+      const g = G(), many = hot(), who = g.names[e.player], mine = !many && e.player === me, me_ = !many && e.from === me;      // on a shared phone everybody is called by name
+      if (e.type === 'roll') { g.shown = e.dice; return `${mine ? 'Wypadło' : `${who}:`} ${e.dice[0] + e.dice[1]}`; } if (e.type === 'harvest') { const x = many ? '' : list(e.got[me] || {}); return x ? `Zbierasz: ${x}` : ''; }
+      if (e.type === 'thief') return me_ ? `${who} zabiera ci: ${NAMES[e.good]}` : mine && e.good ? `Zabierasz: ${NAMES[e.good]}` : mine ? '' : 'Złodziej zmienia pole'; if (e.type === 'night') return 'Noc: złodziej sam zmienia pole';
+      if (e.type === 'build') return mine ? '' : `${who}: ${PIECES[e.kind].toLowerCase()}`; if (e.type === 'accept') return me_ ? `${who} się zgadza` : mine ? '' : `${who} i ${g.names[e.from]} się wymieniają`; if (e.type === 'refuse') return me_ ? `${who} odmawia` : ''; if (e.type === 'counter') return me_ ? `${who} ma inną propozycję` : '';
+      if (e.type === 'take') return me_ ? `${who} bierze twoją propozycję` : mine ? `Wymiana: ty i ${g.names[e.from]}` : `${who} i ${g.names[e.from]} się wymieniają`; if (e.type === 'discard') return mine ? `Oddajesz ${things(e.n)}` : `${who} oddaje ${things(e.n)}`;
+      if (e.type === 'buy') return mine ? '' : `${who} kupuje opowieść`; if (e.type === 'play') return mine ? `Opowieść: ${R.TALES[e.kind].name}` : ''; if (e.type === 'award') return `${R.AWARDS[e.award].name}: ${e.player === null ? 'nikt' : mine ? 'ty' : who}`; return '';
+    }
+    function play(move) {      // every move of anybody goes through here
+      const g = G(); g.s = R.apply(g.s, move); persist(); told();
+    }
+    function told() {      // what just happened, as a line; and the end. A roll is told once its dice lie and the cards have flown; what it gave me has a line of its own, which the next words do not push out.
+      const g = G(), ev = g.s.last, r = ev.find(e => e.type === 'roll'), gain = r ? ev.filter(e => e.type === 'harvest').map(tell).join('') : '', t = ev.filter(e => !r || e.type !== 'harvest').map(tell).filter(Boolean).join('. '), speak = () => { if (t) say(t, 3200); if (gain) { g.gain = gain; const timer = setTimeout(() => { if (g.gain !== gain) return; g.gain = ''; if (G() === g) draw(); }, 4200); timer.unref?.(); } }, seen_ = st.screen === 'game', mine = g.veil ? null : ev.find(e => e.type === 'harvest')?.got[me] || ev.find(e => e.kind === 'dozynki' && e.player === me)?.got;
+      if (r) { Stats.save(); g.gain = ''; } called(); if (seen_) announce(ev); const pay = payout(ev, r);
+      for (const e of ev) if (e.type === 'accept' && e.from === me) note(`${g.names[e.player]} się zgadza: dostajesz ${list(e.get)}.`);      // said in the stall too: the offer leaves the table
+      if (r && (g.rolling = seen_ ? tumble(r.dice, r.player) : null)) {      // until the dice lie (air), nothing of the turn can be done
+        const roll = g.air = g.rolling; g.held = mine; roll.then(() => { if (g.air !== roll) return; g.air = null; if (G() === g) draw(); });
+        g.rolling = roll.then(() => G() === g && st.screen === 'game' && fly(pay)).then(() => { g.held = null; if (G() === g) { speak(); draw(); } });
+      } else { if (seen_ && pay && Fx?.can(fx)) { g.held = mine; setTimeout(() => G() === g && fly(pay).then(() => { g.held = null; if (G() === g) draw(); })); } speak(); } ended(false);
+    }
+    // A word in the stall about what has just happened: the next tap there takes it away, or a few seconds.
+    let noted = 0; const note = text => { const t = st.trade; if (!t) return; const n = ++noted; t.note = text; const timer = setTimeout(() => { if (!off.signal.aborted && n === noted && st.trade === t && t.note === text) { t.note = ''; draw(); } }, 4000); timer.unref?.(); };
+    // Which field gives whom what, for the cards: from the events, or worked out here in a game without tale cards and awards.
+    function payout(ev, roll) {
+      const g = G(), h = ev.find(e => e.type === 'harvest'), extra = ev.find(e => e.type === 'play' && e.kind === 'dozynki'); let fields = h?.fields || extra?.fields;
+      if (!fields && h && roll) { const b = R.board(g.s.map), sum = roll.dice[0] + roll.dice[1]; fields = g.s.map.cells.filter(c => c.n === sum && c.t !== 'pust' && R.cellKey(c) !== g.s.thief).flatMap(c => b.around.get(R.cellKey(c)).flatMap(k => { const house = b.house.get(k); return house ? [{ cell: R.cellKey(c), player: house.team, good: c.t, n: house.kind === 'miasto' ? 2 : 1 }] : []; })); }
+      return fields?.length ? fields.map(f => ({ key: f.cell, good: f.good, player: f.player, team: T[f.player], n: f.n })) : null;
+    }
+    // ---- where things are on the screen, in the .fx layer's own pixels
+    const spot = (x, y) => { const m = /left:(-?[\d.]+)px;top:(-?[\d.]+)px/.exec(V?.pos(x, y) || ''); return m ? { x: (V.x + m[1] * V.z) / u, y: (V.y + m[2] * V.z) / u } : { x: 0, y: 0 }; };
+    const middleOf = e => { const a = e?.getBoundingClientRect?.(), b = fx.getBoundingClientRect?.(); if (!a?.width || !b?.width) return null; const k = fx.offsetWidth / b.width; return { x: (a.left + a.width / 2 - b.left) * k, y: (a.top + a.height / 2 - b.top) * k }; };
+    const plate = p => {      // the middle of a player's name plate; one that has slid off the screen: the edge on that side
+      const near = [...row.querySelectorAll?.(`[data-a="who:${p}"]`) || []].map(middleOf).filter(Boolean).sort((a, b) => Math.abs(a.x - fx.offsetWidth / 2) - Math.abs(b.x - fx.offsetWidth / 2))[0]; return near ? { x: Math.max(16, Math.min(fx.offsetWidth - 16, near.x)), y: near.y } : null;
+    };
+    function fly(cards) {      // the cards go to my hand, or to the name plate of who got them
+      const g = G(); if (!cards || !Fx || !V) return Promise.resolve(); const cells = [...new Set(cards.map(c => c.key))];
+      for (const c of cards) c.from = spot(...Object.values(middle(cellAt(c.key))));
+      return Fx.harvest(fx, {
+        cards, hexes: cells.map(k => Array.from({ length: 6 }, (_, i) => spot(...M.at(cellAt(k), i)))),
+        goal: c => { const hand = c.player === me && !g.veil && !row.hidden && middleOf(hud.querySelector?.(`.hand [data-good="${c.good}"] .pc`)); if (hand) return { ...hand, k: 1 }; const p = plate(c.player); return p ? { x: p.x, y: p.y + 20, k: .45, plate: true } : { x: fx.offsetWidth / 2, y: 24, k: .3 }; },
+        land: c => { if (c.player === me && g.held?.[c.good]) { g.held = { ...g.held, [c.good]: g.held[c.good] - c.n }; if (G() === g) draw(); } },
+      });
+    }
+    // A tale card somebody plays (or the one I have just bought) is shown large; an award that changes hands flies from plate to plate.
+    function announce(ev) {
+      const g = G(); if (!Fx) return;
+      for (const e of ev) {
+        if (e.type === 'play' && (hot() || e.player !== me) || e.type === 'buy' && !hot() && e.player === me && e.kind) Fx.card(fx, Tales.shown(e, g.names[e.player], !hot() && e.player !== me), e.type === 'play' && e.player === me ? 700 : undefined);      // my own card (shared phone) is gone quickly
+        if (e.type === 'award' && e.player !== null) setTimeout(() => G() === g && st.screen === 'game' && Fx.award(fx, { kind: e.award, title: R.AWARDS[e.award].name, from: e.from === null ? null : plate(e.from), to: plate(e.player) }), 500);
+      }
+    }
+    const quiet = () => !!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches; let toss = false, dice = null;      // dice: the roll that is on the screen right now
+    function tumble(values, player) {      // the picked roll over the island (dice.js); null where nothing can or should move
+      if (!fx?.append || !root.OstojaDice || !root.requestAnimationFrame || quiet()) return null; dice?.stop();
+      const g = G(), roll = dice = OstojaDice.roll(fx, { skin: st.look.dice, behind: OstojaDice.under?.(box, V), dice: values, corner: { x: fx.offsetWidth - 34, y: fx.offsetHeight - FOOT - 8 }, speed: player === me || g.people.includes(player) ? 1 : st.play.fast ? 2.4 : 1.4, thief: R.on(g.s, 'thief') && g.s.thief !== null ? 'ui/zlodziej.webp' : '' });
+      el.classList.add('rolling'); roll.gone.then(() => { if (dice === roll) el.classList.remove('rolling'); }); return roll.shown;
+    }
+    function ended(at_once = true) {      // the end screen; after the last building a moment later, so that it is seen standing
+      const g = G(); if (!g.s.over) return; const show = () => { g.air = null; if (G() !== g || st.screen !== 'game') return; st.sheet = null; st.screen = 'result'; }; st.winner = g.s.over.winner; st.sheet = null; g.mode = null;
+      if (at_once || !Fx?.can(fx) || st.screen !== 'game') { st.screen = 'result'; g.air = null; return; }
+      g.air = pause(1800).then(() => safely(() => { if (gone.signal.aborted) return; show(); draw(); }));      // air: nothing can be tapped meanwhile
+    }
+    // "Wibracja na moją turę": a short buzz when the turn comes to me from somebody else (not on a phone that goes from hand to hand).
+    function called() { const g = G(), now = g.s.turn === me && !g.s.over && !hot(); if (now && g.called === false && st.play.turns) buzz(); g.called = now; }
+    const buzz = () => box0(() => root.navigator?.vibrate?.(60));
+    const pace = () => st.play.fast ? .35 : 1; let running = false;
+    // What may take the place of an open window when somebody else does something: none, the build list, or the stall with nothing chosen yet. The others it waits for.
+    const idle = () => !st.sheet || st.sheet === 'build' || st.sheet === 'trade' && !st.trade?.give && !st.trade?.get;
+    // A bot's move; if the bot fails, any simple legal move keeps the game going, as in the room (room.js).
+    const think = q => { try { return OstojaBots.choose(R.view(G().s, q), G().levels[q]); } catch (e) { log?.report('bot', e); return null; } };
+    function botPlay(q, m) {      // m is null when the bot failed although it has to move
+      const g = G(), simple = () => OstojaRoom.simple(R.legal(R.view(g.s, q), q));
+      try { g.s = R.apply(g.s, m || simple()); } catch (e) { log?.report('bot move', e); g.s = R.apply(g.s, simple()); } persist(); told();
+    }
+    async function run() {      // lets the others act until it is a person's move; offline only while the game screen is shown
+      const g = G(); if (!g) return; if (g.online) return g.rolling ? g.rolling.then(() => { g.rolling = null; if (G() === g && !g.s.over) { wanted(); draw(); } }) : wanted(); if (running) return; running = true;
+      try { while (G() === g && !g.s.over && st.screen === 'game') {
+        if (g.rolling) { const r = g.rolling; await r; if (g.rolling === r) g.rolling = null; continue; }      // nothing opens or moves while the dice are in the air
+        const s = g.s, many = hot(); if (st.sheet === 'offer' && !asked()) st.sheet = st.reply = null;      // the offer in the window is gone
+        // every answer to a bot's offer is in: it takes one or gives the offer up, also when it is not its turn (as the room does)
+        const read = s.phase === 'main' && s.offers.find(o => o.from !== s.turn && !g.people.includes(o.from) && o.to.every(p => o.answers[p]));
+        if (read) { await pause(420 * pace()); if (G() !== g || g.s !== s || st.screen !== 'game') continue; const m = think(read.from); botPlay(read.from, m?.type === 'take' ? m : { type: 'cancel', player: read.from, offer: read.id }); draw(); continue; }
+        const p = R.waiting(s)[0], human = g.people.includes(p);
+        // "each with each": once a turn, after the dice, the bots not on turn may offer something, on a person's turn too (as the room does)
+        const turn = `${s.round},${s.turn}`, talk = s.tradeRule === 'wszyscy' && s.phase === 'main' && g.asked !== turn && (human || p === s.turn) ? g.names.map((_, q) => q).filter(q => q !== s.turn && !g.people.includes(q)) : [];
+        if (many && human && (p !== me || g.veil)) { handOver(p); draw(); return; }      // somebody else on this phone: the doors first
+        if (!g.veil && asked() && (p === me || g.turn !== me)) { if (st.sheet !== 'offer' && idle()) { st.sheet = 'offer'; draw(); } return; }      // a busy window is closed first
+        if (human) { prompt(); draw(); if (!talk.length) return; }
+        else {
+          if (many && g.turn !== me && !g.veil) { g.veil = true; shut(); draw(); }
+          if (s.phase === 'discard' && !g.veil && s.pending.includes(me) && st.sheet !== 'discard') { prompt(); draw(); }      // my window opens at once, the bots give theirs away meanwhile
+          // a bot's turn waits a while for a person who has an answer to their own offer to take
+          const holding = s.phase === 'main' && p === s.turn && !s.offers.some(o => o.to.includes(p) && !o.answers[p]) && !g.veil && s.offers.find(o => o.from === me && s.turn !== me && o.id > g.waited && Object.values(o.answers).some(a => a !== 'nie'));
+          if (holding) { g.until ??= Date.now() + HOLD; if (Date.now() < g.until) { if (!st.sheet && g.opened !== holding.id) { g.opened = holding.id; st.trade = undefined; st.sheet = 'trade'; } draw(); clearTimeout(g.timer); g.timer = setTimeout(() => G() === g && run(), g.until - Date.now()); g.timer.unref?.(); return; } g.waited = s.nextOffer - 1; g.until = null; }
+        }
+        if (!human) { const quick = g.s.phase === 'start' || g.turn === me; await pause((quick ? 420 : 620) * pace()); if (G() !== g || g.s.over || st.screen !== 'game' || R.waiting(g.s)[0] !== p) continue; }      // after a wait everything is looked at again; on a person's turn nothing waits, the dice have been the pause
+        if (talk.length) {
+          if (g.s !== s) continue; g.asked = turn;
+          for (const q of talk) { if (g.s.phase !== 'main') break; const m = think(q); if (!m) continue; if (many && m.type === 'offer' && g.people.includes(g.s.turn)) { m.to = m.to.filter(t => t === g.s.turn || !g.people.includes(t)); if (!m.to.length) continue; } botPlay(q, m); }      // on a shared phone a bot does not ask those who do not hold it
+          if (g.s !== s || human) { draw(); continue; }
+        }
+        botPlay(p, think(p)); const e = g.s.last[0]?.type; g.until = null; draw();
+        if (e === 'roll' && !g.rolling || e === 'thief' || e === 'accept' || e === 'take') await pause(900 * pace()); if (e === 'play') await pause(1800 * pace());
+      } } catch (e) { log?.report('game', e); el.dataset.error = e.message; } finally { running = false; if (G() !== g) run(); }      // another game was begun meanwhile: its bots have waited for this loop
+    }
+    const shut = () => { const g = G(); g.mode = g.port = null; st.reply = null; st.picks = {}; if (['trade', 'tales', 'tale', 'build', 'offer', 'market', 'discard', 'victim'].includes(st.sheet)) st.sheet = null; };      // windows that show one person's cards
+    const handOver = p => { const g = G(); shut(); g.veil = true; g.cover = p; st.sheet = 'cover'; };
+    // The goods chosen for a seven are cleared once, when its window first opens: a look into the menu keeps them. One seven has one roll.
+    const first = what => { const g = G(), k = `${what} ${g.s.rolls.length}`; if (g.chose === k) return false; g.chose = k; return true; };
+    function prompt() {      // what the game now wants from me
+      const g = G(), ph = g.s.phase, busy = ['pause', 'settings', 'quit', 'giveup', 'stats'].includes(st.sheet); if (g.back && ph === 'main') { g.back = false; if (g.s.free > 0 && g.turn === me && !g.mode && !st.sheet) aim('droga'); } if (ph === 'start') { if (!g.mode) aim(g.s.start.from ? 'droga' : 'wies'); } else if (ph === 'thief') { const l = R.thiefReach(g.s); if (!l.length) { (g.online ? act : play)({ type: 'thief', player: me, cell: g.s.thief, from: null }); return; } if (!g.mode) { g.mode = { kind: 'zlodziej', at: null, places: l.map(k => ({ id: k, ...middle(cellAt(k)) })) }; if (V) { g.eye = [V.x, V.y, V.z]; V.whole(); } } } else if (ph === 'market' && g.s.pending.includes(me) && st.sheet !== 'market' && !busy) { if (first('market') || !st.trade) st.trade = { give: null, get: null }; st.sheet = 'market'; } else if (ph === 'discard' && g.s.pending.includes(me) && st.sheet !== 'discard' && !busy) { g.mode = g.port = null; if (first('discard')) st.picks = {}; st.sheet = 'discard'; }
+    }
+    function act(move, done) {      // my own move. Offline at once; online the server decides, and done() runs after its answer
+      const g = G(); if (!g.online) { play({ player: me, ...move }); run(); done?.(); return; }
+      const key = `${move.type} ${move.offer ?? ''}`; if (g.out.includes(key)) return; g.out.push(key);      // a second tap on the same button before the answer; another offer has its own
+      client.move(move).then(r => safely(() => { g.out = g.out.filter(t => t !== key); if (G() !== g) return; if (r.ok) done?.(); else say(textOf(r.why), 3200); run(); draw(); }));
+    }
+
+    // ---- playing online: the server holds the game (src/room.js) and plays the bots, src/online.js keeps the connection; here only what the screens show of it
+    let client = null, going = Promise.resolve(), leaving = false;      // going: the last goodbye on its way to the server; nothing new starts before it
+    const net = () => client ??= (connect || (onchange => OstojaOnline.create({ url: SERVER, store: keep, onchange })))(onNet), textOf = why => root.OstojaOnline?.TEXT[why] || 'Coś poszło nie tak.';
+    const saved = () => !leaving && (connect || root.OstojaOnline) ? net().saved() : null, seeking = () => !!client && !st.inside && ['connecting', 'lost'].includes(client.state.status), hush = () => { if (st.opening || seeking()) { st.opening = false; client.close(); } };      // hush: whoever goes elsewhere no longer waits for the connection
+    const fault = why => { if (why !== 'left') { st.fault = textOf(why); st.sheet = 'fault'; } }, ask = job => Promise.resolve(job).then(r => safely(() => { if (!r.ok) fault(r.why); draw(); }), e => { log?.report('online', e); });
+    const taken = r => r.seats.filter(s => s.who || s.bot !== undefined).length;
+    function out(screen) { if (st.game?.online) { st.game = st.kept || null; st.kept = null; me = 0; } st.inside = st.host = false; st.sheet = null; st.screen = screen; }      // a game against bots that was open before comes back
+    function quit() { leaving = true; going = client.leave().catch(e => { log?.report('online', e); }).then(() => { leaving = false; if (!gone.signal.aborted) draw(); }); out('menu'); }
+    function onNet(state, what) {
+      if (leaving) return; safely(() => {
+        if (what === 'status') { if (state.status === 'lost') st.lost = true; if (state.status === 'off') { if (st.inside) out('online'); if (state.error) fault(state.error); } }
+        else if (st.opening) return; else if (state.room.phase === 'lobby') toLobby(); else if (what === 'view') seen(state.view); else if (G()?.online) people(state.room);
+        draw();
+      });
+    }
+    function toLobby() { if (st.game?.online || !st.inside) out('lobby'); else if (st.host !== 'set') st.screen = 'lobby'; st.inside = true; st.lost = false; }
+    function naming(g, r) { g.seats = r.seats; g.real = r.seats.map(s => esc(s.name)); g.names = g.real.map((n, i) => i === me ? 'Ty' : n); }
+    function people(r) {      // who lost the connection, who is back, where a bot took over
+      const g = G(), old = g.seats; naming(g, r); r.seats.forEach((s, i) => { const o = old[i]; if (!o?.who || i === me) return; if (!s.who || s.auto && !o.auto) say(`Za gracza ${g.names[i]} gra teraz bot`, 3200); else if (o.here && !s.here) say(`${g.names[i]}: brak połączenia`, 3200); else if (!o.here && s.here) say(`${g.names[i]} wraca do gry`); });
+    }
+    function seen(view) {      // the game after a move of anybody, as far as I may see it
+      const fresh = !G()?.online; if (fresh) { const old = G(); out('game'); st.kept = old; st.game = table({ online: true, out: [], cells: view.map.cells, ports: view.map.ports, mark: isle(view.map) }); st.inside = true; pictures(); }
+      const g = G(), was = g.s?.phase; me = view.me; g.people = [me]; if (g.raw !== view.map) { g.raw = view.map; g.land = isle(view.map) === g.mark ? { ...view.map, cells: g.cells, ports: g.ports } : view.map; }      // after a lost connection the same fields come again: the picture stays where it is
+      g.s = { ...view, map: g.land }; naming(g, client.state.room); if (fresh || st.lost) { st.lost = false; ended(); } else told();
+      const p = g.s.phase, want = p === 'start' ? (g.s.start.from ? 'droga' : 'wies') : p === 'thief' ? 'zlodziej' : null, old = g.mode; if (old && (g.turn !== me || !['start', 'thief', 'main'].includes(p) || was === 'start' && p !== 'start' || (want ? old.kind !== want : old.kind === 'zlodziej'))) { g.mode = null; if (V && g.eye) { V.see(g.eye); g.eye = null; } }      // windows and lit places that no longer fit
+      if (st.sheet === 'victim' && !g.mode?.at || st.sheet === 'market' && !(p === 'market' && g.s.pending.includes(me)) || st.sheet === 'discard' && !(p === 'discard' && g.s.pending.includes(me)) || st.sheet === 'trade' && !canTrade() || st.sheet === 'offer' && !asked()) st.sheet = null;
+      run();
+    }
+    function wanted() {      // online: what the game wants from me now. A window in which I am busy stays; what waits comes when it closes
+      const g = G(); if (st.screen !== 'game' || g.out.length || g.s.over) return;      // nothing opens over another screen: coming back asks again
+      if (g.s.phase === 'discard' && g.s.pending.includes(me)) return prompt();
+      if (asked()) { if (idle()) st.sheet = 'offer'; } else if (g.s.phase === 'market' ? idle() && g.s.pending.includes(me) : g.turn === me) prompt();
+      const answer = g.turn !== me && g.s.offers.find(o => o.from === me && Object.values(o.answers).some(a => a !== 'nie'));      // somebody on turn waits for me
+      if (answer && !st.sheet && g.opened !== answer.id) { g.opened = answer.id; st.trade = undefined; st.sheet = 'trade'; }
+    }
+    function open() {      // a new room with what was chosen on the screen before
+      const s = st.set, c = net(), { size, shape, deal, trade, seed, tales, awards, market } = s; if (st.opening) return; st.opening = true;
+      const steps = async () => { await going; if (!st.opening) return { ok: false, why: 'left' }; let r = await c.host(st.name); if (r.ok && s.seats.length !== c.state.room?.seats.length) r = await c.seats(s.seats.length); if (r.ok) r = await c.set({ size, shape, deal, trade, seed, tales, awards, market }); for (const [i, p] of s.seats.entries()) if (r.ok && p.bot !== undefined) r = await c.seat(i, p.bot); return r; };
+      ask(steps().finally(() => { st.opening = false; if (c.state.room) safely(toLobby); }));
+    }
+
+    // ---- building by tapping
+    function field(kind, ids) {      // a tale card asks for a field (Dożynki) or a house (Zaciąg): they light up like places to build
+      const g = G(), places = ids.map(k => kind === 'dozynki' ? { id: k, ...middle(cellAt(k)) } : R.board(g.s.map).g.corners.get(k)); g.port = null; g.mode = { kind, at: null, places }; if (V) { g.eye = [V.x, V.y, V.z]; V.whole(); }
+    }
+    function aim(kind) { const g = G(); st.sheet = null; g.port = null; g.mode = { kind, at: null, places: free(me, kind) }; if (!g.mode.places.length) { g.mode = null; say(`Nie ma teraz miejsca: ${PIECES[kind].toLowerCase()}`); return; } if (kind === 'droga' && V && V.z * V.W < 80 * u) { const l = g.mode.places, m = ['x', 'y'].map(k => l.reduce((a, p) => a + p[k], 0) / l.length), c = l.reduce((a, p) => Math.hypot(p.x - m[0], p.y - m[1]) < Math.hypot(a.x - m[0], a.y - m[1]) ? p : a); V.look(c.x, c.y, 80 * u / V.W); } else if (V?.off) { const l = g.mode.places.map(p => [V.off(p.x, p.y), p]), [d, p] = l.reduce((a, b) => b[0] < a[0] ? b : a); if (d > 0) V.show(p.x, p.y); } }      // from far away the circles of roads would crowd; with none of them in the picture it goes to the nearest
+    function put(from) {
+      const g = G(), { kind, at: p } = g.mode; if (!p) return;
+      if (kind === 'zlodziej') { const v = R.victims(g.s, p.id, me); if (v.length > 1 && from === undefined) { st.sheet = 'victim'; return; } g.mode = null; st.sheet = null; if (V && g.eye) { V.see(g.eye); g.eye = null; } return act({ type: 'thief', cell: p.id, from: from ?? v[0] ?? null }); }
+      if (kind === 'dozynki' || kind === 'zaciag') { g.mode = null; if (V && g.eye) { V.see(g.eye); g.eye = null; } return act({ type: 'play', kind, [kind === 'dozynki' ? 'cell' : 'place']: p.id }); }
+      g.mode = null; const start = g.s.phase === 'start'; act({ type: 'build', kind, place: p.id }, () => { if (start) { if (kind === 'droga') g.s.phase !== 'start' || g.s.start.step > g.s.players ? V.look(p.x, p.y, near()) : V.whole(); } else if (!g.s.over) { say(`${PIECES[kind]} stoi`); if (g.s.free > 0 && kind === 'droga' && g.turn === me) aim('droga'); } });
+    }
+    const focus = p => V.z * V.W < 74 ? V.look(p.x, p.y, near()) : V.show(p.x, p.y);      // from the whole map a tap first comes closer
+    let last = 0;
+    const ends = e => M.ENDS[e.e].map(i => M.at(e, i));      // a road place: its two corners, in field widths
+    const toRoad = (e, x, y) => { const [[ax, ay], [bx, by]] = ends(e), dx = bx - ax, dy = by - ay, k = Math.max(.15, Math.min(.85, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - dx * k, y - ay - dy * k); };      // how far a tap is from the road's middle part
+    function tap(x, y, px) {      // x, y in field widths; px = how many pixels one field takes
+      const g = G(); if (!g) return; if (st.sheet === 'build') { st.sheet = null; if (!g.mode) return draw(); } const twice = Date.now() - last < 320; last = Date.now(); const close = (list, r, far = p => Math.hypot(p.x - x, p.y - y)) => { let win = null, low = r / px; for (const p of list) { const d = far(p); if (d < low) { low = d; win = p; } } return win; }, harbours = g.map.ports.flatMap(p => [{ ...portAt(p), p }, ...st.look.ports === 'zawsze' ? [{ ...seaAt(p), p }] : []]);
+      if (g.mode) { const p = close(g.mode.places, ['zlodziej', 'dozynki'].includes(g.mode.kind) ? px * .42 : 30 * u, g.mode.kind === 'droga' ? e => toRoad(e, x, y) : undefined); if (!p) return; g.mode.at = p; if (!st.play.confirm && !g.opening) return put(), draw(); focus(p); return draw(); }      // another place: the piece moves there; a tap beside changes nothing
+      if (twice) { g.say = ''; if (px < 74) V.look(x, y, near()); else V.whole(); return draw(); }      // two taps: closer, or the whole island
+      const had = g.port, h = close(harbours, 28 * u); g.port = null; if (h) { last = 0; g.port = h.p; V.show(h.x, h.y); return draw(); }
+      if (!had) { const c = g.map.cells.find(c => { const dx = Math.abs(x - c.q / 2 - .5), dy = Math.abs(y - c.r * .54 - .36); return dx < .5 && dy < .36 - dx * .36; }); if (c) say(c.t === 'pust' ? 'Pustkowie: nic nie daje' : `${LAND[c.t]}: ${NAMES[c.t]} przy ${c.n}`); }
+      draw();
+    }
+    const portAt = p => { const s = OstojaMap.STEP[p.e]; return { x: p.q / 2 + .5 + s[0] * .40, y: p.r * .54 + .36 + s[1] * (s[1] < 0 ? .56 : .50) - .05 }; };
+    let shown = null;      // the harbour whose bubble was up at the last drawing, so it jumps out only once and then leaves like a ghost
+    function signs() {
+      const g = G(), out = [], near = (p, html, c = '') => `<div class="sign ${c}" style="${V.pos(p.x, p.y)}">${html}</div>`, laid = (e, k) => { const a = V.along?.(e); if (a) return [`left:${a.x.toFixed(2)}px;top:${a.y.toFixed(2)}px;--a:${a.angle.toFixed(1)}deg`, a.length * k]; const [[ax, ay], [bx, by]] = ends(e); return [`${V.pos(e.x, e.y)};--a:${Math.atan2(by - ay, bx - ax)}rad`, Math.hypot(bx - ax, by - ay) * V.W * k]; }, bar = p => { const [at, w] = laid(p, .72); return `<i class="way" style="${at};--c:${TEAM[me]};width:${w}px;height:${V.W * .045}px"></i>`; }, lane = q => { const [at, w] = laid(q, .72); return `<i class="hole lane" style="${at};--len:${w}px"><i></i></i>`; };
+      if (g.port) for (const i of M.ENDS[g.port.e]) { const [x, y] = M.at(g.port, i); out.push(`<i class="hole still" style="${V.pos(x, y)}"><i></i></i>`); }
+      const sea = p => near(seaAt(p), `${p.good ? pic(`g-${p.good}`) : ''}<b>${p.rate}:1</b>`, 'port sea'), board = (p, c = g.port === p ? ` on${shown === p ? '' : ' pop'}` : '') => near((({ x, y }) => ({ x, y: y - .42 }))(portAt(p)), `${p.good ? pic(`g-${p.good}`) : ''}<b>${p.rate}:1</b>`, `port${c}`); if (st.look.ports === 'zawsze' && !g.mode) out.push(...g.map.ports.map(sea)); else { if (g.port) out.push(board(g.port)); if (shown && shown !== g.port && g.map.ports.includes(shown)) out.push(board(shown, ' bye')); } shown = g.port;
+      for (const c of g.map.cells) if (c.n) out.push(`<b class="num${[6, 8].includes(c.n) ? ' hot' : ''}" style="${V.pos(c.q / 2 + .5, c.r * .54 + .36)}">${c.n}</b>`);
+      const man = (pic, x, y, c = '', team) => `<div class="man ${c}" style="${V.pos(x, y)};width:${V.W * .115}px${team === undefined ? '' : `;--c:${TEAM[team]}`}"><img src="ui/${pic}.webp" alt=""></div>`, th = g.s.thief === null ? null : middle(cellAt(g.s.thief)); if (th) out.push(man('zlodziej', th.x - .2, th.y + .16)); for (const k of g.s.knights) { const c = g.g.corners.get(k.place); out.push(man('rycerz', c.x + .19, c.y + .13, 'own', k.team)); }
+      const around = (kind, p) => { if (kind === 'droga' || kind === 'wies') return [p.x, p.y]; const quay = g.map.ports.some(o => M.ENDS[o.e].some(i => { const [x, y] = M.at(o, i); return Math.hypot(x - p.x, y - p.y) < .05; })), [x, y] = OstojaBoard.stand(g.map.cells, { at: [p.x, p.y] }); return quay ? [p.x, p.y] : [x, y + .02]; };      // a house by the sea stands a little inland: its circle goes with it
+      const ghost = (kind, p) => { if (kind === 'droga') return bar(p); if (kind === 'rycerz' || kind === 'zaciag') return man('rycerz', p.x + .17, p.y + .12, 'own', me); const quay = g.map.ports.find(o => M.ENDS[o.e].some(i => { const [x, y] = M.at(o, i); return Math.hypot(x - p.x, y - p.y) < .05; })); if (quay) { const d = OstojaBoard.dock(quay, me, kind === 'miasto'), i = art[d.name], ay = kind === 'miasto' ? 1 - art[d.name.replace('-m', '')].height * (1 - d.ay) / i.height : d.ay; return `<img class="ghost dock" src="parts/${d.name}.webp" alt="" style="${V.pos(d.x, d.y)};width:${i.width * V.W / 320 * d.s}px;--at:translate(${(d.flip ? d.ax - 1 : -d.ax) * 100}%,${-ay * 100}%) scaleX(${d.flip ? -1 : 1})">`; }
+        const n = `${kind}${kind === 'miasto' ? 0 : 1}-${me}`, i = art[n]; [x, y] = OstojaBoard.stand(g.map.cells, { at: [p.x, p.y] }); return `<img class="ghost" src="parts/${n}.webp" alt="" style="${V.pos(x, y + (kind === 'miasto' ? .13 : .075))};width:${i.width * V.W / 320}px">`; };
+      if (g.mode?.kind === 'zlodziej' || g.mode?.kind === 'dozynki') { const { at: p, places } = g.mode; for (const q of places) out.push(`<i class="hexa${q === p ? ' on' : ''}" style="${V.pos(q.x, q.y)};width:${V.W}px;height:${V.W * .72}px"></i>`); }
+      else if (g.mode) { const { kind, at: p, places } = g.mode; for (const q of places) if (q !== p) out.push(kind === 'droga' ? lane(q) : `<i class="hole ${kind === 'zaciag' ? 'rycerz' : kind}" style="${V.pos(...around(kind === 'zaciag' ? 'rycerz' : kind, q))}"><i></i></i>`); if (p) out.push(ghost(kind, p)); }      // a road: a long shape lying along it; a house: a circle; all stay while one is chosen
+      V.signs(out.join(''));
+    }
+
+    // ---- game screen: the island gets the room; nobody's points are shown before the end
+    const PIC = () => ({ droga: '<i class="nar p-o-droga"></i>', wies: dom(me), miasto: `<i class="nar p-miasto-${T[me]}"></i>`, rycerz: '<img src="ui/rycerz.webp" alt="">' });
+    // A kind of goods as a pile: each further card peeks out a little (up to five edges, then only the number counts).
+    const stack = (k, n) => { const under = Math.min(5, Math.max(0, n - 1)); return `<div class="stack${n ? '' : ' zero'}" data-good="${k}" role="img" aria-label="${NAMES[k]}: ${n}">${Array.from({ length: under }, (_, i) => `<i class="peek p-k-lipa-${k}" style="--d:${under - i}"></i>`).join('')}${card(k, n)}</div>`; };
+    const taleCount = () => { const t = G().s.tales?.[me]; return t ? Object.values(t).reduce((a, b) => a + b, 0) : 0; };
+    // The one bar at the bottom: hammer, trade, tale cards (only in a game that has them), end of turn, and the gear at the right end.
+    function dock(mine, act) {
+      const air = G().air ? 'off' : '', off = act || !mine ? '' : 'off', tales = !!G().s.tales, n = tales ? taleCount() : 0, gear = sq('sheet:pause', 'zebatka', 'Menu gry', 'gear'), badge = k => k ? `<b class="badge p-n-kolo-lipa"><s>${k}</s></b>` : '';
+      return `<div class="dock x-2${mine ? '' : ' wait'}">${sq('sheet:build', 'mlotek', 'Buduj', air)}${B('kw', 'sheet:trade', `${ic('handel')}${badge(Trade.waiting())}`, air || (mine ? off : canTrade() ? 'live' : ''), 'Handel')}${tales ? B('kw', 'sheet:tales', `${ic('opowiesc')}${badge(n)}`, `tales${air && ' off'}`, 'Opowieści') : ''}${B('on', 'end', `<span>Koniec<br>tury</span>${ic('koniec-tury')}`, `endt${off ? ' off' : ''}`, 'Koniec tury')}${gear}</div>`;
+    }
+    const MODES = { dozynki: 'Dożynki: wybierz pole', zaciag: 'Zaciąg: wybierz dom' };
+    function screenGame() {
+      const g = G(), mine = g.turn === me && !g.veil, act = canAct(), mode = g.mode, list = st.sheet === 'build', thief = mode?.kind === 'zlodziej', tale = MODES[mode?.kind], aiming = mode && (!thief || mode.at), rollNow = mine && g.s.phase === 'roll' && !g.rolling;
+      const task = !mode ? '' : mode.at ? `${thief ? 'Przesunąć' : tale ? 'Zagrać' : 'Zbudować'} tutaj?` : thief ? 'Dublet: przesuń złodzieja' : tale ? tale : mode.kind === 'droga' && g.s.free && !g.opening ? `Drogowcy: droga ${3 - g.s.free} z 2` : !g.opening ? '' : mode.kind === 'droga' ? 'Teraz droga od tej wioski' : g.opening === 1 ? 'Postaw pierwszą wioskę' : 'Postaw drugą wioskę';
+      const due = ['discard', 'market'].includes(g.s.phase) && !g.s.pending.includes(me) ? `${g.s.phase === 'market' ? 'Dzień targowy. ' : ''}Czekamy na: ${g.s.pending.map(p => g.names[p]).join(', ')}` : '', line = (g.opening || mode?.kind === 'droga' && g.s.free > 0) && task || g.say || task || (g.rolling ? '' : due);
+      const whole = t => t.replace(/ × /g, '\u00a0×\u00a0'), say = `<div class="say">${line ? `<p>${whole(line)}</p>` : ''}${due && line !== due && !g.opening ? `<p>${due}</p>` : ''}${g.gain ? `<p>${whole(g.gain)}</p>` : ''}</div>`;      // who the game waits for is said as long as it waits
+      const piece = k => { const free_ = k === 'droga' && g.s.free > 0, can = free_ || M.canPay(my(), M.COST[k]), ready = act && can && free(me, k).length; return btn(`${ready ? 'aim' : 'cant'}:${k}`, `${PIC()[k]}<p>${PIECES[k]}</p>${free_ ? '<span class="cost">za darmo</span>' : cost(M.COST[k], my())}${ic('wprawo')}`, `li${mode?.kind === k ? ' on' : ''}${ready ? '' : ' poor'}${can ? '' : ' short'}`); };      // poor: not to be tapped now; short: cannot be paid
+      if (list) return `${say}<div class="scroll pn-zwoj"><div class="hd2"><h5>Co budujesz?</h5>${peg('close', 'krzyzyk', 'Zamknij')}</div>${['droga', 'wies', 'miasto', ...R.on(g.s, 'knights') ? ['rycerz'] : []].map(piece).join('')}${Tales.buyItem(act)}</div>`;
+      if (aiming) return `${say}<div class="chosen${mode.at ? ' yes' : ''}">${thief ? '' : B('on', g.opening || mode.at || tale ? 'none' : 'sheet:build', tale ? R.TALES[mode.kind].name : PIC()[mode.kind] + PIECES[mode.kind])}${mode.at ? B('off', 'put', `${ic('ptaszek')}${thief ? 'Przesuń' : tale ? 'Zagraj' : 'Zbuduj'}`) : ''}${g.opening || thief ? '' : sq('stop', 'krzyzyk', 'Przerwij')}${g.opening || thief ? sq('sheet:pause', 'zebatka', 'Menu gry', 'gear') : ''}</div>`;
+      const info = g.port ? `<div class="portinfo pn-maly">${g.port.good ? pic(`g-${g.port.good}`) : ic('kotwica')}<p><b>Port ${g.port.rate} za 1: ${g.port.good ? NAMES[g.port.good] : 'dowolny towar'}</b>${M.harbours(g.map, me).includes(g.port) ? 'Masz ten port.' : 'Zbuduj wioskę w jednym z kółek.'}</p></div>` : '';
+      const hand = g.veil ? M.GOODS.map(() => '<div class="stack veiled"><i class="kd"><i class="pc p-kb-lipa"></i></i></div>').join('') : M.GOODS.map(k => stack(k, Math.max(0, my()[k] - (g.held?.[k] || 0)))).join('');
+      return `${say}${info}${btn('roll', g.dice.map(d => root.OstojaDice?.face?.(st.look.dice, d) ?? pic(`kosc${d}`)).join('') + (rollNow ? '<span>Rzuć kośćmi</span>' : ''), `dice${rollNow ? ' now' : ''}`, 'Rzuć kośćmi')}${g.veil ? '' : Tales.peek()}<div class="hand">${hand}</div>${dock(mine, act)}`;
+    }
+    const goods = (side, sub, none = () => false) => `<div class="gds">${M.GOODS.map(k => btn(`${side}:${k}`, `${card(k, my()[k])}${sub ? `<small>${sub(k)}</small>` : ''}`, `gd${st.trade[side] === k ? ' on' : ''}${none(k) ? ' none' : ''}`, NAMES[k])).join('')}</div>`;
+    const deal = (give, get) => { const side = o => Object.entries(o).map(([k, n]) => `<span><s>${n}</s>${k === 'any' ? '<i class="p-kb-lipa any"></i>' : pic(`g-${k}`)}</span>`).join(''); return `<div class="deal${Object.keys(give).length + Object.keys(get).length > 2 ? ' many' : ''}">${side(give)}${ic('wymiana')}${side(get)}</div>`; }, swapped = (t, n, m) => t.give && t.get ? deal({ [t.give]: n }, { [t.get]: m }) : '<div class="deal"></div>';
+    const win = (title, html, x = true) => `<section class="pn win pn-okno"><div class="hd2"><h4>${title}</h4>${x ? sq('close', 'krzyzyk', 'Zamknij') : ''}</div>${html}</section>`, stall = html => `<section class="pn stall pn-okno"><i class="awn p-o-stragan"></i>${html}</section>${sq('close', 'krzyzyk', 'Zamknij', 'shut')}`;
+    const amountOf = k => step(`set:trade.${k}`, String(st.trade[k]), [1, 2, 3, 4, 5].map(n => [String(n), n]), 'num1');
+    const SHEETS = {
+      market() { const t = st.trade, ok = t.give && t.get && t.give !== t.get; return stall(`<h4>Dzień targowy</h4><p class="note">Siódemka: możesz wymienić 1 za 1.</p><h5>Oddajesz</h5>${goods('give', null, k => !my()[k])}${swapped(t, 1, 1)}<h5>Dostajesz</h5>${goods('get')}<div class="two">${B('on', 'skip', 'Pomiń')}${B('off', ok ? 'fair' : 'none', 'Wymień', ok ? '' : 'off')}</div>`); },
+      victim() { const g = G(); return win('Komu zabrać towar?', R.victims(g.s, g.mode.at.id, me).map(t => B('on', `rob:${t}`, `${dom(t)}<span class="nme">${g.names[t]}</span><small>${things(R.count(g.s, t))}</small>`)).join('')); },
+      pause: () => win('Gra', B('off', 'close', 'Wróć do gry') + B('on', 'go:rules', `${ic('zasady')}Zasady`) + B('on', 'sheet:stats', `${ic('statystyki')}Statystyki`) + B('on', 'sheet:settings', `${ic('zebatka')}Ustawienia`) + (G()?.online ? B('on', 'sheet:quit', `${ic('drzwi')}Wyjdź z gry`) : B('on', 'leave', `${ic('drzwi')}Wyjdź`) + '<p class="note kept">Gra sama się zapisuje</p>' + B('on', 'sheet:giveup', `${ic('proporzec')}Poddaj się`))),
+      giveup: () => win('Poddać się?', `<p class="note">Tej gry nie da się wtedy dokończyć.</p><div class="two">${B('on', 'sheet:pause', 'Nie')}${B('off', 'lose', 'Poddaję')}</div>`),
+      settings,
+      anew: () => win('Zacząć nową grę?', `<p class="note">Niedokończona gra przepadnie.</p><div class="two">${B('on', 'close', 'Nie')}${B('off', 'anew', 'Zaczynam')}</div>`, false),
+      quit() { const g = G()?.online && st.screen === 'game', others = client?.state.host && client.state.room?.people.length > 1; return win(g ? 'Wyjść z gry?' : 'Wyjść z pokoju?', `${g ? '<p class="note">Twoje miejsce zajmie bot.</p>' : others ? '<p class="note">Gospodarzem zostanie ktoś inny.</p>' : ''}<div class="two">${B('on', g ? 'sheet:pause' : 'close', 'Nie')}${B('off', 'quit', 'Wychodzę')}</div>`, false); },
+      name: () => win('Twoje imię', `<input class="nick" maxlength="16" value="${esc(st.nick)}" aria-label="Twoje imię" autocomplete="off" spellcheck="false">${B('off', 'named', 'Dalej')}`),
+      seat() { const s = client?.state.room?.seats[st.pick], bot = s?.bot !== undefined; return !s || !bot && !s.who ? win('Miejsce', '<p class="note">To miejsce jest już wolne.</p>') : win(`<span class="nme${wide(esc(s.name))}">${esc(s.name)}</span>`, `${bot ? levels(`seat:${st.pick}`, s.bot) : ''}${B('off', `free:${st.pick}`, 'Zwolnij miejsce')}`); },
+      fault: () => win('Ojej', `<p class="note">${st.fault}</p>${B('off', 'close', 'Dobrze')}`, false),
+      // several people on one phone (cards-dice page, 7B): the doors of the house stay shut until the right one has the phone
+      cover: () => `<div class="cover doors"><i class="leaf l"></i><i class="leaf r"></i>${sq('sheet:pause', 'zebatka', 'Menu gry', 'gear')}<div class="sign">${doorSign(G().cover)}</div>${B('1', 'openhand', 'To ja, otwórz', 'open')}</div>`,
+    };
+    const doorSign = p => `<small>Podaj telefon</small>${dom(p)}<div class="rib${wide(G().names[p])}">${pic(`t-wstega-${T[p]}`)}${G().names[p]}</div>`;
+    function settings() {
+      const L = st.look, S = st.sound, P = st.play, blk = (l, html, more = '') => `<div class="blk">${more ? `<div class="hn"><span>${l}</span>${more}</div>` : `<span>${l}</span>`}${html}</div>`, day = L.time === 'zmienna';
+      return `<section class="pn stg pn-okno"><div class="hd2"><h4>Ustawienia</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div><div class="tabs">${[['dzwiek', 'Dźwięk', 'nuta'], ['wyglad', 'Wygląd', 'pedzel'], ['kosci', 'Kości', 'kostka'], ['gra', 'Gra', 'zasady'], ['app', 'Aplikacja', 'telefon']].map(([v, l, i]) => btn(`set:tab=${v}`, `<u class="x-on"></u><u class="x-off"></u>${ic(i)}`, `tbk${st.tab === v ? ' on' : ''}`, l)).join('')}</div><div class="pg">${{
+        dzwiek: () => flip('sound.all', S.all, 'Dźwięk') + slide('sound.music', S.music, 'Muzyka') + slide('sound.fx', S.fx, 'Efekty'),
+        wyglad: () => `<div class="prev"></div>${blk('Numery pól', seg('look.mark', L.mark, [['plotno', 'Płótno'], ['glaz', 'Głaz'], ['plyta', 'Płyta']]))}${blk('Linie między polami', seg('look.line', L.line, [['brak', 'Brak'], ['slabe', 'Słabe'], ['srednie', 'Średnie'], ['mocne', 'Mocne']]))}${blk('Pora dnia', seg('look.time', L.time, [['zmienna', 'Zmienna'], ['swit', 'Świt'], ['dzien', 'Dzień'], ['wieczor', 'Wieczór'], ['noc', 'Noc']], 'tight'), `<span class="${day ? '' : 'hidden'}">${step('set:look.speed', L.speed, [['wolno', 'wolno'], ['srednio', 'średnio'], ['szybko', 'szybko']])}</span>`)}`,
+        kosci: () => OstojaDice.tiles(st.look.dice),
+        gra: () => flip('play.confirm', P.confirm, 'Potwierdzanie budowy') + flip('play.fast', P.fast, 'Szybkie boty') + flip('play.turns', P.turns, 'Wibracja na moją turę') + blk('Opis portów', seg('look.ports', L.ports, [['zawsze', 'Zawsze'], ['dotyk', 'Po dotknięciu']])) + blk('Wielkość tekstu', seg('look.text', L.text, [['zwykly', 'Zwykły'], ['duzy', 'Duży'], ['wielki', 'Wielki']])),
+        app: () => `<div class="rw"><span>Język</span><b>Polski</b></div>${st.auto === undefined ? '' : flip('auto', st.auto, 'Sprawdzaj aktualizacje')}${flip('send', st.send, 'Wysyłaj anonimowe błędy')}${st.upd.step && st.upd.step !== 'news' ? update() : B('off', 'update', 'Sprawdź aktualizacje', 'wide')}${st.auto === undefined ? '' : B('on', 'github', 'GitHub', 'wide')}<small class="ver">Ostoja, wersja ${st.version}</small>`,
+      }[st.tab]()}</div></section>`;
+    }
+    function update(menu = false) {      // the stone tablet: the same in the menu and in the settings
+      const o = st.upd, x = menu ? sq('later', 'krzyzyk', 'Zamknij', 'x') : '', box = html => `<div class="nt${menu ? ' pn-maly' : ''}">${html}</div>`, two = (a, b) => `<p>${a}<small>${b}</small></p>`;
+      return { new: () => box(`${two(`Nowa wersja ${NEW.version}`, `${mbs(NEW.mb)} MB`)}${B('off', 'load', 'Pobierz')}${x}`), load: () => box(`<div class="c2"><p>Pobieram…<small class="mb">${amount()}</small></p><div class="bar x-row"><i class="fil"></i></div></div>`).replace('class="bar x-row"', `class="bar x-row" style="--v:${o.at / NEW.mb * 100}%"`), ready: () => box(`${two('Pobrane', `wersja ${NEW.version}`)}${B('off', 'install', 'Zainstaluj')}${x}`), latest: () => menu ? '' : box(two('Masz najnowszą wersję', '')), check: () => menu ? '' : box(two('Sprawdzam…', '')), failed: () => box(`<div class="c2">${two(o.why, 'Sprawdź połączenie z internetem')}<div class="two">${B('on', 'github', 'GitHub')}${B('off', 'retry', 'Ponów')}</div></div>${x}`) }[o.step]?.() ?? '';
+    }
+
+    // ---- screens around the game
+    const head = (title, back) => `<div class="hd">${sq(back, 'wstecz', 'Wstecz')}<h4>${title}</h4></div>`, fr = (html, c = '') => `<div class="fr ${c}">${html}</div>`;
+    function menu() {
+      const o = st.upd.step, back = saved(), bg = `bg-${st.art}`; if (o === 'restart') return ['black', fr('<h4 class="ttl" style="top:42%">Ostoja</h4>')];
+      if (o === 'news') return [bg, fr(`<h4 class="ttl">Ostoja</h4><div class="news pn-maly">${sq('later', 'krzyzyk', 'Zamknij', 'x')}<h5>Co nowego w ${NEW.version}</h5><ul>${NEW.news.map(x => `<li>${ic('ptaszek')}${x}</li>`).join('')}</ul>${B('off', 'later', 'Gramy')}</div>`)];
+      return [bg, fr(`${sq(Stats.read() ? 'sheet:mgear' : 'sheet:settings', 'zebatka', 'Ustawienia', 'gear')}<h4 class="ttl">Ostoja</h4><div class="stk${st.game || back ? ' four' : ''}${o && !st.sheet ? ' noted' : ''}">${st.sheet ? '' : update(true)}${back ? B('1', seeking() ? 'none' : 'resume', seeking() ? 'Wracam do gry…' : 'Wróć do pokoju', seeking() ? 'off' : '') : ''}${st.game ? B('1', 'back', 'Wróć do gry') : ''}${B(st.game || back ? '2' : '1', 'go:setup', 'Nowa gra')}${B('2', 'go:online', `${ic('ludzie')}Gra online`)}${B('2', 'go:rules', `${ic('zasady')}Zasady`)}</div>`, 'home')];
+    }
+    function setup() {
+      const s = st.set, on = st.host, inside = on === 'set', n = s.seats.length, line = (l, html) => `<div class="ln"><p>${l}</p>${html}</div>`;
+      const many = !on && s.seats.filter(here).length > 1, face = (p, i) => { const nm = on ? (p.me ? 'Ty' : p.open ? 'Wolne' : BOTS[i - 1]) : here(p) ? person(p, i, many) : BOTS[i - 1]; return many && here(p) ? btn(`nameseat:${i}`, `${dom(i)}<p>${nm}</p>`, 'face named', 'Zmień imię') : `<div class="face">${dom(i)}<p>${nm}</p></div>`; };      // people on one phone: a tap on the house names them
+      const player = (p, i) => `<div class="pl">${face(p, i)}${p.me ? '' : levels(`seat:${i}`, p.open ? 'open' : p.bot, true)}</div>`;
+      return [`bg-${st.art} dim`, fr(`${head(inside ? 'Wyspa' : on ? 'Nowy pokój' : 'Nowa gra', inside ? 'go:lobby' : on ? 'go:online' : 'go:menu')}<div class="pn pn-okno"><div class="roll"><div class="mapa"><canvas data-map></canvas>${peg('seed', 'kostka', 'Losuj inną wyspę')}</div><div class="seg">${pairs(SIZE).map(([v, l]) => sw(`size:${v}`, l, s.size === v)).join('')}</div><p class="fact">około <b>${OstojaMap.SIZES[s.size].fields}</b> pól, gra do <b>${goal(inside ? Math.max(2, taken(client.state.room)) : n)}</b> punktów${on ? ` przy ${inside ? Math.max(2, taken(client.state.room)) : n} graczach` : ''}</p>${inside ? '' : `${s.seats.map(player).join('')}<div class="add">${n < 6 ? B('on', 'more', '+ Dodaj gracza') : ''}${n > 2 ? B('on', 'less', n < 6 ? '−' : '− Usuń gracza', n < 6 ? '' : 'only', 'Usuń ostatniego gracza') : ''}</div>`}${line('Kształt', step('set:set.shape', s.shape, pairs(SHAPE)))}${line('Pola', step('set:set.deal', s.deal, [['losowy', 'losowo'], ['rowny', 'równo']]))}${line('Handel', step('set:set.trade', s.trade, [['tura', 'gracz w turze'], ['wszyscy', 'każdy z każdym']]))}${flip('set.tales', s.tales, 'Karty opowieści')}${flip('set.awards', s.awards, 'Nagrody')}${flip('set.market', s.market, 'Dzień targowy po siódemce')}</div></div>${B('1', st.opening ? 'none' : inside ? 'setroom' : on ? 'host' : 'start', st.opening ? 'Otwieram…' : inside ? 'Gotowe' : on ? 'Otwórz pokój' : 'Zaczynamy', `go${st.opening ? ' off' : ''}`)}`, 'setup')];
+    }
+    function online() { return [`bg-${st.art} dim`, fr(`${head('Gra online', 'go:menu')}<div class="stk mid">${B('1', 'newroom', `${ic('ludzie')}Załóż pokój`)}${B('2', 'tojoin', `${ic('drzwi')}Dołącz do pokoju`)}${st.name ? B('on', 'rename', `<span class="nme">Grasz jako ${esc(st.name)}</span>`) : ''}</div>`)]; }
+    const LENGTH = 6; function join() { const ok = st.code.length === LENGTH, wait = seeking(); return [`bg-${st.art} dim`, fr(`${head('Dołącz', 'go:online')}<section class="pn win pn-okno"><p class="note">Kod od osoby, która założyła pokój</p><input class="code" value="${esc(st.code)}" placeholder="••••••" aria-label="Kod pokoju" autocapitalize="characters" autocomplete="off" spellcheck="false">${B('off', ok && !wait ? 'enter' : 'none', wait ? 'Łączę…' : 'Dołącz', ok && !wait ? '' : 'off')}</section>`)]; }
+    let qrs = {}; const qr = code => qrs[code] ??= `<svg class="qr" viewBox="-2 -2 25 25" aria-label="Kod QR"><path fill="#fff" d="M-2-2h25v25h-25z"/><path d="${qrOf(`OSTOJA:${code}`).flatMap((l, y) => l.map((v, x) => v ? `M${x} ${y}h1v1h-1z` : '')).join('')}"/></svg>`;
+    function lobby() {
+      const { room: r, host, code } = client.state, n = taken(r), full = n > 1, at = i => `style="left:${[18.2, 50, 81.8][i % 3]}%"`, plotAt = (i, html) => `<div class="plot ${i < 3 ? 'back' : 'front'}" ${at(i)}>${html}</div>`, empty = i => plotAt(i, `<i class="hs p-dom-pusty"></i>${host && i === r.seats.length ? `${B('off', `addbot:${i}`, '+ bot', 'nm')}<small>wolne miejsce</small>` : ''}`);
+      const plate = (a, name) => B('on', a, `<span class="nme">${esc(name)}</span>`, `nm${wide(esc(name), 9)}${wide(esc(name), 11) && ' vlong'}`), plot = (s, i) => { const bot = s.bot !== undefined, mine = s.who === client.state.me, free = !bot && !s.who; return plotAt(i, `<i class="hs p-dom-${free ? 'pusty' : T[i]}"></i>${bot ? `<i class="botic p-bz-zwierz-${s.bot + 1}"></i>` : mine || free ? '' : `<span class="ok${s.here ? '' : ' wait'}">${ic(s.here ? 'ptaszek' : 'klepsydra')}</span>`}${bot || s.who ? plate(mine ? 'rename' : host ? `pick:${i}` : 'none', s.name) : host ? B('off', `addbot:${i}`, '+ bot', 'nm') : B('on', 'none', '…', 'nm')}<small>${bot ? `bot, ${LEVELS[s.bot]}` : !s.who ? (host ? 'wolne miejsce' : 'czeka…') : s.who === r.host ? 'gospodarz' : mine ? 'to ty' : s.here ? 'w pokoju' : 'zaraz wróci'}</small>`); };
+      const six = Array.from({ length: 6 }, (_, i) => r.seats[i] ? plot(r.seats[i], i) : empty(i)), S = r.set, facts = `${SIZE[S.size]} wyspa, ${OstojaMap.SIZES[S.size].fields}\u00a0pól, kształt ${SHAPE[S.shape]}<br>do ${R.target(S.size, Math.max(2, n), S.tales && S.awards)} punktów przy ${Math.max(2, n)} graczach<br>handel: ${S.trade === 'tura' ? 'gracz w\u00a0turze' : 'każdy z każdym'}, ${S.market === false ? 'bez targu' : 'dzień targowy'}<br>${S.tales && S.awards ? 'karty opowieści i nagrody' : S.tales ? 'karty opowieści' : S.awards ? 'nagrody' : 'bez kart i nagród'}`;      // the points grow and shrink with the number of players, so the line says for how many
+      const out = (which, icon, label) => { const done = st.flash?.[0] === which; return B('on', `${which}code`, `${ic(done ? 'ptaszek' : icon)}<span>${done ? st.flash[1] : label}</span>`); };
+      return ['bg-room', fr(`<div class="hd">${sq('sheet:quit', 'wstecz', 'Wstecz')}${qr(code)}<div class="kod"><small>Kod pokoju</small><b>${esc(code)}</b></div></div><div class="give">${out('copy', 'kopiuj', 'Kopiuj kod')}${out('share', 'udostepnij', 'Udostępnij')}</div>${host ? btn('roomset', `<span>${facts}</span>${ic('zebatka')}`, 'inf', 'Zmień wyspę') : `<p class="inf">${facts}</p>`}${six.join('')}${host ? B('1', full ? 'launch' : 'none', full ? 'Zaczynamy' : 'Czekamy na graczy', `go${full ? '' : ' off'}`) : '<p class="inf last">Gospodarz zaczyna grę</p>'}`, 'room')];
+    }
+    function rules() {      // the rules as they are played now; from a game, only the parts that game has
+      const back = st.game && st.from === 'game', s = back ? G().s : null, part = k => s ? R.on(s, k) : false, tales = s ? !!s.tales : true, prizes = s ? !!s.awards : true, sec = (h, ...p) => `<h4>${h}</h4>${p.filter(Boolean).map(x => `<p>${x}</p>`).join('')}`;
+      const prizeList = [`najdłuższa droga (od ${R.AWARDS.droga.least} dróg)`, `najwięcej portów (od ${R.AWARDS.porty.least})`, ...part('knights') ? [`najwięcej rycerzy (od ${R.AWARDS.rycerze.least})`] : []].join(', ');
+      return [`bg-${st.art} dim`, fr(`${head('Zasady', back ? 'back' : 'go:menu')}<div class="pn pn-okno"><div class="roll">${sec('Tura', 'Rzuć dwiema kośćmi. Pola z tym numerem dają towary: wioska bierze 1, miasto 2. Potem handluj i buduj w dowolnej kolejności.')}<h4>Koszty</h4>${['droga', 'wies', 'miasto', ...part('knights') ? ['rycerz'] : [], ...tales ? ['karta'] : []].map(k => `<div class="ln"><span style="flex:1">${PIECES[k]}</span>${cost(M.COST[k])}</div>`).join('')}${sec('Gdzie budować', 'Wioska stoi na rogu pól, przy twojej drodze i nie obok innej wioski. Miasto powstaje z wioski.')}${sec('Siódemka', `Kto ma więcej niż ${R.HAND} towarów, oddaje połowę tego, co ma ponad ${R.HAND} (w górę). Z 8 oddajesz 1, z 12 oddajesz 3.`, s && !part('market') ? '' : `${s ? 'Potem dzień targowy' : 'Jeśli włączony jest dzień targowy, potem'}: każdy może wymienić jeden towar na inny.`)}${sec('Handel', 'Bank bierze 4 za 1. Port z dowolnym towarem 3 za 1, port jednego towaru 2 za 1.', `Graczom możesz złożyć do ${R.OPEN} ofert naraz, także „za cokolwiek” (1 albo 2 towary). Każdy odpowiada: nie, albo co sam by dał. Stuknij odpowiedź, żeby się wymienić.`)}${tales ? sec('Opowieści', 'Karty kupisz przy budowaniu. Zagrywasz najwyżej jedną na turę i nie tę, którą właśnie kupiłeś.', 'Kronika to punkt: zostaje tajemnicą do końca gry.') : ''}${prizes ? sec('Nagrody', `Po 2 punkty: ${prizeList}. Nagrodę przejmuje ten, kto ma więcej.`) : ''}${part('thief') ? sec('Dublet', 'Budzi złodzieja: przesuń go najwyżej o dwa pola. Jego pole nic nie daje.' + (part('knights') ? ' Rycerz go nie wpuszcza.' : '')) : ''}${sec('Wygrana', `Wioska to 1 punkt, miasto 3. Wygrywa, kto pierwszy zbierze umówioną liczbę punktów${back ? `, w tej grze ${G().target}` : ''}. Punkty wszystkich widać dopiero na końcu.`)}${sec('Mapa', 'Przesuwaj palcem, dwoma przybliżaj. Dwa szybkie stuknięcia pokazują całą wyspę.')}</div></div>`, 'rules')];
+    }
+    // The end. The island picks the picture, so everybody at the table sees the same one; cloths and banners take the winner's colour (red is painted in the picture itself).
+    function result() {
+      const g = G(), w = st.winner, names = g.real || g.names, guest = g.online && !client.state.host, best = g.s.over?.best || [], draw = w === null, score = t => g.s.over?.points?.[t] ?? R.points(g.s, t), all = names.map((_, t) => ({ t, p: score(t) })).sort((a, b) => b.p - a.p), rest = all.filter(x => draw ? !best.includes(x.t) : x.t !== w), cloth = (n, t) => t === undefined || n !== 'c-remis2' && T[t] === 'r' || n === 'c-remis2' && T[t] === 'b' ? '' : `<i class="cl at-${n} p-${n}-${T[t]}"></i>`, scene = (n, x) => `<div class="pic bg-${n}">${x}</div>`, rib = t => `<div class="rib${wide(names[t])}">${pic(`t-wstega-${T[t]}`)}${names[t]}</div>`;
+      const why = { zasieg: '<b>Nikt nie może już zdobyć więcej.</b>', zastoj: '<b>Od dawna nikt nic nie zyskał.</b>' }[g.s.over?.reason] || '', points = `<p class="big">${draw ? 'po ' : ''}${pts(draw ? all[0].p : score(w))}${why}</p>`, table = `<div class="rest${rest.length > 3 ? ' many' : ''}">${rest.map((x, i) => `<p>${pic(`t-tarcza-${T[x.t]}`)}<span>${i + 1 + (draw ? best.length : 1)}. ${names[x.t]}</span><b>${pts(x.p)}</b></p>`).join('')}</div>`, end = `<div class="bts">${guest ? B('1', 'none', 'Gospodarz zaczyna', 'off') : B('1', 'again', 'Zagraj jeszcze raz')}<div class="two">${B('2', 'sheet:stats', 'Statystyki')}${B('2', 'home', 'Menu')}</div></div>`;
+      if (draw) return ['black', fr(`${scene('w-remis', cloth('c-remis1', best[0]) + cloth('c-remis2', best[1]))}<h4>Remis</h4><div class="two2">${best.map(rib).join('')}</div>${points}${table}${end}`, 'wn v5')];
+      return ['black', picture(g.map) === 'uczta' ? fr(`${scene('w-uczta', cloth('c-uczta', w))}<small class="pre">Ucztę wyprawia${names[w] === 'Ty' ? 'sz' : ''}</small><h4 class="${wide(names[w])}">${names[w]}</h4>${points}${table}${end}`, 'wn v3') : fr(`${scene('w-swit', cloth('c-swit', w))}<h4>Wygrana!</h4>${rib(w)}${points}${table}${end}`, 'wn v1')];
+    }
+
+    // ---- the room code for somebody else: copied, with a short word on the button that says so
+    let unflash = 0; const flash = (which, text) => { st.flash = [which, text]; draw(); clearTimeout(unflash); unflash = setTimeout(() => { st.flash = null; draw(); }, 1800); unflash.unref?.(); };
+    const copy = async text => { try { await root.navigator.clipboard.writeText(text); return true; } catch { try { const d = root.document, t = d.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; d.body.appendChild(t); t.select(); const ok = d.execCommand('copy'); t.remove(); return ok; } catch { return false; } } };      // the second way is for places where the first is refused
+    const copyFor = (text, which) => copy(text).then(ok => flash(which, ok ? 'Skopiowano' : 'Nie wyszło'));
+
+    // ---- errors go to the server, only with `report` and while the switch is on: at start, when the net is back, and every few minutes for what is new
+    function hide(list) {      // the log takes no names or codes itself; should an error's own text quote one, it is cut out here
+      const kept = box0(() => JSON.parse(keep.getItem('ostoja.online'))) || {}, seats = [...st.set.seats, ...G()?.setup?.seats || [], ...G()?.seats || [], ...client?.state.room?.people || []];
+      const own = [st.name, kept.name, kept.code, kept.ticket, client?.state.code, ...seats.map(p => p.name)].filter(x => x && !BOTS.includes(x)).sort((a, b) => b.length - a.length), re = own.length && new RegExp(`(?<![\\p{L}\\p{N}])(${own.map(x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+      const cut = t => { const x = String(t).replace(/"[^]*"(\.\.\.)? is not valid JSON/g, '"…" is not valid JSON').replace(/[0-9a-f]{32}/gi, '…').replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '…'); return re ? x.replace(re, '…') : x; };
+      return list.map(e => ({ ...e, what: cut(e.what), stack: e.stack.split('\n').map(l => /^\s+at /.test(l) ? l : cut(l)).join('\n'), steps: e.steps.map(cut) }));      // the places in the code stay whole
+    }
+    const mail = () => { if (report && st.send) log?.flush?.(list => OstojaOnline.report(SERVER)(hide(list))); }, post = report ? setInterval(mail, MAIL) : 0; post?.unref?.();
+
+    // ---- time of day: only a picture, it changes nothing in the game
+    let clock = 9, show = 11; const hour = () => st.look.time === 'zmienna' ? clock : HOURS[st.look.time], tick = setInterval(() => { if (st.screen !== 'game' || !V || st.look.time !== 'zmienna') return; clock = (clock + 24 / 60 / DAYS[st.look.speed]) % 24; V.time(clock); }, 1000); tick.unref?.();
+    // the piece of the island in the settings: drawn by the same code as the board; a changing day passes there within seconds
+    let part = null, partOf = '', film = null; const light = () => { const p = page.querySelector('.prev'); if (!p?.children[2]) return; const o = OstojaView.dusk(st.look.time === 'zmienna' ? show : HOURS[st.look.time]); p.children[1].style.backgroundColor = o.tint; p.children[2].style.opacity = o.lamps; };
+    function piece(p) {
+      const map = G()?.map || (piece.map ??= OstojaMap.make({ seed: 4, size: 'srednia' })), k = [st.look.mark, st.look.line, isle(map), map.houses?.length, map.roads?.length].join();
+      if (k !== partOf) { partOf = k; part = OstojaView.piece({ ...map, ...lookOf() }, art, 598, 304, 213); } p.replaceChildren(part.land, document.createElement('div'), part.lights); light();
+      film ??= setInterval(() => { if (st.sheet !== 'settings' || st.tab !== 'wyglad') { clearInterval(film); film = null; } else if (st.look.time === 'zmienna') { show = (show + 2.4 / { wolno: 18, srednio: 9, szybko: 4 }[st.look.speed]) % 24; light(); } }, 100); film.unref?.();
+    }
+    const lookOf = () => ({ mark: st.look.mark, harbour: 'nic', ...{ brak: { lines: false }, slabe: { line: .010, through: .22 }, srednie: { line: .014, through: .30 }, mocne: { line: .020, through: .45 } }[st.look.line] });
+
+    // ---- update: a pretended one. notice -> download with speed -> install -> the app starts again and only then says what is new
+    let loading; const drawBar = () => { const b = page.querySelector('.bar'); if (b) { b.style.setProperty('--v', `${st.upd.at / NEW.mb * 100}%`); page.querySelector('.mb').textContent = amount(); } }, mbs = n => NEW.mb < 10 ? n.toFixed(1).replace('.', ',') : String(Math.floor(n)), amount = () => `${mbs(st.upd.at)} z ${mbs(NEW.mb)} MB, ${st.upd.speed.toFixed(1).replace('.', ',')} MB/s`;
+    function load() { const o = st.upd; o.step = 'load'; o.at = 0; let n = 0; clearInterval(loading); loading = setInterval(() => { if (++n % 6 === 0) o.speed = 1.9 + Math.random(); o.at = Math.min(NEW.mb, o.at + o.speed / 10); drawBar(); if (o.at === NEW.mb && !o.full) { o.full = true; clearInterval(loading); const t = setTimeout(() => { o.step = 'ready'; draw(); }, 350); t.unref?.(); } }, 100); loading.unref?.(); }
+
+    // ---- drawing
+    let drawn = '', shot = '';
+    let seat = null, back = 0;
+    function turnRow() {      // the row of name plates stands there five times and slides so that the player on move is in the middle
+      const g = G(), n = g.names.length, open = st.sheet === 'build' || g.mode && !g.opening && g.mode.kind !== 'zlodziej'; row.hidden = open || !!st.sheet && !['offer', 'discard'].includes(st.sheet); const prizes = JSON.stringify(g.s.awards || null); el.classList.toggle('medals', Object.values(g.s.awards || {}).some(x => x !== null));
+      if (seat?.g !== g) { seat = { g, at: 2 * n + g.turn, prizes }; row.innerHTML = `<div class="tape jump">${Array.from({ length: 5 * n }, (_, i) => btn(`who:${i % n}`, `<u class="x-off"></u><u class="x-on"></u>${dom(i % n)}<b>${g.names[i % n]}</b><span class="aws">${Tales.medals(i % n)}</span>`, 's')).join('')}</div>`; }
+      else if (seat.prizes !== prizes) { seat.prizes = prizes; [...row.querySelectorAll?.('.aws') || []].forEach((e, i) => { e.innerHTML = Tales.medals(i % n); }); seat.set = false; }
+      const tape = row.querySelector('.tape'); if (!tape) return; const go = i => { const s = tape.children[i], a = s.getBoundingClientRect(), t = tape.getBoundingClientRect(); [...tape.children].forEach((x, k) => x.classList.toggle('cur', k % n === i % n)); if (t.width) { tape.style.transform = `translateX(${-(a.left + a.width / 2 - t.left) / t.width * 100}%)`; seat.set = true; } else seat.set = false; };
+      const by = ((g.turn - seat.at) % n + n) % n; if (!by && seat.set) return; const first = !seat.set, was = g.opening === 2 && by ? by - n : by; if (!first) tape.classList.remove('jump'); seat.at += was; go(seat.at); clearTimeout(back); if (first) return;
+      back = setTimeout(() => { tape.classList.add('jump'); seat.at = 2 * n + seat.at % n; go(seat.at); }, 700);
+    }
+    // A window, the hand or the bar is written only when its markup changes, and not while a finger is down on it: a button or a slider under it would be torn away.
+    // A list in it stays where it was scrolled to.
+    const LISTS = '.roll,.own,.mx,.pg,.in', holds = new WeakMap(); let finger = false, missed = false, lift;
+    function write(layer, html, same) {      // same: still the same window
+      if (holds.get(layer) === html) return false;
+      const at = same ? [...layer.querySelectorAll?.(LISTS) || []].map(e => e.scrollTop) : []; layer.innerHTML = html; holds.set(layer, html);
+      if (at.some(Boolean)) [...layer.querySelectorAll(LISTS)].forEach((e, i) => { e.scrollTop = at[i] || 0; }); return true;
+    }
+    const press = e => { clearTimeout(lift); finger = [row, hud, page].some(x => x.contains?.(e.target)); };
+    const lifted = () => { clearTimeout(lift); lift = setTimeout(() => { finger = false; if (missed) safely(draw); }, 150); lift.unref?.(); };      // the click comes first
+    function draw() {
+      if (st.screen !== 'game') { dice?.stop(); Fx?.stop(fx); } fit(); el.style.setProperty('--ts', { zwykly: 1, duzy: 1.12, wielki: 1.25 }[st.look.text]); const game = st.screen === 'game', g = G(); box.hidden = !game;
+      if (game) { if (!V && !quiet()) root.OstojaDice?.warm?.(st.look.dice); V ??= OstojaView.create(box, art, { tap, safe, signal: off.signal }); const m = { ...g.map, ...lookOf(), houses: g.map.houses.map(h => ({ ...h, team: art[`wies1-${h.team}`] ? h.team : h.team % 4 })), roads: g.map.roads.map(h => ({ ...h, team: art[`wies1-${h.team}`] ? h.team : h.team % 4 })) }, k = [st.look.mark, st.look.line, g.map.houses.length, g.map.roads.length, g.hands.map((_, t) => M.points(g.map, t)), isle(g.map)].join(); if (k !== drawn) { drawn = k; V.set(m, t => quiet() ? 0 : t === me || g.online && g.seats[t]?.who && !g.seats[t].auto ? 1 : 2); } V.time(hour()); signs(); }
+      OstojaView.ahead?.(st.screen === 'setup' && !st.host ? { ...OstojaMap.make(st.set), ...lookOf(), houses: [], roads: [] } : g && !V && ['menu', 'setup'].includes(st.screen) ? { ...g.map, ...lookOf() } : null, art);      // the island somebody is about to play on is painted already now
+      if (finger) { missed = true; return; } missed = false;
+      row.hidden = true; hud.hidden = !game; if (game) { write(hud, screenGame(), true); hud.hidden = !!st.sheet && !['build', 'offer', 'discard'].includes(st.sheet); turnRow(); }
+      const cover = st.sheet === 'cover' && game, sheet = !cover && st.sheet && SHEETS[st.sheet]?.(), was = page.dataset.is, now = `${st.screen}/${st.sheet || ''}`, f = root.document?.activeElement, typing = f?.tagName === 'INPUT' && f.type !== 'range' && page.contains(f) ? [f.className, f.selectionStart] : null, [cls, html] = game ? ['', ''] : PAGES[st.screen](), aside = game && st.sheet === 'offer'; page.className = `page ${cls}${game && !cover && (!sheet || aside) ? ' none' : ''}${sheet ? ' under' : ''}`;      // an offer lies over the game and leaves the island to the finger
+      const fresh = write(page, cover ? SHEETS.cover() : html + (sheet ? `${aside ? '' : `<div class="shade${st.sheet === 'discard' ? ' thin' : ''}" data-a="close"></div>`}<div class="fr" style="pointer-events:none">${sheet}</div>` : '') + (st.inside && client.state.status === 'lost' ? `<div class="fr" style="pointer-events:none"><div class="lost pn-maly">${ic('klepsydra')}Wracam do gry…</div></div>` : ''), was === now); page.dataset.is = now;
+      const i = !fresh ? null : typing ? page.querySelector(`input.${typing[0]}`) : was !== now && st.sheet === 'name' ? page.querySelector('.nick') : null; if (i) { i.focus({ preventScroll: true }); const k = typing ? typing[1] : i.value.length; i.setSelectionRange(k, k); }      // drawn anew while somebody types
+      const c = page.querySelector('[data-map]'); if (c) preview(c); const p = page.querySelector('.prev'); if (p) piece(p); const k = page.querySelector('.ko-stol'); if (k) { OstojaDice.preview(k, st.look.dice, toss); toss = false; }
+    }
+    let small; function preview(c) {      // the real map, small
+      const s = st.set, k = [s.seed, s.size, s.shape, s.deal].join(); if (k !== shot) { shot = k; const m = OstojaMap.make(s), cw = Math.max(...m.cells.map(x => x.q)) / 2 + 1, ch = Math.max(...m.cells.map(x => x.r)) * .54 + .72, W = Math.min(620 / (cw + 1.1), 400 / (ch + .9)); small = OstojaBoard.draw({ ...m, mark: st.look.mark, harbour: 'nic' }, W, (660 - cw * W) / 2, (430 - ch * W) / 2 - W * .05, 660, 430, art).land; } c.width = 660; c.height = 430; c.getContext('2d').drawImage(small, 0, 0);
+    }
+    const setPath = (path, v) => { const k = path.split('.'), last = k.pop(), o = k.reduce((a, x) => a[x], st); o[last] = v === 'true' ? true : v === 'false' ? false : v !== '' && !isNaN(v) ? +v : v; };
+    const DO = {
+      none() {}, go(v) { hush(); st.from = st.screen; if (['menu', 'online', 'lobby'].includes(v)) st.host = false; if (v === 'setup' && st.screen === 'menu') { st.host = false; DO.seed(); st.set.seats = st.set.seats.map(p => p.me || p.local ? p : { bot: p.bot ?? 1 }); } st.sheet = null; st.screen = v; }, back() { hush(); st.screen = 'game'; st.sheet = null; if (G().s.over) return ended(); run(); }, sheet(v) { if (v === 'trade' && !canTrade() || (v === 'build' || v === 'tales') && (G()?.veil || G()?.air)) return; if (v === 'trade') st.trade = undefined; if (G() && !['settings', 'pause', 'build', 'quit', 'stats'].includes(v) && !G().opening && G().mode?.kind !== 'zlodziej') G().mode = null; if (v === 'build') G().port = null; st.sheet = v; }, close() { const s = st.sheet; if (s === 'market') return DO.skip(); if (s === 'offer' || s === 'discard' || s === 'cover') return; if (s === 'trade' && G() && G().turn !== me) { G().waited = G().s.nextOffer - 1; G().until = null; } if (s === 'name') { st.after = null; st.seatName = null; } if (s === 'victim') G().mode.at = null; st.sheet = null; if (G() && st.screen === 'game') run(); },
+      set(v) { const [p, x] = v.split('='); setPath(p, x); if (CHOICE[p]) settle(); if (p === 'look.dice') { toss = true; box0(() => keep.setItem('ostoja.dice', x)); } if (p === 'look.time') show = 11; if (p === 'play.turns' && st.play.turns) buzz(); if (p === 'send') { box0(() => keep.setItem(SEND, st.send ? 'on' : 'off')); log?.flush?.(async () => {}); } if (p === 'tab' && st.upd.step === 'latest') st.upd.step = null; if (p.startsWith('trade.')) st.trade.note = ''; if (p === 'trade.tab') Object.assign(st.trade, { give: null, get: null, make: false }); }, size(v) { st.set.size = v; }, fits() { DO.size(OstojaMap.forPlayers(st.set.seats.length)); }, seed() { st.set.seed = 1 + Math.floor(Math.random() * 9999); },
+      seat(v) { const [i, k] = v.split('='); if (st.inside) return ask(client.seat(+i, +k)); st.set.seats[i] = k === 'open' ? { open: 1, ...st.host ? {} : { local: 1 } } : { bot: +k }; }, more() { st.set.seats.push(st.host ? { open: 1 } : { bot: 1 }); DO.fits(); }, less() { st.set.seats.pop(); DO.fits(); },
+      
+      // online: the room
+      nameseat(i) { st.seatName = +i; st.nick = st.set.seats[i].name || +i === 0 && st.name || `Gracz ${+i + 1}`; st.sheet = 'name'; }, rename() { st.seatName = null; st.nick = st.name; st.sheet = 'name'; }, named() { const n = [...(st.nick || '').trim()].slice(0, 16).join(''), then = st.after; if (!n) return; if (st.seatName != null) { st.set.seats[st.seatName] = { ...st.set.seats[st.seatName], name: n }; st.seatName = st.sheet = null; return; } st.name = n; box0(() => keep.setItem(NAME, n)); st.sheet = st.after = null; if (st.inside) ask(client.name(n)); else if (then) DO[then](); },
+      tojoin() { if (!st.name) { st.after = 'tojoin'; return DO.rename(); } st.screen = 'join'; }, enter() { ask(going.then(() => net().join(st.code, st.name))); }, resume() { ask(going.then(() => net().resume())); }, host() { open(); }, quit() { quit(); }, launch() { ask(client.start()); },
+      addbot(i) { const add = () => client.seat(+i, 1); ask(+i < client.state.room.seats.length ? add() : client.seats(+i + 1).then(r => r.ok ? add() : r)); }, pick(i) { st.pick = +i; st.sheet = 'seat'; }, free(i) { st.sheet = null; ask(client.seat(+i, null)); },
+      roomset() { const { size, shape, deal, trade, seed, tales, awards, market } = client.state.room.set; Object.assign(st.set, { size, shape, deal, trade, seed, tales, awards, market }); st.host = 'set'; st.screen = 'setup'; }, setroom() { const { size, shape, deal, trade, seed, tales, awards, market } = st.set; st.host = false; st.screen = 'lobby'; ask(client.set({ size, shape, deal, trade, seed, tales, awards, market })); },
+      copycode() { copyFor(client.state.code, 'copy'); },
+      sharecode() { const code = client.state.code, text = `Zagraj ze mną w Ostoję! Kod pokoju: ${code}`, nav = root.navigator; if (!nav?.share) return void copyFor(text, 'share'); nav.share({ title: 'Ostoja', text }).catch(e => { if (e?.name !== 'AbortError') copyFor(text, 'share'); }); },
+      start() { if (G() && !G().s.over) st.sheet = 'anew'; else DO.anew(); }, anew() { hush(); begin(true); },      // the game on the table would be lost: asked first
+      openhand() {      // the phone is in the right hands: the doors swing open, the cards turn their faces up
+        const g = G(), p = g.cover, sign = doorSign(p); me = p; g.veil = false; st.sheet = null; st.trade = undefined; st.picks = {}; Fx?.doors(fx, sign); setTimeout(() => Fx?.flip(hud.querySelectorAll?.('.hand .stack') || [])); run();
+      }, newroom() { if (!st.name) { st.after = 'newroom'; return DO.rename(); } st.host = true; st.set.seats = [{ me: 1 }, { open: 1 }, { open: 1 }, { bot: 1 }]; DO.fits(); st.screen = 'setup'; },
+      roll() { if (G().turn === me && !G().veil && G().s.phase === 'roll') act({ type: 'roll' }); }, end() { if (canAct()) { Object.assign(G(), { mode: null, port: null }); act({ type: 'end' }); } }, aim(k) { aim(k); }, put() { put(); }, stop() { const g = G(); g.mode = null; if (V && g.eye) { V.see(g.eye); g.eye = null; } }, noport() { G().port = null; }, rob(t) { put(+t); }, accept(id) { st.sheet = st.reply = null; act({ type: 'accept', offer: +id }); }, refuse(id) { st.sheet = st.reply = null; act({ type: 'refuse', offer: +id }); }, cancel(id) { if (st.trade) st.trade.note = ''; act({ type: 'cancel', offer: +id }); }, skip() { st.sheet = null; act({ type: 'market', give: null, get: null }); }, fair() { const { give, get } = st.trade; st.sheet = null; act({ type: 'market', give, get }); },
+      who(t) { const g = G(); say(`${g.names[t]}: ${Tales.about(+t)}`); }, cant(k) { const g = G(), miss = M.missing(my(), M.COST[k]); say(g.turn !== me ? 'Budujesz w swojej turze' : !g.rolled ? 'Najpierw rzuć kośćmi' : k === 'karta' && !Tales.deck() ? 'Nie ma już opowieści' : miss.length ? `Brakuje: ${miss.map(([x, n]) => `${n} × ${NAMES[x]}`).join(', ')}` : `Nie ma teraz miejsca: ${PIECES[k].toLowerCase()}`); }, leave() { if (hot()) { shut(); G().veil = G().back = true; } st.screen = 'menu'; st.sheet = null; }, lose() { const g = G(); if (g.s.over) return; const points = g.hands.map((_, t) => R.points(g.s, t)); g.s = { ...g.s, over: { reason: 'poddanie', points } }; st.winner = points.map((_, t) => t).filter(t => t !== me).sort((a, b) => points[b] - points[a])[0]; st.sheet = null; st.screen = 'result'; persist(); }, again() { if (G().online) return ask(client.again().then(r => r.ok ? client.set({ seed: 1 + Math.floor(Math.random() * 9999) }) : r)); st.game = null; DO.seed(); st.screen = 'setup'; }, home() { if (G().online) { st.sheet = 'quit'; return; } st.game = null; st.screen = 'menu'; },
+      update() { st.upd.step ??= st.version === NEW.version ? 'latest' : 'new'; }, later() { st.upd.step = null; }, load, install() { st.upd.step = 'restart'; st.sheet = null; st.screen = 'menu'; const t = setTimeout(() => { st.version = NEW.version; st.upd.step = 'news'; draw(); }, 1300); t.unref?.(); },
+      give(k) { st.trade.give = k; st.trade.note = ''; }, get(k) { st.trade.get = k; if (st.trade.m > 5) st.trade.m = 1; st.trade.note = ''; },
+    };
+    // ---- the parts that live in their own files: trade, tale cards, statistics
+    const Fx = root.OstojaFx, Save = root.OstojaSave, ctx = { st, G, my, me: () => me, R, M, NAMES, T, TEAM, B, sq, btn, ic, pic, dom, card, cost, sw, seg, step, wide, count, things, goods, deal, stall, win, amount: k => amountOf(k), note, act, aim, field, picker: (...a) => Trade.picker(...a), keep, inGame: () => !!G() && ['game', 'result'].includes(st.screen) };
+    const Trade = root.OstojaTrade(ctx), Tales = root.OstojaTales(ctx), Stats = root.OstojaStats(ctx);
+    Object.assign(SHEETS, Trade.sheets, Tales.sheets, Stats.sheets); Object.assign(DO, Trade.actions, Tales.actions);
+    const safely = fn => { try { fn(); } catch (e) { log?.report('app', e); el.dataset.error = e.message; } };
+    const gone = { signal: off.signal };
+    el.addEventListener('pointerdown', press, gone); el.addEventListener('touchstart', press, { ...gone, passive: true });
+    // the finger is up: a touch that scrolls cancels its pointer while it is still down, so there only the touch itself counts
+    for (const k of ['pointerup', 'pointercancel']) root.addEventListener?.(k, e => { if (e.pointerType !== 'touch') lifted(); }, gone); for (const k of ['touchend', 'touchcancel']) root.addEventListener?.(k, lifted, gone);
+    el.addEventListener('click', e => { e.stopPropagation(); finger = false; const b = e.target.closest('[data-a]'); if (!b || !el.contains(b)) return; const [a, ...v] = b.dataset.a.split(':'); log?.step(`tap ${a}`); safely(() => { DO[a](v.join(':')); draw(); }); }, gone);
+    el.addEventListener('input', e => { if (e.target.dataset.range) { const v = +e.target.value, bar = e.target.parentNode, t = bar.parentNode?.querySelector?.('.sv'); setPath(e.target.dataset.range, v); settle(); bar.style.setProperty('--v', v); if (t) t.textContent = loud(v); } if (e.target.classList.contains('nick')) st.nick = e.target.value; if (e.target.classList.contains('code')) { const was = st.code.length; st.code = e.target.value = [...e.target.value.toUpperCase()].filter(c => OstojaRoom.LETTERS.includes(c)).slice(0, LENGTH).join(''); if ((was === LENGTH) !== (st.code.length === LENGTH)) draw(); } }, gone);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' && ['nick', 'code'].includes(e.target.className)) safely(() => { if (e.target.className === 'nick') DO.named(); else if (st.code.length === LENGTH && !seeking()) DO.enter(); draw(); }); if (e.key === 'Escape') safely(() => { if (st.sheet) DO.close(); else if (G()?.mode && !G().opening) DO.stop(); draw(); }); }, gone);
+    root.addEventListener?.('resize', () => { fit(); if (seat) { seat.set = false; row.querySelector('.tape')?.classList.add('jump'); if (G() && st.screen === 'game') turnRow(); } }, gone);
+    root.document?.addEventListener?.('visibilitychange', () => { if (root.document.hidden) lifted(); else client?.wake(); }, gone); root.addEventListener?.('online', () => { client?.wake(); mail(); }, gone);
+    const end = () => { off.abort(); leaving = true; client?.close(); [tick, film, loading, post].forEach(clearInterval); clearTimeout(lift); clearTimeout(back); clearTimeout(unflash); clearTimeout(st.game?.timer); dice?.stop(); Fx?.stop(fx); st.game = null; el.querySelectorAll('canvas').forEach(c => { c.width = 0; }); el.innerHTML = ''; };      // gives the memory back
+    const app = { st, DO, offer: NEW, drawBar, end, begin, aim, draw, near, get V() { return V; }, free, tap, play, run }; safely(() => { recall(); if (at !== 'menu') st.screen = at; demo?.(app); draw(); }); app.after?.(); mail(); return app;
+  }
+  root.OstojaApp = { mount, picture, seaAt, qrOf };
+})(globalThis);

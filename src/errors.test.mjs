@@ -1,0 +1,10 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import './errors.js';
+const mem = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
+const make = (store = mem(), o = {}) => OstojaErrors.create({ store, version: '1', ...o });
+test('an error survives a restart, with the steps before it', () => { const s = mem(), a = make(s); a.step('open board'); a.report('crash', new Error('boom')); const [e] = make(s).list(); assert.equal(e.what, 'boom'); assert.deepEqual(e.steps, ['open board']); assert.match(e.stack, /boom/); });
+test('the same error is counted, not repeated', () => { const a = make(); for (let i = 0; i < 9; i++) a.report('crash', new Error('x')); assert.equal(a.list().length, 1); assert.equal(a.list()[0].count, 9); });
+test('keeps only the last 50', () => { const a = make(); for (let i = 0; i < 80; i++) a.report('crash', new Error('e' + i)); assert.equal(a.list().length, 50); assert.equal(a.list()[49].what, 'e79'); });
+test('sent errors go away only after the server confirms', async () => { const s = mem(), a = make(s); a.report('crash', new Error('x')); assert.equal(await a.flush(async () => { throw new Error('offline'); }), 0); assert.equal(make(s).list().length, 1); assert.equal(await a.flush(async () => {}), 1); assert.equal(make(s).list().length, 0); });
+test('an error that happens while sending is not lost', async () => { const a = make(); a.report('crash', new Error('x')); await a.flush(async () => { a.report('crash', new Error('y')); a.report('crash', new Error('x')); }); assert.deepEqual(a.list().map(e => e.what).sort(), ['x', 'y']); });
+test('broken or blocked storage does not break the game', () => { const bad = { getItem: () => '{oops', setItem: () => { throw new Error('full'); } }; const a = make(bad); a.report('crash', 'x'); assert.equal(a.list().length, 1); });
+test('address details such as a room code are cut out', () => { const a = make(); a.report('crash', new Error('failed https://x.pl/join?room=ABCD')); assert.ok(!a.list()[0].what.includes('ABCD')); assert.ok(!a.list()[0].stack.includes('ABCD')); });

@@ -1,0 +1,21 @@
+import { kitOf } from '../kit.js';
+import { frame, star, dot, ring, stroke, rnd, PIPS, SYM } from '../ornament.js';
+// Night-blue enamel poured over engraved silver, the way court jewellers did it: the rays under the glass move with the light.
+// Pips are raised golden stars; the one is a crescent moon with a star.
+const starAt = (add, x, y, r, h, n = 5, k = .46, a0 = Math.PI / 2) => { for (let i = 0; i < n * 2; i++) { const p = j => { const a = a0 + j * Math.PI / n, q = j % 2 ? r * k : r; return [x + Math.cos(a) * q, y + Math.sin(a) * q, .001]; }; add([x, y, h], p(i), p(i + 1), [0, 1, 1]); } };
+function moonAt(add, x, y, R, h) { const N = 40, out = [], inn = [], mid = [], a0 = 1.02, d = R * .46, r = Math.sqrt(R * R + d * d - 2 * R * d * Math.cos(a0)); const b0 = Math.atan2(R * Math.sin(a0), R * Math.cos(a0) - d); for (let i = 0; i <= N; i++) { const a = a0 + (2 * Math.PI - 2 * a0) * i / N, b = b0 + (2 * Math.PI - 2 * b0) * i / N, o = [R * Math.cos(a), R * Math.sin(a)], n = [d + r * Math.cos(b), r * Math.sin(b)], w = Math.hypot(o[0] - n[0], o[1] - n[1]); out.push([x + o[0], y + o[1], .001]); inn.push([x + n[0], y + n[1], .001]); mid.push([x + (o[0] + n[0]) / 2, y + (o[1] + n[1]) / 2, .001 + Math.min(h, w * .38)]); }
+  for (let i = 0; i < N; i++) { add(mid[i], out[i], out[i + 1], [0, 1, 1]); add(mid[i], out[i + 1], mid[i + 1], [0, 1, 0]); add(mid[i], mid[i + 1], inn[i + 1], [0, 0, 1]); add(mid[i], inn[i + 1], inn[i], [0, 1, 1]); } }
+export const enamel = { id: 'enamel', name: 'Night enamel, stars and moon', make: T => kitOf(T).die('enamel', {
+  r: .115, coat: 1, blur: .006,
+  stamps(n, add) { if (n === 1) { moonAt(add, .035, 0, .205, .034); starAt(add, .125, .0, .088, .032); } else for (const [x, y] of PIPS[n]) starAt(add, x, y, .122, .034); },
+  draw(c, n, { L }) { c.strokeStyle = c.fillStyle = '#f00'; frame(c, .4395, .05, .012); c.strokeStyle = c.fillStyle = '#0f0'; frame(c, .392, .03, .0055);
+    for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2); for (let k = -11; k <= 11; k++) dot(c, k * .0355, .4165, .0112); c.restore(); }
+    const R = rnd(n * 91 + 7), clear = (x, y, r) => n === 1 ? Math.hypot(x - .02, y) > .235 + r : PIPS[n].every(p => Math.hypot(p[0] - x, p[1] - y) > .128 + r), seen = []; c.strokeStyle = c.fillStyle = '#0f0';
+    for (let i = 0; i < 900 && seen.length < (n === 6 ? 14 : 30); i++) { const x = (R() - .5) * .70, y = (R() - .5) * .70, big = seen.length < 5 ? 1 : 0, r = big ? .026 : .005 + .006 * R(); if (!clear(x, y, r) || seen.some(s => Math.hypot(s[0] - x, s[1] - y) < (big ? .13 : .045))) continue; seen.push([x, y]); if (big) star(c, x, y, r, 4, .26); else dot(c, x, y, r); }
+    seen.slice(0, 5).forEach((p, i, a) => { const q = a.slice(i + 1).sort((s, t) => Math.hypot(s[0] - p[0], s[1] - p[1]) - Math.hypot(t[0] - p[0], t[1] - p[1]))[0]; if (q && Math.hypot(q[0] - p[0], q[1] - p[1]) < .34 && [.25, .5, .75].every(t => clear(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, .004))) stroke(c, [p, q], .0032); }); },
+  surf: `void surf(F f, inout S s){ float r = length(f.q), a = atan(f.q.y, f.q.x); vec3 p = f.p; float edge = f.e;
+    float w1 = cos(a * 48. + 2.6 * sin(r * 44.)), w2 = cos(a * 48. - 2.6 * sin(r * 44.)); float g = mix(.5, max(w1, w2) * .5 + .5, smoothstep(.02, .10, r));
+    vec3 deep = mix(vec3(.045, .13, .66), vec3(.018, .034, .26), smoothstep(.06, .42, r + .10 * (fbm(p * 3.2, 4) - .5))); deep = mix(deep, vec3(.16, .05, .52), .55 * smoothstep(.50, .72, fbm(p * 2.4 + 17., 4))); s.c = deep; s.k = 1.; s.r = .22; s.h = .0036 * g;
+    float gold = smoothstep(.35, .62, max(f.m.r, f.m.g)), b = max(f.b.r, f.b.g), rimg = smoothstep(.078, .073, edge); gold = max(gold, rimg);
+    if (gold > 0.) { s.c = mix(s.c, vec3(1., .655, .225) * (.86 + .2 * vn(p * 40.)), gold); s.r = mix(s.r, .24 + .12 * vn(p * 26. + 5.), gold); s.h = mix(s.h, .0065 * (.35 * rimg + smoothstep(.15, .85, b)), gold); s.c *= mix(1., mix(.45, 1., smoothstep(.02, .5, b + smoothstep(.030, .010, edge))), rimg); } s.g = gold; }`,
+  look: `void look(inout V v){ if (v.pip) { v.coat = 0.; v.k = 1.; v.r = .16; v.c = vec3(1., .655, .225); v.N = v.Ng; v.ao = mix(1., .75, smoothstep(.8, 1., v.rho)); } else { float g = v.a; v.coat = 1. - g; } }` }) };

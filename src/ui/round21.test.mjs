@@ -1,0 +1,87 @@
+// Round 21: the screen changes of the app (copy and share, menu notice, new game, build list, dice, hand and bottom bar, sliders, places to build), checked on the markup it draws.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import './fx.js'; import './trade.js'; import './tales.js'; import './stats.js';
+const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { list: new Set(), add(c) { this.list.add(c); }, remove(c) { this.list.delete(c); }, toggle() {} }, addEventListener() {}, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
+let view; globalThis.OstojaView = { create: (box, art, o) => view = { W: 125, z: 1, html: '', tap: o.tap, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs(h) { this.html = h; }, pos: (x, y) => `left:${x}px;top:${y}px` } };
+await import('./save.js'); await import('./app.js'); const R = OstojaRules, art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), wait = () => new Promise(ok => setTimeout(ok, 0));
+function mount(o = {}) {
+  const el = node(), kids = [node(), node(), node(), node(), node()], faults = []; Object.defineProperty(el, 'children', { get: () => kids });
+  const a = OstojaApp.mount(el, art, { ...o, log: { report: (k, e) => faults.push(e), step() {} } });
+  return { ...a, a, el, faults, hud: kids[2], page: kids[3], see() { a.draw(); return kids[2].innerHTML + kids[3].innerHTML; } };
+}
+const mine = (more = {}, o) => { const p = mount(o); p.begin(false); const g = p.st.game, s = g.s; g.s = { ...s, phase: 'main', dice: [3, 5], hands: s.hands.map((h, i) => i ? h : { las: 4, gory: 3, glina: 1, zboze: 0, owce: 12, ...more }) }; p.draw(); return p; };
+const fake = () => { const c = { state: { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, error: null }, saved: () => c.room || null, close() {}, wake() {} }; for (const k of ['host', 'join', 'resume', 'name', 'move', 'seat', 'seats', 'set', 'start', 'again', 'leave']) c[k] = () => Promise.resolve({ ok: true }); c.push = (what, more) => { Object.assign(c.state, more); c.on(c.state, what); }; c.connect = on => { c.on = on; return c; }; return c; };
+const ROOM = { phase: 'lobby', host: 1, set: { size: 'srednia', shape: 'losowa', deal: 'losowy', trade: 'tura', seed: 5, tales: true, awards: true }, people: [{ id: 1, name: 'Aleksandrowicz' }], seats: [{ who: 1, name: 'Aleksandrowicz', here: true }, { bot: 1, name: 'Borys' }] };
+const lobby = () => { const c = fake(), p = mount({ store: { getItem: k => k === 'ostoja.name' ? 'Ola' : null, setItem() {}, removeItem() {} }, connect: c.connect }); p.DO.go('online'); p.draw(); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, host: true, room: ROOM }); p.draw(); return p; };
+const nav = value => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
+
+test('1: the room code has one copy and one share button; share without the system window copies', async () => {
+  const copied = [], shared = []; nav({ clipboard: { writeText: async t => { copied.push(t); } }, share: async d => { shared.push(d); } });
+  const p = lobby(), html = p.see(); assert.equal(html.match(/data-a="copycode"/g).length, 1); assert.equal(html.match(/data-a="sharecode"/g).length, 1);
+  p.DO.copycode(); await wait(); assert.deepEqual(copied, ['ACDEFG']); assert.match(p.see(), /Skopiowano/);
+  p.DO.sharecode(); await wait(); assert.equal(shared[0].title, 'Ostoja'); assert.match(shared[0].text, /ACDEFG/);
+  nav({ clipboard: { writeText: async t => { copied.push(t); } } }); p.DO.sharecode(); await wait(); assert.match(copied.at(-1), /ACDEFG/);
+  p.a.end(); assert.deepEqual(p.faults, []);
+});
+test('8: the waiting room stands on its own picture, six plots in two rows', () => {
+  const p = lobby(), html = p.see(); assert.equal(html.match(/class="plot back"/g).length, 3); assert.equal(html.match(/class="plot front"/g).length, 3); assert.doesNotMatch(html, /g-ulica|class="street"/); assert.equal(p.page.className, 'page bg-room'); p.a.end();
+});
+test('2, 6: the new version tablet and the way back stand in one column, none over another', () => {
+  for (const step of ['new', 'load', 'ready']) for (const room of [false, true]) for (const game of [false, true]) {
+    const c = fake(); if (room) c.room = 'ACDEFG'; const p = mount({ connect: c.connect }); if (game) { p.begin(false); p.DO.leave(); } p.st.upd.step = step; const html = p.see();
+    const stk = html.slice(html.indexOf('class="stk')); assert.match(stk, /^class="stk[^"]* noted"><div class="nt pn-maly">/, `${step} ${room} ${game}`); if (step === 'new') assert.match(stk, /class="[^"]*\bx-kw\b[^"]*" data-a="later"/);
+    assert.equal(/Wróć do pokoju/.test(stk), room); assert.equal(/Wróć do gry/.test(stk), game); p.a.end();
+  }
+});
+test('4: no rectangle on a button, the keyboard focus follows the shape', () => {
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ost button:focus\{outline:0\}/); assert.match(css, /-webkit-tap-highlight-color:transparent/); assert.match(css, /button:focus-visible[^{]*\{[^}]*drop-shadow/);
+});
+test('7: bot levels are picked by their badge, arrows have nothing under them, tales and awards are switches', () => {
+  const p = mount(); p.DO.go('setup'); let html = p.see(); for (const i of [1, 2, 3]) assert.ok(html.includes(`p-bz-zwierz-${i}`)); assert.match(html, /data-a="set:set\.tales=false"/); assert.match(html, /data-a="set:set\.awards=false"/); assert.match(html, /class="[^"]*\barr\b/);
+  p.DO.seat('1=2'); assert.equal(p.st.set.seats[1].bot, 2); assert.match(p.see(), /data-a="seat:1=2"[^>]*aria-pressed="true"/);
+  p.DO.set('set.tales=false'); p.DO.start(); p.draw(); assert.equal(p.st.game.s.tales, undefined); assert.ok(p.st.game.s.awards); assert.doesNotMatch(p.hud.innerHTML, /sheet:tales/);
+});
+test('12: the build list dims only what is missing and what cannot be paid for', () => {
+  const p = mine({ las: 1, gory: 1, glina: 0, zboze: 0, owce: 0 }); p.DO.sheet('build'); const html = p.see();
+  const li = k => html.match(new RegExp(`<button type="button" class="([^"]*)" data-a="(?:aim|cant):${k}"`))[1];
+  assert.doesNotMatch(li('droga'), /\bshort\b/); assert.match(li('wies'), /\bshort\b/); assert.match(li('miasto'), /\bshort\b/);
+});
+test('13, 22: on my turn the dice are large with their words; the hand keeps the harvest until they lie', async () => {
+  assert.doesNotMatch(readFileSync(new URL('./app.js', import.meta.url), 'utf8'), /Rozstaw za mnie/);
+  let land; globalThis.requestAnimationFrame = () => 0; globalThis.OstojaDice = { roll: () => ({ shown: new Promise(ok => { land = ok; }), gone: new Promise(() => {}), stop() {} }) };
+  try {
+    for (let seed = 1; seed < 60; seed++) {
+      const p = mount(); p.st.set.seed = seed; p.begin(false); const g = p.st.game; g.s = { ...g.s, phase: 'roll', seed: seed * 7919 }; let html = p.see(); assert.match(html, /class="[^"]*dice now/); assert.match(html, /Rzuć kośćmi/);
+      const before = { ...g.s.hands[0] }; p.DO.roll(); const got = g.s.last.find(e => e.type === 'harvest')?.got[0]; if (!got || !Object.values(got).some(Boolean)) { p.a.end(); continue; }
+      const k = Object.keys(got).find(x => got[x]), shows = () => +p.see().match(new RegExp(`data-good="${k}" role="img" aria-label="[^:]*: (\\d+)"`))[1];
+      assert.equal(shows(), before[k] || 0); assert.doesNotMatch(p.see(), /dice now/); land(); await wait(); await wait(); assert.equal(shows(), (before[k] || 0) + got[k]); p.a.end(); return;
+    }
+    assert.fail('no roll brought me anything');
+  } finally { delete globalThis.OstojaDice; delete globalThis.requestAnimationFrame; }
+});
+test('15: cards are stacks with at most five edges, one bar at the bottom ends with the gear', () => {
+  const p = mine({ las: 25, gory: 5, glina: 2, zboze: 1, owce: 0 }), html = p.see();
+  const stack = k => html.match(new RegExp(`<div class="stack[^>]*data-good="${k}".*?(?=<div class="stack|<div class="dock)`, 's'))[0], edges = k => (stack(k).match(/class="peek /g) || []).length;
+  assert.deepEqual(['las', 'gory', 'glina', 'zboze', 'owce'].map(edges), [5, 4, 1, 0, 0]); assert.match(stack('owce'), /stack zero/);
+  const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'sheet:tales', 'end', 'sheet:pause']);
+  p.DO.sheet('tales'); assert.match(p.see(), /Nie masz jeszcze żadnej opowieści/); const g = p.st.game, k = Object.keys(R.TALES)[0]; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { [k]: 2 }) }; assert.match(p.see(), new RegExp(`data-a="tale:${k}" aria-label="${R.TALES[k].name} × 2".*data-tale="${k}"`));
+});
+test('20: sound goes in ten steps with its number, 0 is off; the switches are another thing', () => {
+  const p = mount(); p.st.tab = 'dzwiek'; p.DO.sheet('settings'); let html = p.see();
+  assert.equal(html.match(/type="range" min="0" max="10" step="1"/g).length, 2); assert.match(html, /class="tgl"/); p.st.sound.music = 0; assert.match(p.see(), /class="sv">wył\.</);
+});
+test('26, 27: road places lie along the road; all stay lit, a tap elsewhere moves the piece, a tap beside does nothing', () => {
+  const p = mine({ las: 9, glina: 9 }); p.a.aim('droga'); p.draw(); const g = p.st.game, list = g.mode.places; assert.ok(list.length > 1);
+  assert.equal(view.html.match(/class="hole lane" style="[^"]*--a:[-\d.]+rad;--len:[\d.]+px/g).length, list.length); assert.doesNotMatch(view.html, /class="hole wies"/);
+  view.along = () => ({ x: 40, y: 50, angle: 30, length: 100 }); p.draw(); assert.match(view.html, /class="hole lane" style="left:40\.00px;top:50\.00px;--a:30\.0deg;--len:72px/, 'the view says where a road lies on the bent ground'); delete view.along; p.draw();
+  const at = q => view.tap(q.x, q.y, 100); at(list[0]); assert.equal(g.mode.at, list[0]); assert.equal(view.html.match(/class="hole lane"/g).length, list.length - 1); assert.match(view.html, /class="way"/);
+  at(list[1]); assert.equal(g.mode.at, list[1]); view.tap(-50, -50, 100); assert.equal(g.mode.at, list[1]); assert.equal(view.html.match(/class="hole lane"/g).length, list.length - 1);
+  assert.match(p.see(), /data-a="put"/); assert.doesNotMatch(p.see(), /data-a="unpick"/);
+});
+test('a button set is loaded by look.skin', () => { const p = mount({ look: { skin: '3' } }); assert.ok(p.el.classList.list.has('skin-3')); assert.ok(mount().el.classList.list.has('skin-4')); });
+
+test('26: building with every place outside the picture goes to the nearest one, and stays when one can be seen', () => {
+  const at = []; let off = () => 50; const p = mine({ las: 9, glina: 9 }); view.off = (x, y) => off(x, y); view.show = (x, y) => at.push([x, y]);
+  p.a.aim('droga'); const l = p.st.game.mode.places; assert.equal(at.length, 1); assert.ok(l.some(q => q.x === at[0][0] && q.y === at[0][1]));
+  p.st.game.mode = null; off = x => x === l.at(-1).x ? 0 : 70; p.a.aim('droga'); assert.equal(at.length, 1, 'one place can be seen: nothing moves');
+});

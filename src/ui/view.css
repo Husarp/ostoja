@@ -1,0 +1,7 @@
+/* the bent island (src/ui/view.js): the sky's canvases, the sharp pieces of the closest zoom, and markers that sit as their place on the bent ground does (--k, --m from V.pos) */
+.ost .v-sky canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}.ost .v-glint{left:0;top:0;transform-origin:0 0;will-change:transform}.ost .v-sharp>*{position:absolute}
+.ost .far .num{transform:translate(-50%,-50%) scale(calc(var(--ns)*var(--k,1)))}
+.ost .man{transform-origin:50% 94%;transform:translate(-50%,-94%) scale(var(--k,1))}
+.ost img.ghost{transform-origin:50% 100%;transform:translate(-50%,-100%) scale(var(--k,1))}.ost img.ghost.dock{transform-origin:0 0;transform:scale(var(--k,1)) var(--at)}
+.ost .hexa{transform-origin:0 0;transform:var(--m,) translate(-50%,-50%)}
+.ost .v-new>.v-top,.ost .v-new>.v-lights{visibility:hidden}      /* a new island: its signs and windows wait for it */

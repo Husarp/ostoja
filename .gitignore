@@ -1,0 +1,64 @@
+# The .gitignore for the root of the future repo Husarp/ostoja: copy it there before the first `git add`.
+# (It waits here because this ticket could only write in phone/.)
+
+# Agent files, plans, private notes
+.claude/
+.loki/
+.wrangler/
+.mcp.json
+CLAUDE.md
+AGENTS.md
+PLAN.md
+/flow/
+/notes/
+/phone/NEEDS.md
+/phone/repo.gitignore
+
+# Keys: never
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+keystore.properties
+signing.properties
+*-signing.properties
+local.properties
+.env*
+
+# Builds
+*.apk
+*.aab
+*.exe
+*.zip
+*.log
+__pycache__/
+node_modules/
+/dist/
+/phone/dist-web/
+/phone/dist/
+/phone/build/
+/phone/.local/
+/phone/icon-proposals/
+/phone/capacitor.config.json
+/phone/core/build/
+/phone/android/.gradle/
+/phone/android/.kotlin/
+/phone/android/build/
+/phone/android/app/build/
+/phone/android/capacitor-cordova-android-plugins/
+/phone/android/app/src/main/res/xml/config.xml
+/phone/android/app/src/main/assets/public/
+/phone/android/app/src/main/assets/capacitor.config.json
+/phone/android/app/src/main/assets/capacitor.plugins.json
+/phone/android/app/src/main/assets/embedded-manifest.json
+/phone/android/app/src/main/assets/public-key.b64
+
+# Design drafts and drawing tools stay private. The app is built from some files of design/; those are added by name:
+#   python3 phone/scripts/needed.py | git add -f --pathspec-from-file=-
+/design/
+/tools/*
+!/tools/build-round10-app.py
+!/tools/page-relay.js
+!/tools/node-dice.mjs
+!/tools/simulate.mjs

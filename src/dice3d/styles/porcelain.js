@@ -1,0 +1,15 @@
+import { kitOf, bowl } from '../kit.js';
+import { filigree, frame, ring, dot, leaf, stroke, PIPS } from '../ornament.js';
+// White porcelain painted by brush in cobalt, under a thick glaze, with worn gold along the edges.
+const petal = (c, a, r0, r1, w) => { c.save(); c.rotate(a); c.beginPath(); c.moveTo(r0, 0); c.bezierCurveTo(r0 + (r1 - r0) * .25, w, r1 - .012, w * 1.15, r1, w * .28); c.quadraticCurveTo(r1 - .016, 0, r1, -w * .28); c.bezierCurveTo(r1 - .012, -w * 1.15, r0 + (r1 - r0) * .25, -w, r0, 0); c.closePath(); c.restore(); };
+export const porcelain = { id: 'porcelain', name: 'Cobalt porcelain', make: T => kitOf(T).die('porcelain', {
+  r: .15, coat: 1, blur: .008, pip: bowl(.100, .030, .22),
+  draw(c, n) { // red = brush line, green = pale wash, blue = gold
+    c.strokeStyle = c.fillStyle = '#0f0'; const pets = n === 1 ? [[.128, .225, .052, 8, 0], [.128, .300, .044, 8, Math.PI / 8]] : [];
+    for (const [a, b, w, k, o] of pets.toReversed()) for (let i = 0; i < k; i++) { c.globalCompositeOperation = 'source-over'; petal(c, o + i / k * 2 * Math.PI, a, b, w); c.fillStyle = '#005500'; c.fill(); c.fillStyle = '#00b000'; c.save(); petal(c, o + i / k * 2 * Math.PI, a, a + (b - a) * .68, w * .62); c.fill(); c.restore(); petal(c, o + i / k * 2 * Math.PI, a, b, w); c.strokeStyle = '#ff2000'; c.lineWidth = .0085; c.stroke(); c.save(); c.rotate(o + i / k * 2 * Math.PI); for (const g of [-.35, 0, .35]) stroke(c, [[a + .012, g * w * .4], [a + (b - a) * .55, g * w]], t => .0048 * (1 - .8 * t)); c.restore(); }
+    c.globalCompositeOperation = 'lighten'; filigree(c, n, { half: .352, pip: n === 1 ? .312 : .136, w: .0115, style: '#ff3800', min: .017, max: .088, bud: .024 });
+    c.strokeStyle = c.fillStyle = '#f00'; frame(c, .372, .06, .0085); frame(c, .388, .07, .0032); for (const [x, y] of PIPS[n]) { ring(c, x, y, .1165, .0055); for (let i = 0; i < 16; i++) dot(c, x + Math.cos(i * Math.PI / 8) * .1285, y + Math.sin(i * Math.PI / 8) * .1285, n === 1 ? .0065 : .0045); } },
+  surf: `void surf(F f, inout S s){ vec3 p = f.p; vec2 j = (vec2(vn(p * 30.), vn(p * 30. + 9.)) - .5); float line = smoothstep(.28, .78, f.m.r), wash = f.m.g, pool = fbm(p * 24., 4), broad = fbm(p * 5. + 4., 4); vec3 white = vec3(.70, .765, .82) * (.97 + .05 * broad); vec3 dark = mix(vec3(.006, .020, .185), vec3(.018, .060, .36), pool); vec3 pale = mix(vec3(.10, .22, .56), vec3(.30, .45, .72), pool);
+    s.c = mix(white, white * .86 + vec3(-.05, 0., .06), smoothstep(.06, .7, f.b.r) * .5); s.c = mix(s.c, pale, clamp(wash * 1.35, 0., 1.) * (.62 + .5 * pool)); s.c = mix(s.c, dark, line * (.80 + .20 * pool)); s.r = .5; s.h = .0011 * (fbm(p * 6., 2) - .5);
+    float gold = smoothstep(.034, .027, f.e + .012 * (fbm(p * 17., 4) - .5)) * smoothstep(.30, .40, fbm(p * 21. + 30., 4) + .16); s.c = mix(s.c, vec3(1., .68, .27), gold); s.k = gold; s.r = mix(s.r, .20, gold); s.g = gold; }`,
+  look: `void look(inout V v){ if (v.pip) { float b = smoothstep(.98, .86, v.rho), pool = smoothstep(.75, .2, v.rho); v.c = mix(vec3(.70, .765, .82), mix(vec3(.016, .055, .34), vec3(.005, .015, .15), pool), b); v.k = 0.; v.r = .5; } else v.coat = 1. - v.a; }` }) };

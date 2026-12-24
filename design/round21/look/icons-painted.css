@@ -1,0 +1,25 @@
+/* Painted icons (round 21): these names are a picture in full colour instead of a one-colour mask. Load after app.css; the pictures lie in a/ next to it.
+   Still masks: wlewo, wprawo, wstecz, ptaszek, krzyzyk, plus, minus, and wymiana between goods (in a button it is the trade sacks). */
+.ost .ic.i-zasady,.ost .ic.i-ksiega{background:url(a/ip-zasady.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-handel,.ost button .ic.i-wymiana{background:url(a/ip-handel.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-mlotek{background:url(a/ip-mlotek.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-koniec-tury,.ost .ic.i-klepsydra{background:url(a/ip-koniec-tury.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-zebatka{background:url(a/ip-zebatka.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-drzwi{background:url(a/ip-drzwi.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-ludzie{background:url(a/ip-ludzie.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-kostka{background:url(a/ip-kostka.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-kotwica{background:url(a/ip-kotwica.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-statystyki{background:url(a/ip-statystyki.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-opowiesc{background:url(a/ip-opowiesc.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-dzwiek{background:url(a/ip-dzwiek.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-nuta{background:url(a/ip-nuta.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-pedzel{background:url(a/ip-pedzel.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-telefon{background:url(a/ip-telefon.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-udostepnij{background:url(a/ip-udostepnij.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-kopiuj{background:url(a/ip-kopiuj.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+.ost .ic.i-proporzec{background:url(a/ip-proporzec.webp) center/contain no-repeat;-webkit-mask:none;mask:none}
+/* beside words a painted thing needs more room than a sign; the button does not grow */
+.ost .b:not(.kkw,.kgal,.endt) .ic.i-zasady,.ost .b:not(.kkw,.kgal,.endt) .ic.i-ksiega,.ost .b:not(.kkw,.kgal,.endt) .ic.i-handel,.ost .b:not(.kkw,.kgal,.endt) .ic.i-mlotek,.ost .b:not(.kkw,.kgal,.endt) .ic.i-koniec-tury,.ost .b:not(.kkw,.kgal,.endt) .ic.i-klepsydra,.ost .b:not(.kkw,.kgal,.endt) .ic.i-zebatka,.ost .b:not(.kkw,.kgal,.endt) .ic.i-drzwi,.ost .b:not(.kkw,.kgal,.endt) .ic.i-ludzie,.ost .b:not(.kkw,.kgal,.endt) .ic.i-kostka,.ost .b:not(.kkw,.kgal,.endt) .ic.i-kotwica,.ost .b:not(.kkw,.kgal,.endt) .ic.i-statystyki,.ost .b:not(.kkw,.kgal,.endt) .ic.i-opowiesc,.ost .b:not(.kkw,.kgal,.endt) .ic.i-dzwiek,.ost .b:not(.kkw,.kgal,.endt) .ic.i-nuta,.ost .b:not(.kkw,.kgal,.endt) .ic.i-pedzel,.ost .b:not(.kkw,.kgal,.endt) .ic.i-telefon,.ost .b:not(.kkw,.kgal,.endt) .ic.i-udostepnij,.ost .b:not(.kkw,.kgal,.endt) .ic.i-kopiuj,.ost .b:not(.kkw,.kgal,.endt) .ic.i-proporzec,.ost .b:not(.kkw,.kgal,.endt) .ic.i-wymiana{width:1.6em;height:1.6em;margin:-.2em 0}
+.ost .dock .endt .ic.i-koniec-tury,.ost .dock .endt .ic.i-klepsydra{width:24px;height:24px}
+/* switched off: paler colours as well as the paler button */
+.ost :is(.off,.cant,:disabled) .ic.i-zasady,.ost :is(.off,.cant,:disabled) .ic.i-ksiega,.ost :is(.off,.cant,:disabled) .ic.i-handel,.ost :is(.off,.cant,:disabled) .ic.i-mlotek,.ost :is(.off,.cant,:disabled) .ic.i-koniec-tury,.ost :is(.off,.cant,:disabled) .ic.i-klepsydra,.ost :is(.off,.cant,:disabled) .ic.i-zebatka,.ost :is(.off,.cant,:disabled) .ic.i-drzwi,.ost :is(.off,.cant,:disabled) .ic.i-ludzie,.ost :is(.off,.cant,:disabled) .ic.i-kostka,.ost :is(.off,.cant,:disabled) .ic.i-kotwica,.ost :is(.off,.cant,:disabled) .ic.i-statystyki,.ost :is(.off,.cant,:disabled) .ic.i-opowiesc,.ost :is(.off,.cant,:disabled) .ic.i-dzwiek,.ost :is(.off,.cant,:disabled) .ic.i-nuta,.ost :is(.off,.cant,:disabled) .ic.i-pedzel,.ost :is(.off,.cant,:disabled) .ic.i-telefon,.ost :is(.off,.cant,:disabled) .ic.i-udostepnij,.ost :is(.off,.cant,:disabled) .ic.i-kopiuj,.ost :is(.off,.cant,:disabled) .ic.i-proporzec,.ost button.off .ic.i-wymiana{filter:saturate(.45)}

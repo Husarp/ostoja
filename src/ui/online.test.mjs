@@ -1,0 +1,74 @@
+// The online screens: with a pretended connection, and as two whole apps in one room of the real src/room.js in memory.
+import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../../tools/page-relay.js'; import './fx.js'; import './trade.js'; import './tales.js'; import './stats.js';
+const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 700, offsetWidth: 340 });
+globalThis.OstojaView = { create: () => ({ W: 125, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: () => '' }) };
+await import('./save.js'); await import('./app.js'); const R = OstojaRules, art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
+function mount({ store = memory(), connect }) {
+  const el = node(), kids = [node(), node(), node(), node()], faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect, log: { report: (k, e) => faults.push(e), step() {} } });
+  return { ...a, a, store, faults, page: kids[3], hud: kids[2], row: kids[1], type: (cls, value) => el.on.input({ target: { dataset: {}, value, classList: { contains: c => c === cls } } }), tap(x) { const [k, ...v] = x.split(':'); assert.ok(`${kids[1].innerHTML}${kids[2].innerHTML}${kids[3].innerHTML}`.includes(`data-a="${x}"`), `no button ${x}`); a.DO[k](v.join(':')); a.draw(); } };
+}
+// ---- a pretended connection
+function fake(answers = {}) {
+  const calls = [], c = { state: { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, error: null }, calls, saved: () => c.room || null, close() { calls.push(['close']); }, wake() { calls.push(['wake']); } };
+  for (const k of ['host', 'join', 'resume', 'name', 'move', 'seat', 'seats', 'set', 'start', 'again', 'leave']) c[k] = (...a) => { calls.push([k, ...a]); return Promise.resolve(answers[k] || { ok: true }); };
+  c.push = (what, more) => { Object.assign(c.state, more); c.on(c.state, what); }; c.connect = on => { c.on = on; return c; }; return c;
+}
+const SET = { size: 'srednia', shape: 'losowa', deal: 'losowy', trade: 'tura', seed: 5, tales: false, awards: false }, BAD = '<img src=x onerror=1>"&\'';
+const lobby = (host = 1) => ({ phase: 'lobby', host, set: SET, people: [{ id: 1, name: BAD }, { id: 2, name: 'Kuba' }], seats: [{ who: 1, name: BAD, here: true }, { who: 2, name: 'Kuba', here: false }, { bot: 2, name: BAD }, {}] });
+const said = (c, k) => c.calls.filter(x => x[0] === k);
+
+test('the name is asked once, kept, and can be changed', async () => {
+  const c = fake(), store = memory(), p = mount({ store, connect: c.connect }); p.tap('go:online'); assert.doesNotMatch(p.page.innerHTML, /Grasz jako/); p.tap('tojoin'); assert.match(p.page.innerHTML, /Twoje imię/); p.type('nick', '   '); p.tap('named'); assert.equal(p.st.sheet, 'name'); p.type('nick', '<b>Ola'); p.tap('named'); assert.equal(p.st.screen, 'join');
+  p.tap('go:online'); assert.match(p.page.innerHTML, /Grasz jako &#60;b&#62;Ola/); p.tap('newroom'); assert.equal(p.st.screen, 'setup'); assert.equal(mount({ store, connect: fake().connect }).st.name, '<b>Ola'); assert.deepEqual(p.faults, []);
+});
+test('joining: six signs of the room alphabet, errors in a stone window, no scan button', async () => {
+  const c = fake({ join: { ok: false, why: 'full' } }), p = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: c.connect }); p.tap('go:online'); p.tap('tojoin'); assert.doesNotMatch(p.page.innerHTML, /Skanuj/); p.type('code', 'acd-0o1'); assert.equal(p.st.code, 'ACD'); assert.doesNotMatch(p.page.innerHTML, /data-a="enter"/); p.type('code', 'acd efgh'); assert.equal(p.st.code, 'ACDEFG');
+  p.tap('enter'); await sleep(5); assert.deepEqual(said(c, 'join'), [['join', 'ACDEFG', 'Ola']]); assert.match(p.page.innerHTML, /W pokoju nie ma wolnych miejsc/); p.tap('close'); assert.equal(p.st.screen, 'join'); assert.deepEqual(p.faults, []);
+});
+test('waiting room: the host changes things, a guest only looks, names never become markup', async () => {
+  const c = fake(), p = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: c.connect }); p.st.name; p.tap('go:online'); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, host: true, room: lobby() }); assert.equal(p.st.screen, 'lobby'); const html = p.page.innerHTML; assert.doesNotMatch(html, /<img/); assert.match(html, /&#60;img/); assert.match(html, /class="qr"/); assert.match(html, /zaraz wróci/); assert.match(html, /bot, trudny/);
+  p.tap('pick:2'); assert.doesNotMatch(p.page.innerHTML, /<img/); p.tap('seat:2=1'); p.tap('free:2'); p.tap('addbot:3'); p.tap('addbot:4'); await sleep(5); assert.deepEqual(c.calls.filter(x => /^seat/.test(x[0])), [['seat', 2, 1], ['seat', 2, null], ['seat', 3, 1], ['seats', 5], ['seat', 4, 1]]);
+  p.tap('roomset'); c.push('room', {}); assert.equal(p.st.screen, 'setup', 'news from the room does not pull the host away'); p.tap('size:duza'); p.tap('setroom'); await sleep(5); assert.equal(said(c, 'set')[0][1].size, 'duza'); p.tap('launch'); assert.equal(said(c, 'start').length, 1);
+  c.push('room', { me: 2, host: false }); assert.doesNotMatch(p.page.innerHTML, /data-a="(pick|addbot|roomset|launch|seat)/); assert.match(p.page.innerHTML, /Gospodarz zaczyna grę/); c.push('status', { status: 'off', error: 'removed', room: null }); assert.equal(p.st.screen, 'online'); assert.match(p.page.innerHTML, /Gospodarz zwolnił/); assert.deepEqual(p.faults, []);
+});
+test('a lost connection shows a notice; the menu offers the room again; a bot game stays', async () => {
+  const c = fake(); c.room = 'ACDEFG'; const p = mount({ connect: c.connect }); assert.match(p.page.innerHTML, /Wróć do pokoju/); p.begin(false); const own = p.st.game; p.DO.leave(); p.draw(); p.tap('resume'); await sleep(2); assert.equal(said(c, 'resume').length, 1); c.push('status', { status: 'lost' }); assert.match(p.page.innerHTML, /Wracam do gry/); p.tap('go:rules'); assert.equal(said(c, 'close').length, 1, 'whoever goes elsewhere no longer waits');
+  const map = OstojaMap.make(SET), s = R.create({ map, players: 2, seed: 3 }), room = { ...lobby(), phase: 'game', seats: lobby().seats.slice(0, 2) }; c.push('room', { status: 'playing', me: 2, room }); c.push('view', { view: R.view(s, 1) }); assert.equal(p.st.screen, 'game'); assert.notEqual(p.st.game, own); assert.doesNotMatch(p.row.innerHTML + p.hud.innerHTML, /<img src=x/); c.push('status', { status: 'lost' }); assert.match(p.page.innerHTML, /Wracam do gry/);
+  p.tap('sheet:pause'); assert.doesNotMatch(p.page.innerHTML, /Poddaj/); p.tap('sheet:quit'); assert.match(p.page.innerHTML, /Twoje miejsce zajmie bot/); assert.equal(said(c, 'leave').length, 0); p.tap('quit'); assert.equal(said(c, 'leave').length, 1); assert.equal(p.st.game, own); await sleep(5); assert.equal(p.st.screen, 'menu'); assert.deepEqual(p.faults, []);
+});
+// ---- two apps, one bot, one real room
+const until = async (f, why, ms = 8000) => { for (const end = Date.now() + ms; !f();) { assert.ok(Date.now() < end, `never: ${why}`); await sleep(2); } };
+const FAST = { ping: 5000, silent: 20_000, answer: 3000, wake: 500, retry: [5, 10] };
+async function pair(relay, trade = 'tura') {
+  const phone = name => { const store = memory({ 'ostoja.name': name }); return mount({ store, connect: onchange => OstojaOnline.create({ url: 'http://page', store, onchange, Socket: relay.Socket, fetch: relay.fetch, times: FAST }) }); };
+  const a = phone('Ola'), b = phone('Kuba'); a.tap('go:online'); a.tap('newroom'); a.st.set.seats = [{ me: 1 }, { open: 1 }, { bot: 1 }]; Object.assign(a.st.set, { size: 'srednia', trade }); a.draw(); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room opens');
+  const code = /<b>(\w{6})<\/b>/.exec(a.page.innerHTML)[1]; b.tap('go:online'); b.tap('tojoin'); b.type('code', code); b.tap('enter'); await until(() => b.st.screen === 'lobby' && /Kuba/.test(a.page.innerHTML), 'the guest is in'); assert.match(b.page.innerHTML, /srednia|Średnia wyspa/); a.tap('launch'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the game starts'); return [a, b];
+}
+function turn(p, met) {      // one step of a person who plays like a bot, only through buttons
+  const { st, DO } = p, g = st.game; if (st.screen !== 'game' || g.out.length) return; const s = g.s, me = s.me, go = f => { f(); p.draw(); };
+  if (st.sheet === 'offer') { const o = s.offers.find(o => o.to.includes(me) && !o.answers[me]); met.add('offer'); return go(() => DO[!o.get.any && OstojaMoves.canPay(g.hands[me], o.get) ? 'accept' : 'refuse'](o.id)); }
+  if (s.phase === 'discard') { if (!s.pending.includes(me)) return; met.add('discard'); return go(() => DO.discard(OstojaBots.choose(s, 1).give)); }
+  if (st.sheet === 'market') { met.add('market'); const m = OstojaBots.choose(s, 1); return go(() => { if (m.give) { DO.give(m.give); DO.get(m.get); DO.fair(); } else DO.close(); }); }
+  if (s.turn !== me || s.phase === 'market') return; const own = s.offers.find(o => o.from === me); if (own) { if (own.to.every(q => own.answers[q])) go(() => DO.cancel(own.id)); return; } if (s.phase === 'roll') return go(DO.roll);
+  const m = OstojaBots.choose(s, 1); if (m.type === 'build' || m.type === 'thief') return go(() => { if (s.phase === 'main') DO.aim(m.kind); if (!g.mode) return; met.add(m.kind || 'thief'); g.mode.at = g.mode.places.find(x => x.id === (m.place || m.cell)); assert.ok(g.mode.at); DO.put(); if (st.sheet === 'victim') DO.rob(m.from); });
+  if (m.type === 'end') return go(DO.end); if (m.type !== 'bank' && m.type !== 'offer') return go(DO.end); met.add(m.type); go(() => { DO.sheet('trade'); p.draw(); const k = o => typeof o === 'string' ? o : Object.keys(o)[0]; st.trade.tab = m.type === 'bank' ? 'bank' : 'gracze'; DO.give(k(m.give)); DO.get(k(m.get)); DO.swap(); DO.close(); });
+}
+test('two apps and a bot play a whole game in a real room, with broken connections and one app started anew', async () => {
+  const relay = OstojaRelay.create({ delay: 0, times: { pause: 1, show: 1, offer: 300, frames: 1e9 } }); let [a, b] = await pair(relay, 'wszyscy'); const met = new Set(), was = [];
+  for (let i = 0, still = 0, n = 0; a.st.screen !== 'result' || b.st.screen !== 'result'; i++) {
+    for (const p of [a, b]) { turn(p, met); if (p.faults.length) throw p.faults[0]; const g = p.st.game; if (g?.s && p.st.screen === 'game') { assert.equal(g.s.hands.filter(Boolean).length, 1); assert.ok(g.s.hands[g.s.me]); } } await sleep(1);
+    const now = [...relay.rooms.values()][0].room.data.n; still = now === n ? still + 1 : 0; n = now; assert.ok(still < 4000, `stuck: ${a.st.game?.s.phase} ${a.st.sheet} ${b.st.sheet}`);
+    if (n > 40 && !was[0]) { was[0] = 1; const cells = a.st.game.map.cells; relay.cut(); await until(() => /Wracam do gry/.test(a.page.innerHTML), 'the notice'); await until(() => !/Wracam do gry/.test(a.page.innerHTML + b.page.innerHTML), 'both are back'); assert.equal(a.st.game.map.cells, cells, 'the picture stays'); }
+    if (n > 80 && !was[1]) { was[1] = 1; const s = b.st.game.s.me; b.end(); b = mount({ store: b.store, connect: onchange => OstojaOnline.create({ url: 'http://page', store: b.store, onchange, Socket: relay.Socket, fetch: relay.fetch, times: FAST }) }); b.tap('resume'); await until(() => b.st.screen === 'game', 'the new app is in the game'); assert.equal(b.st.game.s.me, s); }
+  }
+  assert.ok(was[1]); for (const k of ['wies', 'droga', 'discard']) assert.ok(met.has(k), `never seen: ${k} (${[...met]})`);
+  const look = p => [/bg-w-\w+/.exec(p.page.innerHTML)[0], /<div class="rest.*?<\/div>/.exec(p.page.innerHTML)[0]]; assert.deepEqual(look(a), look(b), 'the same picture and the same places'); assert.match(a.page.innerHTML, /Kuba|Ola/); assert.doesNotMatch(b.page.innerHTML, /data-a="again"/);
+  const old = a.st.game.mark; a.tap('again'); await until(() => a.st.screen === 'lobby' && b.st.screen === 'lobby', 'back in the room'); await sleep(20); a.tap('launch'); await until(() => b.st.screen === 'game', 'the next game'); assert.notEqual(b.st.game.mark, old, 'a new island');
+  b.tap('sheet:pause'); b.tap('sheet:quit'); b.tap('quit'); await until(() => a.st.game.seats[1].bot !== undefined, 'a bot takes over'); assert.match(a.st.game.say, /Kuba gra teraz bot/); a.end(); b.end(); relay.end(); assert.deepEqual([...a.faults, ...b.faults], []);
+});
+test('no network: hosting says so and nothing hangs', async () => { const relay = OstojaRelay.create({ delay: 0 }); relay.down = true; const p = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: onchange => OstojaOnline.create({ url: 'http://page', onchange, Socket: relay.Socket, fetch: relay.fetch, times: FAST }) }); p.tap('go:online'); p.tap('newroom'); p.tap('host'); await until(() => p.st.sheet === 'fault', 'the window'); assert.match(p.page.innerHTML, /Brak połączenia/); assert.equal(p.st.opening, false); p.end(); });
+test('the island alone picks the win picture: the same with and without its seed, and both come up', () => { const seen = new Set(); for (let seed = 1; seed < 60; seed++) { const m = OstojaMap.make({ seed }), { seed: _, ...open } = JSON.parse(JSON.stringify(m)); assert.equal(OstojaApp.picture(m), OstojaApp.picture(open)); seen.add(OstojaApp.picture(m)); } assert.equal(seen.size, 2); });
+test('harbour signs that are always shown never touch a number, even with the smallest fields', () => {
+  let n = 0; for (const u of [1, 1.15, 1.3]) for (let seed = 1; seed < 80; seed++) for (const size of ['srednia', 'duza', 'ogromna']) { const m = OstojaMap.make({ seed, size }), W = 46; for (const p of m.ports) { const { x, y } = OstojaApp.seaAt(p); for (const c of m.cells) if (c.n) { const dx = Math.abs(x - c.q / 2 - .5) * W, dy = Math.abs(y - c.r * .54 - .36) * W; assert.ok(dx > (20 + 8.5) * u || dy > (8.5 + 8.5) * u, `${size} ${seed} ${p.e} u${u}: ${dx} ${dy}`); n++; } } } assert.ok(n > 1000);
+});

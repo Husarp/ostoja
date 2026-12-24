@@ -1,0 +1,3 @@
+#!/bin/sh
+# Builds the web part of the phone app into phone/dist-web (or the folder given).
+cd "$(dirname "$0")/.." && exec node scripts/build-web.mjs "$@"

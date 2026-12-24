@@ -1,0 +1,29 @@
+{
+  "name": "ostoja-phone",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Ostoja on Android: the web part, the shared update shell and the release scripts",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:core": "cd android && ./gradlew --no-daemon --max-workers=2 :core:test",
+    "keys:init": "node scripts/keys.mjs init",
+    "android:debug": "node scripts/android.mjs --debug",
+    "android:audit": "node scripts/android.mjs --audit",
+    "android:baseline": "node scripts/prepare-android.mjs --freeze-baseline",
+    "android:release": "node scripts/android.mjs --build",
+    "ota:bundle": "node scripts/release.mjs",
+    "ota:shell": "node scripts/release-shell.mjs",
+    "ota:publish": "node scripts/publish.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.9",
+    "@capacitor/core": "7.6.9"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.9",
+    "esbuild": "0.28.2",
+    "jsdom": "26.1.0"
+  }
+}

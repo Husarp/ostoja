@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dusk sea of the start picture: shown before the first picture is drawn -->
+    <color name="ostoja_sea">#0C2530</color>
+
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar" />
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+    </style>
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:windowBackground">@color/ostoja_sea</item>
+        <item name="windowSplashScreenBackground">@color/ostoja_sea</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+
+    <style name="OtaDialog.Dark" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#E0A45C</item>
+        <item name="android:textColorPrimary">#F7ECD2</item>
+        <item name="android:textColorSecondary">#B9C4BE</item>
+    </style>
+
+    <style name="OtaDialog.Light" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#A85A24</item>
+        <item name="android:textColorPrimary">#2B1D10</item>
+        <item name="android:textColorSecondary">#5C4A36</item>
+    </style>
+</resources>

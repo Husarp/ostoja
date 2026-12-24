@@ -1,0 +1,74 @@
+"""Review page of the app screens. Every frame on it is the same live app from src/ui, started at another place."""
+import base64, json, os, shutil
+from PIL import Image
+H = os.path.dirname(os.path.abspath(__file__)); S = f'{H}/../src/'; D = f'{H}/../design/'; P = os.environ.get('OUT', f'{D}round10/app').rstrip('/') + '/'
+PARTS = next(p for p in (f'{D}round10/page/', f'{D}round9/page/') if os.path.exists(p + 'parts.js'))      # the newest cut board parts
+shutil.rmtree(P + 'ui', ignore_errors=True); os.makedirs(P + 'ui'); shutil.rmtree(P + 'parts', ignore_errors=True)
+shutil.copytree(PARTS + 'parts', P + 'parts', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa'))]); shutil.copy(PARTS + 'parts.js', P)
+for n, f in (('zlodziej', 'zlodziej-x0'), ('rycerz', 'rycerz-x0')): im = Image.open(f'{D}round6/page/{f}.webp'); im.thumbnail((120, 200)); im.save(f'{P}ui/{n}.webp', quality=90)
+# ---- the island (src/ui/view.js): the new sky's pictures beside the board parts, and the twice as large ones for the closest zoom (big/, loaded when asked for)
+sky = {f[:-5]: Image.open(f'{D}round17/sky-parts/{f}').size for f in sorted(os.listdir(f'{D}round17/sky-parts')) if f.endswith('.webp')}
+for n in sky: shutil.copy(f'{D}round17/sky-parts/{n}.webp', P + 'parts')
+shutil.rmtree(P + 'big', ignore_errors=True); shutil.copytree(PARTS + 'big', P + 'big', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa'))])
+open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps(sky)});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};\n')
+import numpy as np
+a = np.array(Image.open(PARTS + 'parts/morze.webp').convert('RGB').resize((1200, 800))).astype(float); m = 200      # the sea repeats without a seam: its end fades into its beginning
+f = np.linspace(0, 1, m); a[:, :m] = a[:, :m] * f[None, :, None] + a[:, -m:] * (1 - f)[None, :, None]; a = a[:, :-m]; a[:m] = a[:m] * f[:, None, None] + a[-m:] * (1 - f)[:, None, None]; Image.fromarray(a[:-m].clip(0, 255).astype('uint8')).save(P + 'ui/morze.webp', quality=84)
+sea = np.array(Image.open(P + 'ui/morze.webp').convert('RGB')).astype(float); sea += (sea.mean((0, 1)) - sea.mean(1))[:, None] * .85; Image.fromarray(sea.clip(0, 255).astype('uint8')).save(P + 'ui/morze.webp', quality=84)      # no light band that would repeat
+for n in ('dal-g', 'dal-d'):      # the far shore and its mirror image side by side: no seam when it repeats
+    im = Image.open(f'{PARTS}parts/{n}.webp').convert('RGBA'); two = Image.new('RGBA', (im.width * 2, im.height)); two.paste(im, (0, 0)); two.paste(im.transpose(Image.FLIP_LEFT_RIGHT), (im.width, 0)); two.save(f'{P}ui/{n}.webp', quality=88)
+# ---- the picked look (design/round14): only the pictures the app uses, and the CSS that stretches them
+L = f'{D}round14/look/'; meta = json.load(open(f'{D}round14/parts.json')); shutil.rmtree(P + 'a', ignore_errors=True); os.makedirs(P + 'a'); css = ''
+FONTS = {'cinzel': ('Cinzel', 800), 'brygada-1918': ('Brygada 1918', 600, 700), 'yeseva-one': ('Yeseva One', 400), 'almendra': ('Almendra', 700), 'berkshire-swash': ('Berkshire Swash', 400), 'fondamento': ('Fondamento', 400)}
+RANGE = {'latin': 'U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212', 'latin-ext': 'U+0100-02BA,U+1E00-1E9F'}
+for f, (name, *weights) in FONTS.items():
+    for w in weights:
+        for r in RANGE: n = f'{f}-{r}-{w}-normal.woff2'; shutil.copy(f'{L}f/{n}', f'{P}a/{n}'); css += f"@font-face{{font-family:'{name}';src:url(a/{n}) format('woff2');font-weight:{w};font-display:swap;unicode-range:{RANGE[r]}}}\n"
+    if f in ('almendra', 'berkshire-swash', 'fondamento'): css += f"@font-face{{font-family:'{name}';src:url(a/yeseva-one-latin-400-normal.woff2) format('woff2');font-weight:{weights[0]};unicode-range:U+30-39}}\n"      # their own digits are uneven
+def take(n): shutil.copy(f'{L}a/{n}.webp', P + 'a'); return meta[n]
+data = lambda f, kind: f'url(data:image/{kind};base64,{base64.b64encode(open(f, "rb").read()).decode()})'      # a mask from another file is refused on the sandboxed review page
+for n in sorted(f[2:-4] for f in os.listdir(f'{D}round21/look/a') if f.startswith('i-') and f.endswith('.svg')): css += f'.ost .i-{n}{{--i:{data(f"{D}round21/look/a/i-{n}.svg", "svg+xml")}}}\n'      # the icons of round 21
+# the faces of the turning dice and the picked bot badges (cards-dice page, 6A: lamb, fox, bear)
+for n in [f'sc-{i}' for i in range(1, 7)] + [f'bz-zwierz-{i}' for i in (1, 2, 3)]:
+    shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
+# round 16 (cards-dice page), taken over as picked: tale cards (1A), the back of a card, the award medals (3A), the doors of the house (7B); round 21: the start pictures
+for n in [f'tk-lupek-{k}' for k in ('danina', 'zaciag', 'drogowcy', 'wozy', 'jarmark', 'dozynki', 'kronika')] + ['tb-lupek', 'aw-a-droga', 'aw-a-porty', 'aw-a-rycerze', 'kb-lipa']:
+    shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
+shutil.copy(f'{D}round16/look/a/drzwi.webp', P + 'a')
+for n in ('start-mgla', 'start-port', 'start-las', 'start-zima'): shutil.copy(f'{D}round21/look/a/{n}.webp', P + 'a'); css += f'.ost .bg-{n}{{background-image:url(a/{n}.webp)}}\n'
+shutil.rmtree(P + 'skins', ignore_errors=True)      # other button sets (look.skin); today's stone needs none
+if os.path.isdir(f'{D}round21/look/skins'): shutil.copytree(f'{D}round21/look/skins', P + 'skins', ignore=(lambda d, l: [f for f in l if d.endswith('skins') and f.split('.')[0] != 'skin-4']) if os.environ.get('APP_ONLY') else None)      # the phone app takes only the button look it uses
+for n in ('menu', 'w-swit', 'w-uczta', 'w-remis'): take(n); css += f'.ost .bg-{n}{{background-image:url(a/{n}.webp)}}\n'
+for f in os.listdir(f'{D}round25/a'): shutil.copy(f'{D}round25/a/{f}', P + 'a')      # the seven looks of the dice: sides, pairs, the piece of the island in the settings
+L21 = f'{D}round21/look/'      # round 21: the waiting room, the notice tablet, the painted icons
+for n in ['room', 'dom-cien', 'tablet', 'tablet-x'] + sorted(f[:-5] for f in os.listdir(L21 + 'a') if f.startswith('ip-') and f.endswith('.webp')): shutil.copy(f'{L21}a/{n}.webp', P + 'a')
+css += '.ost .bg-room{background-image:url(a/room.webp)}\n'
+GOODS = ('las', 'gory', 'glina', 'zboze', 'owce'); T = 'rbywvk'
+for n in [f'kosc{i}' for i in range(1, 7)] + [f'g-{g}' for g in GOODS] + [f'k-lipa-{g}' for g in GOODS] + ['n-kolo-lipa', 'o-droga', 'o-stragan', 'g-ulica', 'bot-pacynka', 'dom-pusty'] + [f'{k}-{t}' for t in T for k in ('dom', 'miasto', 't-tarcza', 't-wstega', 'c-swit', 'c-uczta', 'c-remis1', 'c-remis2')]:
+    w, h = take(n); css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
+for n in ('c-swit', 'c-uczta', 'c-remis1', 'c-remis2'): x, y, w, h = meta[n]; css += f'.ost .at-{n}{{left:{x * 100:.2f}%;top:{y * 100:.2f}%;width:{w * 100:.2f}%}}\n'
+for n, cap in (('1', 110), ('2', 110), ('on', 90), ('off', 90), ('row', 45), ('kw', 0), ('gal', 0)):      # --h is the height of the solid body, uneven ends hang outside the box; cap = how much of each end keeps its shape
+    W, H1, x0, y0, x1, y1 = take(f'kamien-{n}'); bh = y1 - y0; q = lambda v: f'calc(var(--h)*{v / bh:.4f})'; pos = f"content:'';position:absolute;z-index:-1;pointer-events:none;inset:{q(-y0)} {q(x1 - W)} {q(y1 - H1)} {q(-x0)}"; pic = f'url(a/kamien-{n}.webp)'
+    css += f'.ost .x-{n}::before{{{pos};border:solid transparent;border-width:0 {q(cap)};border-image:{pic} 0 {cap} fill stretch}}\n' if cap else f'.ost .x-{n}{{--bw:{(x1 - x0) / bh:.4f}}}.ost .x-{n}::before{{{pos};background:{pic} center/100% 100% no-repeat}}\n'
+for cls, n, t, r, k in (('pn-okno', 'p-kamien', 110, 110, .4), ('pn-maly', 'p-kamien', 110, 110, .26), ('pn-zwoj', 'p-zwoj', 72, 70, .4)):
+    take(n); css += f".ost .{cls}{{position:relative;isolation:isolate}}.ost .{cls}::before{{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border:solid transparent;border-width:{t * k:.1f}px {r * k:.1f}px;border-image:url(a/{n}.webp) {t} {r} fill stretch}}\n"
+open(P + 'app.css', 'w').write(css + open(f'{S}ui/app.css').read() + open(f'{S}ui/view.css').read() + open(f'{S}ui/dice3d.css').read() + open(L21 + 'icons-painted.css').read())
+throws = 'globalThis.OstojaThrows=' + json.dumps({'wyspa': json.load(open(f'{D}round16/src/throws.json'))['wyspa']}, separators=(',', ':')) + ';'      # baked dice throws of the picked roll
+open(P + 'app.js', 'w').write('\n'.join([throws] + [open(S + f).read() for f in ('errors.js', 'map.js', 'roads.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/moves.js', 'rules.js', 'bots.js', 'room.js', 'online.js', 'ui/placing.js', 'ui/view.js', 'ui/dice3d.js', 'ui/fx.js', 'ui/trade.js', 'ui/tales.js', 'ui/stats.js', 'ui/save.js', 'ui/app.js', '../tools/page-relay.js')])); shutil.copy(f'{H}/page-round10-app.js', P + 'page.js')
+if os.environ.get('APP_ONLY'): raise SystemExit      # the phone app needs no review page (phone/scripts/build-web.mjs)
+GROUPS = [
+ ('Online: two phones', [('Phone 1', 'one'), ('Phone 2', 'two')]),
+ ('Whole app, click through it', [('Start here', 'all')]), ('Main menu', [('First time', 'menu'), ('With a saved game', 'saved'), ('After a restart', 'restart'), ('New version and the room', 'notices'), ('All at once', 'crowded')]), ('New game', [('Map, players, points', 'setup'), ('Large map, six players', 'setup6'), ('Market day off', 'setupoff')]),
+ ('Online', [('Create or join', 'online'), ('Enter a code', 'join'), ('Waiting room', 'lobby')]), ('Rules', [('Rules', 'rules')]), ('Game screen', [('My turn', 'game'), ('Roll now', 'rollnow'), ('Six players', 'game6'), ('Many cards', 'manycards'), ('Several on one phone', 'doors'), ('Whole island', 'whole')]),
+ ('Building by tapping', [('Hammer: choose what', 'build'), ('then where', 'place'), ('then confirm', 'confirm')]), ('Harbours', [('Small sign, tap for details', 'port'), ('Always shown', 'port2')]), ('Trade', [('Bank and harbours', 'bank'), ('Players', 'gracze'), ('Three offers, answers', 'offers'), ('An offer for me', 'offer'), ('An offer for anything', 'anyoffer'), ('Market day', 'market')]),
+ ('The seven', [('Giving cards back', 'discard')]), ('Tale cards and awards', [('My cards', 'tales'), ('One card', 'tale'), ('Award holders', 'awards')]),
+ ('Gear window', [('In a game', 'pause'), ('Statistics', 'stats')]), ('Settings', [('Look, with a live piece', 'look'), ('Sound', 'sound'), ('Game', 'play'), ('App', 'appset')]),
+ ('Update', [('Notice', 'upd1'), ('Progress', 'upd2'), ('Ready', 'upd3'), ('What is new, after installing', 'upd4')]), ('End', [('Sunrise', 'win1'), ('Feast table', 'win2'), ('Draw', 'draw')]),
+]
+h = '''<div data-page-title="Ostoja: the whole app"></div>
+<p class="subtitle">Every phone works. Online works between the phones on this page.</p>
+<link rel="stylesheet" href="app.css"><style>.phone{width:min(360px,calc(100vw - 92px));height:740px;border-radius:26px;overflow:hidden;box-shadow:0 0 0 7px #0a1218,0 0 0 8px #59636b;margin:10px;background:#0c2530}</style>
+''' + ''.join(f'<section class="dk-group" data-title="{t}" data-actions="pick,change,reject">' + ''.join(f'<div class="dk-option" data-name="{n}"><div class="phone" data-at="{k}"></div></div>' for n, k in o) + '</section>\n' for t, o in GROUPS) + '<script src="parts.js"></script><script src="app.js"></script><script src="page.js"></script>\n'
+X = open(os.path.expanduser('~/code/projects/standards/design-kit/TEMPLATE.html')).read(); a, b = '<!-- EDIT BELOW -->', '<!-- EDIT ABOVE -->'
+for s in ('button:hover:not(:disabled){', 'button:active:not(:disabled){'): X = X.replace(s, s[:-1] + ':not(.ost *){')      # the template's own button looks stay out of the phones
+open(P + 'index.html', 'w').write(X[:X.index(a) + len(a)] + '\n' + h + X[X.index(b):]); print('app page built from', os.path.relpath(PARTS, H + '/..'), round(sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(P) for f in fs) / 1e6, 1), 'MB')

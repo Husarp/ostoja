@@ -1,0 +1,48 @@
+// Makes a map: its outline, the fields, the numbers and the harbours. Pure data, no drawing; the same seed gives the same map everywhere.
+(root => {
+  const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const STEP = { NE: [1, -1], E: [2, 0], SE: [1, 1], SW: [-1, 1], W: [-2, 0], NW: [-1, -1] }, DIRS = Object.keys(STEP), key = (q, r) => `${q},${r}`;
+  const SIZES = { srednia: { fields: 37, players: 4 }, duza: { fields: 61, players: 6 }, ogromna: { fields: 91, players: 6 } };
+  const forPlayers = n => n <= 3 ? 'srednia' : n <= 5 ? 'duza' : 'ogromna';      // the suggested size
+  const SHAPES = ['losowa', 'wyspa', 'zatoka', 'laguna', 'dluga'], LOOKS = { las: 4, gory: 2, glina: 1, zboze: 2, owce: 3, pust: 4 };      // pictures per kind of field
+  const FIELDS = { las: 4, zboze: 4, owce: 4, gory: 3, glina: 3, pust: 1 }, NUMBERS = { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 };
+  const pips = n => n ? 6 - Math.abs(7 - n) : 0;
+  function share(weights, n) {      // n things in the given proportions, always the same way
+    const all = Object.values(weights).reduce((a, b) => a + b), list = Object.entries(weights).map(([k, w]) => ({ k, n: Math.floor(w * n / all), rest: w * n / all % 1 })); let left = n - list.reduce((a, x) => a + x.n, 0);
+    for (const x of [...list].sort((a, b) => b.rest - a.rest)) if (left-- > 0) x.n++; return list.flatMap(x => Array(x.n).fill(x.k));
+  }
+  function outline(count, shape, R) {      // grows field by field from the best free place, so the island always holds together
+    // Every island is drawn anew: a stretched blob with its own bulges, bays bitten into it and sometimes a lagoon. shape only says what it must have.
+    const size = Math.sqrt(count) * .56, long = shape === 'dluga', any = shape === 'losowa', pull = long ? 1.55 + R() * .5 : 1 + R() * (any ? .55 : .25), lean = (R() - .5) * (long ? .5 : 3), waves = [2, 3, 4, 5].map(n => [n, (.05 + R() * .13) / Math.sqrt(n - 1), R() * 7]);
+    const bays = Array.from({ length: shape === 'zatoka' ? 1 : any ? Math.floor(R() * 3) : 0 }, () => ({ at: shape === 'zatoka' ? (R() < .5 ? 0 : Math.PI) + (R() - .5) * 1.4 : R() * 7, deep: size * (shape === 'zatoka' ? .1 + R() * .15 : .35 + R() * .35), half: size * (.2 + R() * .14) })), hole = shape === 'laguna' || any && count > 45 && R() < .25 ? { x: (R() - .5) * size * .35, y: (R() - .5) * size * .35, r: size * (.36 + R() * .16) } : null;
+    const score = (q, r) => { const x = q / 2, y = r * .87, u = (x * Math.cos(lean) + y * Math.sin(lean)) / pull, v = (y * Math.cos(lean) - x * Math.sin(lean)) * Math.sqrt(pull), at = Math.atan2(v, u); let s = Math.hypot(u, v) + size * waves.reduce((t, [n, k, p]) => t + k * Math.sin(at * n + p), 0);
+      for (const b of bays) { const along = x * Math.cos(b.at) + y * Math.sin(b.at), across = Math.abs(y * Math.cos(b.at) - x * Math.sin(b.at)); if (along > b.deep && across < b.half) s += 99; } if (hole && Math.hypot(x - hole.x, y - hole.y) < hole.r) s += 99; return s; };
+    const taken = new Set(), edge = new Map(), cells = [], near = (q, r) => DIRS.filter(e => taken.has(key(q + STEP[e][0], r + STEP[e][1]))).length;
+    const add = (q, r) => { taken.add(key(q, r)); edge.delete(key(q, r)); cells.push({ q, r }); for (const e of DIRS) { const p = [q + STEP[e][0], r + STEP[e][1]]; if (!taken.has(key(...p))) edge.set(key(...p), { q: p[0], r: p[1], s: score(...p) + R() * .7 }); } };
+    let first = [0, 0]; if (score(0, 0) > 50) { let low = 1e9; for (let r = -9; r <= 9; r++) for (let q = -18; q <= 18; q++) if ((q + r) % 2 === 0 && score(q, r) < low) { low = score(q, r); first = [q, r]; } }
+    add(...first); while (cells.length < count) { let win, low = 1e9; for (const c of edge.values()) { const s = c.s - near(c.q, c.r) * .16; if (s < low) { low = s; win = c; } } add(win.q, win.r); }
+    const q0 = Math.min(...cells.map(c => c.q)), r0 = Math.min(...cells.map(c => c.r)), odd = (q0 + r0) % 2 ? 1 : 0; return cells.map(c => ({ q: c.q - q0 + odd, r: c.r - r0 })).sort((x, y) => x.r - y.r || x.q - y.q);
+  }
+  function make({ seed = 1, size = 'srednia', shape = 'losowa', deal = 'losowy' } = {}) {
+    const R = rng(seed * 7919 + 13), mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, full = SIZES[size]?.fields, count = full ? Math.round(full * (.935 + R() * .13)) : size, cells = outline(count, shape, R), at = new Map(cells.map(c => [key(c.q, c.r), c]));
+    const by = new Map(cells.map(c => [c, DIRS.map(e => at.get(key(c.q + STEP[e][0], c.r + STEP[e][1]))).filter(Boolean)]));
+    // Even deal: swap pairs while it gets better. Random deal: one shuffle, nothing corrected, like shuffled tiles on a table.
+    const settle = (list, prop, cost) => { let now = cost(); for (let i = 0; i < 1500 && now > 0 && list.length > 1; i++) { const a = list[Math.floor(R() * list.length)], b = list[Math.floor(R() * list.length)]; if (a[prop] === b[prop]) continue; [a[prop], b[prop]] = [b[prop], a[prop]]; const next = cost(); if (next <= now) now = next; else [a[prop], b[prop]] = [b[prop], a[prop]]; } };
+    const groups = () => { const seen = new Set(); let bad = 0; for (const c of cells) { if (seen.has(c)) continue; const q = [c]; seen.add(c); for (const x of q) for (const o of by.get(x)) if (o.t === c.t && !seen.has(o)) { seen.add(o); q.push(o); } bad += Math.max(0, q.length - (c.t === 'pust' ? 1 : 3)); } return bad; };
+    mix(share(FIELDS, count)).forEach((t, i) => { cells[i].t = t; }); if (deal === 'rowny') settle(cells, 't', groups);
+    const paid = cells.filter(c => c.t !== 'pust'), kinds = Object.keys(FIELDS).filter(t => t !== 'pust'); for (const c of cells) c.n = 0; mix(share(NUMBERS, paid.length)).forEach((n, i) => { paid[i].n = +n; });
+    const average = paid.reduce((s, c) => s + pips(c.n), 0) / paid.length, fair = () => { let bad = 0; for (const c of paid) for (const o of by.get(c)) if (o.n) { if ([6, 8].includes(c.n) && [6, 8].includes(o.n)) bad += 6; else if (c.n === o.n) bad += 1; } for (const t of kinds) { const l = paid.filter(c => c.t === t); bad += Math.max(0, Math.abs(l.reduce((s, c) => s + pips(c.n), 0) / l.length - average) - .5) * 8; } return bad; }; if (deal === 'rowny') settle(paid, 'n', fair);
+    const used = {}; for (const c of cells) c.v = (used[c.t] = (used[c.t] ?? Math.floor(R() * 4)) + 1) % LOOKS[c.t];
+    // Harbours: few, on open sea only and never in a narrow bay, well apart; no good comes twice before all five have had one, about half are 3 for 1
+    const spot = o => [o.q / 2 + STEP[o.e][0] * .25, o.r * .54 + STEP[o.e][1] * .27], open = (c, e) => [1, 2, 3].every(n => !at.has(key(c.q + n * STEP[e][0], c.r + n * STEP[e][1]))) && [1, 5].every(n => { const s = STEP[DIRS[(DIRS.indexOf(e) + n) % 6]]; return !at.has(key(c.q + STEP[e][0] + s[0], c.r + STEP[e][1] + s[1])); }), shore = cells.flatMap(c => DIRS.filter(e => !at.has(key(c.q + STEP[e][0], c.r + STEP[e][1]))).map(e => ({ q: c.q, r: c.r, e }))), ports = [], want = Math.max(5, Math.round(count / 9));
+    for (const gap of [3, 2.5, 2, 1.5, 1.2]) for (const o of mix(shore)) { if (ports.length >= want) break; if (!open(o, o.e)) continue; const p = spot(o); if (ports.every(x => { const y = spot(x); return Math.hypot(p[0] - y[0], (p[1] - y[1]) * 1.4) > gap; })) ports.push(o); }
+    const five = Object.keys(FIELDS).filter(t => t !== 'pust'), goods = []; while (goods.length < ports.length) goods.push(...mix(five)); ports.forEach((p, i) => { p.good = i % 2 ? null : goods[i / 2]; p.rate = p.good ? 2 : 3; });
+    // The shore is not the same all around: each field at the sea gets a kind that suits it, and often the kind of its neighbour, so beaches run on for a while
+    const SHORE = { gory: { klif: 1 }, las: { klif: 4, skarpa: 3 }, glina: { klif: 3, skarpa: 2, plaza: 2 }, zboze: { skarpa: 4, plaza: 3, klif: 1 }, owce: { plaza: 4, skarpa: 3, klif: 1 }, pust: { klif: 2, plaza: 2, skarpa: 3 } }, coast = cells.filter(c => by.get(c).length < 6);
+    for (const c of coast) { const w = { ...SHORE[c.t] }; for (const o of by.get(c)) if (o.shore && w[o.shore]) w[o.shore] += 5; let n = R() * Object.values(w).reduce((a, b) => a + b); for (const [k, v] of Object.entries(w)) if ((n -= v) < 0) { c.shore = k; break; } }
+    // One single edge is too short for a shore of its own: it goes on as the shore next to it, and never as a scrap of sand
+    for (const c of coast) { const free = DIRS.filter(e => !at.has(key(c.q + STEP[e][0], c.r + STEP[e][1])) && !ports.some(p => p.q === c.q && p.r === c.r && p.e === e)).length, beside = by.get(c).map(o => o.shore).filter(Boolean); if (free < 2 && !(beside.length > 1 && beside.every(k => k === c.shore))) c.shore = ['skarpa', 'klif'].find(k => SHORE[c.t][k] && beside.includes(k)) || (SHORE[c.t].skarpa ? 'skarpa' : 'klif'); }
+    return { seed, size, shape, deal, cells, ports, roads: [], houses: [] };
+  }
+  root.OstojaMap = { make, forPlayers, SIZES, SHAPES, STEP, pips };
+})(globalThis);

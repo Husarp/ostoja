@@ -1,0 +1,318 @@
+// The computer players. choose(view, level) gets only what a player may see and returns one legal move. Levels: 0 easy, 1 normal, 2 hard.
+// A player whose turn it is not gets null back when there is nothing it wants to do. Nothing is remembered between two calls: the same view always gives the same move.
+// Idea: every plan (a town, or a village with the paths to it) has a time: how many rounds until its goods are there, from dice odds, the hand and the exchange rates.
+// Easy takes a roughly good plan, normal the best next plan, hard plays the rest of the game through in its head for each plan and takes the one that wins soonest.
+// Trading: a swap is worth the time it saves. Easy asks for what it lacks and takes what looks about fair. Normal weighs every swap against its plan and keeps away from whoever is about to win.
+// Hard also works out what the others are after and what they hold from the goods everybody saw (`known` in the view, never a hidden hand), and swaps only where it gains more than it gives.
+(root => {
+  const M = root.OstojaMoves, R = root.OstojaRules, GOODS = M.GOODS, N = GOODS.length, NEVER = 999, pips = root.OstojaMap.pips;
+  const vec = o => GOODS.map(k => o?.[k] || 0), COST = Object.fromEntries(Object.entries(M.COST).map(([k, c]) => [k, vec(c)])), plus = (a, b, n = 1) => a.map((x, i) => x + b[i] * n), total = a => a.reduce((x, y) => x + y, 0);
+  const NONE = Array(N).fill(0);
+  const noise = (...a) => { let h = 2166136261; for (const x of a.join('|')) h = Math.imul(h ^ x.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296; };      // 0..1, always the same for the same situation
+
+  // Rounds until this cost can be paid; what is left over is exchanged at the player's rates.
+  function wait(hand, income, rates, cost) {
+    let t = 0; if (hand[0] >= cost[0] && hand[1] >= cost[1] && hand[2] >= cost[2] && hand[3] >= cost[3] && hand[4] >= cost[4]) return 0;
+    for (let turn = 0; turn < 12; turn++) { let f = 0, slope = 0; for (let i = 0; i < N; i++) { const x = hand[i] + income[i] * t - cost[i]; if (x < -1e-9) { f += x; slope += income[i]; } else { f += x / rates[i]; slope += income[i] / rates[i]; } } if (f >= -1e-6) return t; if (slope < 1e-6) return NEVER; t -= f / slope; }
+    return Math.min(t, NEVER);
+  }
+  function spend(hand, income, rates, cost, t) {      // the hand after waiting and paying
+    const h = hand.map((x, i) => x + income[i] * t - cost[i]); let owe = 0, spare = 0; for (let i = 0; i < N; i++) if (h[i] < 0) { owe -= h[i]; h[i] = 0; } else spare += h[i] / rates[i];
+    if (owe > 0 && spare > 0) { const keep = Math.max(0, 1 - owe / spare); for (let i = 0; i < N; i++) h[i] *= keep; } return h;
+  }
+
+  const yields = new WeakMap();
+  function fields(map) {      // per corner: what a village there earns, in 36ths of a good per roll
+    const b = R.board(map); if (!yields.has(b.g)) { const m = new Map(); for (const c of b.g.corners.values()) { const v = Array(N).fill(0); for (const f of c.cells) { const i = GOODS.indexOf(f.t); if (i >= 0) v[i] += pips(f.n); } m.set(c.id, v); } const port = new Map(); for (const p of map.ports) for (const i of M.ENDS[p.e]) port.set(M.cornerId(p, i), p); yields.set(b.g, { pay: m, port, sum: new Map([...m].map(([k, x]) => [k, total(x) + (port.has(k) ? 2 : 0)])) }); }
+    return yields.get(b.g);
+  }
+  const better = (rates, port) => port ? rates.map((r, i) => !port.good || GOODS[i] === port.good ? Math.min(r, port.rate) : r) : rates;
+
+  function player(v, p, map = v.map) {      // what anybody can work out about a player from the board
+    const b = R.board(map), f = fields(map), houses = map.houses.filter(h => h.team === p).map(h => ({ id: M.cornerId(h, h.c), town: h.kind === 'miasto' })); let income = Array(N).fill(0), rates = Array(N).fill(4);
+    for (const h of houses) { income = plus(income, f.pay.get(h.id), (h.town ? 2 : 1) * v.players / 36); rates = better(rates, f.port.get(h.id)); }
+    const t = v.thief && b.cell.get(v.thief), i = t ? GOODS.indexOf(t.t) : -1; if (i >= 0) { let off = 0; for (const k of b.around.get(v.thief)) { const h = b.house.get(k); if (h?.team === p) off += h.kind === 'miasto' ? 2 : 1; } income[i] = Math.max(0, income[i] - off * pips(t.n) * v.players / 36 * .5); }      // the thief moves on after a while
+    return { p, houses, income, rates, points: R.points(map === v.map ? v : { ...v, map }, p) };
+  }
+  // Free corners for a village this player can still get to, with the paths missing on the way (at most `far`).
+  function sites(map, p, far) {
+    const b = R.board(map), dist = new Map(), from = new Map(), rows = [[]], out = [], see = (k, d, back) => { if (d > far || dist.has(k) && dist.get(k) <= d) return; dist.set(k, d); from.set(k, back); (rows[d] ||= []).push(k); };
+    for (const [k, h] of b.house) if (h.team === p) see(k, 0, null); for (const [k, r] of b.road) if (r.team === p) { const e = b.g.edges.get(k); see(e.a, 0, null); see(e.b, 0, null); }
+    for (let d = 0; d < rows.length; d++) for (const k of rows[d] || []) { const h = b.house.get(k); if (h && h.team !== p) continue; for (const { edge, to } of b.next.get(k)) if (!b.road.has(edge)) see(to, d + 1, { edge, k }); }
+    for (const [k, d] of dist) if (!b.house.has(k) && b.next.get(k).every(x => !b.house.has(x.to))) { const paths = []; for (let x = from.get(k); x; x = from.get(x.k)) paths.unshift(x.edge); out.push({ id: k, d, paths }); }
+    return out;
+  }
+
+  const VILLAGE = Array.from({ length: 9 }, (_, d) => plus(COST.wies, COST.droga, d));      // a village with d paths on the way
+  // How many rounds this player still needs to win, buying the best thing again and again. Gives up once it takes longer than `limit`.
+  function rounds(v, me, hand, places, limit = NEVER, first = null) {      // first: gets the cost and the waiting time of the first buy
+    const f = fields(v.map), b = R.board(v.map); let { income, rates, points } = me, towns = me.houses.filter(h => !h.town).map(h => f.pay.get(h.id)), left = places, time = 0, deep = 0;
+    towns.sort((x, y) => total(y) - total(x));
+    while (points < v.target) {
+      const need = v.target - points, worth = .035 * Math.min(1.5, need / 8); let best = null; const waits = [];
+      const look = (cost, gainPoints, more, get, t) => { const s = (Math.min(gainPoints, need) + worth * more) / (t + .35); if (t < NEVER && (!best || s > best.s)) best = { t, s, cost, get }; };
+      if (towns.length) look(COST.miasto, 2, total(towns[0]), null, wait(hand, income, rates, COST.miasto));
+      for (const x of left) { const d = x.d <= 1 ? x.d : Math.max(1, x.d - deep); look(VILLAGE[d], 1.4, f.sum.get(x.id), x, waits[d] ??= wait(hand, income, rates, VILLAGE[d])); }
+      if (!best) return NEVER + need * 10;
+      if (first && !first.cost) { first.cost = best.cost; first.t = Math.max(best.t, .08); } time += Math.max(best.t, .08); hand = spend(hand, income, rates, best.cost, best.t);
+      if (best.get) { const x = best.get, pay = f.pay.get(x.id), near = new Set(b.next.get(x.id).map(n => n.to)); points += 1; deep = Math.max(deep, x.d); income = plus(income, pay, v.players / 36); rates = better(rates, f.port.get(x.id)); towns.push(pay); towns.sort((a, c) => total(c) - total(a)); left = left.filter(y => y !== x && !near.has(y.id)); }
+      else { points += 2; income = plus(income, towns.shift(), v.players / 36); }
+      if (time > limit) return NEVER + need * 10;
+    }
+    return time;
+  }
+
+  // What does not depend on the hand is worked out once per look at the game: own position, free corners, and when the others could be there.
+  const known = new WeakMap();
+  function look(v) {
+    if (!known.has(v)) {
+      const all = sites(v.map, v.me, 7), reach = new Map(), who = new Map(), near = [], them = []; if (v.phase === 'main') for (let q = 0; q < v.players; q++) if (q !== v.me) { const o = them[q] = player(v, q), spare = Array(N).fill(v.counts[q] / N), costs = [0, 1, 2, 3].map(d => wait(spare, o.income, o.rates, VILLAGE[d]) + .5); near[q] = 9; for (const x of sites(v.map, q, 3)) { near[q] = Math.min(near[q], x.d); if (costs[x.d] < (reach.get(x.id) ?? NEVER)) { reach.set(x.id, costs[x.d]); who.set(x.id, q); } } }
+      known.set(v, { me: player(v, v.me), all, reach, who, near, them, others: [[], [], []] });
+    }
+    return known.get(v);
+  }
+
+  // --- Awards. What a changed board would bring: points for this player, and half as much for taking them from somebody.
+  const swing = (v, map, knights = v.knights) => { const next = R.awards(v.awards, map, knights, v.players); let own = 0, hurt = 0; for (const [k, a] of Object.entries(R.AWARDS)) { const was = v.awards[k], now = next[k]; if (was === now) continue; if (now === v.me) own += a.points; if (was === v.me) own -= a.points; if (was !== null && was !== v.me) hurt += a.points / 2; if (now !== null && now !== v.me) hurt -= a.points / 2; } return { own, hurt }; };
+  const NOTHING = { own: 0, hurt: 0 }, change = new WeakMap(), lay = (b, map, p, paths) => paths.reduce((m, k) => M.build(m, p, 'droga', b.g.edges.get(k)), map);
+  function siteSwing(v, x) {      // the same for a village with its paths; remembered as long as the board stays
+    if (!v.awards) return NOTHING; if (!change.has(v.map)) change.set(v.map, []); const seen = change.get(v.map)[v.me] ||= new Map(); if (!seen.has(x.id)) { const b = R.board(v.map); seen.set(x.id, swing(v, M.build(lay(b, v.map, v.me, x.paths), v.me, 'wies', b.g.corners.get(x.id)))); } return seen.get(x.id);
+  }
+  const lines = new WeakMap();      // per board and player, like `change`
+  function extend(v, most) {      // paths that make the own longest road longer, one after another, as far as `most`
+    if (!lines.has(v.map)) lines.set(v.map, []); const l = lines.get(v.map)[v.me] ||= { map: v.map, paths: [], stuck: false }, b = R.board(v.map);
+    while (!l.stuck && l.paths.length < most) {
+      const now = R.longest(l.map, v.me); let best = null;
+      for (const e of M.places(l.map, v.me, 'droga', { g: b.g })) { const map = M.build(l.map, v.me, 'droga', e), n = R.longest(map, v.me); if (n <= now) continue; const open = [e.a, e.b].reduce((s, c) => { const h = b.house.get(c); return s + (h && h.team !== v.me ? 0 : b.next.get(c).filter(x => !R.board(map).road.has(x.edge)).length); }, 0), s = n * 10 + open; if (!best || s > best.s) best = { s, map, id: e.id }; }
+      if (best) { l.map = best.map; l.paths = [...l.paths, best.id]; } else l.stuck = true;
+    }
+    return l.paths.slice(0, most);
+  }
+  // What is missing for an award this player does not hold, or one step ahead for one that somebody is about to take.
+  function goals(v, level) {
+    const out = [], other = k => Math.max(...Array.from({ length: v.players }, (_, p) => p === v.me ? 0 : R.tally[k](v.map, v.knights, p)));
+    for (const k of ['droga', 'rycerze']) {
+      const mine = R.tally[k](v.map, v.knights, v.me), top = other(k), holds = v.awards[k] === v.me, n = holds ? 1 : Math.max(R.AWARDS[k].least, top + 1) - mine; if (holds && (level === 0 || mine - top > (level === 2 ? 1 : 0)) || n < 1 || n > (k === 'droga' ? 4 : 3)) continue;
+      const own = holds ? 0 : R.AWARDS[k].points, extra = holds ? 1.2 : (v.awards[k] !== null ? .5 : 0) - (top >= mine + n - 1 ? .3 : 0);      // close races are less sure
+      if (k === 'droga') { const paths = extend(v, n); if (paths.length === n) out.push({ kind: 'droga', place: paths.at(-1), paths: paths.slice(0, -1), cost: COST.droga.map(x => x * n), own, extra }); }
+      else { const spots = R.places(v, v.me, 'rycerz'); if (spots.length >= n) out.push({ kind: 'rycerz', place: knight(v)?.place ?? spots[0].id, paths: [], cost: COST.rycerz.map(x => x * n), own, extra }); }
+    }
+    return out;
+  }
+  // What a tale card is worth in points: most give two or three goods, some Kronika.
+  const CARD = .62;
+
+  // Every plan of this player, best first; `score` is higher for better. The hard level plays on only for the first `deep` of them.
+  function plans(v, level, hand = vec(v.hands[v.me]), deep = 8) {
+    const { me, all, reach } = look(v), f = fields(v.map), out = [], need = v.target - me.points, near = all.filter(x => x.d <= (level ? 4 : 3)), few = new Set(GOODS.map((_, i) => i).filter(i => me.income[i] === 0));
+    const none = Array(N).fill(0), add = (kind, place, paths, cost, pts, pay, port, gain = NOTHING) => { const t = wait(hand, me.income, me.rates, cost), more = total(pay), fresh = pay.filter((x, i) => x && few.has(i)).length; pts += gain.own + gain.hurt; out.push({ kind, place, paths, cost, pay, port, t, gain, score: (Math.min(pts, need) + Math.min(1.5, need / 8) * (.035 * more + .12 * fresh + (port ? .08 : 0))) / (t + .8) }); };
+    for (const h of me.houses) if (!h.town) add('miasto', h.id, [], COST.miasto, 2, f.pay.get(h.id));
+    for (const x of near) add('wies', x.id, x.paths, VILLAGE[x.d], 1.4, f.pay.get(x.id), f.port.get(x.id), siteSwing(v, x));
+    if (v.awards && v.phase === 'main') for (const x of goals(v, level)) add(x.kind, x.place, x.paths, x.cost, 0, none, undefined, { own: x.own, hurt: x.extra });
+    if (v.tales && v.phase === 'main' && v.deck > 0) add('karta', 'karta', [], COST.karta, CARD, none);
+    if (!out.length && all.length) { const x = all.reduce((a, c) => c.d < a.d ? c : a); add('wies', x.id, x.paths, VILLAGE[x.d], 1.4, f.pay.get(x.id), f.port.get(x.id)); }
+    if (level === 0) for (const x of out) x.score *= .35 + noise(v.me, x.place, v.round >> 2);
+    if (level && v.phase === 'main') {      // the race: somebody else may get there first
+      for (const x of out) if (x.kind === 'wies' && reach.has(x.place)) { const r = reach.get(x.place); x.risk = x.t / (x.t + r + .01); x.score *= r < x.t ? 1 - .6 * x.risk : 1.15; }
+    }
+    out.sort((a, c) => c.score - a.score);
+    if (level === 2) {
+      const best = out.slice(0, deep); let least = NEVER;
+      for (const x of best) {
+        const next = { ...me, houses: x.kind === 'miasto' ? me.houses.map(h => h.id === x.place ? { ...h, town: true } : h) : x.kind === 'wies' ? [...me.houses, { id: x.place, town: false }] : me.houses, income: plus(me.income, x.pay, v.players / 36), rates: x.kind === 'wies' ? better(me.rates, x.port) : me.rates, points: me.points + ({ wies: 1, miasto: 2 }[x.kind] || 0) + x.gain.own };
+        const b = R.board(v.map), shut = new Set(x.kind === 'wies' ? [x.place, ...b.next.get(x.place).map(n => n.to)] : []), t = Math.max(x.t, .08), then = {};
+        x.then = then; then.income = next.income; then.rates = next.rates; x.rounds = t + (x.t >= NEVER ? NEVER : rounds(v, next, spend(hand, me.income, me.rates, x.cost, x.t), all.filter(s => !shut.has(s.id)), least - t + 2, then)) + (x.risk || 0) * x.t * .8 - (x.risk > .3 && x.risk < .5 ? .3 : 0); if (x.rounds < NEVER) x.rounds -= (x.gain.hurt + (x.kind === 'karta' ? CARD : 0)) * (x.rounds - t) / Math.max(1, v.target - next.points) + (x.kind === 'wies' && reach.has(x.place) && reach.get(x.place) < x.t + 2 ? BLOCK * threat(v, look(v).who.get(x.place)) * total(x.pay) : 0); least = Math.min(least, x.rounds);
+      }
+      best.sort((a, c) => a.rounds - c.rounds); return best;
+    }
+    return out;
+  }
+
+  const step = x => x.paths.length ? { kind: 'droga', place: x.paths[0], cost: COST.droga } : { kind: x.kind, place: x.place, cost: COST[x.kind] };
+  const enough = (hand, cost) => hand.every((x, i) => x >= cost[i]);
+  // Exchanges with the bank that make this cost payable right now, or null. Only goods the cost does not need are given away.
+  function exchange(hand, rates, cost) { const h = [...hand], list = []; for (let i = 0; i < N; i++) while (h[i] < cost[i]) { let from = -1; for (let j = 0; j < N; j++) if (j !== i && h[j] - cost[j] >= rates[j] && (from < 0 || (h[j] - cost[j]) / rates[j] > (h[from] - cost[from]) / rates[from])) from = j; if (from < 0) return null; h[from] -= rates[from]; h[i]++; list.push([from, i]); } return list; }
+  // How good a hand is, lower is better: rounds to win (hard) or to the best plan (others).
+  const speeds = new WeakMap();
+  function speed(v, level, hand) { if (!speeds.has(v)) speeds.set(v, new Map()); const m = speeds.get(v), k = level + ':' + hand.join(); if (!m.has(k)) { const l = plans(v, level, hand, 6), { me } = look(v); m.set(k, !l.length ? 0 : level === 2 ? l[0].rounds : 1 / l[0].score - over(hand, me, l[0].cost) / (l[0].score * (l[0].t + .8))); } return m.get(k); }
+  // What the goods left after a buy are worth, in rounds: without it a swap that saves three goods at the bank would count for nothing. Hard plays on with them anyway.
+  const SPARE = .5, over = (hand, me, cost) => SPARE * total(spend(hand, NONE, me.rates, cost, 0)) / Math.max(1, total(me.income));
+  const leader = v => { const p = Array.from({ length: v.players }, (_, i) => i === v.me ? -1 : R.points(v, i)), top = Math.max(...p); return p.map(x => x === top); };
+  const danger = (v, p) => R.points(v, p) >= v.target - 3;
+
+  function firstPlaces(v, level) {      // the two villages and paths before the first turn
+    const list = R.legal(v, v.me), f = fields(v.map), b = R.board(v.map), me = player({ ...v, thief: null }, v.me), have = me.income.map(x => x > 0), supply = Array(N).fill(0); for (const c of v.map.cells) { const i = GOODS.indexOf(c.t); if (i >= 0) supply[i] += pips(c.n); }
+    const mean = total(supply) / N, need = [1.25, 1.1, 1.05, 1, .95], worth = (id, second) => { const pay = f.pay.get(id), port = f.port.get(id); let s = 0; for (let i = 0; i < N; i++) if (pay[i]) s += pay[i] * need[i] * Math.min(1.3, Math.max(.8, mean / supply[i])) + (level ? second && have[i] ? 0 : 1.6 : 0); if (port && level) s += port.good ? .12 * (pay[GOODS.indexOf(port.good)] + me.income[GOODS.indexOf(port.good)] * 36 / v.players) + .4 : 1; return s; };
+    if (list[0].kind === 'wies') {
+      const second = me.houses.length > 0; let l = list.map(m => ({ m, s: worth(m.place, second) * (level ? 1 : .55 + .6 * noise(v.me, m.place, v.map.cells.length, v.thief)) })).sort((a, c) => c.s - a.s);
+      if (level === 2) { l = l.slice(0, 10); for (const x of l) { const map = M.build(v.map, v.me, 'wies', b.g.corners.get(x.m.place)), them = { ...v, map, thief: null }, all = sites(map, v.me, 6); let room = 0; for (const s of all) if (s.d <= 3) room = Math.max(room, worth(s.id, true) / (s.d + 1)); x.s = x.s + room * .5 - (second ? rounds(them, player(them, v.me), Array(N).fill(0), all) * .5 : 0); } l.sort((a, c) => c.s - a.s); }
+      return l[0].m;
+    }
+    const at = v.start.from, value = m => { const e = b.g.edges.get(m.place), to = e.a === at ? e.b : e.a; let s = 0; for (const { to: k } of b.next.get(to)) if (k !== at && !b.house.has(k) && b.next.get(k).every(x => !b.house.has(x.to))) s = Math.max(s, worth(k, true)); return s * (level ? 1 : noise(m.place, v.me)); };
+    return list.reduce((a, m) => value(m) > value(a) ? m : a);
+  }
+
+  function thief(v, level) {      // hurt the others, most of all the leader; never oneself
+    const b = R.board(v.map), top = leader(v), list = R.legal(v, v.me);
+    const score = m => { const c = b.cell.get(m.cell); let s = m.from === null ? 0 : 2.5 + (level && top[m.from] ? 1.5 : 0); if (GOODS.includes(c.t)) for (const k of b.around.get(m.cell)) { const h = b.house.get(k); if (h) s += pips(c.n) * (h.kind === 'miasto' ? 2 : 1) * (h.team === v.me ? -1.5 : level && top[h.team] ? 1.4 : level === 2 && danger(v, h.team) ? 1.4 : .8); } return level ? s : s * noise(m.cell, m.from, v.round); };
+    return list.reduce((a, m) => score(m) > score(a) ? m : a);
+  }
+
+  function knight(v) {      // where a knight would save the most, and how much
+    const b = R.board(v.map), safe = new Set(v.knights.flatMap(k => b.g.corners.get(k.place).cells)), close = new Set([v.thief, ...R.thiefReach(v, 4)]); let best = null;
+    for (const c of R.places(v, v.me, 'rycerz')) { let s = 0; for (const x of c.cells) if (!safe.has(x) && close.has(R.cellKey(x)) && GOODS.includes(x.t)) for (const k of b.around.get(R.cellKey(x))) { const h = b.house.get(k); if (h?.team === v.me) s += pips(x.n) * (h.kind === 'miasto' ? 2 : 1); } if (s > 0 && (!best || s > best.s)) best = { s, place: c.id }; }
+    return best;
+  }
+
+  // ---- Trading
+  const LIMIT = [1, 2, 3], COUNTS = [false, false, true], BLOCK = .02;      // offers a turn; which level keeps count of the goods everybody saw; what taking a corner from a rival is worth, in rounds per 36th of a good
+  const one = (i, n = 1) => { const x = Array(N).fill(0); x[i] = n; return x; }, bag = a => Object.fromEntries(a.flatMap((x, i) => x ? [[GOODS[i], x]] : [])), swap = (hand, get, give) => hand.map((x, i) => x + get[i] - give[i]);
+  // A fast guess of speed() for other hands: the same few plans; only the time to the plan, and for hard to the buy after it, is worked out again.
+  // Good enough to put many swaps in order; what is really done is weighed with speed().
+  function judge(l, level, income, rates) {
+    const me = { income, rates };
+    const top = l.slice(0, 4).filter(x => x.t < NEVER && (level < 2 || x.rounds < NEVER)).map(x => level < 2 ? { cost: x.cost, rest: .8, k: 1 / (x.score * (x.t + .8)) } : { cost: x.cost, then: x.then.cost ? x.then : null, rest: x.rounds - x.t - (x.then.t || 0), k: 1 });
+    return hand => { let best = NEVER; for (const x of top) { let s = wait(hand, income, rates, x.cost); if (x.then && s < NEVER) s += wait(spend(hand, income, rates, x.cost, s), x.then.income, x.then.rates, x.then.cost); s = (s + x.rest - (level < 2 ? over(hand, me, x.cost) : 0)) * x.k; if (s < best) best = s; } return best; };
+  }
+  const quickly = (v, level, l) => judge(l, level, look(v).me.income, look(v).me.rates);
+  const gap = (level, now) => level === 2 ? .12 : .02 * now;      // what a swap must bring at least
+  // How much of another player's gain is one's own loss: all of it with two players, more for whoever is in front.
+  function threat(v, q) { const near = i => { const x = R.points(v, i) / v.target; return .1 + x * x; }; let all = 0; for (let i = 0; i < v.players; i++) if (i !== v.me) all += near(i); return 1.2 * near(q) / all; }
+  // What anybody at the table could say about another player: roughly what they hold, and from that what they would plan next (the same plans a normal player makes, without awards).
+  // A level that counts starts from the goods everybody saw them get and spend; the others spread the number of goods over the fields the player has.
+  function other(v, q, level) {
+    const L = look(v), k = +(COUNTS[level] && !!v.known), seen = L.others[level]; if (seen[q]) return seen[q];
+    const o = L.them[q] || player(v, q), n = v.counts[q], sure = k ? vec(v.known[q]) : NONE, hidden = Math.max(0, n - total(sure)), all = total(o.income), hand = sure.map((x, i) => x + hidden * (all > 0 ? o.income[i] / all : 1 / N)), most = Math.max(...o.income, 1e-9);
+    const as = { ...v, me: q, awards: undefined }; known.set(as, { me: o, all: sites(v.map, q, 4), reach: new Map(), who: new Map(), near: [], them: [], others: [[], [], []] });
+    const kind = level === 2 ? 2 : 1, l = plans(as, kind, hand, 4), value = judge(l, kind, o.income, o.rates), unit = kind === 2 || !l.length ? 1 : l[0].score * (l[0].t + .8), need = h => value(h) * unit;      // how far this player is from the next buy; hard takes everybody for as careful as itself
+    return seen[q] = { ...o, n, hand, sure, hidden, counted: !!k, need, now: need(hand), rare: o.income.map(x => 1 - x / most) };
+  }
+  // How likely this player holds these goods: sure for goods everybody saw, else from the number of unseen goods and the share of the player's fields that give the good.
+  function mayHave(o, get) { if (total(get) > o.n) return 0; const all = total(o.income); let p = 1; for (let i = 0; i < N; i++) if (get[i] > o.sure[i]) { const n = o.counted ? o.hidden : o.n, share = all > 0 ? (o.income[i] + all * .02) / (all * 1.1) : 1 / N; if (o.sure[i] + n < get[i]) return 0; p *= (1 - (1 - share) ** n) ** (get[i] - o.sure[i]); } return p; }
+  // Rounds this player's next buy comes sooner by getting and giving these goods; a little for goods their own fields hardly give.
+  function helps(o, gets, gives) { let s = 0; for (let i = 0; i < N; i++) s += .08 * o.rare[i] * (gets[i] - gives[i]); return o.now >= NEVER ? s : s + Math.max(-3, Math.min(3, o.now - o.need(o.hand.map((x, i) => Math.max(0, x + gets[i] - gives[i]))))); }
+  const keen = his => Math.max(0, Math.min(1, (his - .1) / .4)), SURE = [.25, .4, .4];      // how likely a player with this gain says yes; how likely a yes must be before a level asks at all
+
+  // Every swap worth asking for, best first: a good the plan lacks for one it can spare, with the players who could have it and could use what they get.
+  // Whoever said no to a swap for a good in this turn is not asked for that good again, unless more is given for it.
+  function wishes(v, level, l, hand) {
+    const q = quickly(v, level, l), now = q(hand), cost = l[0].cost, out = [], least = level === 2 ? .1 : .02 * now; if (now >= NEVER) return out;
+    const them = R.partners(v, v.me).filter(p => v.counts[p] > 0 && !(level && danger(v, p))).map(p => other(v, p, level)), mine = v.offers.filter(o => o.from === v.me); if (!them.length) return out;
+    const said = (p, give, get) => mine.some(o => o.answers[p] === 'nie' && !o.get.any && GOODS.some((k, i) => get[i] && o.get[k]) && !GOODS.some((k, i) => give[i] > (o.give[k] || 0) && o.give[k]));
+    const add = (give, get) => {
+      const gain = now - q(swap(hand, get, give)); if (gain <= least) return; const to = []; let miss = 1;
+      for (const o of them) { const has = mayHave(o, get); if (has < .2 || said(o.p, give, get)) continue; const his = helps(o, give, get); if (his < .1 || level === 2 && gain <= threat(v, o.p) * his + .05) continue; to.push(o.p); miss *= 1 - has * keen(his); }
+      if (to.length && 1 - miss >= SURE[level] + (mine.length ? .15 : 0)) out.push({ give: bag(give), get: bag(get), to, s: gain * (1 - miss) });
+    };
+    let lack = 0; for (let j = 0; j < N; j++) if (hand[j] < cost[j]) { lack++; for (let i = 0; i < N; i++) if (i !== j && hand[i] > cost[i]) { add(one(i), one(j)); if (level && hand[i] - cost[i] >= 2) add(one(i, 2), one(j)); if (level === 2 && cost[j] - hand[j] >= 2) add(one(i), one(j, 2)); } }
+    // "One of these for one of anything": the others say what they would give, and only an answer that helps is taken. Asked instead of a named swap when several goods are missing,
+    // nobody seems to have the right one to spare, and somebody wants the good on offer; two for one where nobody else has that good.
+    if (level && lack > 1 && !out.length && !v.made[v.me] && (v.round + v.me) % 3 === 0) for (let i = 0; i < N; i++) if (hand[i] - cost[i] >= 3) { const to = them.filter(o => helps(o, one(i), NONE) > .25).map(o => o.p), rare = level === 2 && them.every(o => o.income[i] === 0 && o.sure[i] === 0); if (to.length) out.push({ give: bag(one(i)), get: { any: rare ? 2 : 1 }, to, s: to.length + (hand[i] - cost[i]) / 100 }); }
+    return out.sort((a, c) => c.s - a.s);
+  }
+  // The next offer of this turn. An offer everybody refused stays on the table until the turn ends, so it is never made again; nor is anything less generous than it.
+  function proposal(v, level, l, hand, limit = LIMIT[level]) {
+    const mine = v.offers.filter(o => o.from === v.me), made = v.made[v.me]; if (made >= limit || mine.length >= R.OPEN || !l.length || enough(hand, l[0].cost) || !level && noise(v.round, v.me, 'ask') < .5) return null;      // easy thinks of trading only every other turn
+    const old = x => mine.some(o => (o.get.any || 0) === (x.get.any || 0) && GOODS.every(k => (x.give[k] || 0) <= (o.give[k] || 0) && (x.get.any || (x.get[k] || 0) >= (o.get[k] || 0))) && (!x.get.any || GOODS.every(k => (x.give[k] || 0) === (o.give[k] || 0))));
+    const x = wishes(v, level, l, hand).filter(x => !old(x))[made - mine.length]; if (!x) return null;      // offers that are gone again (taken, or no answer in time) count too: the next one is always another
+    if (level === 2 && !x.get.any) { const now = speed(v, 2, hand); if (now - speed(v, 2, swap(hand, vec(x.get), vec(x.give))) <= .1) return null; }
+    return { type: 'offer', player: v.me, to: x.to, give: x.give, get: x.get };
+  }
+  // An own offer somebody could still accept, although it no longer helps (the good came another way).
+  function stale(v, level, l, hand) { const q = quickly(v, level, l), now = q(hand), o = v.offers.find(o => o.from === v.me && !o.get.any && o.to.some(p => !o.answers[p]) && now - q(swap(hand, vec(o.get), vec(o.give))) <= 0); return o ? { type: 'cancel', player: v.me, offer: o.id } : null; }
+
+  // Is this swap worth it? `give` and `get` as this player sees them. Easy: about fair and something the plan lacks. Normal: it brings the plan on. Hard: it brings more than it gives the other.
+  function worth(v, level, hand, give, get, from, id) {
+    if (!enough(hand, give) || level && danger(v, from)) return 0;
+    if (level === 0) { const p = plans(v, 0)[0], lax = noise(id, v.me, v.round) < .3; return p && get.some((x, i) => x && hand[i] < p.cost[i]) && give.every((x, i) => !x || hand[i] - x >= (lax ? 0 : p.cost[i])) && total(give) <= total(get) + (lax ? 1 : 0) ? 1 : 0; }
+    const now = speed(v, level, hand), mine = now - speed(v, level, swap(hand, get, give)); return mine - (level === 2 ? threat(v, from) * Math.max(.1, helps(other(v, from, 2), give, get)) : 0) - gap(level, now);
+  }
+  // The best answer to an own offer, if one is good enough.
+  function taken(v, level) {
+    const hand = vec(v.hands[v.me]); let best = null;
+    for (const o of v.offers) if (o.from === v.me) for (const [from, a] of Object.entries(o.answers)) { if (a === 'nie') continue; const s = worth(v, level, hand, vec(a.get), vec(a.give), +from, o.id); if (s > 0 && (!best || s > best.s)) best = { s, m: { type: 'take', player: v.me, offer: o.id, from: +from } }; }
+    return best?.m || null;
+  }
+
+  // After a seven: the goods whose loss holds the plans up least; easy just gives what lies furthest above its next buy.
+  function discard(v, level) {
+    const hand = vec(v.hands[v.me]), l = plans(v, level), cost = l[0]?.cost || NONE, q = level && l.length ? quickly(v, level, l) : null, { rates } = look(v).me, give = {};
+    for (let n = R.due(v, v.me); n > 0; n--) { let top = -1, best = Infinity; for (let i = 0; i < N; i++) if (hand[i] > 0) { hand[i]--; const s = (q ? q(hand) : 0) - (hand[i] + 1 - cost[i] + rates[i] / 10) * (q ? .01 : 1) + (level ? 0 : noise(v.round, v.me, i) * 1.5); hand[i]++; if (s < best) { best = s; top = i; } } hand[top]--; give[GOODS[top]] = (give[GOODS[top]] || 0) + 1; }
+    return { type: 'discard', player: v.me, give };
+  }
+
+  // An offer of somebody else: yes, no, or what this player would give instead.
+  function answer(v, level, o) {
+    const no = { type: 'refuse', player: v.me, offer: o.id }, hand = vec(v.hands[v.me]), get = vec(o.give); if (level && danger(v, o.from)) return no;
+    if (!o.get.any && worth(v, level, hand, vec(o.get), get, o.from, o.id) > 0) return { ...no, type: 'accept' };
+    if (level === 0 && (!o.get.any || noise(o.id, v.me, 'any') < .5)) return no;      // easy does not haggle, and often has no idea what to give for "anything"
+    // Other goods for the same: something this player can spare and the other could use; for an offer "for anything" as many as asked. Never a good the offer itself gives.
+    const l = plans(v, level), q = l.length ? quickly(v, level, l) : null, now = q ? q(hand) : NEVER; if (now >= NEVER) return no; const n = o.get.any || 1, own = other(v, o.from, level), least = gap(level, now) * 1.5; let best = null;
+    for (let i = 0; i < N; i++) if (hand[i] > 0 && !get[i]) for (let j = n === 2 ? i : N - 1; j < N; j++) {
+      if (n === 2 && (get[j] || hand[j] < 1 + (i === j)) || !o.get.any && o.get[GOODS[i]] === 1 && total(vec(o.get)) === 1) continue; const give = n === 2 ? plus(one(i), one(j)) : one(i), his = helps(own, give, NONE), gain = now - q(swap(hand, get, give)) - (level === 2 ? threat(v, o.from) * Math.max(.1, helps(own, give, get)) : 0);      // his: what the goods given are worth to the other, who has already said what they would let go
+      if (gain > least && (o.get.any || his > .05) && (!best || his > best.his)) best = { his, give };
+    }
+    if (!best || worth(v, level, hand, best.give, get, o.from, o.id) <= 0) return no;
+    return { type: 'counter', player: v.me, offer: o.id, give: bag(best.give), get: { ...o.give } };
+  }
+
+  function market(v, level) {
+    const hand = vec(v.hands[v.me]), pass = { type: 'market', player: v.me, give: null, get: null }, l = plans(v, level); if (!l.length) return pass; const cost = l[0].cost;
+    if (level === 2) { let best = { m: pass, s: speed(v, 2, hand) }; for (let i = 0; i < N; i++) if (hand[i] > cost[i]) for (let j = 0; j < N; j++) if (i !== j) { const h = [...hand]; h[i]--; h[j]++; const s = speed(v, 2, h); if (s < best.s - .01) best = { s, m: { ...pass, give: GOODS[i], get: GOODS[j] } }; } return best.m; }
+    let give = -1, get = -1; for (let i = 0; i < N; i++) { const x = hand[i] - cost[i]; if (x > 0 && (give < 0 || x > hand[give] - cost[give])) give = i; if (x < 0 && (get < 0 || x < hand[get] - cost[get])) get = i; } return give < 0 || get < 0 ? pass : { ...pass, give: GOODS[give], get: GOODS[get] };
+  }
+
+  // Which tale card to play now, or null. `gain` compares what the hand is worth with and without the goods.
+  function tale(v, level, l, hand) {
+    const me = v.me, can = k => R.ready(v, me, k); if (!v.tales || v.played || !Object.keys(R.TALES).some(can) || level === 0 && noise(me, v.round, 'tale') < .35) return null;
+    const play = (kind, more) => ({ type: 'play', player: me, kind, ...more }), best = l[0], out = [], add = (s, m) => out.push({ s, m }), smart = Math.min(level, 1), base = speed(v, smart, hand), worth = more => { const h = plus(hand, more); return total(more) * .15 + (base < NEVER ? Math.max(0, base - speed(v, smart, h)) / Math.max(.2, base) * 3 : 1) + (best && !enough(hand, best.cost) && enough(h, best.cost) ? 1 : 0); }, one = (i, n = 1) => { const x = Array(N).fill(0); x[i] = n; return x; };
+    if (can('drogowcy')) { const road = level ? goalsNow(v).find(x => x.kind === 'droga') : null, far = l.find(x => x.paths.length && x.kind !== 'karta'); if (road && road.paths.length < 2) add(4, play('drogowcy')); else if (far && R.places(v, me, 'droga').length) add(far === best ? 2.5 : far.paths.length > 1 ? 1.4 : .8, play('drogowcy')); }
+    if (can('zaciag')) { const spots = R.places(v, me, 'rycerz'), k = knight(v), place = k?.place ?? spots[0]?.id; if (place) { const s = v.awards ? swing(v, v.map, [...v.knights, { place, team: me }]) : NOTHING; add(.6 + (k ? k.s * .05 : 0) + (s.own + s.hurt) * 1.5, play('zaciag', { place })); } }
+    if (can('wozy')) { let top = null; for (let i = 0; i < N; i++) for (let j = i; j < N; j++) { const s = worth(plus(one(i), one(j))); if (!top || s > top.s) top = { s, i, j }; } add(top.s, play('wozy', { get: top.i === top.j ? { [GOODS[top.i]]: 2 } : { [GOODS[top.i]]: 1, [GOODS[top.j]]: 1 } })); }
+    if (can('dozynki')) { const b = R.board(v.map); let top = null; for (const [cell, c] of b.cell) { if (c.t === 'pust' || cell === v.thief) continue; let n = 0; for (const k of b.around.get(cell)) { const h = b.house.get(k); if (h?.team === me) n += h.kind === 'miasto' ? 2 : 1; } if (!n) continue; const s = worth(one(GOODS.indexOf(c.t), n)); if (!top || s > top.s) top = { s, cell, n }; } if (top && (top.n > 1 || top.s > .9 || v.cards[me] > 2)) add(top.s, play('dozynki', { cell: top.cell })); }
+    if (can('danina')) { let top = null; const them = Array.from({ length: v.players }, (_, p) => p).filter(p => p !== me && v.counts[p] > 0).map(p => ({ n: v.counts[p], income: player(v, p).income })); if (them.length) { for (let i = 0; i < N; i++) { let n = 0; for (const o of them) n += 1 - (1 - (o.income[i] + .1) / (total(o.income) + .5)) ** o.n; const s = worth(one(i, n)) + n * .1; if (!top || s > top.s) top = { s, i, n }; } if (top.n > .9 || v.cards[me] > 2) add(top.s, play('danina', { good: GOODS[top.i] })); } }
+    if (can('jarmark')) { const rates = look(v).me.rates.map(x => Math.min(2, x)); for (const x of l.slice(0, level ? 3 : 1)) if (!enough(hand, x.cost)) { const now = exchange(hand, rates, x.cost), before = exchange(hand, look(v).me.rates, x.cost); if (now && !before) { add(x === best ? 2.2 : 1.2, play('jarmark')); break; } } }
+    if (!out.length) return null; const top = out.reduce((a, x) => x.s > a.s ? x : a); return top.s > .3 ? top.m : null;
+  }
+  const goalsNow = v => v.awards ? goals(v, 2) : [];
+  function freePath(v, level, l) {      // Drogowcy: first the longest road if it is in reach, then the way to the next village
+    const all = R.places(v, v.me, 'droga'); if (!all.length) return null; const road = level ? goalsNow(v).find(x => x.kind === 'droga' && x.paths.length < v.free) : null, far = l.find(x => x.kind === 'wies' && x.paths.length); const id = road ? [...road.paths, road.place][0] : far ? far.paths[0] : (v.awards && extend(v, 1)[0]) || look(v).all.filter(x => x.paths.length).sort((a, c) => a.d - c.d)[0]?.paths[0] || all[0].id;
+    return { type: 'build', player: v.me, kind: 'droga', place: id };
+  }
+
+  function turn(v, level) {
+    const trade = taken(v, level); if (trade) return trade;
+    const me = v.me, hand = vec(v.hands[me]), l = plans(v, level), end = { type: 'end', player: me }, big = level && total(hand) > R.HAND + (level === 2 ? 0 : 2), build = x => x.kind === 'karta' ? { type: 'buy', player: me } : { type: 'build', player: me, kind: x.kind, place: x.place }, rates = v.played === 'jarmark' ? GOODS.map(g => R.rate(v, me, g)) : look(v).me.rates;
+    if (v.free) { const path = freePath(v, level, l); if (path) return path; } const card = tale(v, level, l, hand); if (card) return card;
+    const buy = x => { const s = step(x); if (enough(hand, s.cost)) return build(s); const e = exchange(hand, rates, level ? x.cost : s.cost); return e?.length ? { type: 'bank', player: me, give: GOODS[e[0][0]], get: GOODS[e[0][1]] } : null; };
+    if (l.length) {
+      const best = l[0], now = buy(best); if (now && (now.type !== 'bank' || !level)) return now;
+      const old = stale(v, level, l, hand); if (old) return old;
+      const ask = proposal(v, level, l, hand); if (ask) return ask; if (now) return now;      // the bank takes four for one, so normal and hard ask the others first
+      // Something else on the side, if the plan does not suffer from it
+      if (level === 0) { const x = l.slice(1).find(y => enough(hand, step(y).cost)); if (x && noise(me, v.round, 'side') < .5) return build(step(x)); }
+      else for (const x of l.slice(1, 6)) if (enough(hand, x.cost) && wait(plus(hand, x.cost, -1), plus(look(v).me.income, x.pay, v.players / 36), rates, best.cost) <= best.t + (level === 2 ? .4 : .25) + (x.gain.own || x.gain.hurt > 1 ? .6 : 0)) return build(step(x));
+      if (v.tales && level && v.deck && enough(hand, COST.karta) && wait(plus(hand, COST.karta, -1), look(v).me.income, rates, best.cost) <= best.t + (big && level === 2 ? .8 : .3)) return { type: 'buy', player: me };
+    }
+    if (enough(hand, COST.rycerz)) { const k = knight(v), later = l.length ? wait(plus(hand, COST.rycerz, -1), look(v).me.income, rates, l[0].cost) - l[0].t : 0; if (k && (level ? later < .1 + k.s * .02 : noise(v.round, me, 'knight') < .4)) return { type: 'build', player: me, kind: 'rycerz', place: k.place }; }
+    // Half of what is above seven goods is lost at the next seven: what the plan would change at the bank anyway is changed now.
+    if (big && l.length) { const cost = l[0].cost; let i = -1, j = -1; for (let k = 0; k < N; k++) { if (hand[k] < cost[k] && (j < 0 || cost[k] - hand[k] > cost[j] - hand[j])) j = k; if (hand[k] - cost[k] >= rates[k] && (i < 0 || (hand[k] - cost[k]) / rates[k] > (hand[i] - cost[i]) / rates[i])) i = k; } if (i >= 0 && j >= 0) return { type: 'bank', player: me, give: GOODS[i], get: GOODS[j] }; }
+    return end;
+  }
+
+  function choose(v, level = 1) {
+    const me = v.me; if (v.over) return null;
+    if (v.phase === 'discard') return v.pending.includes(me) ? discard(v, level) : null;
+    if (v.phase === 'market') return v.pending.includes(me) ? market(v, level) : null;
+    if (v.turn === me && v.phase === 'roll') return { type: 'roll', player: me };
+    if (v.turn === me && v.phase === 'start') return firstPlaces(v, level);
+    if (v.turn === me && v.phase === 'thief') return thief(v, level);
+    if (v.phase !== 'main') return null;
+    const asked = v.offers.find(o => o.to.includes(me) && !o.answers[me]); if (asked) return answer(v, level, asked);
+    if (v.turn === me) return turn(v, level);
+    const trade = taken(v, level); if (trade) return trade; const read = v.offers.find(o => o.from === me && o.to.every(p => o.answers[p])); if (read) return { type: 'cancel', player: me, offer: read.id };
+    if (!level || v.offers.some(o => o.from === me) || v.made[me] || v.tradeRule !== 'wszyscy' || (v.round + v.turn + me) % (level === 2 ? 2 : 3)) return null;      // not on turn: now and then one offer, so that a turn does not fill up with them
+    const l = plans(v, level); return l.length ? proposal(v, level, l, vec(v.hands[me]), 1) : null;
+  }
+  root.OstojaBots = { choose };
+})(globalThis);

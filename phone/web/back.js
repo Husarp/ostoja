@@ -1,0 +1,33 @@
+// The phone's Back button. It closes what is open, asks before a game is left, and never makes a move in the game.
+// Returns false only in the menu: then the app goes to the background (MainActivity).
+(root => {
+  // These windows wait for the player's answer: closing them is a move (skip, refuse), so Back opens the game menu over them.
+  const ANSWERS = ['market', 'offer', 'discard', 'cover'];
+  function press(app, page) {
+    const { st, DO } = app, g = st.game, playing = st.screen === 'game';
+    if (st.sheet) {
+      // one step back, to the window it was opened from
+      if (['settings', 'stats'].includes(st.sheet) && st.screen === 'menu' && page?.querySelector('[data-a="sheet:mgear"]')) DO.sheet('mgear');
+      else if (st.sheet === 'fault' || !playing) DO.close();
+      else if (ANSWERS.includes(st.sheet) || ['settings', 'stats', 'giveup', 'quit'].includes(st.sheet)) DO.sheet('pause');
+      else if (st.sheet === 'tale') DO.sheet('tales');
+      else DO.close();
+    } else if (playing) {
+      const m = g?.mode;
+      if (m && !g.opening && m.kind !== 'zlodziej') DO.stop();
+      else if (g?.port) DO.noport();
+      else DO.sheet('pause');
+    } else if (st.screen === 'result') DO.home();
+    else if (st.screen === 'menu') {
+      if (st.upd?.step !== 'news') return false;
+      DO.later();
+    } else {
+      const back = page?.querySelector('.hd [aria-label="Wstecz"]');      // every other screen has its own arrow
+      if (back) { back.click(); return true; }
+      DO.go('menu');
+    }
+    app.draw();
+    return true;
+  }
+  root.OstojaPhoneBack = { press };
+})(globalThis);

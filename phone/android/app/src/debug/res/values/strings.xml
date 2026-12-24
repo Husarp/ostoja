@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Test builds show as "Ostoja Test" next to the real app -->
+    <string name="title_activity_main">Ostoja Test</string>
+    <string name="package_name">com.husarp.ostoja.test</string>
+    <string name="custom_url_scheme">com.husarp.ostoja.test</string>
+</resources>

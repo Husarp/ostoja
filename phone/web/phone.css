@@ -1,0 +1,11 @@
+/* The app on a whole phone screen. Android writes the insets (--safe-area-inset-*, MainActivity); in a browser env() gives them.
+   #app is the part free of the camera cutout and the system bars: controls live in it. The island and the painted backgrounds reach over the edges. */
+:root{--st:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--sr:var(--safe-area-inset-right,env(safe-area-inset-right,0px));--sb:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--sl:var(--safe-area-inset-left,env(safe-area-inset-left,0px))}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#0c2530;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-touch-callout:none}
+#app{position:fixed;top:var(--st);right:var(--sr);bottom:var(--sb);left:var(--sl);width:auto;height:auto;overflow:visible}
+#app>.view{top:calc(0px - var(--st));right:calc(0px - var(--sr));bottom:calc(0px - var(--sb));left:calc(0px - var(--sl));overflow:hidden}
+/* the page is zoomed by --u, so its own lengths are divided by it */
+#app>.page{top:calc(var(--st)/var(--u,1)*-1);right:calc(var(--sr)/var(--u,1)*-1);bottom:calc(var(--sb)/var(--u,1)*-1);left:calc(var(--sl)/var(--u,1)*-1)}
+#app>.page>.fr{top:calc(var(--st)/var(--u,1));right:calc(var(--sr)/var(--u,1));bottom:calc(var(--sb)/var(--u,1));left:calc(var(--sl)/var(--u,1))}
+.stop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#0c2530;color:#f7ecd2;font:18px/1.45 Georgia,serif;text-align:center}
+.stop b{font-size:24px;margin-bottom:12px}.stop button{margin-top:24px;min-height:48px;padding:0 24px;border:0;border-radius:10px;background:#a85a24;color:#fff;font:inherit}

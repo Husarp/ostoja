@@ -1,0 +1,219 @@
+// The online room without any network: who may do what, what each phone gets to see, lost phones, bots taking over, restarts, limits.
+import test from 'node:test'; import assert from 'node:assert/strict'; import './map.js'; import './ui/moves.js'; import './rules.js'; import './bots.js'; import './room.js';
+const Room = OstojaRoom, R = OstojaRules, T = Room.TIMES, SEC = 1000;
+
+// A host with a clock of its own; phone(i) keeps what each person got. Chance and islands are the same on every run, so no test depends on luck.
+function table({ times = {}, seed = 1 } = {}) {
+  const h = { t: 1e12, inbox: new Map(), byes: [], faults: [], ids: new Map(), forced: null };
+  let r = seed; const random = () => { if (h.forced !== null) { const x = h.forced; h.forced = null; return x; } r = r + 0x6D2B79F5 | 0; let t = Math.imul(r ^ r >>> 15, 1 | r); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return (t ^ t >>> 14) >>> 0; };
+  const link = { send: (id, m) => { const c = JSON.parse(JSON.stringify(m)); if (!h.inbox.has(id)) h.inbox.set(id, []); h.inbox.get(id).push(c); }, drop: (id, why) => h.byes.push([id, why]), fault: (p, e) => h.faults.push([p, e]), now: () => h.t, random, times };
+  const made = Room.make({ code: 'ACDEFG', name: 'Ola', now: h.t }); h.room = Room.open(made.data, link); h.ticket = made.ticket; h.room.arrive(1);
+  h.hello = (name, more = {}) => h.room.hello({ t: 'hello', v: Room.VERSION, name, ticket: Room.newTicket(), join: true, ...more });
+  h.join = name => { const { id, bye } = h.hello(name); assert.equal(bye, undefined); h.room.arrive(id); return id; };
+  h.say = (id, t, more = {}) => { const n = (h.ids.get(id) || 0) + 1; h.ids.set(id, n); h.room.receive(id, JSON.stringify({ t, id: n, ...more })); const all = h.inbox.get(id) || []; return all.findLast(m => (m.t === 'ok' || m.t === 'no') && m.id === n); };
+  h.last = (id, t) => h.inbox.get(id)?.findLast(m => m.t === t);
+  h.pass = ms => { const end = h.t + ms; for (let i = 0; h.room.next() <= end && !h.room.closed; i++) { assert.ok(i < 5000, 'the clock goes on'); h.t = Math.max(h.t, h.room.next()); h.room.tick(); } h.t = end; };
+  h.restart = () => { h.room = Room.open(JSON.parse(JSON.stringify(h.room.data)), link); };
+  h.game = (people, bots, set = {}) => { const ids = [1, ...Array.from({ length: people - 1 }, (_, i) => h.join(`Gracz ${i}`))]; assert.equal(h.say(1, 'seats', { count: people + bots }).t, 'ok'); for (let i = 0; i < bots; i++) assert.equal(h.say(1, 'seat', { seat: people + i, bot: i % 3 }).t, 'ok'); assert.equal(h.say(1, 'set', { set: { size: 'srednia', seed: 7, ...set } }).t, 'ok'); assert.equal(h.say(1, 'start').t, 'ok'); return ids; };
+  return h;
+}
+// People play like bots, but only from what their phone got.
+function person(h, id) {
+  const seat = h.room.data.seats.findIndex(s => s.who === id), v = R.view(h.room.data.state, seat); return OstojaBots.choose(v, 1);
+}
+function playOn(h, ids, { until = () => false, each = () => {} } = {}) {
+  for (let i = 0; h.room.data.phase === 'game' && !until(h.room.data.state); i++) {
+    assert.ok(i < 20000, 'the game ends'); let moved = false;
+    for (const id of ids) { if (!h.room.here().includes(id) || h.room.data.phase !== 'game') continue; const seat = h.room.data.seats.findIndex(s => s.who === id); if (!R.waiting(h.room.data.state).includes(seat)) continue; const m = person(h, id); if (!m) continue; h.t += 300; const a = h.say(id, 'move', { move: m }); assert.equal(a.t, 'ok', a.text); moved = true; each(); }
+    if (!moved) { const at = h.room.next(); assert.ok(at < Infinity); h.t = Math.max(h.t, at); h.room.tick(); each(); }
+  }
+}
+
+test('lobby: seats, names, bots and settings; only the host decides', () => {
+  const h = table(), b = h.join('  <b>Ku\u202eba</b> & "x"  onclick=1  '); assert.equal(h.last(b, 'room').seats[1].name, 'b Ku ba b x oncl'); assert.equal(Room.cleanName(undefined), 'Gracz'); assert.equal(Room.cleanName('\u0000\u200b'), 'Gracz'); assert.equal(Room.cleanName('Żółć 7'), 'Żółć 7');
+  for (const [t, more] of [['seats', { count: 3 }], ['seat', { seat: 2, bot: 1 }], ['set', { set: { size: 'duza' } }], ['start', {}], ['again', {}]]) assert.equal(h.say(b, t, more).why, 'host', t);
+  assert.equal(h.say(b, 'sit', { seat: 0 }).why, 'taken'); assert.equal(h.say(b, 'sit', { seat: 9 }).why, 'bad'); assert.equal(h.say(b, 'sit', { seat: 3 }).t, 'ok'); assert.deepEqual(h.last(1, 'room').seats.map(s => s.who || 0), [1, 0, 0, b]);
+  assert.equal(h.say(1, 'seat', { seat: 1, bot: 2 }).t, 'ok'); assert.equal(h.last(b, 'room').seats[1].bot, 2); assert.equal(h.say(b, 'sit', { seat: 1 }).why, 'taken'); assert.equal(h.say(1, 'seats', { count: 2 }).why, 'taken');
+  for (const set of [{ size: 5000 }, { size: 'constructor' }, { shape: 'x' }, { seed: 1.5 }, { target: 1 }, { __proto__x: 1 }, { trade: ['tura'] }, null, [1]]) assert.equal(h.say(1, 'set', { set }).why, 'bad'); assert.equal(h.room.data.set.size, 'duza');
+  assert.equal(h.say(b, 'stand').t, 'ok'); assert.equal(h.say(b, 'name', { name: 'Kuba' }).t, 'ok'); assert.equal(h.last(1, 'room').people[1].name, 'Kuba');
+  assert.equal(h.say(1, 'start').t, 'ok', 'one person and a bot are enough'); assert.deepEqual(h.byes, [[b, 'started']]); assert.equal(h.last(1, 'room').seats.length, 2); assert.equal(h.hello('late').bye, 'started'); assert.deepEqual(h.faults, []);
+});
+
+test('lobby: the room fills up, the host can remove somebody, and the next one becomes host', () => {
+  const h = table(), b = h.join('B'), c = h.join('C'), d = h.join('D'); assert.equal(h.hello('E').bye, 'full');
+  assert.equal(h.say(1, 'seat', { seat: 1, bot: null }).t, 'ok'); assert.deepEqual(h.byes, [[b, 'removed']]); assert.ok(!h.room.data.people.some(p => p.id === b)); h.join('E');
+  assert.equal(h.say(1, 'seat', { seat: 0, bot: 1 }).why, 'seat'); h.say(1, 'leave'); assert.equal(h.room.data.host, c); assert.equal(h.last(d, 'room').host, c);
+  h.room.lost(c); h.pass(T.host - 1); assert.equal(h.room.data.host, c, 'five minutes for writing the code to friends'); h.pass(1); assert.notEqual(h.room.data.host, c);
+});
+
+test('joining twice with the same ticket is one person; a wrong or missing ticket gives nothing', () => {
+  const h = table(), ticket = Room.newTicket(), a = h.hello('B', { ticket }), again = h.hello('B', { ticket }); assert.equal(a.id, again.id); assert.equal(h.room.data.people.length, 2);
+  assert.equal(h.hello('X', { join: undefined }).bye, 'gone'); for (const ticket of [undefined, null, 1, '', 'A'.repeat(32), '0'.repeat(33), ['0'.repeat(32)], {}]) assert.equal(h.hello('X', { ticket }).bye, 'bad'); assert.equal(h.room.hello(null).bye, 'bad'); assert.equal(h.room.hello({ t: 'move' }).bye, 'bad'); assert.equal(h.hello('', { ticket: h.ticket, join: undefined }).id, 1);
+});
+
+test('an old phone and an old room are told apart', () => {
+  const h = table(); for (const v of [Room.VERSION + 1, undefined, String(Room.VERSION)]) assert.equal(h.hello('X', { v }).bye, 'version'); h.room.data.v = 0; assert.equal(h.hello('X').bye, 'gone');
+});
+
+for (const [people, bots, trade, extras] of [[2, 2, 'tura', false], [3, 3, 'wszyscy', false], [3, 1, 'tura', true]]) test(`secrecy through a whole game, ${people} people and ${bots} bots, trade ${trade}${extras ? ', tale cards and awards' : ''}`, () => {
+  let hidden = 0; const h = table(), ids = h.game(people, bots, { trade, tales: extras, awards: extras }), tickets = h.room.data.people.map(p => p.ticket); let checked = 0;
+  const each = () => {
+    for (const id of ids) {
+      const seat = h.room.data.seats.findIndex(s => s.who === id), all = h.inbox.get(id); h.inbox.set(id, all.filter(m => m.t === 'room').slice(-1));
+      for (const m of all) {
+        const text = JSON.stringify(m); assert.ok(!/"rng"|"ticket"/.test(text)); for (const t of tickets) assert.ok(!text.includes(t));
+        if (m.t !== 'view') continue; checked++; const v = m.view; assert.equal(v.me, seat); v.hands.forEach((x, i) => i === seat ? assert.ok(x) : assert.equal(x, null)); assert.equal(v.map?.seed, undefined);
+        for (const e of v.last) if (e.type === 'thief' && e.player !== seat && e.from !== seat) assert.equal(e.good, null);
+        if (extras) {
+          assert.equal(typeof v.deck, 'number'); v.tales.forEach((x, i) => i === seat ? assert.ok(x) : assert.equal(x, null)); if (v.turn !== seat) assert.equal(v.bought, null); assert.ok(v.awards);
+          for (const e of v.last) { if (e.type === 'buy' && e.player !== seat) { assert.equal(e.kind, null); hidden++; } if (e.type !== 'over') assert.equal(e.kronika, undefined); } if (!v.over) assert.ok(!text.includes('"kronika"') || v.tales[seat].kronika > 0, 'nobody hears about a Kronika of others');
+        }
+      }
+      const v = all.findLast(m => m.t === 'view'); if (v && v.n === h.room.data.n) { const { map, ...rest } = R.view(h.room.data.state, seat); const { map: _, ...got } = v.view; assert.deepEqual(got, JSON.parse(JSON.stringify(rest))); }
+    }
+  };
+  if (extras) {      // one card is bought for certain: the first person to have their turn gets the goods for it
+    const person = s => h.room.data.seats[s.turn].who; playOn(h, ids, { each, until: s => s.phase === 'main' && person(s) !== undefined }); const s = h.room.data.state;
+    h.room.data.state = { ...s, hands: s.hands.map((x, i) => i === s.turn ? { ...x, las: (x.las || 0) + 1, zboze: (x.zboze || 0) + 1, owce: (x.owce || 0) + 1 } : x) }; h.t += SEC; assert.equal(h.say(person(s), 'move', { move: { type: 'buy' } }).t, 'ok'); each();
+  }
+  playOn(h, ids, { each });
+  assert.equal(h.room.data.phase, 'over'); assert.ok(checked > 300); if (extras) assert.ok(hidden > 0, 'somebody bought a card'); assert.deepEqual(h.faults, []); assert.equal(h.last(1, 'room').phase, 'over');
+  assert.equal(h.say(1, 'move', { move: { type: 'roll' } }).why, 'phase'); assert.equal(h.say(1, 'again').t, 'ok'); assert.equal(h.last(ids[1], 'room').phase, 'lobby'); assert.equal(h.say(1, 'start').t, 'ok'); assert.equal(h.last(1, 'view').view.phase, 'start');
+});
+
+test('the dice cannot be worked out: every move gets new chance, and nothing of it is sent', () => {
+  const h = table(), ids = h.game(2, 0); playOn(h, ids, { until: s => s.phase === 'roll' }); const before = h.room.data.state, seen = new Set();
+  for (let i = 0; i < 60; i++) { h.room.data.state = before; const id = h.room.data.seats[before.turn].who; h.t += 11 * SEC; h.say(id, 'move', { move: { type: 'roll' } }); seen.add(h.room.data.state.last[0].dice.join()); h.room.data.phase = 'game'; } assert.ok(seen.size > 10, 'the same state rolls differently');
+});
+
+test('only legal moves of the right player; a refused one changes nothing', () => {
+  const h = table(), ids = h.game(2, 1), turn = () => h.room.data.state.turn; h.pass(5 * SEC); while (h.room.data.seats[turn()].who === undefined) h.pass(SEC);
+  const mine = h.room.data.seats[turn()].who, other = ids.find(x => x !== mine), place = R.legal(h.room.data.state, turn())[0].place, before = JSON.stringify([h.room.data.state, h.room.data.n]);
+  const bad = (id, move, why = 'move') => { h.t += SEC; const a = h.say(id, 'move', { move }); assert.equal(a.why, why, JSON.stringify(move)); assert.ok(a.text); assert.equal(JSON.stringify([h.room.data.state, h.room.data.n]), before); };
+  bad(other, { type: 'build', kind: 'wies', place }); bad(other, { type: 'build', kind: 'wies', place, player: turn() }); bad(mine, { type: 'roll' }); bad(mine, { type: 'build', kind: 'wies', place: 'nowhere' }); bad(mine, { type: 'build', kind: '__proto__', place }); bad(mine, { type: 'end' }); bad(mine, {}); bad(mine, null, 'bad'); bad(mine, [1], 'bad'); bad(mine, 'roll', 'bad');
+  assert.equal(h.say(mine, 'constructor').why, 'bad'); assert.equal(h.say(mine, 'start').why, mine === 1 ? 'started' : 'started'); assert.equal(h.say(mine, 'move', { move: { type: 'build', kind: 'wies', place } }).t, 'ok'); assert.deepEqual(h.faults, []);
+});
+
+test('odd trade messages in the main phase are refused with a reason', () => {
+  const h = table(), ids = h.game(2, 0); playOn(h, ids, { until: s => s.phase === 'main' }); const s = h.room.data.state, id = h.room.data.seats[s.turn].who, to = [1 - s.turn], text = JSON.stringify(s);
+  for (const move of [{ type: 'offer' }, { type: 'offer', to, give: { las: 1e9 }, get: { gory: 1 } }, { type: 'offer', to, give: { las: -1 }, get: { gory: 1 } }, { type: 'offer', to: [0, 0], give: { las: 1 }, get: { gory: 1 } }, { type: 'offer', to: 'x', give: 'las', get: 'gory' }, { type: 'offer', to, give: { las: '1' }, get: { gory: .5 } }, { type: 'accept', offer: 99 }, { type: 'bank', give: { a: 1 }, get: ['las'] }, { type: 'thief', cell: '0,0' }]) { h.t += SEC; const a = h.say(id, 'move', { move }); assert.equal(a.t, 'no', JSON.stringify(move)); assert.equal(JSON.stringify(h.room.data.state), text); } assert.deepEqual(h.faults, []);
+});
+
+test('a move sent again after a break is done only once', () => {
+  const h = table(), ids = h.game(2, 0), s = h.room.data.state, id = h.room.data.seats[s.turn].who, place = R.legal(s, s.turn)[0].place, m = JSON.stringify({ t: 'move', id: 500, move: { type: 'build', kind: 'wies', place } });
+  h.room.receive(id, m); const n = h.room.data.n; h.room.lost(id); h.restart(); h.room.arrive(id); assert.equal(h.last(id, 'welcome').done, 500); assert.equal(h.last(id, 'welcome').n, n); assert.ok(h.last(id, 'view').view.map.cells, 'the whole view comes again'); h.room.receive(id, m); assert.equal(h.last(id, 'ok').id, 500); assert.equal(h.room.data.n, n); assert.equal(ids.length, 2);
+});
+
+test('lost phone: the game waits, a bot takes over, the person gets the seat back', () => {
+  const h = table(), ids = h.game(2, 0); playOn(h, ids, { until: s => s.phase === 'roll' }); const s = h.room.data.state, away = h.room.data.seats[s.turn].who, other = ids.find(x => x !== away), n = h.room.data.n;
+  h.room.lost(away); const seat = () => h.last(other, 'room').seats.find(x => x.who === away); assert.equal(seat().here, false); assert.equal(seat().botIn, T.away); h.pass(T.away - 1); assert.equal(h.room.data.n, n, 'it waits'); h.pass(5 * SEC); assert.ok(h.room.data.n > n, 'the bot plays'); assert.equal(seat().auto, true);
+  h.room.arrive(away); assert.equal(seat().auto, false); assert.ok(h.last(away, 'view').view.hands[s.turn], 'own hand again'); playOn(h, ids, { until: x => x.phase === 'roll' && x.turn === s.turn });
+  const now = h.room.data.n; h.pass(10 * T.away); assert.equal(h.room.data.n, now, 'no bot plays for a person who is there');
+});
+
+test('nobody there: the bots stop, and whoever comes back first gives the others their time', () => {
+  const h = table(), ids = h.game(2, 2); h.pass(3 * SEC); for (const id of ids) h.room.lost(id); const n = h.room.data.n; h.pass(3600 * SEC); assert.equal(h.room.data.n, n); assert.ok(!h.room.data.seats.some(s => s.auto));
+  h.restart(); h.room.arrive(ids[1]); h.pass(T.away - 1); assert.ok(!h.room.data.seats.some(s => s.auto)); h.pass(1); assert.equal(h.room.data.seats[0].auto, true);
+});
+
+test('leaving a game for good gives the seat to a bot; the last one closes the room', () => {
+  const h = table(), ids = h.game(2, 0); h.say(1, 'leave'); assert.deepEqual(h.byes.at(-1), [1, 'left']); assert.equal(h.last(ids[1], 'room').seats[0].name, 'Ola'); assert.equal(h.last(ids[1], 'room').seats[0].bot, 1); assert.equal(h.room.data.host, ids[1]); assert.equal(h.hello('', { ticket: h.ticket, join: undefined }).bye, 'gone');
+  playOn(h, [ids[1]]); assert.equal(h.room.data.phase, 'over'); assert.equal(h.say(ids[1], 'again').t, 'ok'); assert.deepEqual(h.last(ids[1], 'room').seats[0], {}); h.say(ids[1], 'leave'); assert.equal(h.room.closed, true);
+});
+
+test('a bot waits a while for answers to its offer, then goes on without them', () => {
+  let seen = 0, games = 0;                // the bots offer a person little, so one game may not show it three times
+  for (let seed = 7; seed < 27 && seen < 3; seed++, games++) { const h = table(), ids = h.game(1, 3, { seed }); for (let i = 0; i < 20000 && seen < 3 && h.room.data.phase === 'game'; i++) {
+    const s = h.room.data.state, seat = h.room.data.seats.findIndex(x => x.who), o = s.offers.find(o => o.from === s.turn && o.from !== seat && o.to.includes(seat) && !o.answers[seat]);
+    if (o && !R.waiting(s).some(p => p !== seat && p !== s.turn)) { const t = h.t; while (h.room.data.state.offers.some(x => x.id === o.id)) { h.t = Math.max(h.t, h.room.next()); h.room.tick(); } assert.ok(h.t - t <= T.offer + 100 && h.t - t >= T.offer - 100, `${h.t - t}`); seen++; continue; }
+    if (R.waiting(s)[0] === seat) { h.t += 300; const m = person(h, ids[0]); if (m) { h.say(1, 'move', { move: m }); continue; } } h.t = Math.max(h.t, h.room.next()); h.room.tick();
+  } } assert.equal(seen, 3, `${games} games`);
+});
+
+test('a restart from storage in the middle of a game loses nothing', () => {
+  const h = table(), ids = h.game(3, 1); let i = 0; playOn(h, ids, { each() { if (++i % 7 === 0) { const text = JSON.stringify(h.room.data); h.restart(); assert.equal(JSON.stringify(h.room.data), text); assert.deepEqual(h.room.here().sort(), ids); } } }); assert.equal(h.room.data.phase, 'over'); assert.ok(i > 100); assert.deepEqual(h.faults, []);
+});
+
+test('limits: too many, too long or broken messages, changes a day, and a room nobody uses', () => {
+  let h = table(), b = h.join('B'); for (let i = 0; i < 60; i++) h.say(b, 'name', { name: `n${i}` }); assert.deepEqual(h.byes, [[b, 'busy']]); assert.ok(!h.room.here().includes(b)); assert.equal(h.last(1, 'room').people[1].name, 'n39'); assert.equal(h.last(1, 'room').people[1].here, false);
+  for (const raw of ['x', '[]', 'null', '{}', `{"t":"name","id":1,"name":"${'a'.repeat(3000)}"}`, 5]) { h = table(); h.room.receive(1, raw); assert.deepEqual(h.byes, [[1, 'bad']]); } h = table(); for (const id of [0, -1, 1.5, '1', null, 1e300]) { h.room.receive(1, JSON.stringify({ t: 'name', id, name: 'x' })); assert.equal(h.last(1, 'no').why, 'bad'); } assert.equal(h.room.data.people[0].name, 'Ola');
+  h = table(); h.room.data.changes = 1e6; h.say(1, 'name', { name: 'x' }); assert.deepEqual(h.byes, [[1, 'busy']]); assert.equal(h.hello('B').bye, 'busy'); h.t += 86_400_001; assert.ok(h.hello('B').id);
+  h = table(); h.pass(T.lobby - 1); assert.equal(h.room.closed, false); h.pass(1); assert.equal(h.room.closed, true); assert.deepEqual(h.byes, [[1, 'gone']]);
+  // A started game waits seven days for its people, a room that only waits for its game one day.
+  assert.deepEqual([T.lobby, T.age], [86_400_000, 7 * 86_400_000]); h = table(); h.game(1, 1); h.room.lost(1); const seen = h.room.data.seen; h.pass(T.lobby + 1); assert.equal(h.room.closed, false); h.restart(); h.pass(seen + T.age - 1 - h.t); assert.equal(h.room.closed, false); assert.ok(h.room.data.state); h.pass(1); assert.equal(h.room.closed, true);
+});
+
+test('a broken bot does not stop the game', () => {
+  const h = table(), ids = h.game(1, 1), choose = OstojaBots.choose; let n = 0; try { OstojaBots.choose = (v, l) => { if (v.me === 1) { n++; if (n % 2) throw new Error('broken'); return { type: 'nonsense' }; } return choose(v, l); }; playOn(h, ids, { until: s => s.round > 3 }); } finally { OstojaBots.choose = choose; } assert.ok(h.faults.length > 5); assert.ok(h.room.data.state.round > 3);
+});
+
+// Trade and the seven in a room. forceSeven: the number for the next move that makes the dice show seven.
+const forceSeven = h => { for (let rng = 1; ; rng++) { const s = R.apply({ ...h.room.data.state, rng }, { type: 'roll', player: h.room.data.state.turn }); if (s.dice[0] + s.dice[1] === 7) { h.forced = rng; return; } } };
+const seatOf = (h, id) => h.room.data.seats.findIndex(s => s.who === id), idAt = (h, seat) => h.room.data.seats[seat].who;
+const set = (h, more) => { h.room.data.state = { ...h.room.data.state, ...more }; };
+const send = (h, id, move) => { h.t += 300; return h.say(id, 'move', { move }); };
+
+test('new rooms: tale cards and awards on, both can be switched off', () => {
+  const h = table(); assert.deepEqual([h.room.data.set.tales, h.room.data.set.awards, h.room.data.v], [true, true, 3]); assert.equal(h.say(1, 'set', { set: { tales: false, awards: false } }).t, 'ok'); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); const s = h.room.data.state; assert.ok(!('deck' in s) && !('awards' in s)); assert.deepEqual(s.rolls, []);
+});
+
+test('new rooms: thief and knights are paused, a room can still be set to have them', () => {
+  let h = table(); assert.deepEqual([h.room.data.set.thief, h.room.data.set.knights], [false, false]); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); let s = h.room.data.state; assert.deepEqual(s.on, { thief: false, knights: false, market: true }); assert.equal(s.thief, null); assert.ok(!s.deck.includes('zaciag'));
+  h = table(); assert.equal(h.say(1, 'set', { set: { thief: 1 } }).why, 'bad'); assert.equal(h.say(1, 'set', { set: { thief: true, knights: true } }).t, 'ok'); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); s = h.room.data.state; assert.deepEqual(s.on, { thief: true, knights: true, market: true }); assert.ok(s.thief && s.deck.includes('zaciag'));
+  h = table(); delete h.room.data.set.thief; delete h.room.data.set.knights; h.say(1, 'seat', { seat: 1, bot: 1 }); assert.equal(h.say(1, 'start').t, 'ok', 'a room made before the switches'); assert.deepEqual(h.room.data.state.on, { thief: false, knights: false, market: true });
+});
+test('new rooms: the market day after a seven is on and can be switched off', () => {
+  let h = table(); assert.equal(h.room.data.set.market, true); assert.equal(h.say(1, 'set', { set: { market: 0 } }).why, 'bad'); assert.equal(h.say(1, 'set', { set: { market: false } }).t, 'ok'); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); assert.equal(h.room.data.state.on.market, false);
+  h = table(); delete h.room.data.set.market; h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); assert.equal(h.room.data.state.on.market, true, 'a room made before the switch');
+});
+test('a seven in a room: bots give away at once, people choose, nobody else learns what; an away person gets a bot', () => {
+  const h = table(), ids = h.game(2, 1); playOn(h, ids, { until: s => s.phase === 'roll' && idAt(h, s.turn) !== undefined });
+  set(h, { hands: [{ las: 8, gory: 7 }, { glina: 15 }, { owce: 9, zboze: 6 }] }); forceSeven(h); const [a, b] = ids, bot = h.room.data.seats.findIndex(s => s.bot !== undefined);
+  assert.equal(send(h, idAt(h, h.room.data.state.turn), { type: 'roll' }).t, 'ok'); assert.equal(h.room.data.state.phase, 'discard'); assert.equal(h.room.data.state.pending.length, 3);
+  const views = id => h.inbox.get(id).filter(m => m.t === 'view').map(m => m.view), gave = (id, seat) => views(id).flatMap(v => v.last).find(e => e.type === 'discard' && e.player === seat);
+  h.pass(5 * SEC); assert.ok(!h.room.data.state.pending.includes(bot), 'the bot has chosen'); assert.equal(h.room.data.state.pending.length, 2); for (const id of ids) assert.deepEqual({ ...gave(id, bot), give: 0 }, { player: bot, type: 'discard', n: 4, give: 0 }); assert.equal(gave(a, bot).give, null); assert.equal(gave(b, bot).give, null);
+  const n = h.room.data.n; h.pass(20 * SEC); assert.equal(h.room.data.n, n, 'the game waits for the people');
+  const sa = seatOf(h, a), due = R.due(h.room.data.state, sa), mine = h.room.data.state.hands[sa]; assert.equal(send(h, a, { type: 'discard', give: { las: 1 } }).why, 'move'); const give = R.legal(h.room.data.state, sa)[0].give; assert.equal(send(h, a, { type: 'discard', give }).t, 'ok');
+  assert.deepEqual(gave(a, sa).give, give); assert.equal(gave(b, sa).give, null); assert.equal(gave(b, sa).n, due);
+  h.room.lost(b); h.room.arrive(b); const again = h.last(b, 'view').view; assert.equal(again.last.find(e => e.type === 'discard').give, null, 'also when it is sent again'); assert.equal(again.hands[sa], null); assert.ok(!JSON.stringify(again).includes(JSON.stringify(mine)));
+  h.room.lost(b); h.pass(T.away + 10 * SEC); assert.ok(h.room.data.seats[seatOf(h, b)].auto); assert.notEqual(h.room.data.state.phase, 'discard'); assert.equal(gave(a, seatOf(h, b)).give, null); assert.deepEqual(h.faults, []);
+});
+
+test('a broken bot cannot hold up a seven', () => {
+  const h = table(), ids = h.game(1, 2); playOn(h, ids, { until: s => s.phase === 'roll' && idAt(h, s.turn) !== undefined }); const choose = OstojaBots.choose;
+  try { OstojaBots.choose = () => { throw new Error('broken'); }; set(h, { hands: [{ las: 8 }, { gory: 8 }, { owce: 8 }] }); forceSeven(h); assert.equal(send(h, 1, { type: 'roll' }).t, 'ok'); assert.equal(h.room.data.state.phase, 'discard'); h.pass(5 * SEC); assert.deepEqual(h.room.data.state.pending, [seatOf(h, 1)]); } finally { OstojaBots.choose = choose; } assert.ok(h.faults.length >= 2);
+});
+
+// One person and one bot, the trade rule 'wszyscy' or 'tura', at a main phase where `who` has the turn; the bot's moves come from `bot`.
+function trading(trade, who, bot) {
+  const h = table(), ids = h.game(1, 1, { trade }), me = seatOf(h, 1), other = 1 - me; playOn(h, ids, { until: s => s.phase === 'main' }); h.say(1, 'name', { name: 'x' });
+  set(h, { phase: 'main', turn: who === 'me' ? me : other, offers: [], made: [0, 0], nextOffer: 50, hands: [{ las: 3, gory: 3 }, { las: 3, gory: 3 }] }); h.room.data.waited = 0; h.room.data.at = h.t; h.room.data.pause = T.pause; h.room.data.talked = `${h.room.data.state.round},${h.room.data.state.turn}`;
+  const choose = OstojaBots.choose, seen = []; OstojaBots.choose = v => { const m = bot(v); seen.push(m?.type); return m; }; return { h, me, other, seen, done: () => { OstojaBots.choose = choose; assert.deepEqual(h.faults, []); } };
+}
+const offer = (from, to, id = 1) => ({ id, from, to: [to], give: { las: 1 }, get: { gory: 1 }, answers: {} });
+test('a bot that has all answers to its offer takes one or gives the offer up, also when it is not its turn', () => {
+  for (const takes of [true, false]) {
+    const t = trading('wszyscy', 'me', v => takes ? { type: 'take', player: v.me, offer: 1, from: 1 - v.me } : null), { h, me, other } = t;
+    try { set(h, { offers: [offer(other, me)] }); assert.equal(send(h, 1, { type: 'counter', offer: 1, give: { gory: 2 }, get: { las: 1 } }).t, 'ok'); h.pass(3 * SEC); assert.deepEqual(h.room.data.state.offers, []); const e = h.last(1, 'view').view.last[0]; assert.equal(e.type, takes ? 'take' : 'cancel'); assert.deepEqual(h.room.data.state.hands[me], takes ? { las: 4, gory: 1 } : { las: 3, gory: 3 }); } finally { t.done(); }
+  }
+});
+test('a bot\'s turn waits a while for a person to take its answer, then goes on', () => {
+  for (const takes of [true, false]) {
+    const t = trading('tura', 'bot', v => { const o = v.offers.find(o => o.from !== v.me && !o.answers[v.me]); return o ? { type: 'counter', player: v.me, offer: o.id, give: { gory: 1 }, get: { las: 2 } } : { type: 'end', player: v.me }; }), { h, me, other } = t;
+    try {
+      h.room.data.at = h.t - T.pause; assert.equal(send(h, 1, { type: 'offer', to: [other], give: { las: 1 }, get: { gory: 1 } }).t, 'ok'); h.pass(3 * SEC); assert.equal(h.room.data.state.offers[0].answers[other].give.gory, 1); assert.equal(h.room.data.state.turn, other, 'still waiting');
+      if (takes) { assert.equal(send(h, 1, { type: 'take', offer: 50, from: other }).t, 'ok'); assert.equal(h.last(1, 'view').view.last[0].type, 'take'); h.pass(3 * SEC); assert.equal(h.room.data.state.turn, me, 'and goes on at once'); }
+      else { h.pass(T.offer); assert.equal(h.room.data.state.turn, me); assert.deepEqual(h.room.data.state.offers, []); }
+    } finally { t.done(); }
+  }
+});
+test('the real bots take an answer only when it is plainly good, and refuse "anything"', () => {
+  const h = table(), ids = h.game(1, 1); playOn(h, ids, { until: s => s.phase === 'main' }); const s = h.room.data.state, bot = 1 - seatOf(h, 1);
+  const at = { ...s, phase: 'main', turn: bot, hands: [{ las: 3, gory: 3, owce: 3 }, { las: 3, gory: 3, owce: 3 }], offers: [{ id: 1, from: 1 - bot, to: [bot], give: { las: 1 }, get: { any: 1 }, answers: {} }] };
+  assert.equal(OstojaBots.choose(R.view(at, bot), 1).type, 'refuse');
+  const poor = { ...at, hands: s.hands.map((_, i) => i === bot ? { owce: 5 } : { las: 3, gory: 3 }), offers: [{ id: 1, from: bot, to: [1 - bot], give: { owce: 1 }, get: { las: 1 }, answers: { [1 - bot]: { give: { las: 1 }, get: { owce: 2 } } } }] };
+  assert.notEqual(OstojaBots.choose(R.view(poor, bot), 1).type, 'take', 'two for one is not taken');
+  const good = { ...poor, offers: [{ ...poor.offers[0], answers: { [1 - bot]: { give: { las: 1, gory: 1 }, get: { owce: 2 } } } }] }; const m = OstojaBots.choose(R.view(good, bot), 1); assert.deepEqual(m, { type: 'take', player: bot, offer: 1, from: 1 - bot }); R.apply(good, m);
+});
+
+test('codes: six letters or digits without look-alikes, hardly ever the same', () => { const l = Array.from({ length: 2000 }, Room.newCode); for (const c of l) assert.match(c, Room.CODE); assert.ok(new Set(l).size > 1990); assert.ok(!/[O0QI1LZ2S5B8V6]/.test(Room.LETTERS)); });

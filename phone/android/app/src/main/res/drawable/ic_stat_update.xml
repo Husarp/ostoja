@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- A field of the board with a house cut out of it: white only, as Android wants for the status bar. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,0.6L21.9,6.3V17.7L12,23.4L2.1,17.7V6.3Z
+                M12,7.2L6.6,12.1L7.6,13.3L8.4,12.6V17.4H10.9V14.2H13.1V17.4H15.6V12.6L16.4,13.3L17.4,12.1Z" />
+</vector>

@@ -1,0 +1,28 @@
+# Ostoja
+
+A board game for the phone about settling a misty island: gather goods from the fields, trade, and build villages, towns and roads. In Polish, for Android.
+
+**Download:** the newest `Ostoja-X.Y.Z.apk` is under [Releases](https://github.com/Husarp/ostoja/releases). Android asks once to allow installing apps from your browser. Later updates come inside the app.
+
+## The game
+
+- 2-6 players: against bots (easy, normal, hard), online with a room code, or together on one phone.
+- Every island is new: the outline, the fields and their numbers. Normal, large and huge maps.
+- Five goods: wood, stone, clay, grain, sheep. Trade with players, the bank or through harbours.
+- Tale cards and awards, both can be switched off.
+- On a seven, whoever holds more than seven goods gives back half of what is above seven; then comes the market day (can be switched off).
+- Games save themselves after every move.
+
+## What it sends
+
+Offline games stay on the phone. Online games go through the game's server, which runs the rules; a room is deleted when it is no longer used. The app can send anonymous error reports (no names, chat or room codes); switch it off in Settings, "Aplikacja".
+
+## How it is made
+
+- `src/`: the rules (`rules.js`), the island (`map.js`, `board.js`, `sea.js`, `sky.js`), bots, online rooms and the screens (`ui/`). Plain JavaScript; the phone, the bots and the server share the same rules.
+- `phone/`: the Android app (Capacitor) with in-app updates.
+- `design/`: the pictures the app is built from.
+
+Tests: `node --test src/rules.test.mjs src/room.test.mjs src/ui/app.test.mjs`, and `npm test` in `phone/`. The tests that draw pictures need drawing tools that are not in this repository.
+
+All rights reserved, see [LICENSE](LICENSE). Fonts and libraries keep their own licences, see `licenses/`.
