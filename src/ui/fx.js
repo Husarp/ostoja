@@ -1,5 +1,5 @@
 // Things that move over the game, in the .fx layer that stays while the screen is drawn anew: the harvest cards (cards-dice page, 5B "fan above the field, then dealt"), an award changing hands (3A, medallions),
-// the tale card somebody plays, and the doors of the house when the phone is handed over (7B). Taken over from tools/page-round16.js; only the harvest is quicker. Without a document or with reduced motion nothing moves.
+// and the doors of the house when the phone is handed over (7B). Taken over from tools/page-round16.js; only the harvest is quicker. Without a document or with reduced motion nothing moves.
 (root => {
   const can = layer => !!(layer?.append && root.document?.createElement && root.requestAnimationFrame && !root.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const scenes = new WeakMap();      // what is moving in a layer: stop() takes it all away
@@ -38,13 +38,18 @@
     return landed;
   }
 
-  // Goods that change hands, a card for every kind with its number: { good, n, from: { x, y }, to: { x, y, k } }.
+  // Goods that change hands, a card for every kind with its number: { good (or pic: the class of its picture), n, from: { x, y }, to: { x, y, k }, land() }.
   function pass(layer, cards) {
     if (!can(layer) || !cards.length) return; const s = scene(layer); s.brisk = true;
     Promise.all(cards.map(async (c, i) => {
-      await s.wait(i * 80); const e = s.add('fly', `<i class="p-k-lipa-${c.good}"></i>${c.n > 1 ? `<b>${c.n}</b>` : ''}`, `left:${c.from.x}px;top:${c.from.y}px`);
-      await s.ani(e, arc(c.from, c.to, 14).map(p => ({ transform: `translate(${p.x - c.from.x}px,${p.y - c.from.y}px) translate(-50%,-50%) scale(${1 + (c.to.k - 1) * p.t})`, opacity: p.t > .85 ? 1 - (p.t - .85) * 4 : 1 })), 620, { easing: 'cubic-bezier(.4,0,.4,1)' }); e.remove();
+      await s.wait(i * 80); const e = s.add('fly', `<i class="${c.pic || `p-k-lipa-${c.good}`}"></i>${c.n > 1 ? `<b>${c.n}</b>` : ''}`, `left:${c.from.x}px;top:${c.from.y}px`);
+      await s.ani(e, arc(c.from, c.to, 14).map(p => ({ transform: `translate(${p.x - c.from.x}px,${p.y - c.from.y}px) translate(-50%,-50%) scale(${1 + (c.to.k - 1) * p.t})`, opacity: p.t > .85 ? 1 - (p.t - .85) * 4 : 1 })), 620, { easing: 'cubic-bezier(.4,0,.4,1)' }); e.remove(); c.land?.();
     })).then(s.stop).catch(e => { s.stop(); root.ostojaLog?.report('pass', e); });
+  }
+  // "+1" over the pile in the hand on which a card has just come down.
+  function plus(layer, { x, y }, n) {
+    if (!can(layer)) return; const s = scene(layer);
+    (async () => { const e = s.add('plus', `+${n}`, `left:${x}px;top:${y}px`); await s.ani(e, [{ transform: 'translate(-50%,-30px) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-52px) scale(1.15)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-52px)', opacity: 1 }], 260); await s.wait(900); await s.ani(e, [{ transform: 'translate(-50%,-52px)', opacity: 1 }, { transform: 'translate(-50%,-66px)', opacity: 0 }], 300); s.stop(); })().catch(e => { s.stop(); root.ostojaLog?.report('plus', e); });
   }
   // A few words under the large number of a roll.
   function word(layer, text) {
@@ -52,22 +57,15 @@
     (async () => { const e = s.add('word', `<p>${text}</p>`); await s.ani(e, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220); await s.wait(1100); await s.ani(e, [{ opacity: 1 }, { opacity: 0 }], 260); s.stop(); })().catch(e => { s.stop(); root.ostojaLog?.report('word', e); });
   }
 
-  // The medal leaves the plate it lay on, turns over in the middle with its name, and lands on the new plate. from, to: { x, y } or null.
-  function award(layer, { kind, title, from, to }) {
+  // The medal leaves the plate it lay on, turns over in the middle with its name, and lands on the new plate. from, to: { x, y } or null. held: it has been shown in the middle already and only goes to its plate.
+  function award(layer, { kind, title, from, to, held }) {
     if (!can(layer)) return; const s = scene(layer), mid = { x: layer.offsetWidth / 2, y: 215 }, a = from || { x: mid.x, y: -60 }, k = 24 / 112;
     (async () => {
       const e = s.add('medal', `<i class="p-aw-a-${kind}"></i><p>${title}</p>`, `left:${mid.x}px;top:${mid.y}px`), [i, p] = e.children;
-      s.ani(p, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], 620);
-      await s.ani(i, [0, .25, .5, .75, 1].map(t => ({ transform: `translate(${(a.x - mid.x) * (1 - t)}px,${(a.y - mid.y) * (1 - t) ** 1.6}px) scale(${k + (1 - k) * t}) perspective(400px) rotateY(${360 * t}deg)` })), 640, { easing: 'cubic-bezier(.3,.6,.3,1)' }); await s.wait(700);
-      s.ani(p, [{ opacity: 1 }, { opacity: 0 }], 160); await s.ani(i, [{ transform: 'none', opacity: 1 }, to ? { transform: `translate(${to.x - mid.x}px,${to.y - mid.y}px) scale(${k})`, opacity: 1 } : { transform: 'scale(.6)', opacity: 0 }], 430, { easing: 'cubic-bezier(.5,0,.5,1)' }); s.stop();
+      if (!held) { s.ani(p, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], 620);
+      await s.ani(i, [0, .25, .5, .75, 1].map(t => ({ transform: `translate(${(a.x - mid.x) * (1 - t)}px,${(a.y - mid.y) * (1 - t) ** 1.6}px) scale(${k + (1 - k) * t}) perspective(400px) rotateY(${360 * t}deg)` })), 640, { easing: 'cubic-bezier(.3,.6,.3,1)' }); await s.wait(700); }
+      s.ani(p, [{ opacity: held ? 0 : 1 }, { opacity: 0 }], 160); await s.ani(i, [{ transform: 'none', opacity: 1 }, to ? { transform: `translate(${to.x - mid.x}px,${to.y - mid.y}px) scale(${k})`, opacity: 1 } : { transform: 'scale(.6)', opacity: 0 }], 430, { easing: 'cubic-bezier(.5,0,.5,1)' }); s.stop();
     })().catch(err => { s.stop(); root.ostojaLog?.report('award', err); });
-  }
-
-  // A card in the middle of the screen for a moment, with a plate under it that says who and what. One at a time: a newer one takes the older one's place.
-  let showing = null;
-  function card(layer, html, ms = 2100) {
-    if (!can(layer)) return; showing?.stop(); const s = showing = scene(layer);
-    (async () => { const e = s.add('shown', html); await s.ani(e, [{ transform: 'translateY(26px) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 300, { easing: 'cubic-bezier(.2,1.25,.4,1)' }); await s.wait(ms); await s.ani(e, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-18px) scale(.94)', opacity: 0 }], 260); s.stop(); })().catch(err => { s.stop(); root.ostojaLog?.report('card', err); });
   }
 
   // The two leaves of the door swing open over the game, which already stands behind them.
@@ -81,5 +79,5 @@
   }
   // and the cards of the new holder turn their faces up
   const flip = list => [...list].forEach((e, i) => e.animate?.([{ transform: 'rotateY(180deg)', filter: 'brightness(.5)' }, { transform: 'translateY(-12px) rotateY(90deg)', filter: 'brightness(.8)' }, { transform: 'rotateY(0deg)', filter: 'none' }], { duration: 420, delay: 380 + i * 80, fill: 'backwards' }));
-  root.OstojaFx = { hurry, pass, word, harvest, award, card, doors, flip, stop, can };
+  root.OstojaFx = { hurry, pass, plus, word, harvest, award, doors, flip, stop, can };
 })(globalThis);

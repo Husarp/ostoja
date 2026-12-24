@@ -90,8 +90,8 @@ test('27: after a roll the dice, the light, then the goods; "Nikt nic nie dostaÅ
 }));
 test('28: goods that are paid leave the hand in sight, and what a trade brings comes from the one who gave it', async () => watched(async log => {
   const at = (left, top) => ({ getBoundingClientRect: () => ({ left, top, width: 40, height: 60 }) }), p = table({ hands: [FULL, { owce: 2 }] }), g = p.st.game; p.hud.querySelector = s => at(M.GOODS.findIndex(k => s.includes(`"${k}"`)) * 50, 500); p.fx.getBoundingClientRect = () => ({ left: 0, top: 0, width: 340 }); p.row.querySelector = () => at(100, 0); p.row.querySelectorAll = () => [at(0, 0), at(100, 0), at(200, 0)];
-  p.play({ type: 'build', player: 0, kind: 'droga', place: R.places(g.s, 0, 'droga')[0].id }); assert.deepEqual(log[0]?.[1].map(c => [c.good, c.n]), Object.entries(R.cost(g.s).droga)); assert.ok(log[0][1].every(c => c.from.y > 400));
-  log.length = 0; p.play({ type: 'bank', player: 0, give: 'gory', get: 'owce' }); assert.deepEqual(log[0][1].map(c => c.good), ['gory', 'owce']); assert.ok(log[0][1][0].from.y > 400 && log[0][1][1].from.y < 400); assert.deepEqual(p.faults, []); p.end();
+  p.play({ type: 'build', player: 0, kind: 'droga', place: R.places(g.s, 0, 'droga')[0].id }); await sleep(5); assert.deepEqual(log[0]?.[1].map(c => [c.good, c.n]), Object.entries(R.cost(g.s).droga)); assert.ok(log[0][1].every(c => c.from.y > 400));
+  log.length = 0; p.play({ type: 'bank', player: 0, give: 'gory', get: 'owce' }); await sleep(5); assert.deepEqual(log[0][1].map(c => c.good), ['gory', 'owce']); assert.ok(log[0][1][0].from.y > 400 && log[0][1][1].from.y < 400); assert.deepEqual(p.faults, []); p.end();
 }));
 
 test('15: own costs: they begin as the usual ones, a tap makes a thing dearer or cheaper, always 1 to 7 goods; the game is played with them', () => {

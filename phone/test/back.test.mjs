@@ -29,6 +29,7 @@ test('in a game: placing stops, a harbour note closes, else the game menu asks',
   assert.deepEqual(run({ screen: 'game', game: { mode: { kind: 'wies' }, opening: 1 } }), [true, 'sheet:pause', 'draw']);
   assert.deepEqual(run({ screen: 'game', game: { mode: { kind: 'zlodziej' } } }), [true, 'sheet:pause', 'draw']);
   assert.deepEqual(run({ screen: 'game', game: { port: {} } }), [true, 'noport', 'draw']);
+  assert.deepEqual(run({ screen: 'game', game: { cards: [{}], port: {} } }), [true, 'next', 'draw'], 'what waits for a tap goes first');
   assert.deepEqual(run({ screen: 'game', game: {} }), [true, 'sheet:pause', 'draw']);
 });
 test('other screens use their own arrow', () => {

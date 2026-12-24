@@ -59,6 +59,7 @@ node_modules/
 /design/
 /tools/*
 !/tools/build-round10-app.py
+!/tools/far_parts.py
 !/tools/page-relay.js
 !/tools/node-dice.mjs
 !/tools/simulate.mjs

@@ -2,7 +2,7 @@
 // playing each of them, the card everybody is shown when somebody plays one, and who holds which award (medallions, 3A). app.js makes it with its helpers (c).
 (root => {
   root.OstojaTales = c => {
-    const { st, G, my, me, R, M, NAMES, B, sq, btn, ic, pic, dom, card, cost, act, aim, field, picker, things, she } = c, GOODS = M.GOODS, say = c.words.say;
+    const { st, G, my, me, R, M, NAMES, TEAM, B, sq, btn, ic, pic, card, cost, act, aim, field, picker, things, she } = c, GOODS = M.GOODS, say = c.words.say;
     const tc = (k, cls = '') => `<div class="tc ${cls}" data-tale="${k}"><i class="p-tk-lupek-${k}"></i>${cls === 'mini' ? '' : `<div class="tx"><b>${say(`card.${k}`)}</b><small>${say(`card.${k}.text`)}</small></div>`}</div>`;      // the small ones behind the hand are the picture alone
     const held = () => Object.entries(G().s.tales?.[me()] || {}).filter(x => x[1]);      // my cards: [kind, how many]
     const total = p => { const s = G().s; return s.tales?.[p] ? Object.values(s.tales[p]).reduce((a, b) => a + b, 0) : s.cards?.[p] || 0; };
@@ -46,10 +46,10 @@
     };
     // The card shown to everybody when somebody plays one, and my own when I have just bought it. who = the player's name, e = the event.
     function shown(e, who, mine) {
-      const plate = t => `<span class="pn pn-maly">${dom(e.player)}<b>${t}</b></span>`;
-      if (e.type === 'buy') return `${tc(e.kind, 'big')}${plate(say('tale.new'))}<p>${say(e.kind === 'kronika' ? 'tale.secret' : 'tale.next')}</p>`;
+      const card = (head, title, text) => ({ pic: tc(e.kind, 'big'), html: `${head}<p>${text}</p>`, label: `${title}, ${say(`card.${e.kind}`)}. ${text}`.replace(/\.$/, '') });
+      if (e.type === 'buy') return card(`<b>${say('tale.new')}</b>`, say('tale.new'), say(e.kind === 'kronika' ? 'tale.secret' : 'tale.next'));
       const what = say(`tale.${e.kind}`, { good: NAMES[e.good], goods: Object.entries(e.get || {}).map(([g, n]) => say('amount', { n, good: NAMES[g] })).join(', ') });
-      return `${tc(e.kind, 'big')}${plate(say('tale.tells', { who, she: she(e.player) }))}<p>${mine && e.from?.includes(me()) ? say('tale.lose', { goods: say('amount', { n: 1, good: NAMES[e.good] }) }) : what}</p>`;
+      const title = say('tale.tells', { who, she: she(e.player) }); return card(`<div class="ev"><span class="wh" style="--c:${TEAM[e.player]}">${c.face(e.player)}</span><b>${title}</b></div>`, title, mine && e.from?.includes(me()) ? say('tale.lose', { goods: say('amount', { n: 1, good: NAMES[e.good] }) }) : what);
     }
 
     const actions = {
