@@ -130,3 +130,16 @@ test('3: where the Worker does not start, or fails on the way, the view paints b
 test('3: the soft picture makes way while two fingers zoom, and a finger never waits for a piece drawn here', async () => {
   const s = screen(), { V } = s; V.set(isle(9, 'srednia')); V.flush(); s.finger('pointerdown', 1, 150, 400); s.finger('pointerdown', 2, 250, 400); s.finger('pointermove', 2, 251, 400); const z = V.z; s.finger('pointermove', 2, 351, 400); assert.ok(V.z > z * 1.5); let busy = 0; for (let i = 0; i < 30; i++) { await tick(10); if (V.busy) busy++; } assert.equal(busy + s.sharp().length, 0, 'nothing is drawn under the fingers'); s.finger('pointerup', 1, 150, 400); s.finger('pointerup', 2, 351, 400); for (let i = 0; i < 300 && !s.sharp().length; i++) await tick(10); assert.ok(s.sharp().length, 'but as soon as they are lifted'); assert.deepEqual(s.taps, []); s.off.abort();
 });
+
+test('43: while the Worker only starts, neither the island ahead nor the small map of the settings is painted here', () => withWorker(async () => {
+  const map = isle(9, 'duza'), whole = OstojaEasel.whole, scrap = OstojaEasel.scrap, F = { ox: 0, oy: 0, w: 660, h: 430 }; let here = 0, got = null; OstojaEasel.whole = function* (...a) { here++; return yield* whole(...a); }; OstojaEasel.scrap = function* (...a) { here++; return yield* scrap(...a); };
+  try {
+    real.flat(map, 40, F, {}, () => assert.fail('an older one')); real.flat(map, 50, F, {}, d => { got = d; }); real.ahead(map, {}); await tick(420); const w = workers.at(-1); assert.equal(w.jobs.length, 0); assert.equal(here, 0);
+    w.say({ ready: true }); assert.deepEqual(w.jobs.map(o => o.kind), ['scrap', 'whole'], 'the small map first, and only the last one'); w.say({ id: w.jobs[0].id, out: [['land', { width: 660, height: 430, close() {} }]] }); await tick(); assert.equal(got.land.width, 660); assert.equal(here, 0);
+  } finally { real.ahead(null); Object.assign(OstojaEasel, { whole, scrap }); }
+}));
+
+test('43: what is painted on the page waits while a finger moves the island, but the island itself not for long', async () => {
+  const s = screen(), { V } = s, map = isle(9, 'duza'); V.set(map); V.flush(); s.finger('pointerdown', 1, 200, 400); const c = map.cells[5]; V.set({ ...map, houses: [{ q: c.q, r: c.r, c: 0, team: 0 }] }); await tick(500); assert.ok(V.busy, 'the finger comes first'); s.finger('pointerup', 1, 200, 400);
+  for (let i = 0; i < 200 && V.busy; i++) await tick(20); assert.ok(!V.busy, 'then it goes on'); s.off.abort();
+});

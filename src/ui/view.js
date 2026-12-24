@@ -25,6 +25,7 @@
       run(kind, steps, done, want, far) { stop(); const j = job = { kind, steps, done, want, far: far || null }; if (far) far.then(out => { if (j !== job) return; job = null; done(out); }, () => { j.far = null; turn(j); }); else turn(j); } };
   }
   const desk = () => root.OstojaEasel.open(), ask = (kind, o) => desk().ready && desk().ask(kind, o);      // the way to the Worker; ask: false without one
+  const able = f => desk().waiting ? desk().when(f) : f();      // f once it is known whether there is one: while it only starts, nothing big is painted here
   // the twice as large pictures (big/) for the closest zoom: all of them loaded in a quiet moment after the island is there, at the latest when it is that close; decoded by the browser only when drawn
   let bigLoad, bigIn = false;
   const loadBig = () => bigLoad ??= Promise.all((root.OSTOJA_BIG || []).map(n => new Promise(ok => { const i = new Image(); i.onload = () => { BIG[n] = i; ok(); }; i.onerror = ok; i.src = `big/${n}.webp`; }))).then(() => { bigIn = true; });
@@ -36,7 +37,7 @@
   function ahead(map, art) {
     if (!map) { if (next) { clearTimeout(next.timer); early.stop(); if (next.out) zero(...Object.values(next.out)); next = null; } return; }
     const want = { ...LOOK, ...map }, W = fieldOf(map.cells.length), F = OstojaBoard.frame(want, W); want.half = F.half; const key = same(want), s = sharpness(F); if (next?.key === key && next.s === s) return; ahead(null);
-    const n = next = { key, want, s, out: null, timer: setTimeout(() => early.run('ahead', OstojaEasel.whole(want, W, F, art, s), out => { n.out = out; }, want, ask('whole', { want, W, F, s })), 350) }; n.timer.unref?.(); desk(); return n;
+    const n = next = { key, want, s, out: null, timer: setTimeout(() => able(() => n === next && early.run('ahead', OstojaEasel.whole(want, W, F, art, s), out => { n.out = out; }, want, ask('whole', { want, W, F, s }))), 350) }; n.timer.unref?.(); desk(); return n;
   }
   function taken(spec, s) {      // what was painted ahead, if it is this island: { want, steps, far } for the view's own worker
     if (next?.key !== same(spec) || next.s !== s) return ahead(null); const { want, out, timer } = next, job = early.give(); clearTimeout(timer); next = null; if (out) return { want, steps: (function* () { return out; })() }; return job && { want, steps: job.steps, far: job.far };
@@ -47,17 +48,19 @@
     const c = map.cells.reduce((a, b) => worth(b) > worth(a) ? b : a), cells = near(c, 2), at = new Set(cells.map(o => `${o.q},${o.r}`)), on = o => at.has(`${o.q},${o.r}`), [x, y] = OstojaBoard.centre(c);
     const spec = { road: LOOK.road, beach: LOOK.beach, sand: LOOK.sand, ...map, cells, ports: [], houses: map.houses.filter(on), roads: map.roads.filter(on) }, now = { land: sized(w, h), lights: sized(w, h) }, last = preview, lay = (to, from) => { const g = to.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(from, 0, 0); g.globalCompositeOperation = 'source-over'; };
     if (last) { lay(now.land, last.land); lay(now.lights, last.lights); zero(last.land, last.lights); }      // the piece that was there until the new one is ready
-    preview = now; const F = { ox: w / 2 - x * W, oy: h / 2 - y * W, w, h }, go = () => now === preview && previews.run('piece', OstojaEasel.scrap(spec, W, F, art), d => { lay(now.land, d.land); lay(now.lights, d.lights); zero(d.land, d.lights); }, spec, ask('scrap', { want: spec, W, F })); if (desk().waiting) desk().when(go); else go();
+    preview = now; const F = { ox: w / 2 - x * W, oy: h / 2 - y * W, w, h }; flat(spec, W, F, art, d => { lay(now.land, d.land); lay(now.lights, d.lights); zero(d.land, d.lights); });
     return now;
   }
+  let latest = 0; function flat(want, W, F, art, done) { const id = ++latest; able(() => id === latest && previews.run('piece', OstojaEasel.scrap(want, W, F, art), done, want, ask('scrap', { want, W, F }))); }      // a small flat map: done({ land, lights }), only for the last one asked for
   function create(box, art, { tap, safe, near, signal }) {      // near(): the zoom of a double tap; its sharp pieces are drawn ahead
     box.innerHTML = '<div class="v-far"></div><div class="v-sky"><canvas></canvas></div><canvas class="v-glint"></canvas><div class="v-world"></div><div class="v-tint"></div><div class="v-haze"></div><div class="v-top"></div>';
     const [shore, sky, glint, world, tint, haze, top] = box.children, heaven = sky.firstChild, lights = document.createElement('canvas'), under = document.createElement('div'), sharp = document.createElement('div'), lit = document.createElement('div'), tiles = new Map(), at = new Map(), V = { x: 0, y: 0, z: 1, W: 150 };
     lights.className = 'v-lights'; under.className = 'v-under'; sharp.className = 'v-sharp'; lit.className = 'v-lit'; shore.style.cssText = `width:${SW}px;height:${330 * SHORE / 1536}px;background-size:${SHORE * 2}px 100%;background-position:${(SW - SHORE) / 2}px 0`;      // the shore's mirror image lies in the picture twice, the second time turned round, as beside the shore in the sky
     box.insertBefore(lights, top); box.insertBefore(lit, top); let map, spec, F, L, s0 = 1, land, bright, air, hour = 10, date = 300, far = 0, scale = 1, timer = 0, soft = [];
     // painted: what the picture on the screen shows (null: there is none yet), spec: what it should show; held: signs that wait for the picture they belong to
-    const work = worker(); let painted = null, held = null;
-    const skies = worker(); let skyDue = false, skyLate = false, skyAt = 0, late = 0;
+    let grip = 0; const unheld = (f, long = 1500) => { if (at.size && performance.now() - grip < long) setTimeout(() => unheld(f, long), 60).unref?.(); else soon(f); };      // what is painted here waits while fingers move the island (grip: since when): the sky as long as they do, the island itself a moment at most
+    const work = worker(unheld), skies = worker(f => unheld(f, Infinity)); let painted = null, held = null;
+    let skyDue = false, skyLate = false, skyAt = 0, late = 0;
     let kept = null; const size = () => { if (kept) return kept.size; const r = box.getBoundingClientRect(); scale = r.width / box.offsetWidth || 1; return [box.offsetWidth, box.offsetHeight]; }, rim = () => kept?.rim || safe(), dpr = () => root.devicePixelRatio || 1;      // kept: measured once for a whole gesture, or every step of it would make the browser lay out the page
     const lay = (x, y) => [F.ox + x * V.W, F.oy + y * V.W], bent = (x, y) => L.to(...lay(x, y));      // field widths -> the flat picture -> the bent one
     // ---- the picture
@@ -238,7 +241,7 @@
     };
     // ---- fingers and mouse
     let moved = 0, gap = 0, start = null; const spot = e => { const r = kept?.r || box.getBoundingClientRect(); if (!kept) size(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
-    box.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; try { box.setPointerCapture(e.pointerId); } catch { /* finger already gone */ } halt(); kept = null; kept = { size: size(), rim: safe(), r: box.getBoundingClientRect() }; at.set(e.pointerId, spot(e)); if (!desk().ready) clearTimeout(timer); if (work.job?.kind === 'tiles' && !work.job.far) work.stop(); for (const [id, c] of [...tiles]) if (c.stale) drop(id); release(); if (at.size === 1) { moved = 0; start = spot(e); } gap = 0; });      // a moving finger is not held up by sharp pieces
+    box.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; try { box.setPointerCapture(e.pointerId); } catch { /* finger already gone */ } halt(); kept = null; kept = { size: size(), rim: safe(), r: box.getBoundingClientRect() }; if (!at.size) grip = performance.now(); at.set(e.pointerId, spot(e)); if (!desk().ready) clearTimeout(timer); if (work.job?.kind === 'tiles' && !work.job.far) work.stop(); for (const [id, c] of [...tiles]) if (c.stale) drop(id); release(); if (at.size === 1) { moved = 0; start = spot(e); } gap = 0; });      // a moving finger is not held up by sharp pieces
     box.addEventListener('pointermove', e => { const p = at.get(e.pointerId); if (!p) return; const n = spot(e); if (at.size === 1) { moved = Math.max(moved, Math.hypot(n[0] - start[0], n[1] - start[1])); if (moved > 7) move(() => { V.x += n[0] - p[0]; V.y += n[1] - p[1]; }); at.set(e.pointerId, n); } else { moved = 99; at.set(e.pointerId, n); const [a, b] = [...at.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) V.zoom(d / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = d; } });
     const up = e => {
       if (!at.delete(e.pointerId)) return; gap = 0; const n = spot(e); if (!at.size) { kept = null; cover(); } later(at.size || !desk().ready ? 150 : 0); if (e.type !== 'pointerup' || at.size || moved > 7 || !F) return;
@@ -248,5 +251,5 @@
     root.addEventListener('resize', () => { if (!map || !box.offsetWidth) return; kept = null; if (box.offsetWidth !== wide) V.whole(); else apply(); }, { signal }); return V;      // a turned phone shows the whole island; bars that come and go at the top or bottom move nothing
   }
   const rest = ms => { calm = ms ? performance.now() + ms : 0; };
-  root.OstojaView = { create, piece, ahead, dusk, rest, warm: () => { desk(); }, LOOK };
+  root.OstojaView = { create, piece, flat, ahead, dusk, rest, warm: () => { desk(); }, LOOK };
 })(globalThis);
