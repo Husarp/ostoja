@@ -334,7 +334,7 @@
     if (v.phase !== 'main') return null;
     if (v.turn === me) return turn(v, level);
     const trade = taken(v, level); if (trade) return trade; const read = v.offers.find(o => o.from === me && o.to.every(p => o.answers[p])); if (read) return { type: 'cancel', player: me, offer: read.id };
-    if (!level || v.offers.some(o => o.from === me) || v.made[me] || v.tradeRule !== 'wszyscy' || (v.round + v.turn + me) % (level === 2 ? 2 : 3)) return null;      // not on turn: now and then one offer, so that a turn does not fill up with them
+    if (!level || v.offers.some(o => o.from === me) || v.made[me] || !R.everyone(v) || (v.round + v.turn + me) % (level === 2 ? 2 : 3)) return null;      // not on turn: now and then one offer, so that a turn does not fill up with them
     const l = plans(v, level); return l.length ? proposal(v, level, l, vec(v.hands[me]), 1) : null;
   }
   root.OstojaBots = { choose };

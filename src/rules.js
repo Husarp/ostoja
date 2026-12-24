@@ -1,7 +1,7 @@
 // The whole game as data: state + move -> new state. No screen code; the phone, the bots and the server all use it.
 // Needs src/map.js and src/ui/moves.js. A state is plain JSON and is never changed, only replaced.
 (root => {
-  const M = root.OstojaMoves, STEP = root.OstojaMap.STEP, GOODS = M.GOODS, HAND = 7, OFFERS = 9, ANY = 7, SWAPS = 3, STANDSTILL = 30;      // goods a seven lets a player keep whole; offers one player may make in one turn (only the newest stays open); the most in "for so many of anything"; goods one may swap on the market day; rounds without any point before the game is called off
+  const M = root.OstojaMoves, STEP = root.OstojaMap.STEP, GOODS = M.GOODS, HAND = 7, OFFERS = 9, ANY = 7, SWAPS = 1, WISHES = 5, CLOCKS = [0, 45, 60, 90, 120], STANDSTILL = 30;      // goods a seven lets a player keep whole; offers one player may make in one turn (only the newest stays open); the most in "for so many of anything"; goods one may swap on the market day; wishes one player may say in one turn; seconds a turn may last, 0 = no clock; rounds without any point before the game is called off
   // Points to win, [players 2, 3, 4, 5, 6]; the same with and without tale cards and awards. Measured with tools/simulate.mjs. null = too crowded, not allowed.
   const TARGETS = { srednia: [13, 11, 10, 10, 10], duza: [15, 13, 12, 12, 12], ogromna: [17, 15, 14, 14, 14] };
   const target = (size, players) => TARGETS[size]?.[players - 2] ?? null;
@@ -104,18 +104,19 @@
   const hope = (s, p) => outlook(s, p) + (s.awards ? Object.entries(AWARDS).reduce((n, [k, a]) => n + (k === 'rycerze' && !on(s, 'knights') ? 0 : a.points), 0) : 0) + (s.tales ? Math.min(TALES.kronika.deck[s.players - 2], cards(s, p) + left(s)) : 0);
   const hopeless = s => !Array.from({ length: s.players }, (_, i) => i).some(i => hope(s, i) >= s.target);
 
-  function create({ map, players, target: goal, tradeRule = 'tura', seed = 1, first = 0, tales = false, awards = false, thief = false, knights = false, market: fair = true, early = false, costs = 'klasyczne', own = null }) {      // first: who starts; the first seat wins a little more often, so the app draws it. thief, knights: paused parts of the game, off unless asked for; market: the market day after a seven; early: cards, trade and building before the roll too; costs: a set of M.COSTS, or 'wlasne' with the table in `own`
+  function create({ map, players, target: goal, tradeRule = 'tura', seed = 1, first = 0, tales = false, awards = false, thief = false, knights = false, market: fair = true, early = false, costs = 'klasyczne', own = null, clock = 0 }) {      // first: who starts; the first seat wins a little more often, so the app draws it. thief, knights: paused parts of the game, off unless asked for; market: the market day after a seven; early: cards, trade and building before the roll too; costs: a set of M.COSTS, or 'wlasne' with the table in `own`; clock: one of CLOCKS. The rules know no time: whoever runs the game (src/room.js, the app) keeps it
     if (!(players >= 2 && players <= 6)) throw new Error('2 to 6 players');
     if (!['tura', 'wszyscy'].includes(tradeRule)) throw new Error('Unknown trade rule');
-    const table = prices(costs, own); if (!table) throw new Error('Unknown costs');
+    if (!CLOCKS.includes(clock)) throw new Error('Unknown clock'); const table = prices(costs, own); if (!table) throw new Error('Unknown costs');
     const points = goal ?? target(map.size, players); if (!(points > 0)) throw new Error('No target for this map and number of players');
-    const s = { v: 1, map: { ...map, roads: [], houses: [] }, players, target: points, tradeRule, rng: Math.imul(seed, 7919) + 101 | 0, on: { thief: !!thief, knights: !!knights, market: !!fair }, early: !!early, costs, cost: table, phase: 'start', start: { step: 0, from: null }, first, turn: first, round: 1, dice: null, rolls: [], hands: Array.from({ length: players }, () => ({})), known: Array.from({ length: players }, () => ({})), knights: [], thief: null, offers: [], made: Array(players).fill(0), nextOffer: 1, wishes: Array(players).fill(null), pending: [], gained: 1, over: null, last: [] };
+    const s = { v: 1, map: { ...map, roads: [], houses: [] }, players, target: points, tradeRule, rng: Math.imul(seed, 7919) + 101 | 0, on: { thief: !!thief, knights: !!knights, market: !!fair }, early: !!early, clock, costs, cost: table, phase: 'start', start: { step: 0, from: null }, first, turn: first, round: 1, dice: null, rolls: [], hands: Array.from({ length: players }, () => ({})), known: Array.from({ length: players }, () => ({})), knights: [], thief: null, offers: [], made: Array(players).fill(0), nextOffer: 1, wishes: Array(players).fill(null), wished: Array(players).fill(0), fair: false, undo: null, pending: [], gained: 1, over: null, last: [] };
     const bare = map.cells.filter(c => c.t === 'pust'), den = cellKey(pick(s, bare.length ? bare : map.cells)); if (thief) s.thief = den;      // drawn in any case, so the same seed gives the same dice with and without the thief
     if (tales) { s.deck = Object.entries(TALES).flatMap(([k, t]) => k === 'zaciag' && !knights ? [] : Array(t.deck[players - 2]).fill(k)); for (let i = s.deck.length - 1; i > 0; i--) { const j = Math.floor(draw(s) * (i + 1)); [s.deck[i], s.deck[j]] = [s.deck[j], s.deck[i]]; } s.tales = Array.from({ length: players }, () => ({})); s.bought = {}; s.played = null; s.free = 0; }      // bought: this turn, not playable yet; free: paths of Drogowcy still to build
     if (awards) s.awards = { droga: null, rycerze: null, porty: null };
     return s;
   }
-  const partners = (s, player) => s.tradeRule === 'tura' && player !== s.turn ? [s.turn] : Array.from({ length: s.players }, (_, i) => i).filter(i => i !== player);
+  const everyone = s => s.tradeRule === 'wszyscy' || !!s.fair;      // may everybody trade with everybody now? With 'tura' only for the rest of a turn after a market day (`fair`)
+  const partners = (s, player) => !everyone(s) && player !== s.turn ? [s.turn] : Array.from({ length: s.players }, (_, i) => i).filter(i => i !== player);
   const waits = (o, p) => o.to.includes(p) && !o.answers[p];
   // How many goods this player must still give away after a seven: half of what is above seven, rounded up (8 -> 1, 10 -> 2, 14 -> 4). Works on a state and on a view.
   const due = (s, p) => s.phase === 'discard' && s.pending.includes(p) ? Math.ceil((count(s, p) - HAND) / 2) : 0;
@@ -126,7 +127,7 @@
 
   const partnersLeft = (s, p) => Array.from({ length: s.players }, (_, i) => i).some(i => i !== p && count(s, i) > 0);      // Danina needs somebody with goods
   // Everything this player may do now. Takes a state or a view. Offers, swaps on the market day and answers with other goods are listed only as 1 for 1 (to an open question: one good of a kind for what is left open,
-  // for one or two of anything every possible bundle), and of all the ways to give goods away after a seven only one; apply() takes any amounts. Open questions and wishes are not listed: they are always possible.
+  // for one or two of anything every possible bundle), and of all the ways to give goods away after a seven only one; apply() takes any amounts. Open questions and wishes are not listed: they are always possible; nor is taking a building back: undoable().
   function legal(s, player) {
     if (s.over) return []; const hand = s.hands[player], out = [], add = (type, more) => out.push({ type, player, ...more }), have = GOODS.filter(k => hand[k] > 0), swaps = (from, to, f) => { for (const a of from) for (const b of to) if (a !== b) f(a, b); };
     if (s.phase === 'discard') { if (s.pending.includes(player)) { const rest = { ...hand }, give = {}; for (let n = due(s, player); n > 0; n--) { const k = GOODS.reduce((a, b) => (rest[b] || 0) > (rest[a] || 0) ? b : a); rest[k]--; give[k] = (give[k] || 0) + 1; } add('discard', { give }); } return out; }
@@ -175,10 +176,16 @@
   const affords = (hand, g) => plain(g) ? M.canPay(hand, g) : sum(hand) >= (g?.any || 1), fits = (goods, g) => g === null || (g.any ? sum(goods) === g.any : GOODS.every(k => (goods[k] || 0) === (g[k] || 0)));
   const swapable = (give, get) => bundle(give) && bundle(get) && !Object.keys(give).some(k => get[k]);
   const met = (s, p, got) => { const w = s.wishes?.[p]; if (w && (w.get ? GOODS.some(k => w.get[k] && got[k]) || w.get.any : true)) s.wishes = s.wishes.map((x, i) => i === p ? null : x); };      // a trade that brings what somebody wished for ends the wish
-  const market = s => { s.pending = on(s, 'market') ? seats(s).filter(i => count(s, i) > 0) : []; s.phase = s.pending.length ? 'market' : 'main'; };
+  const market = s => { s.pending = on(s, 'market') ? seats(s).filter(i => count(s, i) > 0) : []; if (s.pending.length) s.phase = 'market'; else opened(s); };
+  const opened = s => { s.phase = 'main'; s.fair = on(s, 'market'); };      // the free swaps are over: for the rest of this turn everybody may trade with everybody
+  const alike = (a, b) => !a || !b ? !a && !b : [...GOODS, 'any'].every(k => (a[k] || 0) === (b[k] || 0));      // the same side of a wish
+  // Taking back the last path, village or town, until its builder does anything else. `undo` in the state says which one, and what it changed. Not when it brought goods (the second village) or ended the game;
+  // in the opening only until the next player begins. Words change nothing about it: a wish, a no, an offer withdrawn, and what others say; a trade does.
+  const undoable = (s, p) => !s.over && s.undo?.player === p;
+  function settled(s, type, p) { const u = s.undo, quiet = ['wish', 'refuse', 'cancel']; if (u && type !== 'undo' && !(p === u.player ? quiet : p === s.turn ? [] : [...quiet, 'offer', 'accept', 'counter']).includes(type)) s.undo = null; }
   const seats = s => Array.from({ length: s.players }, (_, i) => (s.turn + i) % s.players);      // from the one whose turn it is
   const bundle = b => b && typeof b === 'object' && Object.keys(b).length > 0 && Object.entries(b).every(([k, n]) => GOODS.includes(k) && Number.isInteger(n) && n > 0);
-  function finish(s, reason, winner = null) { const all = Array.from({ length: s.players }, (_, p) => points(s, p)), top = Math.max(...all), best = all.flatMap((x, p) => x === top ? [p] : []); s.over = { reason, points: all, winner: winner ?? (best.length === 1 ? best[0] : null), draw: winner === null && best.length > 1, best: winner === null ? best : [winner], ...(s.tales ? { kronika: s.tales.map(t => t.kronika || 0) } : {}) }; s.offers = []; s.last.push({ type: 'over', reason }); }
+  function finish(s, reason, winner = null) { const all = Array.from({ length: s.players }, (_, p) => points(s, p)), top = Math.max(...all), best = all.flatMap((x, p) => x === top ? [p] : []); s.over = { reason, points: all, winner: winner ?? (best.length === 1 ? best[0] : null), draw: winner === null && best.length > 1, best: winner === null ? best : [winner], ...(s.tales ? { kronika: s.tales.map(t => t.kronika || 0) } : {}) }; s.offers = []; s.undo = null; s.last.push({ type: 'over', reason }); }
   // Which field gave which good to which house, for the cards that fly over the screen; only in games with a new option, so old games keep their events.
   const flights = (s, cell, only = null) => { const b = board(s.map), c = b.cell.get(cell); return b.around.get(cell).flatMap(k => { const h = b.house.get(k); return h && (only === null || h.team === only) ? [{ cell, place: k, player: h.team, good: c.t, n: h.kind === 'miasto' ? 2 : 1 }] : []; }); };
   const paid = (s, cells, only) => s.tales || s.awards ? { fields: cells.filter(c => c.t !== 'pust').flatMap(c => flights(s, cellKey(c), only)) } : {};
@@ -195,7 +202,7 @@
 
   function apply(state, move) {
     const s = { ...state, last: [] }, { type, player: p } = move, b = board(s.map), mine = p === s.turn, main = acting(s), note = x => s.last.push({ player: p, ...x });
-    must(!s.over, 'the game is over'); must(Number.isInteger(p) && p >= 0 && p < s.players, 'unknown player');
+    must(!s.over, 'the game is over'); must(Number.isInteger(p) && p >= 0 && p < s.players, 'unknown player'); settled(s, type, p);
     const find = () => { must(main, 'not now'); const o = s.offers.find(x => x.id === move.offer); must(o, 'no such offer'); return o; }, answer = (o, a) => { must(waits(o, p), 'this offer is not for you'); s.offers = s.offers.map(x => x === o ? { ...o, answers: { ...o.answers, [p]: a } } : x); };
     if (type === 'roll') {
       must(mine && s.phase === 'roll', 'not now'); s.offers = []; const d = [1 + Math.floor(draw(s) * 6), 1 + Math.floor(draw(s) * 6)]; s.dice = d; s.rolls = [...s.rolls, p * 100 + d[0] * 10 + d[1]]; note({ type, dice: d }); harvest(s, d[0] + d[1]);
@@ -206,8 +213,8 @@
       s.pending = s.pending.filter(i => i !== p); note({ type, n, give: { ...give } }); if (!s.pending.length) market(s);
     } else if (type === 'market') {
       must(s.phase === 'market' && s.pending.includes(p), 'not now'); const { give, get } = move;
-      if (give || get) { must(swapable(give, get) && sum(give) === sum(get) && sum(give) <= SWAPS, `swap up to ${SWAPS} goods, one for one`); must(M.canPay(s.hands[p], give), 'not enough goods'); lose(s, p, give); gain(s, p, get); }
-      s.pending = s.pending.filter(i => i !== p); if (!s.pending.length) s.phase = 'main'; note({ type, give: give ? { ...give } : null, get: get ? { ...get } : null });
+      if (give || get) { must(swapable(give, get) && sum(give) === sum(get) && sum(give) <= SWAPS, `swap ${SWAPS} good for another`); must(M.canPay(s.hands[p], give), 'not enough goods'); lose(s, p, give); gain(s, p, get); }
+      s.pending = s.pending.filter(i => i !== p); if (!s.pending.length) opened(s); note({ type, give: give ? { ...give } : null, get: get ? { ...get } : null });
     } else if (type === 'thief') {
       must(mine && s.phase === 'thief', 'not now'); const { cell, from = null } = move, cells = thiefReach(s);
       if (cells.length) { must(cells.includes(cell), 'the thief cannot go there'); const v = victims(s, cell, p); must(v.length ? v.includes(from) : from === null, 'choose a neighbour of that field'); } else must(cell === s.thief && from === null, 'the thief cannot move');
@@ -216,10 +223,11 @@
     } else if (type === 'build') {
       must(mine && (main || s.phase === 'start'), 'not now'); const { kind, place } = move, spot = (kind === 'rycerz' ? b.g.corners.get(place) : (kind === 'droga' ? b.g.edges : b.g.corners).get(place)); must(spot && ['droga', 'wies', 'miasto', 'rycerz'].includes(kind) && !(s.phase === 'start' && kind === 'rycerz'), 'nothing to build there'); must(places(s, p, kind).some(x => x.id === place), 'that cannot stand there');
       const free = main && kind === 'droga' && s.free > 0; if (free) s.free--; else if (main) { must(M.canPay(s.hands[p], cost(s)[kind]), 'not enough goods'); lose(s, p, cost(s)[kind]); }
+      const { phase, turn, start, gained, awards: held } = s, at = kind === 'miasto' ? s.map.houses.indexOf(b.house.get(place)) : -1; let gave = false; s.undo = null;
       if (kind === 'rycerz') s.knights = [...s.knights, { place, team: p }]; else s.map = M.build(s.map, p, kind, spot);
       note({ type, kind, place, ...(free ? { free } : {}) }); settle(s);
       if (s.phase === 'start') {
-        if (kind === 'wies') { s.start = { ...s.start, from: place }; if (s.start.step >= s.players) { const got = {}; for (const c of spot.cells) if (c.t !== 'pust') got[c.t] = (got[c.t] || 0) + 1; gain(s, p, got); s.last.push({ type: 'harvest', got: s.hands.map((_, i) => i === p ? got : {}), ...(s.tales || s.awards ? { fields: spot.cells.filter(c => c.t !== 'pust').map(c => ({ cell: cellKey(c), place, player: p, good: c.t, n: 1 })) } : {}) }); } }
+        if (kind === 'wies') { s.start = { ...s.start, from: place }; if (s.start.step >= s.players) { const got = {}; for (const c of spot.cells) if (c.t !== 'pust') got[c.t] = (got[c.t] || 0) + 1; gave = sum(got) > 0; gain(s, p, got); s.last.push({ type: 'harvest', got: s.hands.map((_, i) => i === p ? got : {}), ...(s.tales || s.awards ? { fields: spot.cells.filter(c => c.t !== 'pust').map(c => ({ cell: cellKey(c), place, player: p, good: c.t, n: 1 })) } : {}) }); } }
         else { const step = s.start.step + 1, n = s.players; s.start = { step, from: null }; if (step === 2 * n) { s.start = null; s.phase = 'roll'; s.turn = s.first; } else s.turn = (s.first + (step < n ? step : 2 * n - 1 - step)) % n; }
       } else {
         if (kind === 'wies' || kind === 'miasto') s.gained = s.round;
@@ -227,6 +235,13 @@
         else if (kind !== 'rycerz' && kind !== 'miasto' && hopeless(s)) finish(s, 'zasieg');
         else tidy(s);
       }
+      if (!s.over && kind !== 'rycerz' && !gave) s.undo = { player: p, kind, place, free, was: { phase, turn, start, gained, ...(held ? { awards: held } : {}) }, ...(at < 0 ? {} : { village: { at, house: state.map.houses[at] } }) };
+    } else if (type === 'undo') {
+      must(undoable(s, p), 'nothing to take back'); const { kind, place, free, was, village } = s.undo, { awards: held, ...rest } = was;
+      if (kind === 'droga') s.map = { ...s.map, roads: s.map.roads.filter(r => M.edgeId(r, r.e) !== place) };
+      else { const houses = s.map.houses.filter(h => M.cornerId(h, h.c) !== place); if (village) houses.splice(village.at, 0, village.house); s.map = { ...s.map, houses }; }
+      Object.assign(s, rest, { undo: null }); if (free) s.free++; else if (s.phase !== 'start') gain(s, p, cost(s)[kind]); note({ type, kind, place });
+      if (held) { for (const k of Object.keys(AWARDS)) if (held[k] !== s.awards[k]) s.last.push({ type: 'award', award: k, player: held[k], from: s.awards[k], value: held[k] === null ? null : tally[k](s.map, s.knights, held[k]) }); s.awards = held; }
     } else if (type === 'bank') {
       must(mine && main, 'not now'); const { give, get } = move; must(GOODS.includes(give) && GOODS.includes(get) && give !== get, 'no such swap'); const r = rate(s, p, give); must((s.hands[p][give] || 0) >= r, 'not enough goods'); lose(s, p, { [give]: r }); gain(s, p, { [get]: 1 }); tidy(s); note({ type, give, get, rate: r });
     } else if (type === 'buy') {
@@ -254,10 +269,12 @@
       const o = find(), { from } = move; must(o.from === p, 'not your offer'); const a = Number.isInteger(from) && Object.hasOwn(o.answers, from) ? o.answers[from] : null; must(a && a !== 'nie', 'no longer possible'); must(M.canPay(s.hands[p], a.get), 'not enough goods'); must(M.canPay(s.hands[from], a.give), 'no longer possible');
       lose(s, p, a.get); gain(s, from, a.get); lose(s, from, a.give); gain(s, p, a.give); s.offers = s.offers.filter(x => x !== o); tidy(s); met(s, p, a.give); met(s, from, a.get); note({ type, offer: o.id, from, give: a.give, get: a.get });
     } else if (type === 'wish') {      // said aloud and left standing for everybody to see, on anybody's turn; both sides null: taken back. Only words: nobody checks the hand, and it does nothing by itself
-      const { give = null, get = null } = move; must(s.phase !== 'start', 'not now'); must(side(give) && side(get), 'no such wish'); s.wishes = Array.from({ length: s.players }, (_, i) => i !== p ? s.wishes?.[i] ?? null : give || get ? { give: give && { ...give }, get: get && { ...get } } : null); note({ type, give, get });
+      const { give = null, get = null } = move; must(s.phase !== 'start', 'not now'); must(side(give) && side(get), 'no such wish'); const now = s.wishes?.[p] ?? null, said = s.wished || Array(s.players).fill(0); must(give || get ? !now || !alike(now.give, give) || !alike(now.get, get) : now, 'nothing new');
+      if (give || get) { must(said[p] < WISHES, 'too many wishes this turn'); s.wished = said.map((x, i) => i === p ? x + 1 : x); }
+      s.wishes = Array.from({ length: s.players }, (_, i) => i !== p ? s.wishes?.[i] ?? null : give || get ? { give: give && { ...give }, get: get && { ...get } } : null); note({ type, give, get });
     } else if (type === 'cancel') { const o = find(); must(o.from === p, 'not your offer'); s.offers = s.offers.filter(x => x !== o); note({ type, offer: o.id });
     } else if (type === 'end') {
-      must(mine && s.phase === 'main', 'not now'); s.offers = []; s.made = s.made.map(() => 0); s.phase = 'roll'; s.dice = null; s.turn = (p + 1) % s.players; note({ type }); if (s.tales) { s.bought = {}; s.played = null; s.free = 0; }
+      must(mine && s.phase === 'main', 'not now'); s.offers = []; s.made = s.made.map(() => 0); s.wished = s.made; s.fair = false; s.phase = 'roll'; s.dice = null; s.turn = (p + 1) % s.players; note({ type }); if (s.tales) { s.bought = {}; s.played = null; s.free = 0; }
       if (s.turn === s.first) {
         s.round++; if ((s.tales || s.awards) && points(s, s.turn) >= s.target) finish(s, 'cel', s.turn); else if (s.round - s.gained > STANDSTILL) finish(s, 'zastoj');
         else if (daytime(s.round) === 'noc') { const to = thiefReach(s, 1); if (to.length) { s.thief = pick(s, to); s.last.push({ type: 'night', cell: s.thief }); } }
@@ -275,5 +292,5 @@
     return { ...open, map: views.get(s.map) || (views.set(s.map, map), map), me: player, counts: s.hands.map(sum), hands: s.hands.map((h, i) => i === player ? h : null), last: s.last.map(e => e.type === 'thief' && e.player !== player && e.from !== player ? { ...e, good: null } : e.type === 'buy' && e.player !== player ? { ...e, kind: null } : e.type === 'discard' && e.player !== player ? { ...e, give: null } : e) };
   }
   const views = new WeakMap();
-  root.OstojaRules = { create, legal, apply, view, on, acting, cost, prices, asks, outlook, waiting, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, HAND, OFFERS, ANY, SWAPS, STANDSTILL };
+  root.OstojaRules = { create, legal, apply, view, on, acting, cost, prices, asks, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, HAND, OFFERS, ANY, SWAPS, WISHES, CLOCKS, STANDSTILL };
 })(globalThis);

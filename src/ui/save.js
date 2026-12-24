@@ -6,7 +6,7 @@
   const PHASES = ['start', 'roll', 'discard', 'market', 'thief', 'main'], LAND = ['las', 'gory', 'glina', 'zboze', 'owce', 'pust'];
   const need = (ok, what) => { if (!ok) throw new Error(`bad save: ${what}`); };
   // g: the game as app.js holds it (s, names, levels, people, ...); me: who had the phone
-  const pack = (g, me) => JSON.stringify({ v: VERSION, s: { ...g.s, last: [] }, me, names: g.names, levels: g.levels, people: g.people, waited: g.waited, asked: g.asked, shown: g.shown, setup: g.setup });
+  const pack = (g, me) => JSON.stringify({ v: VERSION, s: { ...g.s, last: [] }, me, names: g.names, levels: g.levels, people: g.people, waited: g.waited, asked: g.asked, shown: g.shown, setup: g.setup, clock: g.clock && root.OstojaRoom.clock.stop(g.clock, Date.now()) });
   // Gives back what pack() was given; throws when the text is damaged, from another version, or a game that cannot go on.
   function unpack(text) {
     const R = root.OstojaRules, M = root.OstojaMoves; let d; try { d = JSON.parse(text); } catch { throw new Error('bad save: not readable'); }      // the reader's own message could quote the text, names and all
@@ -16,6 +16,7 @@
     need(rows(s.hands) && rows(s.made) && s.hands.every(h => Object.entries(h).every(([k, x]) => M.GOODS.includes(k) && Number.isInteger(x) && x >= 0)), 'the hands'); { const { rycerz, ...cost } = R.cost(s); need(R.prices('wlasne', cost), 'the costs'); }      // a game from before the choice of costs keeps the old ones
     need(rows(names) && names.every(x => typeof x === 'string' && x.length <= 100 && !/[<>"]/.test(x)) && rows(levels) && levels.every(l => [0, 1, 2].includes(l)), 'the players');
     need(Array.isArray(people) && people.length && people.every(seat) && new Set(people).size === people.length && rows(setup?.seats), 'the players');
+    const time = x => x === null || Number.isFinite(x) && x >= 0, c = d.clock; need(c == null || typeof c.key === 'string' && c.from === null && time(c.left) && c.kept && typeof c.kept === 'object' && Object.values(c.kept).every(time) && R.CLOCKS.includes(s.clock), 'the clock');
     const g = R.board(map).g; need(map.houses.every(h => seat(h.team) && ['wies', 'miasto'].includes(h.kind) && g.corners.has(M.cornerId(h, h.c))) && map.roads.every(r => seat(r.team) && g.edges.has(M.edgeId(r, r.e))), 'the pieces');
     const next = R.waiting(s); need(next.length && next.every(seat), 'nobody to move'); const moves = R.legal(R.view(s, next[0]), next[0]); need(moves.length, 'no move left'); R.apply(s, moves[0]);      // one move tried out: the state holds together
     return d;
