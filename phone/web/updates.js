@@ -110,7 +110,7 @@
     const watch = new root.MutationObserver(list => { tidy(); if (list.some(m => m.attributeName === 'data-is')) updates?.changed(); });
     updates = ui.mount({
       version, appName: 'Ostoja', notes: lines, texts: words, storage: 'ostoja.ota.', language: lang, theme: () => LOOK,
-      canInterrupt: () => st.screen !== 'game',      // a game on the screen is never interrupted
+      canInterrupt: () => st.screen !== 'game' && st.sheet !== 'hello',      // a game on the screen is never interrupted, nor the language question of the first start: the question about updates comes after it
       showSettings() { st.sheet = 'settings'; st.tab = 'app'; app.draw(); tidy(); },
     });
     if (!updates) return null;

@@ -56,3 +56,17 @@ test('117: a slider, normal in the middle; the three old sizes keep theirs; it f
   slide(10); assert.deepEqual([size(p), sv.textContent, p.st.look.text], [1.25, '125%', 10]); slide(0); assert.deepEqual([size(p), sv.textContent], [.85, '85%']); slide(5); assert.deepEqual([size(p), sv.textContent], [1, 'Zwykły']); slide(2);
   assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.text'], 2); assert.deepEqual(p.faults, []); p.end();
 });
+
+// ---- 118: the very first start asks for the language
+const hello = (more = {}, greet = true) => { const store = memory(more), el = node(), kids = [node(), node(), node(), node(), node()]; Object.defineProperty(el, 'children', { get: () => kids }); const faults = [], a = OstojaApp.mount(el, art, { store, greet, log: { report: (k, e) => faults.push(e), step() {} } }); return { a, store, faults, html() { a.draw(); return kids[3].innerHTML; } }; };
+test('118: the first start asks before anything else, the phone\'s language marked; a tap beside does not close it; asked once', () => {
+  const p = hello(); assert.equal(p.a.st.sheet, 'hello'); let html = p.html(); assert.match(html, /Język \/ Language/); assert.match(html, /b sw lt on" [^>]*data-a="set:lang=pl"|data-a="set:lang=pl"[^>]*aria-pressed="true"/); assert.match(html, /data-a="set:lang=en"/); assert.match(html, />Polski</); assert.match(html, />English</); assert.doesNotMatch(html, /data-a="close" [^>]*sq|krzyzyk/);
+  p.a.DO.close(); assert.equal(p.a.st.sheet, 'hello'); assert.equal(p.store.getItem('ostoja.lang'), null);
+  p.a.DO.set('lang=en'); html = p.html(); assert.equal(p.a.st.sheet, 'hello'); assert.match(html, /Continue/); p.a.DO.set('lang=pl'); p.a.DO.greet(); assert.equal(p.a.st.sheet, null); assert.equal(p.store.getItem('ostoja.lang'), 'pl'); assert.doesNotMatch(p.html(), /Język \/ Language/); assert.deepEqual(p.faults, []); p.a.end();
+  const again = hello(Object.fromEntries(p.store.m)); assert.equal(again.a.st.sheet, null); again.a.end();
+});
+test('118: closed before the answer, it asks again; who plays or has chosen is not asked; only the phone asks', () => {
+  const p = hello(); p.a.end(); const q = hello(Object.fromEntries(p.store.m)); assert.equal(q.a.st.sheet, 'hello'); q.a.end();
+  for (const [key, value] of [['ostoja.lang', 'en'], ['ostoja.settings', '{}'], ['ostoja.setup', '{}'], ['ostoja.name', 'Ola'], ['ostoja.stats', '{"rolls":[35],"names":["Ty"]}'], ['ostoja.hints', '["roll"]'], ['ostoja.dice', 'sea'], ['ostoja.send', 'off'], ['ostoja.online', '{}'], ['ostoja.game', 'x']]) { const r = hello({ [key]: value }); assert.notEqual(r.a.st.sheet, 'hello', key); r.a.end(); }
+  const web = hello({}, false); assert.equal(web.a.st.sheet, null); web.a.end();
+});

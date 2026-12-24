@@ -25,7 +25,7 @@
 
   async function start() {
     const art = Object.fromEntries(await Promise.all(Object.keys(OSTOJA_PARTS).filter(n => !/duze|portret|mewa/.test(n)).map(load)));
-    app = window.app = OstojaApp.mount(el, art, { store, log, report: true, connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
+    app = window.app = OstojaApp.mount(el, art, { store, log, report: true, greet: true, connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
     app.st.version = version;
     if (el.dataset.error) throw new Error(el.dataset.error);
     const page = el.querySelector('.page');

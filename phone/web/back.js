@@ -6,6 +6,7 @@
   function press(app, page, open = root.document?.querySelector('dialog[open]')) {
     if (open) { if (!open.classList.contains('ota-setup')) open.close(); return true; }      // the first question waits for an answer (updates.js)
     const { st, DO } = app, g = st.game, playing = st.screen === 'game';
+    if (st.sheet === 'hello') return false;      // the language question of the first start: Back leaves the app, and it is asked again
     if (st.sheet) {
       // one step back, to the window it was opened from
       if (['settings', 'stats'].includes(st.sheet) && st.screen === 'menu' && page?.querySelector('[data-a="sheet:mgear"]')) DO.sheet('mgear');
