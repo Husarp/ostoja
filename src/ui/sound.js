@@ -4,7 +4,7 @@
   // The picked variant of every group on the listening pages (design/round29/page, design/round37/page). Another pick = another letter here, nothing else; the build takes only these files. Several letters of a piece of music are played one after the other.
   const PICK = {
     menu: 'abc',    // music in the menu: every start of the menu begins with the next one
-    game: 'd',      // music in the game
+    game: 'defgh',  // music in the game: five tunes in turn
     dice: 'a',      // the dice: shake, hits, coming to rest
     build: 'd',     // village, town, road, harbour
     tap: 'g',       // buttons, windows, not possible

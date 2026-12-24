@@ -50,7 +50,8 @@ test('never the same take twice in a row, at most 14 voices, 5 of them of the ot
   for (let i = 0; i < 30; i++) snd.fx('stone', { at: 5000 + i * 100 }); assert.equal(snd.state().voices, 14); n = w.effects().length; snd.fx('tower', { at: 60 }); snd.fx('tower', { at: 70 }); assert.equal(w.effects().length, n + 1); assert.equal(snd.state().voices, 14); snd.end();
 });
 
-test('the end of a piece of music rings into its next beginning; another screen has another piece', async () => {
+test('the end of a piece of music rings into its next beginning; another screen has another piece', async t => {
+  const all = Sound.PICK.game; Sound.PICK.game = 'd'; t.after(() => { Sound.PICK.game = all; });      // as if one tune were picked
   const { w, snd } = await engine(); snd.scene({ music: 'game' }); await wait(1700); const [a, b] = w.songs.slice(2); assert.deepEqual(w.on(), [Sound.file('game')]); a.currentTime = 97.48; a.on.timeupdate(); await wait(60); assert.deepEqual([a.paused, b.paused], [false, false]); a.on.timeupdate(); await wait(20); a.paused = a.ended = true; b.currentTime = 97.49; b.on.timeupdate(); await wait(60); assert.deepEqual([a.paused, a.currentTime], [false, 0]);
   snd.scene({ music: 'menu' }); assert.equal(w.on().length, 3); await wait(1700); assert.equal(w.on().length, 1); assert.match(w.on()[0], /menu/); snd.end();
 });
@@ -62,7 +63,7 @@ test('dice and pieces are heard when they are seen: every blow of a baked throw,
 
 test('the menu has three tunes: another one at every start of the menu, also of the app, and one after the other', async () => {
   const kept = new Map(), keep = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) }, open = async () => { const w = browser(), snd = Sound.create({ set: () => ({ all: true, music: 4, fx: 7 }), keep }); snd.scene({ music: 'menu' }); snd.touch(); await wait(20); return { w, snd }; }, tune = l => `snd/menu-${l}.ogg`;
-  const { w, snd } = await open(); assert.equal(Sound.PICK.menu, 'abc'); assert.deepEqual(w.on(), [tune('a')]); snd.update(); snd.scene({ music: 'menu' }); assert.deepEqual(w.on(), [tune('a')], 'the settings change nothing');
+  const { w, snd } = await open(); assert.equal(Sound.PICK.menu, 'abc'); assert.equal(Sound.PICK.game, 'defgh', 'five tunes in the game, in the same way'); assert.deepEqual(w.on(), [tune('a')]); snd.update(); snd.scene({ music: 'menu' }); assert.deepEqual(w.on(), [tune('a')], 'the settings change nothing');
   const end = async () => { const a = w.songs.find(x => !x.paused); a.currentTime = 99.98; a.on.timeupdate(); a.paused = a.ended = true; await wait(60); }; await end(); assert.deepEqual(w.on(), [tune('b')]); await end(); assert.deepEqual(w.on(), [tune('c')]);
   const c = w.songs.find(x => !x.paused); c.duration = Infinity; c.on.timeupdate(); c.paused = c.ended = true; c.on.ended(); assert.deepEqual(w.on(), [tune('a')], 'also when the length is not known'); c.duration = 100;
   snd.scene({ music: 'game' }); await wait(1700); snd.scene({ music: 'menu' }); await wait(5); assert.ok(w.on().includes(tune('b'))); assert.ok(!w.on().includes(tune('a'))); snd.end();
