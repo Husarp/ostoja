@@ -12,11 +12,11 @@
   const load = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok([n, i]); i.onerror = () => no(new Error(`picture missing: ${n}`)); i.src = globalThis.OSTOJA_DATA?.[n] || `parts/${n}.webp`; });
   const HAND = { las: 4, gory: 3, glina: 2, zboze: 3, owce: 1 }, set = o => a => Object.assign(a.st.set, o), six = [{ me: 1 }, { bot: 2 }, { bot: 1 }, { bot: 1 }, { bot: 0 }, { bot: 0 }];
   const game = (more, o = {}) => a => { set(o)(a); a.begin(false); const s = a.st.game.s; a.st.game.s = { ...s, phase: 'main', dice: [3, 5], hands: s.hands.map((h, i) => i ? h : HAND) }; more?.(a); };
-  const sheet = (name, more) => ({ demo: game(a => { a.st.sheet = name; more?.(a); }), after: near }), tab = t => ({ demo: a => { a.st.sheet = 'settings'; a.st.tab = t; } }), upd = f => ({ demo: a => f(a.st.upd, a) });
+  const sheet = (name, more) => ({ demo: game(a => { a.st.sheet = name; more?.(a); }), after: near }), tab = t => ({ demo: a => { a.st.sheet = 'settings'; a.st.tab = t; } });
   const end = (winner, seed) => ({ demo: game(a => { const g = a.st.game; let m = { ...g.map, houses: [], roads: [] }; (winner === null ? [6, 6, 3, 2] : winner ? [4, 9, 3, 2] : [9, 4, 3, 2]).forEach((n, t) => { for (let i = 0; i < n; i++) { const p = OstojaMoves.places(m, t, 'wies', { first: true })[i * 3 + t]; if (p) m = OstojaMoves.build(m, t, i % 2 ? 'miasto' : 'wies', p); } }); g.s = { ...g.s, map: m, over: { reason: 'cel', winner, best: winner === null ? [0, 1] : [winner] } }; a.st.winner = winner; a.st.screen = 'result'; }, { seed }) });
   const seedOf = want => { for (let seed = 1; ; seed++) if (OstojaApp.picture(OstojaMap.make({ seed, size: 'duza' })) === want) return seed; };
   const DEMO = {
-    one: { store: own('one') }, two: { store: own('two') }, all: upd(o => { o.step = 'new'; }), menu: {}, saved: { demo: a => { a.begin(false); a.DO.leave(); } }, setup: { at: 'setup' }, setup6: { at: 'setup', demo: set({ size: 'duza', shape: 'laguna', seed: 7, seats: six }) },
+    one: { store: own('one') }, two: { store: own('two') }, all: {}, menu: {}, saved: { demo: a => { a.begin(false); a.DO.leave(); } }, setup: { at: 'setup' }, setup6: { at: 'setup', demo: set({ size: 'duza', shape: 'laguna', seed: 7, seats: six }) },
     online: { at: 'online', store: box({ 'ostoja.name': 'Ola' }) }, join: { at: 'join', store: box({ 'ostoja.name': 'Ola' }) }, lobby: waiting, rules: { at: 'rules' },
     game: { demo: game(), after: near }, game6: { demo: game(null, { seats: six }), after: near }, whole: { demo: game() },
     build: { demo: game(a => a.DO.sheet('build')), after: near }, place: { demo: game(a => a.aim('droga')), after: near }, confirm: { demo: game(a => a.aim('droga')), after: a => { near(a); const m = a.st.game.mode; m.at = m.places[0]; a.V.show(m.at.x, m.at.y); a.draw(); } },
@@ -24,7 +24,7 @@
     bank: sheet('trade', a => { a.DO.tab('port'); ['give:las', 'get:owce'].forEach(x => a.DO.plus(`port:${x}`)); }), gracze: sheet('trade', a => { a.DO.tab('gracze'); ['give:gory', 'give:gory', 'get:owce'].forEach(x => a.DO.plus(`gracze:${x}`)); }), market: sheet('market', a => { a.st.trade = { give: 'zboze', get: 'glina' }; const g = a.st.game; g.s = { ...g.s, phase: 'market', pending: [0] }; }),
     offer: sheet('offer', a => { const g = a.st.game; g.s = { ...g.s, turn: 1, tradeRule: 'wszyscy', offers: [{ id: 1, from: 1, to: [0], give: { owce: 2 }, get: { las: 1 }, answers: {} }] }; }),
     pause: sheet('pause'), look: sheet('settings'), sound: tab('dzwiek'), play: tab('gra'), appset: tab('app'),
-    upd1: upd(o => { o.step = 'new'; }), upd2: upd((o, a) => a.DO.load()), upd3: upd(o => { o.step = 'ready'; }), upd4: upd((o, a) => { a.st.version = '0.2'; o.step = 'news'; }), win1: end(0, seedOf('swit')), win2: end(1, seedOf('uczta')), draw: end(null, 4),
+    win1: end(0, seedOf('swit')), win2: end(1, seedOf('uczta')), draw: end(null, 4),
   };
   // The states of a game, laid on the table as they are.
   const lay = (a, more) => { const g = a.st.game; g.s = { ...g.s, ...more(g.s) }; }, mine = (list, own) => list.map((x, i) => i ? x : own), every = (s, x) => s.hands.map((h, i) => i ? x : h);
@@ -32,7 +32,7 @@
   // after a restart: a real game is begun on a spare phone, the phone is closed, and another one opens with what stayed behind
   const restart = art => { const memory = box({}), spare = OstojaApp.mount(document.createElement('div'), art, { store: memory, connect: client(memory) }); spare.begin(false); spare.end(); return { store: memory }; };
   Object.assign(DEMO, {
-    restart, notices: { store: box(kept), demo: a => { a.st.upd.step = 'new'; } }, crowded: { store: box(kept), demo: a => { a.begin(false); a.DO.leave(); a.st.upd.step = 'new'; } },
+    restart, crowded: { store: box(kept), demo: a => { a.begin(false); a.DO.leave(); } },
     setupoff: { at: 'setup', demo: set({ market: false }), after: (a, el) => { const r = el.querySelector('.roll'); r.scrollTop = r.scrollHeight; } },
     rollnow: { demo: game(a => lay(a, () => ({ phase: 'roll', dice: null }))), after: near },
     manycards: { demo: game(a => lay(a, s => ({ hands: mine(s.hands, { las: 9, gory: 7, glina: 5, zboze: 12, owce: 1 }), tales: mine(s.tales, { danina: 1, wozy: 1, jarmark: 1 }) }))), after: near },

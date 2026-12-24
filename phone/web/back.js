@@ -3,7 +3,8 @@
 (root => {
   // These windows wait for the player's answer: closing them is a move (skip, refuse), so Back opens the game menu over them.
   const ANSWERS = ['market', 'offer', 'discard', 'cover'];
-  function press(app, page) {
+  function press(app, page, open = root.document?.querySelector('dialog[open]')) {
+    if (open) { if (!open.classList.contains('ota-setup')) open.close(); return true; }      // the first question waits for an answer (updates.js)
     const { st, DO } = app, g = st.game, playing = st.screen === 'game';
     if (st.sheet) {
       // one step back, to the window it was opened from
@@ -18,10 +19,8 @@
       else if (g?.port) DO.noport();
       else DO.sheet('pause');
     } else if (st.screen === 'result') DO.home();
-    else if (st.screen === 'menu') {
-      if (st.upd?.step !== 'news') return false;
-      DO.later();
-    } else {
+    else if (st.screen === 'menu') return false;
+    else {
       const back = page?.querySelector('.hd [aria-label="Wstecz"]');      // every other screen has its own arrow
       if (back) { back.click(); return true; }
       DO.go('menu');

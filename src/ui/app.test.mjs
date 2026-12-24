@@ -30,11 +30,4 @@ test('the end: the island picks the picture, the winner its colour', () => {
   for (const w of [0, 1, 3]) { const c = 'rbyw'[w]; assert.match(end(SUN, w), /bg-w-swit/); assert.match(end(FEAST, w), /bg-w-uczta/); assert.equal(end(SUN, w), end(SUN, w)); if (w) { assert.ok(end(SUN, w).includes(`p-c-swit-${c}`)); assert.ok(end(FEAST, w).includes(`p-c-uczta-${c}`)); } assert.ok(end(SUN, w).includes(`p-t-wstega-${c}`)); }
   const d = end(FEAST, null); assert.match(d, /bg-w-remis/); assert.match(d, /Remis/); assert.match(d, /p-c-remis2-y/); assert.equal(d.match(/class="rib"/g).length, 2);
 });
-test('update: notice, download with speed, install, and only then what is new', () => {
-  const { a, page } = mount(), { st, DO } = a, see = () => { a.draw(); return page.innerHTML; }; test.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
-  try {
-    assert.doesNotMatch(see(), /Pobierz/); DO.update(); assert.match(see(), /Nowa wersja 0\.2.*12 MB.*Pobierz/); DO.load(); assert.match(see(), /--v:0%/); assert.match(see(), /0 z 12 MB, 2,4 MB\/s/); test.mock.timers.tick(2000); assert.match(see(), /[3-6] z 12 MB, \d,\d MB\/s/); assert.doesNotMatch(see(), /Co nowego/);
-    test.mock.timers.tick(6000); test.mock.timers.tick(600); assert.equal(st.upd.at, 12); assert.match(see(), /Zainstaluj/); assert.doesNotMatch(see(), /Co nowego/); assert.equal(st.version, '0.1'); DO.install(); assert.doesNotMatch(see(), /Co nowego/); test.mock.timers.tick(1500); assert.match(see(), /Co nowego w 0\.2/); assert.equal(st.version, '0.2'); DO.later(); assert.doesNotMatch(see(), /Co nowego/); DO.update(); assert.equal(st.upd.step, 'latest');
-  } finally { test.mock.timers.reset(); }
-});
 test('the turn row slides on to the player on move', () => { const { a, row } = mount(); a.begin(false); a.draw(); assert.equal(row.innerHTML.match(/data-a="who:0"/g).length, 5); assert.doesNotMatch(row.innerHTML, /punkt/); });

@@ -74,12 +74,12 @@ open(P + 'parts.js', 'a').write(f'globalThis.OSTOJA_DATA={{"brzeg-jasna":"data:i
 open(P + 'parts.js', 'a').write('globalThis.OSTOJA_SND=' + json.dumps({f: 'data:audio/ogg;base64,' + base64.b64encode(open(P + f'snd/{f}', 'rb').read()).decode() for f in sorted(os.listdir(P + 'snd'))}) + ';\n')      # nor its sounds
 GROUPS = [
  ('Online: two phones', [('Phone 1', 'one'), ('Phone 2', 'two')]),
- ('Whole app, click through it', [('Start here', 'all')]), ('Main menu', [('First time', 'menu'), ('With a saved game', 'saved'), ('After a restart', 'restart'), ('New version and the room', 'notices'), ('All at once', 'crowded')]), ('New game', [('Map, players, points', 'setup'), ('Large map, six players', 'setup6'), ('Market day off', 'setupoff')]),
+ ('Whole app, click through it', [('Start here', 'all')]), ('Main menu', [('First time', 'menu'), ('With a saved game', 'saved'), ('After a restart', 'restart'), ('All at once', 'crowded')]), ('New game', [('Map, players, points', 'setup'), ('Large map, six players', 'setup6'), ('Market day off', 'setupoff')]),
  ('Online', [('Create or join', 'online'), ('Enter a code', 'join'), ('Waiting room', 'lobby')]), ('Rules', [('Rules', 'rules')]), ('Game screen', [('My turn', 'game'), ('Roll now', 'rollnow'), ('Six players', 'game6'), ('Many cards', 'manycards'), ('Several on one phone', 'doors'), ('Whole island', 'whole')]),
  ('Building by tapping', [('Hammer: choose what', 'build'), ('then where', 'place'), ('then confirm', 'confirm')]), ('Harbours', [('Small sign, tap for details', 'port'), ('Always shown', 'port2')]), ('Trade', [('Bank and harbours', 'bank'), ('Players', 'gracze'), ('Three offers, answers', 'offers'), ('An offer for me', 'offer'), ('An offer for anything', 'anyoffer'), ('Market day', 'market')]),
  ('The seven', [('Giving cards back', 'discard')]), ('Tale cards and awards', [('My cards', 'tales'), ('One card', 'tale'), ('Award holders', 'awards')]),
  ('Gear window', [('In a game', 'pause'), ('Statistics', 'stats')]), ('Settings', [('Look, with a live piece', 'look'), ('Sound', 'sound'), ('Game', 'play'), ('App', 'appset')]),
- ('Update', [('Notice', 'upd1'), ('Progress', 'upd2'), ('Ready', 'upd3'), ('What is new, after installing', 'upd4')]), ('End', [('Sunrise', 'win1'), ('Feast table', 'win2'), ('Draw', 'draw')]),
+ ('End', [('Sunrise', 'win1'), ('Feast table', 'win2'), ('Draw', 'draw')]),
 ]
 h = '''<div data-page-title="Ostoja: the whole app"></div>
 <p class="subtitle">Every phone works. Online works between the phones on this page.</p>

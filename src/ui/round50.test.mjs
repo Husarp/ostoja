@@ -10,7 +10,7 @@ function mount(connect) {
   const a = OstojaApp.mount(el, art, { store: { getItem: k => k === 'ostoja.name' ? 'Ola' : null, setItem() {}, removeItem() {} }, connect, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } });
   return { a, st: a.st, faults, html() { a.draw(); return kids[3].innerHTML; } };
 }
-const fake = () => { const c = { state: { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, error: null }, close() {}, wake() {} }; for (const k of ['host', 'join', 'resume', 'name', 'move', 'seat', 'seats', 'set', 'start', 'again', 'leave']) c[k] = () => Promise.resolve({ ok: true }); c.connect = on => { c.on = on; return c; }; return c; };
+const fake = () => { const c = { state: { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, error: null }, saved: () => c.state.code, close() {}, wake() {} }; for (const k of ['host', 'join', 'resume', 'name', 'move', 'seat', 'seats', 'set', 'start', 'again', 'leave']) c[k] = () => Promise.resolve({ ok: true }); c.connect = on => { c.on = on; return c; }; return c; };
 
 test('2: gold corners only on the wide main buttons; everything narrow, small or square is plain', () => {
   const pic = k => skin.match(new RegExp(`\\.skin-9 \\.x-${k}(?:\\{[^}]*\\}\\.ost\\.skin-9 \\.x-${k})?::before\\{[^}]*?url\\(skin-9/([\\w-]+)`))[1]; assert.deepEqual(['1', '2', 'on', 'off', 'kw', 'gal'].map(pic), ['x1', 'x2', 'on', 'off', 'kw', 'gal']);

@@ -99,6 +99,10 @@ test('Back on the phone goes one window back, and never past the doors of a shar
 }));
 
 test('"Wielkość tekstu" reaches the main menu, the new game, the waiting room and the end', () => {
-  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8'), rule = /\.ost :is\(([^)]*)\)\{--tx:var\(--ts,1\)\}\.ost :is\(([^)]*)\)\{--tx:var\(--tq\)\}/.exec(css); for (const c of ['.news']) assert.ok(rule[1].split(',').includes(c), c); for (const c of ['.stk', '.setup', '.room', '.wn', '.hd']) assert.ok(rule[2].split(',').includes(c), c);
-  for (const sel of ['.ost .v1 .rest', '.ost .won>b', '.ost .v3 .rest', '.ost .v3 .big', '.ost .v5 .rest', '.ost .v5 .big', '.ost .news li']) assert.match(new RegExp(`${sel.replace(/\./g, '\\.')}\\{[^}]*font:([^;}]*)`).exec(css)[1], /--tx/, sel);
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8'), rule = /\.ost :is\(([^)]*)\)\{--tx:var\(--ts,1\)\}\.ost :is\(([^)]*)\)\{--tx:var\(--tq\)\}/.exec(css); for (const c of ['.stk', '.setup', '.room', '.wn', '.hd']) assert.ok(rule[2].split(',').includes(c), c);
+  for (const sel of ['.ost .v1 .rest', '.ost .won>b', '.ost .v3 .rest', '.ost .v3 .big', '.ost .v5 .rest', '.ost .v5 .big']) assert.match(new RegExp(`${sel.replace(/\./g, '\\.')}\\{[^}]*font:([^;}]*)`).exec(css)[1], /--tx/, sel);
+});
+
+test('only a field somebody types in is focused again after a redraw: a switch or a slider of the update panel has the focus too', () => {
+  assert.match(readFileSync(new URL('./app.js', import.meta.url), 'utf8'), /typing = f\?\.tagName === 'INPUT' && f\.type === 'text'/);
 });
