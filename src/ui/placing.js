@@ -106,7 +106,7 @@
   }
   const sets = new WeakMap(), parts = (name, pic) => { if (!sets.has(pic)) { const o = CUT[name]; sets.set(pic, o.huts ? hamlet(o, pic) : { towerFoot: o.towerFoot, tower: cut(pic, [o.tower], 'destination-in'), front: cut(pic, [o.front], 'destination-in'), inner: cut(cut(pic, [o.tower], 'destination-out'), [o.front], 'destination-out') }); } return sets.get(pic); };
 
-  // ---- on the board. env: world, the layer that holds the picture of the island · draw(spec, view, pics) as OstojaBoard.draw · if there: drawing(...), the same in steps, and prepare(steps), which takes them in short turns so that nothing on the screen stands still (null: stop) · now() -> { spec, F, L, W, s0, S, land, lights, tiles, art, pics } of src/ui/view.js (S: sharpness of the closest zoom or 0, pics: the pictures for it) · drop(id) a sharp piece goes · done() after the last piece
+  // ---- on the board. env: world, the layer that holds the picture of the island · draw(spec, view, pics) as OstojaBoard.draw · if there: drawing(...), the same in steps, and prepare(steps), which takes them in short turns so that nothing on the screen stands still (null: stop) · now() -> { spec, F, L, W, s0, S, land, lights, tiles, art, pics } of src/ui/view.js (S: sharpness of the closest zoom or 0, pics: the pictures for it) · drop(id) a sharp piece goes · done() after the last piece · if there: hold(piece) -> it does not begin yet, over(piece) after each one
   function board(env) {
     const list = [], B = root.OstojaBoard; let loop = 0;
     const id = o => [o.q, o.r, o.e ?? o.c, o.kind ?? 'droga', o.team].join(), corner = o => B.corner(o, o.c), same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .05;
@@ -195,14 +195,14 @@
       list.splice(list.indexOf(o), 1); const n = env.now(), { s0, land, lights, tiles } = n, at = snap(o.box, s0), same0 = o.d && Math.abs(o.view.s - s0) < 1e-9, d = same0 ? o.d : o.got?.whole || crop(undo(n.spec, list), at, n.art), [x, y, w, h] = [at.x, at.y, at.w, at.h].map(v => Math.round(v * s0)), l = lights.getContext('2d');
       edit(land, g => { g.clearRect(x, y, w, h); g.drawImage(d.land, x, y); }); l.clearRect(x / 2, y / 2, w / 2, h / 2); l.drawImage(d.lights, x / 2, y / 2, w / 2, h / 2); const b = o.view ?? at;
       for (const [k, c] of [...tiles]) { if (!meet(b, { x: c.at[0], y: c.at[1], w: c.width / c.S, h: c.height / c.S })) continue; if (!o.d || same0 || c.S !== b.s) { env.drop(k); continue; } const u = Math.round((b.x - c.at[0]) * b.s), v = Math.round((b.y - c.at[1]) * b.s); edit(c, q => { q.clearRect(u, v, o.d.land.width, o.d.land.height); q.drawImage(o.d.land, u, v); }); }
-      if (d !== o.d) zero(d.land, d.lights); clean(o);
+      if (d !== o.d) zero(d.land, d.lights); clean(o); env.over?.(o);
     }
     function clean(o) { o.asked?.stop(); o.canvas?.remove(); for (const d of o.got || []) zero(d.land, d.lights); zero(o.canvas, o.solid, o.d?.land, o.d?.lights, o.bare, o.mask, o.rest, o.lamps?.was, o.lamps?.sheet); }
     function* guarded(o) { try { yield* begin(o); } catch (e) { setTimeout(() => { throw e; }); if (list.includes(o)) settle(o); } }
     function step(now) {
       loop = 0; let one = true; try { for (const o of [...list]) try {
         if (!o.show) { if (one && !list.some(x => x.job && !x.show) && !list.slice(0, list.indexOf(o)).some(x => meet(x.box, o.box))) { one = false; o.job = true; const n = env.now(), s = n.S || n.s0, l = env.away && wants(o); o.asked = l && env.away(l, got => { if (!list.includes(o)) return; o.asked = null; if (got) { o.got = got; got.s = s; got.whole = n.S ? got.at(-1) : null; } env.prepare(guarded(o)); }); if (o.asked) continue; if (env.prepare) env.prepare(guarded(o)); else root.OstojaBoard.run(begin(o)); } continue; }      // pieces that touch come one after the other, all others together, but made ready one by one; the clock starts with the first moment that is seen
-        if (o.start === undefined) { o.start = now; o.heard?.(o); } const t = (now - o.start) * o.rate; if (t < o.ms) o.show(t); else settle(o);
+        if (o.start === undefined) { if (env.hold?.(o)) continue; o.start = now; o.heard?.(o); } const t = (now - o.start) * o.rate; if (t < o.ms) o.show(t); else settle(o);
       } catch (e) { setTimeout(() => { throw e; }); if (list.includes(o)) settle(o); } } finally { if (list.length) run(); else env.done(); }      // a fault is reported, and the piece stands there all the same
     }
     const run = () => { loop ||= root.requestAnimationFrame(step); };
