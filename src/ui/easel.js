@@ -20,7 +20,9 @@
     }
     if (sheet) zero(sheet); return out;
   }
-  const KINDS = { whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), pieces: (o, art) => pieces(o.want, o.W, o.F, art, o.list) };
+  // a small flat piece of a map, for the settings
+  function* scrap(want, W, F, art) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s: 1, x: 0, y: 0, w: F.w, h: F.h, whole: true, bare: true, bands: ROWS }); zero(d.coast, d.mirror, d.shoal); return { land: d.land, lights: d.lights }; }
+  const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), pieces: (o, art) => pieces(o.want, o.W, o.F, art, o.list) };
 
   // ---- in the Worker. Jobs come one after the other; between two short turns it listens, so a job nobody wants any more ends at once
   if (inside) {
@@ -77,5 +79,5 @@
     function close() { die('closed'); desk = null; }
     return desk;
   }
-  root.OstojaEasel = { whole, pieces, open, edit, ROWS };
+  root.OstojaEasel = { whole, pieces, scrap, open, edit, ROWS };
 })(globalThis);

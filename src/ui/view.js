@@ -47,7 +47,7 @@
     const c = map.cells.reduce((a, b) => worth(b) > worth(a) ? b : a), cells = near(c, 2), at = new Set(cells.map(o => `${o.q},${o.r}`)), on = o => at.has(`${o.q},${o.r}`), [x, y] = OstojaBoard.centre(c);
     const spec = { road: LOOK.road, beach: LOOK.beach, sand: LOOK.sand, ...map, cells, ports: [], houses: map.houses.filter(on), roads: map.roads.filter(on) }, now = { land: sized(w, h), lights: sized(w, h) }, last = preview, lay = (to, from) => { const g = to.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(from, 0, 0); g.globalCompositeOperation = 'source-over'; };
     if (last) { lay(now.land, last.land); lay(now.lights, last.lights); zero(last.land, last.lights); }      // the piece that was there until the new one is ready
-    preview = now; previews.run('piece', OstojaBoard.drawing(spec, W, w / 2 - x * W, h / 2 - y * W, w, h, art, { s: 1, x: 0, y: 0, w, h, whole: true, bare: true, bands: ROWS }), d => { lay(now.land, d.land); lay(now.lights, d.lights); zero(d.land, d.lights); });
+    preview = now; const F = { ox: w / 2 - x * W, oy: h / 2 - y * W, w, h }, go = () => now === preview && previews.run('piece', OstojaEasel.scrap(spec, W, F, art), d => { lay(now.land, d.land); lay(now.lights, d.lights); zero(d.land, d.lights); }, spec, ask('scrap', { want: spec, W, F })); if (desk().waiting) desk().when(go); else go();
     return now;
   }
   function create(box, art, { tap, safe, near, signal }) {      // near(): the zoom of a double tap; its sharp pieces are drawn ahead
