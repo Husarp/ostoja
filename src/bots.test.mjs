@@ -14,7 +14,8 @@ function onlooker(levels, seen) {
     if (m.type === 'offer') {
       const key = JSON.stringify([sorted(m.give), sorted(m.get)]), turn = `${s.round},${s.turn},${m.player}`, list = turns.get(turn) || []; turns.set(turn, list);
       assert.ok(list.length < (m.player === s.turn ? LIMIT[level] : 1), `level ${level} makes too many offers in a turn`); for (const x of list) assert.ok(x.key !== key || x.traded, 'the same offer again in one turn: ' + key);
-      const n = m.get?.any || total(m.get), open = R.asks(m); for (const q of m.to) { assert.ok(R.count(s, q) >= n, 'asked for more goods than the player holds'); if (level > 2 && !open) { const unseen = R.count(s, q) - total(s.known[q]); for (const [g, x] of Object.entries(m.get)) assert.ok((s.known[q][g] || 0) + unseen >= x, 'hard and master ask for a good the player cannot have'); } }
+      const ways = m.get?.any ? [] : R.ways(m.get), n = m.get?.any || Math.min(...ways.map(total)), open = R.open(m); for (const q of m.to) { assert.ok(R.count(s, q) >= n, 'asked for more goods than the player holds'); if (level > 2 && !open) { const unseen = R.count(s, q) - total(s.known[q]); assert.ok(ways.some(w => Object.entries(w).every(([g, x]) => (s.known[q][g] || 0) + unseen >= x)), 'hard and master ask for a good the player cannot have'); } }
+      if (!open && R.asks(m)) { seen.choice[level]++; assert.ok(level > 1, 'easy names one swap'); }
       if (level < 2) assert.ok(!open && total(m.give) === 1 && total(m.get) === 1, 'easy asks one for one'); if (open) seen.open[level]++;
       const o = { key, traded: false }; list.push(o); offers.set(s.nextOffer, o); seen.offer[level]++;
     }
@@ -24,7 +25,7 @@ function onlooker(levels, seen) {
 }
 
 test('whole games: every move is legal, made from the view alone, the same view gives the same move, and offers are few, new and possible', () => {
-  const zero = () => [0, 0, 0, 0, 0], seen = { offer: zero(), trade: zero(), open: zero(), yes: zero(), counter: zero() }; let unseen = 0;
+  const zero = () => [0, 0, 0, 0, 0], seen = { offer: zero(), trade: zero(), open: zero(), choice: zero(), yes: zero(), counter: zero() }; let unseen = 0;
   for (const tradeRule of ['tura', 'wszyscy']) for (let i = 0; i < 10; i++) {
     let k = 0; const levels = Array.from({ length: 2 + i % 5 }, (_, p) => (p + i) % 5), look = onlooker(levels, seen);
     const o = play({ size: ['srednia', 'duza', 'ogromna'][i % 3], shape: OstojaMap.SHAPES[i % 4], levels, tradeRule, seed: 40 + i, extras: i % 2 > 0, more: i % 3 ? {} : { thief: true, knights: true }, each: (s, m, v) => {
@@ -35,8 +36,8 @@ test('whole games: every move is legal, made from the view alone, the same view 
       if (k % 25 === 0) { const hands = s.hands.map((h, q) => { if (q === m.player) return h; const out = { ...s.known[q] }, n = total(h) - total(out); for (let x = 0; x < n; x++) { const g = GOODS[(k + q + x) % 5]; out[g] = (out[g] || 0) + 1; } if (JSON.stringify(Object.entries(out).sort()) !== JSON.stringify(Object.entries(h).sort())) unseen++; return out; }), hidden = R.view({ ...s, hands }, m.player); assert.deepEqual(hidden, v); assert.deepEqual(B.choose(hidden, levels[m.player]), m); }
     } }); assert.ok(o.winner !== null || o.draw);
   }
-  console.log('offers, trades, open questions, yeses and answers with other goods by level:', JSON.stringify(seen), 'other hands tried:', unseen); assert.ok(unseen > 20);
-  for (const level of [1, 2, 3, 4]) assert.ok(seen.offer[level] > 10 && seen.trade[level] > 3, `level ${level} trades`); assert.equal(seen.offer[0], 0); assert.ok(seen.yes[0] > 3, 'the weakest never asks, but it does agree'); assert.ok(seen.counter[2] + seen.counter[3] + seen.counter[4] > 5); assert.equal(seen.open[0] + seen.open[1], 0); assert.ok(seen.open[2] + seen.open[3] > 3);
+  console.log('offers, trades, open questions, offers with a choice, yeses and answers with other goods by level:', JSON.stringify(seen), 'other hands tried:', unseen); assert.ok(unseen > 20);
+  for (const level of [1, 2, 3, 4]) assert.ok(seen.offer[level] > 10 && seen.trade[level] > 3, `level ${level} trades`); assert.equal(seen.offer[0], 0); assert.ok(seen.yes[0] > 3, 'the weakest never asks, but it does agree'); assert.ok(seen.counter[2] + seen.counter[3] + seen.counter[4] > 5); assert.equal(seen.open[0] + seen.open[1], 0); assert.ok(seen.open[2] + seen.open[3] > 3); assert.ok(seen.choice[2] + seen.choice[3] + seen.choice[4] > 5, 'offers with a choice');
 });
 test('first village: normal and hard take a corner with good odds and different goods', () => {
   for (const level of [2, 3, 4]) for (let seed = 1; seed < 9; seed++) { const s = R.create({ map: OstojaMap.make({ seed }), players: 4, target: 20, seed }), b = R.board(s.map), sum = c => c.cells.reduce((a, f) => a + OstojaMap.pips(f.n), 0), all = [...b.g.corners.values()].map(sum).sort((x, y) => y - x), c = b.g.corners.get(B.choose(R.view(s, 0), level).place); assert.ok(sum(c) >= all[Math.floor(all.length * .2)], `level ${level}, map ${seed}: ${sum(c)}`); assert.ok(new Set(c.cells.map(f => f.t)).size >= 2); }
@@ -47,7 +48,7 @@ test('they swap with the bank only when it buys something', () => {
 });
 test('normal and hard ask the others before they pay the bank four for one; easy goes to the bank', () => {
   const hands = [{ gory: 3, zboze: 1, owce: 4 }, { las: 4, zboze: 2 }, { las: 2, zboze: 2 }];
-  for (const level of [2, 3, 4]) { const s = main(level, hands), m = choose(s, 0, level); assert.equal(m.type, 'offer', 'level ' + level); assert.deepEqual(m.get, { zboze: 1 }); assert.ok(m.give === null || Object.keys(m.give).join() === 'owce', 'owce, or: what do you want for it?'); const gone = { ...s, made: [LIMIT[level], 0, 0] }; assert.equal(choose(gone, 0, level).type, 'bank', 'no offers left: the bank after all'); }
+  for (const level of [2, 3, 4]) { const s = main(level, hands), m = choose(s, 0, level); assert.equal(m.type, 'offer', 'level ' + level); assert.deepEqual(R.ways(m.get)[0], { zboze: 1 }); assert.ok(m.give === null || Object.keys(m.give).join() === 'owce', 'owce, or: what do you want for it?'); const gone = { ...s, made: [LIMIT[level], 0, 0] }; assert.equal(choose(gone, 0, level).type, 'bank', 'no offers left: the bank after all'); }
   assert.equal(choose(main(1, hands), 0, 1).type, 'bank');
 });
 test('normal and hard do not trade with a player close to winning', () => {
@@ -109,4 +110,19 @@ test('every level beats the one below (seats swapped on every map)', () => {    
 test('a move of the best levels on the biggest map takes well under 50 ms', () => { for (const level of [3, 4]) { const o = play({ size: 'ogromna', levels: Array(4).fill(level), seed: 3, extras: true }); console.log(`level ${level}: mean ${(o.spent / o.moves).toFixed(2)} ms, slowest ${o.slowest.toFixed(0)} ms`); assert.ok(o.spent / o.moves < 20); } });
 test('the weakest level builds on and never gets stuck: games of nobody else end in the usual time, and nobody sits on a heap of goods', () => {
   for (const tradeRule of ['tura', 'wszyscy']) for (let i = 0; i < 12; i++) { let most = 0; const o = play({ levels: Array(2 + i % 4).fill(0), seed: 70 + i, size: ['srednia', 'duza'][i % 2], shape: OstojaMap.SHAPES[i % 4], tradeRule, extras: i % 3 > 0, each: s => { most = Math.max(most, total(s.hands[s.turn])); } }); assert.equal(o.reason, 'cel'); assert.ok(o.rounds < 45, `${o.rounds} rounds`); assert.ok(most < 30, `${most} goods`); }
+});
+test('147: bots understand an offer with a choice: they name the way that suits them, and say no when none does', () => {
+  for (const level of [0, 1, 2, 3, 4]) {
+    const s = main(level, [{ zboze: 1 }, { gory: 3, zboze: 1, las: 1, owce: 1 }, {}]), m = choose(R.apply(s, { type: 'offer', player: 0, to: [1], give: { zboze: 1 }, get: [{ las: 1 }, { gory: 1 }] }), 1, level); if (level > 1) { assert.equal(m.type, 'counter', 'level ' + level); assert.deepEqual([m.give, m.get], [{ las: 1 }, { zboze: 1 }], 'not the stone of its own town'); } else assert.ok(['counter', 'refuse'].includes(m.type));
+    const other = main(level, [{ zboze: 1, glina: 1 }, { gory: 3, zboze: 1, las: 1 }, {}]), n = choose(R.apply(other, { type: 'offer', player: 0, to: [1], give: [{ glina: 1 }, { zboze: 1 }], get: { las: 1 } }), 1, level); if (level > 1) assert.deepEqual([n.type, n.get], ['counter', { zboze: 1 }], 'level ' + level);
+    const none = main(level, [{ zboze: 1 }, { gory: 3, zboze: 2 }, {}]); assert.notDeepEqual(choose(R.apply(none, { type: 'offer', player: 0, to: [1], give: { zboze: 1 }, get: [{ gory: 1 }, { las: 1 }] }), 1, level).give, { gory: 1 });
+  }
+});
+test('152: "I want this, what do you want for it?": a price worth it, more goods when one or two are not enough, and never more than the asker can have', () => {
+  const ask = (level, mine, his, get, known) => { const s = main(level, [mine, his, {}], {}, known ? { known: [known, his, {}] } : {}); return choose(R.apply(s, { type: 'offer', player: 0, to: [1], give: null, get }), 1, level); }, paid = {};
+  for (const level of [2, 3, 4]) {
+    const town = { gory: 3, zboze: 2 }, m = ask(level, { owce: 9 }, town, { zboze: 1 }); if (m.type === 'counter') { assert.deepEqual(m.give, { zboze: 1 }); paid[level] = total(m.get); assert.ok(total(m.get) > 2, `level ${level}: a grain of its town is dear, ${JSON.stringify(m.get)}`); assert.ok(total(m.get) <= 7); }
+    const poor = ask(level, { owce: 2 }, town, { zboze: 1 }); assert.ok(poor.type === 'refuse' || total(poor.get) <= 2, 'nobody is asked for more than they hold'); const cheap = ask(level, { gory: 2, zboze: 2 }, { gory: 2, zboze: 2, owce: 4 }, { owce: 2 }); assert.equal(cheap.type, 'counter', 'level ' + level); assert.deepEqual(cheap.give, { owce: 2 });
+  }
+  console.log('goods asked for a grain of the next town, by level:', JSON.stringify(paid)); assert.ok(Object.keys(paid).length > 0, 'somebody names a price above two');
 });
