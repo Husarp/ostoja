@@ -18,13 +18,13 @@
     const known = new Map();      // person -> { here: as shown, timer }
     const still = () => { for (const k of known.values()) { clearTimeout(k.timer); delete k.timer; } };
     function calm(m) {
-      for (const p of m.people) {
+      for (const p of m.people || []) {
         const k = known.get(p.id);
         if (!p.here && k?.here) { k.timer ??= setTimeout(() => { known.set(p.id, { here: false }); state.room = calm(told); show('room'); }, T.grace); k.timer.unref?.(); }
         else { clearTimeout(k?.timer); known.set(p.id, { here: p.here }); }
       }
       const as = (id, x) => ({ ...x, here: known.get(id)?.here ?? x.here });
-      return { ...m, people: m.people.map(p => as(p.id, p)), seats: m.seats.map(s => s.who ? as(s.who, s) : s) };
+      return { ...m, people: m.people?.map(p => as(p.id, p)), seats: m.seats.map(s => s.who ? as(s.who, s) : s) };
     }
 
     const tell = what => onchange(state, what), status = (s, error = state.error) => { if (state.status === s && state.error === error) return; state.status = s; state.error = error; tell('status'); };
