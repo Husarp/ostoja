@@ -70,3 +70,14 @@ test('118: closed before the answer, it asks again; who plays or has chosen is n
   for (const [key, value] of [['ostoja.lang', 'en'], ['ostoja.settings', '{}'], ['ostoja.setup', '{}'], ['ostoja.name', 'Ola'], ['ostoja.stats', '{"rolls":[35],"names":["Ty"]}'], ['ostoja.hints', '["roll"]'], ['ostoja.dice', 'sea'], ['ostoja.send', 'off'], ['ostoja.online', '{}'], ['ostoja.game', 'x']]) { const r = hello({ [key]: value }); assert.notEqual(r.a.st.sheet, 'hello', key); r.a.end(); }
   const web = hello({}, false); assert.equal(web.a.st.sheet, null); web.a.end();
 });
+
+// ---- 121: the size of the numbers on the fields
+test('121: a slider in the look settings, normal in the middle; the island gets the size and it is kept', () => {
+  const real = OstojaView.create, got = []; OstojaView.create = () => ({ ...real(), set: m => got.push(m.nums) });
+  try {
+    const store = memory(), p = table(3, { store }); assert.equal(got.at(-1), 1); p.st.sheet = 'settings'; p.st.tab = 'wyglad'; assert.match(p.html(), /<b class="sv">Zwykły<\/b><span class="sld mid" style="--v:5">[^]*?data-range="look\.nums"/);
+    const sv = { textContent: '' }, bar = { style: { setProperty() {} }, parentNode: { querySelector: () => sv } }; p.el.on.input({ target: { dataset: { range: 'look.nums' }, value: '10', parentNode: bar, classList: { contains: () => false } } });
+    assert.equal(sv.textContent, '150%'); assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.nums'], 10);
+    const q = table(3, { store }); assert.equal(got.at(-1), 1.5); assert.deepEqual([...p.faults, ...q.faults], []); p.end(); q.end();
+  } finally { OstojaView.create = real; }
+});

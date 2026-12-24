@@ -168,7 +168,7 @@
       const step = () => { const t = Math.min(1, (performance.now() - start) / 280), e = 1 - (1 - t) ** 3, z = from.z * (to.z / from.z) ** e, k = same ? e : (z - from.z) / (to.z - from.z); if (t === 1) { goal = null; Object.assign(V, to); return renew(); } V.z = z; V.x = from.x + (to.x - from.x) * k; V.y = from.y + (to.y - from.y) * k; apply(); cover(); flight = root.requestAnimationFrame(step); };
       flight = root.requestAnimationFrame(step);
     }
-    const sizes = () => { for (const e of top.children) if (!e.classList.contains('num')) e.style.setProperty('--iz', 1 / V.z); };      // signs that keep their size; the numbers grow with the island, and there are many of them
+    const sizes = () => { top.style.setProperty?.('--nf', 20 * (spec?.nums || 1) / 17 / V.z); for (const e of top.children) if (!e.classList.contains('num')) e.style.setProperty('--iz', 1 / V.z); };      // signs that keep their size; the numbers grow with the island, and there are many of them; seen from far they stop shrinking at 20 points across (--nf)
     const apply = () => {      // island, water, hills, sky: one picture, they move and grow together
       if (!F) return; const [bw, bh] = size(), k = V.W * V.z, B = F.box, t = `translate(${V.x}px,${V.y}px) scale(${V.z})`;
       world.style.transform = top.style.transform = lights.style.transform = lit.style.transform = t; sizes(); box.style.backgroundSize = `${1000 * V.z}px auto`; box.style.backgroundPosition = `${V.x}px ${V.y}px`; box.classList.toggle('far', k < 74); box.classList.toggle('tiny', k < 58);
@@ -206,7 +206,7 @@
     };
     V.set = (next, speed) => {      // a changed map keeps the place we look at; speed(team): how fast a new piece of this player arrives, 0 or nothing: it simply stands there
       const old = map, was = spec; map = next; V.W = fieldOf(map.cells.length);
-      box.style.setProperty('--ns', V.W * .33 / 17); spec = { ...LOOK, ...map }; F = OstojaBoard.frame(spec, V.W); spec.half = F.half; L = OstojaBoard.lens(spec, V.W, F.ox, F.oy, F.w, F.h, map.cells);
+      box.style.setProperty('--ns', V.W * .33 / 17 * (map.nums || 1)); spec = { ...LOOK, ...map }; F = OstojaBoard.frame(spec, V.W); spec.half = F.half; L = OstojaBoard.lens(spec, V.W, F.ox, F.oy, F.w, F.h, map.cells);
       const fresh = !old || (old.cells !== map.cells && JSON.stringify(old.cells) !== JSON.stringify(map.cells));
       if (!fresh && !changed(was, spec).length && rest(was) === rest(spec)) spec = was;      // nothing new: what is being drawn goes on
       if (fresh) {      // another island: the old one goes at once, calm sea under the sky until the new one is complete
