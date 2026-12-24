@@ -41,10 +41,8 @@ test('the new-game screen starts with what was played last', () => {
   const w = mount({ store: memory({ 'ostoja.setup': '{"size":"mini","seats":[{"me":1},{"bot":7}]}' }) }); assert.equal(w.st.set.size, 'duza'); assert.equal(w.st.set.seats.length, 4); assert.deepEqual(w.faults, []); w.end();
 });
 
-test('a new game over an unfinished one asks first, and only then', () => {
-  const p = table(), old = p.st.game; p.DO.leave(); p.tap('go:setup'); p.tap('start'); assert.equal(p.st.game, old, 'the old game is still there'); assert.match(p.html(), /Niedokończona gra przepadnie/); p.tap('close'); assert.equal(p.st.screen, 'setup'); assert.ok(p.store.getItem(OstojaSave.KEY)); p.tap('start'); assert.equal(p.back(), true); assert.equal(p.st.sheet, null); assert.equal(p.st.screen, 'setup');
-  p.tap('start'); p.tap('anew'); assert.notEqual(p.st.game, old); assert.equal(p.st.screen, 'game'); p.end();
-  const q = mount(); q.DO.go('setup'); q.tap('start'); assert.equal(q.st.screen, 'game', 'nothing to lose, nothing asked'); assert.deepEqual([...p.faults, ...q.faults], []); q.end();
+test('a new game over an unfinished one asks nothing: both wait in the menu', () => {
+  const p = table(), old = p.st.game; p.DO.leave(); p.tap('go:setup'); p.tap('start'); assert.notEqual(p.st.game, old); assert.equal(p.st.screen, 'game'); assert.equal(p.st.sheet, null); assert.deepEqual(OstojaSave.KEYS.map(k => !!p.store.getItem(k)), [true, true, false, false, false, false]); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('what a roll gave me keeps its own line while the bots go on', async () => {

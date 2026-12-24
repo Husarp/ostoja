@@ -58,7 +58,7 @@
       }
     }
     const LOG = { roll: 'log.roll', bank: 'log.bank', market: 'log.market', discard: 'log.discard', buy: 'log.buy', 'log.play': 'log.play.me', award: 'award.me', 'late.other': 'log.missed', ...Object.fromEntries(['droga', 'wies', 'miasto', 'rycerz'].flatMap(k => [[`build.${k}`, `log.build.${k}`], [`undone.${k}`, `log.undo.${k}`]])) };
-    const tag = p => `<b class="tn${[2, 3].includes(p) ? ' ink' : ''}" style="--c:${TEAM[p]}">${G().names[p]}</b>`;
+    const tag = p => `<b class="tn${[2, 3].includes(c.hue(p)) ? ' ink' : ''}" style="--c:${TEAM[p]}">${G().names[p]}</b>`;
     function line(e) {      // whole sentences; to the one who reads them they are said in the second person ("log."), but on a phone for several everybody goes by name
       const g = G(), mine = p => p === me() && !(g.people.length > 1), w = (key, more) => W(mine(e.player) && LOG[key] || key, { who: tag(e.player), she: she(e.player), ...more }), t = e.type, gain = (e.got || []).map((x, p) => bag(x) ? `<span>${tag(p)} ${bag(x)}</span>` : '').join('');
       const main = { roll: () => w('roll', { n: e.dice[0] + e.dice[1] }), build: () => w(`build.${e.kind}`), undo: () => w(`undone.${e.kind}`), bank: () => w('bank', { give: bag({ [e.give]: e.rate }), get: bag({ [e.get]: 1 }) }), market: () => w('market', { give: bag(e.give), get: bag(e.get) }), take: () => mine(e.player) || mine(e.from) ? W('take.me', mine(e.player) ? { who: tag(e.from), she: she(e.from), get: bag(e.give), give: bag(e.get) } : { who: tag(e.player), she: she(e.player), get: bag(e.get), give: bag(e.give) }) : w('take', { other: tag(e.from), give: bag(e.get), get: bag(e.give) }),

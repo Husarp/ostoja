@@ -11,7 +11,7 @@ function mount({ store = memory(), connect }) {
 // ---- a pretended connection
 function fake(answers = {}) {
   const calls = [], c = { state: { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, error: null }, calls, saved: () => c.room || null, close() { calls.push(['close']); }, wake() { calls.push(['wake']); } };
-  for (const k of ['host', 'join', 'resume', 'name', 'move', 'seat', 'seats', 'set', 'start', 'again', 'leave']) c[k] = (...a) => { calls.push([k, ...a]); return Promise.resolve(answers[k] || { ok: true }); };
+  for (const k of ['host', 'join', 'resume', 'name', 'move', 'hue', 'seat', 'seats', 'set', 'start', 'again', 'leave']) c[k] = (...a) => { calls.push([k, ...a]); return Promise.resolve(answers[k] || { ok: true }); };
   c.push = (what, more) => { Object.assign(c.state, more); c.on(c.state, what); }; c.connect = on => { c.on = on; return c; }; return c;
 }
 const SET = { size: 'srednia', shape: 'losowa', deal: 'losowy', trade: 'tura', seed: 5, tales: false, awards: false }, BAD = '<img src=x onerror=1>"&\'';
@@ -24,7 +24,7 @@ test('the name is asked once, kept, and can be changed', async () => {
 });
 test('joining: six signs of the room alphabet, errors in a stone window, no scan button', async () => {
   const c = fake({ join: { ok: false, why: 'full' } }), p = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: c.connect }); p.tap('go:online'); p.tap('tojoin'); assert.doesNotMatch(p.page.innerHTML, /Skanuj/); p.type('code', 'acd-0o1'); assert.equal(p.st.code, 'ACD'); assert.doesNotMatch(p.page.innerHTML, /data-a="enter"/); p.type('code', 'acd efgh'); assert.equal(p.st.code, 'ACDEFG');
-  p.tap('enter'); await sleep(5); assert.deepEqual(said(c, 'join'), [['join', 'ACDEFG', 'Ola']]); assert.match(p.page.innerHTML, /W pokoju nie ma wolnych miejsc/); p.tap('close'); assert.equal(p.st.screen, 'join'); assert.deepEqual(p.faults, []);
+  p.tap('enter'); await sleep(5); assert.deepEqual(said(c, 'join'), [['join', 'ACDEFG', 'Ola', 0]]); assert.match(p.page.innerHTML, /W pokoju nie ma wolnych miejsc/); p.tap('close'); assert.equal(p.st.screen, 'join'); assert.deepEqual(p.faults, []);
 });
 test('waiting room: the host changes things, a guest only looks, names never become markup', async () => {
   const c = fake(), p = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: c.connect }); p.st.name; p.tap('go:online'); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, host: true, room: lobby() }); assert.equal(p.st.screen, 'lobby'); const html = p.page.innerHTML; assert.doesNotMatch(html, /<img/); assert.match(html, /&#60;img/); assert.match(html, /class="qr"/); assert.match(html, /zaraz wróci/); assert.match(html, /bot, średni/);
