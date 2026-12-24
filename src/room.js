@@ -11,7 +11,7 @@
   const BOTS = [...['Ania', 'Basia', 'Ewa', 'Gosia', 'Hania', 'Julia', 'Kasia', 'Magda', 'Marta', 'Monika', 'Ola', 'Zosia'].map(name => ({ name, she: true })), ...['Bartek', 'Janek', 'Krzysiek', 'Kuba', 'Marek', 'Michał', 'Olek', 'Paweł', 'Piotrek', 'Staszek', 'Tomek', 'Wojtek'].map(name => ({ name, she: false }))];
   const SET = { size: 'duza', shape: 'losowa', deal: 'rowny', costs: 'klasyczne', own: null, early: false, trade: 'tura', tales: true, awards: true, thief: false, knights: false, market: true, clock: 90 };
   const ALLOWED = { size: Object.keys(Map_.SIZES), shape: Map_.SHAPES, deal: ['rowny', 'losowy'], costs: [...Object.keys(root.OstojaMoves.COSTS), 'wlasne'], early: [true, false], trade: ['tura', 'wszyscy'], tales: [true, false], awards: [true, false], thief: [true, false], knights: [true, false], market: [true, false], clock: R.CLOCKS };
-  const MAX_TEXT = 2048, MAX_PEOPLE = 12, MAX_SEATS = 6, FRAMES_IN = 10_000, CHANGES = 10_000, SHARE = 2500, FEW = 60, JOINS = 30;      // CHANGES: how many moves and changes one room may make a day, about ten long games; SHARE: how many messages that change something one person may send a day, a move counts twice in CHANGES: so nobody can use up more than half of it for all. Leaving does not wipe that out: what those who left had used is charged to whoever comes in later, but for FEW messages; JOINS: how many new people one room takes a day
+  const MAX_TEXT = 2048, MAX_PEOPLE = 12, MAX_SEATS = 6, FRAMES_IN = 10_000, CHANGES = 10_000, SHARE = 2500, LOBBY = 2000;      // CHANGES: how many moves and changes one room may make a day, about ten long games; SHARE: how many messages that change something one person may send a day, a move counts twice in CHANGES: so nobody can use up more than half of it for all; LOBBY: what all guests together may change before a game begins (joining counts), a pot of its own: whoever leaves and comes in again wins nothing by it, and it takes nothing from the host or from a running game
   const TIMES = { pause: 900, show: 2000, offer: 20_000, brief: 10_000, quick: 3000, away: 60_000, host: 300_000, age: 7 * 86_400_000, lobby: 86_400_000, frames: 40 };      // bot's pause; pause after dice, thief, trade; how long a bot waits for answers, and for somebody who is just putting an offer together; after how long without a connection somebody counts as away: offers to them are a no, a seven is settled for them; how long the game then waits for somebody who has missed two turns; how long a turn of somebody away lasts in a game without a clock; when another person becomes host; when a started game nobody comes to goes away, and a room still waiting for its game; frames: messages one phone may send in ten seconds
 
   const number = () => root.crypto.getRandomValues(new Uint32Array(1))[0];
@@ -82,10 +82,10 @@
       if (m.v !== VERSION) return { bye: 'version' }; if (data.v !== VERSION) return { bye: 'gone' };
       if (typeof m.ticket !== 'string' || !TICKET.test(m.ticket)) return { bye: 'bad' };
       const known = data.people.find(p => p.ticket === m.ticket); if (known) return { id: known.id }; if (m.join !== true) return { bye: 'gone' };
-      if (spent() || (data.joins || 0) >= JOINS) return { bye: 'busy' };
+      if (spent() || data.lobby >= LOBBY) return { bye: 'busy' };
       if (data.phase !== 'lobby') return { bye: 'started' };
       const free = data.seats.findIndex(s => !s.who && s.bot === undefined); if (free < 0 || data.people.length >= MAX_PEOPLE) return { bye: 'full' };
-      const p = { id: data.nextId++, name: cleanName(m.name), ticket: m.ticket, done: 0, gone: now(), used: Math.min(data.left || 0, SHARE - FEW) }; data.joins = (data.joins || 0) + 1; data.people.push(p); data.seats[free] = { who: p.id }; rename(); data.changes++; touch(); return { id: p.id };
+      const p = { id: data.nextId++, name: cleanName(m.name), ticket: m.ticket, done: 0, gone: now() }; data.lobby = (data.lobby || 0) + 1; data.people.push(p); data.seats[free] = { who: p.id }; rename(); data.changes++; touch(); return { id: p.id };
     }
     function arrive(id) {      // the connection of this person is up
       const p = person(id), t = now(); if (!p) return;
@@ -96,14 +96,14 @@
     function lost(id) { const p = person(id); if (!here.delete(id) || !p) return; p.gone = now(); empty(); touch(); tellRoom(); }
     function empty() { if (!here.size && data.clock) data.clock = clock.stop(data.clock, now()); }      // nobody looks on: time stands still
     function remove(id) {      // for good; in a running game a bot keeps the seat
-      const i = seatOf(id), p = person(id); data.left = Math.max(data.left || 0, p?.used || 0); here.delete(id); empty(); frames.delete(id); data.people = data.people.filter(x => x !== p);
+      const i = seatOf(id), p = person(id); here.delete(id); empty(); frames.delete(id); data.people = data.people.filter(x => x !== p);
       if (i >= 0) data.seats[i] = data.phase === 'lobby' ? {} : { bot: 1, name: p.name, left: true };
       if (!data.people.length) { room.closed = true; return; }
       if (data.host === id) data.host = (data.people.find(x => here.has(x.id)) || data.people[0]).id;
     }
 
     // ---- messages
-    function spent() { const t = now(); if (t - data.day >= 86_400_000) { data.day = t; data.changes = data.joins = data.left = 0; for (const p of data.people) delete p.used; } return data.changes >= CHANGES; }
+    function spent() { const t = now(); if (t - data.day >= 86_400_000) { data.day = t; data.changes = data.lobby = 0; for (const p of data.people) delete p.used; } return data.changes >= CHANGES; }
     function out(id, why) { drop(id, why); lost(id); }
     function receive(id, raw) {
       const p = person(id), t = now(); if (!p || !here.has(id)) return;
@@ -112,13 +112,13 @@
       const no = (why, text) => send(id, { t: 'no', id: m.id, why, text });
       if (!Number.isSafeInteger(m.id) || m.id < 1) return no('bad');
       if (m.id <= p.done) return send(id, { t: 'ok', id: m.id });      // sent again after a lost connection: it was done already
-      if (!Object.hasOwn(DO, m.t)) return no('bad');
+      if (!Object.hasOwn(DO, m.t)) return no('bad'); const guest = data.phase === 'lobby' && data.host !== id; if (guest && m.t !== 'leave' && data.lobby >= LOBBY) return no('busy');
       let same = false; try { same = DO[m.t](id, m, p) === false; } catch (e) {
         if (e instanceof Refused) return no(e.why, e.message);
         if (/^Illegal move: /.test(e?.message)) return no('move', e.message.slice(14));
         fault(`message ${m.t}`, e); return no('bad');
       }
-      p.done = m.id; if (!same) { data.changes++; p.used = (p.used || 0) + 1; touch(); }      // what changed nothing costs nothing
+      p.done = m.id; if (!same) { data.changes++; if (guest) data.lobby = (data.lobby || 0) + 1; else p.used = (p.used || 0) + 1; touch(); }      // what changed nothing costs nothing
       if (here.has(id)) send(id, { t: 'ok', id: m.id });
     }
     const inLobby = () => need(data.phase === 'lobby', 'started'), hostOnly = id => need(data.host === id, 'host'), seatNo = i => { need(Number.isInteger(i) && i >= 0 && i < data.seats.length, 'bad'); return data.seats[i]; };

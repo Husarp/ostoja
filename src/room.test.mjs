@@ -158,7 +158,7 @@ test('wishes do not keep a bot from moving, and what changes nothing costs nothi
   const h2 = table(), n = h2.room.data.changes; for (const [type, more] of [['name', { name: 'Ola' }], ['seat', { seat: 2, bot: null }], ['seats', { count: 4 }], ['set', { set: { size: 'duza', own: null } }]]) assert.equal(h2.say(1, type, more).t, 'ok'); assert.equal(h2.room.data.changes, n); assert.equal(h2.room.dirty, true, 'only from its making');
 });
 test('one person cannot use up the changes of a room for all', () => {
-  const h = table(), b = h.join('B'); for (let i = 0; i < 6000 && h.room.here().includes(b); i++) { h.t += 300; h.say(b, 'name', { name: `n${i}` }); } assert.deepEqual(h.byes, [[b, 'busy']]); assert.ok(h.room.data.changes < 5100); h.room.arrive(b); h.say(b, 'name', { name: 'x' }); assert.ok(!h.room.here().includes(b)); assert.equal(h.say(1, 'name', { name: 'Ala' }).t, 'ok'); h.t += 86_400_001; h.say(1, 'name', { name: 'Ela' }); h.room.arrive(b); assert.equal(h.say(b, 'name', { name: 'x' }).t, 'ok');
+  const h = table(), b = h.join('B'); h.room.data.people.find(p => p.id === b).used = 2499; assert.equal(h.say(1, 'start').t, 'ok'); for (let i = 0; i < 9 && h.room.here().includes(b); i++) { h.t += 300; h.say(b, 'hold', { on: i % 2 === 0 }); if (i === 0) h.room.data.people.find(p => p.id === b).used = 2500; } assert.deepEqual(h.byes, [[b, 'busy']]); h.room.arrive(b); h.say(b, 'hold', { on: true }); assert.ok(!h.room.here().includes(b)); assert.ok(h.room.here().includes(1)); h.t += 86_400_001; h.say(1, 'hold', { on: true }); h.room.arrive(b); assert.equal(h.say(b, 'hold', { on: true }).t, 'ok');
 });
 
 test('leaving a game for good gives the seat to a bot; the last one closes the room', () => {
@@ -296,7 +296,8 @@ test('somebody puts an offer together during a bot\'s turn: the bot waits, once 
   const w = trading('tura', 'bot', v => ({ type: 'end', player: v.me })); try { w.h.say(1, 'hold', { on: true }); w.h.pass(T.offer + T.pause); assert.notEqual(w.h.room.data.state.turn, w.other, 'nothing came: it goes on'); } finally { w.done(); }
 });
 
-test('leaving and coming back under a new ticket does not give a new share of the changes', () => {
-  const h = table(); let n = 0, k = 0; for (; k < 60; k++) { const r = h.hello(`N${k}`); if (r.bye) { assert.equal(r.bye, 'busy'); break; } h.room.arrive(r.id); for (let i = 0; i < 3000 && h.room.here().includes(r.id); i++) { h.t += 300; h.say(r.id, 'name', { name: `n${k}x${i}` }); n++; } if (h.room.data.people.some(p => p.id === r.id)) { h.room.data.people.find(p => p.id === r.id).used -= 1; h.room.arrive(r.id); h.say(r.id, 'leave'); } }
-  assert.equal(k, 30, 'so many new people a day'); assert.ok(h.room.data.changes < 6000, `${h.room.data.changes} changes`); assert.equal(h.say(1, 'name', { name: 'Ala' }).t, 'ok', 'the host still can'); h.t += 86_400_001; assert.ok(h.hello('Next').id, 'the next day everything is free again');
+test('guests in the lobby share one pot: coming again under a new ticket wins nothing, and the host and the game lose nothing', () => {
+  const h = table(); let k = 0, no = null; for (; k < 300 && !no; k++) { const r = h.hello(`N${k}`); if (r.bye) { no = r.bye; break; } h.room.arrive(r.id); for (let i = 0; i < 100; i++) { h.t += 300; h.say(r.id, 'name', { name: `n${k}x${i}` }); } h.say(r.id, 'leave'); }
+  assert.equal(no, 'busy'); assert.ok(h.room.data.changes < 2100, `${h.room.data.changes} changes`); assert.equal(h.say(1, 'name', { name: 'Ala' }).t, 'ok'); h.t += 86_400_001; assert.ok(h.hello('Next').id, 'the next day the room takes people again');
+  const g = table(), b = g.join('B'); g.room.data.lobby = 2000; assert.equal(g.say(b, 'name', { name: 'x' }).why, 'busy'); assert.ok(g.room.here().includes(b), 'nobody is thrown out for what others did'); assert.equal(g.say(1, 'start').t, 'ok'); const p = g.room.data.people.find(p => p.id === b); assert.equal(p.used || 0, 0, 'the game begins with a full share');
 });
