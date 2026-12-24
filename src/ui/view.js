@@ -3,9 +3,8 @@
 // Every point goes through the same lens as the picture, forwards (pos, along) and back (tap). Signs above it keep their size.
 // All drawing comes in steps (OstojaBoard.drawing), a few milliseconds at a time, so the screen answers in between; what is on the screen stays until the new picture is complete.
 (root => {
-  const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
   const LOOK = { tilt: .12, bend: 0, roll: 0, high: 1.20, road: 'barwa', beach: 2, sand: 'jasna', plain: true }, SKY = { moon: 'a', stars: 'milky', glow: 'gold', clouds: 'lofty' };      // the picked look; a map may say otherwise (map.sky for the sky)
-  const tone = L => mix(mix([255, 255, 255], [226, 172, 178], L.glow), [112, 128, 178], L.night);      // the light of an hour on land and water
+  const tone = L => OstojaScene.tone(L);
   const dusk = hour => { const L = OstojaScene.light(hour); return { tint: `rgb(${tone(L)})`, lamps: L.night * .8 + L.glow * .25 }; };      // the same as css, and how bright the windows are
   // the sky's own size (it is stretched to the screen): all of it, so that it reaches past the screen wherever the island is moved to, and the middle part one sees with the whole island; the height of its hills, of the water under them. A sharp piece in canvas pixels a side (drawn here: small, so one piece never holds a finger up for long; by the Worker), how many pixels of them are kept, and how many at most the pieces of the double tap have, which stay for the whole island
   const SW = 1400, CORE = 800, HZ = 260, SHORE = CORE + 28, DEEP = 240, TILE = 512, SHEET = 768, KEPT = 14e6, FLOOR = 8.5e6, RIM = .3, FADE = 220, BIG = {};
@@ -56,8 +55,8 @@
   }
   let latest = 0; function flat(want, W, F, art, done) { const id = ++latest; able(() => id === latest && previews.run('piece', OstojaEasel.scrap(want, W, F, art), done, want, ask('scrap', { want, W, F }))); }      // a small flat map: done({ land, lights }), only for the last one asked for
   function create(box, art, { tap, safe, near, signal }) {      // near(): the zoom of a double tap; its sharp pieces are drawn ahead
-    box.innerHTML = '<div class="v-far"></div><div class="v-sky"><canvas></canvas></div><canvas class="v-glint"></canvas><div class="v-world"></div><div class="v-tint"></div><div class="v-haze"></div><div class="v-top"></div>';
-    const [shore, sky, glint, world, tint, haze, top] = box.children, heaven = sky.firstChild, lights = document.createElement('canvas'), under = document.createElement('div'), sharp = document.createElement('div'), lit = document.createElement('div'), tiles = new Map(), at = new Map(), V = { x: 0, y: 0, z: 1, W: 150 };
+    box.innerHTML = '<div class="v-far"></div><div class="v-sky"><canvas></canvas><div class="v-discs"><canvas></canvas><canvas></canvas></div><canvas></canvas></div><canvas class="v-glint"></canvas><div class="v-world"></div><div class="v-tint"></div><div class="v-haze"></div><div class="v-top"></div>';
+    let [shore, sky, glint, world, tint, haze, top] = box.children, [heaven, discs, front] = sky.children; let [sun, moon] = discs.children; const lights = document.createElement('canvas'), under = document.createElement('div'), sharp = document.createElement('div'), lit = document.createElement('div'), tiles = new Map(), at = new Map(), V = { x: 0, y: 0, z: 1, W: 150 };
     lights.className = 'v-lights'; under.className = 'v-under'; sharp.className = 'v-sharp'; lit.className = 'v-lit'; shore.style.cssText = `width:${SW}px;height:${330 * SHORE / 1536}px;background-size:${SHORE * 2}px 100%;background-position:${(SW - SHORE) / 2}px 0`;      // the shore's mirror image lies in the picture twice, the second time turned round, as beside the shore in the sky
     box.insertBefore(lights, top); box.insertBefore(lit, top); let map, spec, F, L, s0 = 1, land, bright, air, hour = 10, date = 300, far = 0, scale = 1, timer = 0, soft = [];
     // painted: what the picture on the screen shows (null: there is none yet), spec: what it should show; held: signs that wait for the picture they belong to
@@ -68,9 +67,12 @@
     const lay = (x, y) => [F.ox + x * V.W, F.oy + y * V.W], bent = (x, y) => L.to(...lay(x, y));      // field widths -> the flat picture -> the bent one
     // ---- the picture
     const ready = worker(soon, 28), P = root.OstojaPlacing?.board({      // pieces on their way to the board (src/ui/placing.js); until one has arrived, the picture is drawn without it
-      world, draw: (o, view, pics) => OstojaBoard.draw(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), drawing: (o, view, pics) => OstojaBoard.drawing(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), prepare: steps => steps ? ready.run('piece', steps, () => {}) : ready.stop(), drop: id => drop(id), done: () => later(0),
+      world, draw: (o, view, pics) => OstojaBoard.draw(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), drawing: (o, view, pics) => OstojaBoard.drawing(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), prepare: steps => steps ? ready.run('piece', steps, () => {}) : ready.stop(), away, drop: id => drop(id), done: () => later(0),
       now: () => { const S = shown, big = S * V.W > 360; return { spec, F, L, W: V.W, s0, S: big && !bigIn ? 0 : S, land, lights, tiles, art: whole(), pics: big ? closer(art) : S ? art : whole() }; },
     });
+    function away(list, done) {      // for the pieces on their way: parts of the island painted by the Worker, [{ land, lights }]; done(null): it has failed. false: there is none
+      if (!desk().ready) return false; const got = []; let lost = false; const jobs = list.map(([want, { s, x, y, w, h }, far], i) => { const j = desk().ask('patches', { want, W: V.W, F, s, rects: [[x * s, y * s, w * s, h * s].map(Math.round)], fine: !far, big: !far && s * V.W > 360, first: true }); j.then(o => { got[i] = { land: o['0a'], lights: o['0b'] }; if (got.filter(Boolean).length === list.length) done(got); }, () => { if (!lost) { lost = true; done(null); } }); return j; }); return { stop: () => jobs.forEach(j => j.stop()) };
+    }
     const whole = () => spec?.plain ? flatter(art) : art;      // the pictures the whole island is painted with
     const bare = s => P ? P.shown(s) : s;      // without the pieces that are still on their way
     const less = (s, l) => { const x = new Set(l.map(o => JSON.stringify(o))), keep = o => !x.has(JSON.stringify(o)); return { ...s, houses: s.houses.filter(keep), roads: s.roads.filter(keep) }; };
@@ -159,7 +161,7 @@
         for (const [i, c] of made.entries()) { const { id, S, x, y, t } = next[i], old = tiles.has(id); drop(id); Object.assign(c, { S, at: [x, y], side: t, of: want, fresh: !old, on: false, since: 0 }); c.style.cssText = `left:0;top:0;width:${c.width}px;height:${c.height}px;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${1 / S})`; c.low = S === S0; tiles.set(id, c); (c.low ? under : sharp).append(c); }      // placed by a transform: left and top would be rounded to whole pixels, and the lines of two pieces would not meet
         const rank = id => { const i = keep.indexOf(id); return i < 0 ? 1 / 0 : i; }; for (const id of [...tiles.keys()].sort((a, b) => rank(b) - rank(a)).slice(0, Math.max(0, tiles.size - most))) drop(id);      // too many: those of another sharpness go first, then the farthest
         cover(); release(); later(0);
-      }, want, ask('pieces', { want, W: V.W, F, list: next, big, first: list.includes(next[0]) }));
+      }, want, ask('pieces', { want, W: V.W, F, list: next, fine: true, big, first: list.includes(next[0]) }));
     }
     let due = false; function later(ms = 150) { if (ms && due && desk().ready) return; clearTimeout(timer); due = true; timer = setTimeout(() => { due = false; pump(); }, ms); timer.unref?.(); }      // the Worker is asked every now and then, also while the view moves; without it: once the view stands still
     // ---- moving
@@ -186,29 +188,41 @@
       far = Math.round(V.y + B[1] * V.z - Math.max(.9 * k, Math.min(.16 * bw, .09 * bh)));      // the horizon on the screen: the sea's far edge lies a little behind the island; on a whole pixel, or a hairline shows between sky and water
       const c = (B[2] - B[0] + V.W) * V.z, f = Math.max(bw, k * Math.max(9, c / k / 2 + 2)) * 1.15 / CORE, tx = Math.min(0, Math.max(bw - SW * f, V.x + (B[0] + B[2]) / 2 * V.z - SW * f / 2));      // what lies behind goes along with the island and grows as it does (smaller than a screen seen whole it never gets); wide enough for wherever the island may be moved to
       sky.style.height = tint.style.top = `${Math.max(0, far)}px`; haze.style.top = `${far}px`; haze.style.height = `${k * 1.1}px`;
-      heaven.style.transform = `translate(${tx}px,${far - HZ * f}px) scale(${f})`; heaven.style.webkitMaskImage = far > HZ * f ? 'linear-gradient(transparent,#000 22%)' : '';      // a large island seen whole: the painted sky ends below the top of the screen, softly
+      heaven.style.transform = discs.style.transform = front.style.transform = `translate(${tx}px,${far - HZ * f}px) scale(${f})`; heaven.style.webkitMaskImage = front.style.webkitMaskImage = far > HZ * f ? 'linear-gradient(transparent,#000 22%)' : ''; discs.k = f;      // a large island seen whole: the painted sky ends below the top of the screen, softly
       glint.style.transform = `translate(${tx}px,${far}px) scale(${f})`;
       shore.style.transform = `translate(${tx}px,${far}px) scale(${f})`;      // the far shore mirrored below the horizon
     };
-    // ---- sky and light
+    // ---- sky and light. The sky is painted now and then by a Worker of its own (src/ui/easel.js), or here where there is none: its back, clouds and hills in front, the light on the water. Sun and moon lie between them on canvases of their own
+    let aloft = false; const loft = () => OstojaEasel.aloft(), hung = (c, b) => { if (c.width !== b.width || c.height !== b.height) { c.width = b.width; c.height = b.height; } (c.card ??= c.getContext('bitmaprenderer')).transferFromImageBitmap(b); }, plain = c => { if (!c.card) return c; const n = c.cloneNode(false); c.replaceWith(n); return n; };      // aloft: the Worker has one in hand
     function makeSky() {
-      const style = { ...SKY, ...map.sky }, key = JSON.stringify([map.seed, style]); if (key === air?.key) return; skies.stop(); skyDue = false;
-      const ratio = Math.min(1.3, Math.max(.8, dpr() * size()[0] * 1.15 / CORE)), GR = .8, g = sized(SW * ratio, (HZ + 4) * ratio, heaven).getContext('2d'), w = sized(SW * GR, DEEP * GR, glint).getContext('2d');
-      g.setTransform(ratio, 0, 0, ratio, 0, 0); w.setTransform(GR, 0, 0, GR, 0, -HZ * GR); heaven.style.width = glint.style.width = `${SW}px`; heaven.style.height = `${HZ + 4}px`; glint.style.height = `${DEEP}px`;
-      air = { key, style, g, w, sky: OstojaSky.create({ w: SW, core: CORE, horizon: HZ, art, seed: map.seed ?? 4, ratio, style: { ...style, foot: tone } }) };
+      const style = { ...SKY, ...map.sky }, key = JSON.stringify([map.seed, style]); if (key === air?.key) return; skies.stop(); skyDue = false; if (loft().waiting) { air = null; return loft().when(() => { if (!signal?.aborted && !air) { makeSky(); paintSky(); } }); }
+      const ratio = Math.min(1.3, Math.max(.8, dpr() * size()[0] * 1.15 / CORE)), GR = .8; heaven.style.width = front.style.width = glint.style.width = `${SW}px`; heaven.style.height = front.style.height = `${HZ + 4}px`; glint.style.height = `${DEEP}px`; const make = { w: SW, core: CORE, horizon: HZ, deep: DEEP, soft: GR, seed: map.seed ?? 4, ratio, style };
+      if (loft().ready) { air = { key, style, make }; return; }
+      [heaven, front, glint, sun, moon] = [heaven, front, glint, sun, moon].map(plain); const g = sized(SW * ratio, (HZ + 4) * ratio, heaven).getContext('2d'), a = sized(SW * ratio, (HZ + 4) * ratio, front).getContext('2d'), w = sized(SW * GR, DEEP * GR, glint).getContext('2d');
+      g.setTransform(ratio, 0, 0, ratio, 0, 0); a.setTransform(ratio, 0, 0, ratio, 0, 0); w.setTransform(GR, 0, 0, GR, 0, -HZ * GR); air = { key, style, g, a, w, marks: {}, sky: OstojaSky.create({ ...make, art, style: { ...style, foot: tone } }) };
     }
     function paintSky() {
       skyLate = true; if (!air || !box.offsetWidth || root.document.hidden || V.still || performance.now() < calm) return;      // still: the settings lie over it
       skyLate = false; skyAt = performance.now(); sky.style.backgroundColor = `rgb(${OstojaSky.tone(hour, air.style.glow).far[3].map(Math.round)})`;
-      if (skies.job) { skyDue = true; return true; }      // one sky at a time: a slow one is not thrown away for the next
-      skies.run('sky', air.sky.drawing(air.g, hour, performance.now() / 1000, date), () => { air.sky.path(air.w, HZ + DEEP); if (skyDue) { skyDue = false; paintSky(); } }); return true;
+      if (skies.job || aloft) { skyDue = true; return true; }      // one sky at a time: a slow one is not thrown away for the next
+      const next = () => { if (skyDue) { skyDue = false; paintSky(); } }, now = performance.now() / 1000, mine = air;
+      if (air.sky) { skies.run('sky', air.sky.drawing(air.g, hour, now, date, air.a), () => { air.sky.path(air.w, HZ + DEEP); for (const [k, c] of [['sun', sun], ['moon', moon]]) { const d = air.sky.disc?.(k); if (d && d.mark !== air.marks[k]) { air.marks[k] = d.mark; d.paint(c); disc(c, d.r); } } next(); }); return true; }
+      aloft = true; loft().ask({ make: air.make, hour, seconds: now, date }, out => {
+        aloft = false; if (mine !== air) { for (const k in out) out[k].close?.(); return next(); } for (const [k, c] of [['back', heaven], ['front', front], ['glint', glint], ['sun', sun], ['moon', moon]]) if (out[k]) hung(c, out[k]); for (const [k, c] of [['sun', sun], ['moon', moon]]) if (out[`${k}R`]) disc(c, out[`${k}R`]); next();
+      }, () => { aloft = false; if (signal?.aborted) return; air = null; makeSky(); paintSky(); }); air.make = null; return true;
     }
-    const drift = setInterval(() => { if (!at.size && far > 4 && !skies.job) paintSky(); }, 2500); drift.unref?.();      // the clouds drift
-    signal?.addEventListener('abort', () => { P?.stop(); clearInterval(drift); halt(); clearTimeout(timer); clearTimeout(late); clearTimeout(fading); work.stop(); cuts.stop(); skies.stop(); drop(); zero(...soft, lights, heaven, glint); });
-    let shone = null, lit0 = null;      // the hour and the picture that have their light already: most calls change nothing; lit0: the light that lies on the island, that of the last call
+    // Sun and moon glide on by themselves (a transform: the browser moves them beside all other work) from one word of the clock to the next, in steps of half a pixel of the screen
+    const disc = (c, r) => { c.style.width = c.style.height = `${2 * r}px`; if (c.r !== r) { c.r = r; glide(0); } };
+    function glide(ms) {
+      const at = OstojaSky.where({ w: SW, core: CORE, horizon: HZ }, hour); for (const [c, { x, y, seen }] of [[sun, at.sun], [moon, at.moon]]) { if (!c.r) continue; const way = c.at ? Math.hypot(x - c.at[0], y - c.at[1]) * (discs.k || 1) * dpr() : 1e9; c.at = [x, y];
+        c.style.transition = ms && way < 90 ? `transform ${ms}ms steps(${Math.max(1, Math.ceil(way * 2))}),opacity ${ms}ms linear` : 'none'; c.style.transform = `translate(${(x - c.r).toFixed(2)}px,${(y - c.r).toFixed(2)}px)`; c.style.opacity = seen.toFixed(3); c.style.visibility = seen ? '' : 'hidden'; }
+    }
+    const drift = setInterval(() => { if (!at.size && far > 4 && !skies.job && !aloft) paintSky(); }, 2500); drift.unref?.();      // the clouds drift
+    signal?.addEventListener('abort', () => { P?.stop(); clearInterval(drift); halt(); clearTimeout(timer); clearTimeout(late); clearTimeout(fading); work.stop(); cuts.stop(); skies.stop(); drop(); air = null; zero(...soft, lights, heaven, sun, moon, front, glint); });
+    let shone = null, lit0 = null, told = 0;      // the hour and the picture that have their light already: most calls change nothing; lit0: the light that lies on the island, that of the last call
     V.time = h => {
       if (shone && shone[0] === h && shone[1] === air && shone[2] === bright) return; const jump = !lit0 || lit0.bright !== bright || Math.abs(h - hour) > .25;
-      if (h < hour - 12) date++; else if (h > hour + 12) date--; hour = h; const l = OstojaScene.light(h), t = tone(l), lamps = l.night * .8 + l.glow * .25, now = [...t, ...l.low.map(v => v / 3), lamps * 100, OstojaSea.glint(l) * 100];
+      if (h < hour - 12) date++; else if (h > hour + 12) date--; const same = h === hour, gap = Math.min(1500, performance.now() - told); told = performance.now(); hour = h; if (!same) glide(jump ? 0 : gap); const l = OstojaScene.light(h), t = tone(l), lamps = l.night * .8 + l.glow * .25, now = [...t, ...l.low.map(v => v / 3), lamps * 100, OstojaSea.glint(l) * 100];
       if (jump || now.some((v, i) => Math.abs(v - lit0.on[i]) >= 5) || now.every((v, i) => v === lit0.last[i]) && now.some((v, i) => v !== lit0.on[i])) {      // a day passes by: a change too small to be seen waits until it is worth a drawing, or the light stands still
         const c = l.low.map(Math.round); tint.style.backgroundColor = `rgb(${t})`; lights.style.opacity = lamps; lights.style.visibility = lamps ? '' : 'hidden'; haze.style.background = `linear-gradient(rgba(${c},.08),rgba(${c},.18) 14%,rgba(${c},0))`; if (bright) bright.style.opacity = OstojaSea.glint(l); lit0 = { bright, on: now, last: now };
       } else lit0.last = now;
@@ -230,7 +244,7 @@
       if (fresh) V.whole(); else apply(); V.time(hour); go();
     };
     // for tests and tools: is something still being drawn; flush(): draw it all now
-    Object.defineProperty(V, 'busy', { get: () => !!(work.job || cuts.job || skies.job) }); V.flush = () => { while (work.job || cuts.job || skies.job) { work.finish(); cuts.finish(); skies.finish(); } };
+    Object.defineProperty(V, 'busy', { get: () => !!(work.job || cuts.job || skies.job || aloft) }); V.flush = () => { while (work.job || cuts.job || skies.job) { work.finish(); cuts.finish(); skies.finish(); } };
     // ---- the places the app asks for; x, y in field widths, the answers in pixels of the world layer
     let wide = 0; V.whole = glide => { if (!F) return; const [bw, bh] = size(), s = rim(), B = F.box, z = fit(), [x, y] = bound({ x: (bw - (B[0] + B[2]) * z) / 2, y: s.top + (bh - s.top - s.bottom) / 2 - (B[1] + B[3] - V.W * .5) / 2 * z + 8, z }); wide = bw; travel({ x, y, z }, glide); };
     V.look = (px, py, z = V.z, glide) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(px, py), [x, y] = bound({ x: bw / 2 - u * z, y: s.top + (bh - s.top - s.bottom) / 2 - v * z, z }); travel({ x, y, z }, glide); };
@@ -262,5 +276,5 @@
     root.addEventListener('resize', () => { if (!map || !box.offsetWidth) return; kept = null; if (box.offsetWidth !== wide) V.whole(); else apply(); }, { signal }); return V;      // a turned phone shows the whole island; bars that come and go at the top or bottom move nothing
   }
   const rest = ms => { calm = ms ? performance.now() + ms : 0; };
-  root.OstojaView = { create, piece, flat, ahead, dusk, rest, warm: () => { desk(); }, LOOK };
+  root.OstojaView = { create, piece, flat, ahead, dusk, rest, warm: () => { desk(); OstojaEasel.aloft(); }, LOOK };
 })(globalThis);

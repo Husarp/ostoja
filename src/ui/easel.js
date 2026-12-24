@@ -28,11 +28,30 @@
   const needs = want => { const teams = new Set(want.houses.map(h => String(h.team))), fields = new Set(want.cells.map(c => c.t + c.v)), ground = /^(klif|skarpa|skala|tyl|pl-|rzecz|droga-|nr-|trawa$|zwir$|piasek$|brzeg-)/; return n => { if (fields.has(n) || ground.test(n)) return true; const m = /^(?:port[abc](?:-m)?|wies\d|miasto\d)-(n|n-l|l|\d)$/.exec(n); return !!m && (!/\d/.test(m[1]) || teams.has(m[1])); }; };
   const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), patches: (o, art) => patches(o.want, o.W, o.F, art, o.s, o.rects), pieces: (o, art) => pieces(o.want, o.W, o.F, art, o.list) };
 
-  // ---- in the Worker. Jobs come one after the other; between two short turns it listens, so a job nobody wants any more ends at once
-  if (inside) {
+  // ---- in a Worker. Two of them run this file: one paints the island, one (named sky) what stands behind it
+  let breath, flush; if (inside) {
     root.document = { createElement: () => new OffscreenCanvas(300, 150) }; root.OSTOJA_SND = root.OSTOJA_DATA = null;
+    breath = (() => { const c = new MessageChannel(), line = []; c.port1.onmessage = () => line.shift()(); return () => new Promise(ok => { line.push(ok); c.port2.postMessage(0); }); })();      // what has come in meanwhile is heard now (a timer would wait 4 ms every time)
+    flush = c => c?.width && c.height ? createImageBitmap(c, 0, 0, 1, 1).then(b => b.close()) : 0;
+  }
+  const picture = (dir, n) => fetch(`${dir}/${n}.webp`).then(r => { if (!r.ok) throw new Error(`picture missing: ${n}`); return r.blob(); }).then(b => createImageBitmap(b));
+  // the sky: { make, hour, seconds, date } -> back (the sky without its sun and moon), front (clouds and hills over them), glint (the light on the water, only if it changed), sun and moon { r, canvas } (only if they changed). make: { w, core, horizon, deep, seed, ratio, soft, style } for a new sky; the last one stays
+  if (inside && root.name === 'sky') {
+    const art = {}, all = Promise.all(Object.keys(OSTOJA_PARTS).filter(n => /^(n-|dal-g$|wzgorza)/.test(n)).map(async n => { art[n] = await picture('parts', n); })); let air = null, line = all.catch(() => {});
+    async function paint({ id, make, hour, seconds, date }) {
+      await all; if (make) { const { w, horizon, deep, ratio, soft } = make, layer = (h, k, y = 0) => { const c = new OffscreenCanvas(Math.round(w * k), Math.round(h * k)), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, -y * k); return g; }; air = { sky: OstojaSky.create({ ...make, art, style: { ...make.style, foot: OstojaScene.tone } }), back: layer(horizon + 4, ratio), front: layer(horizon + 4, ratio), glint: layer(deep, soft, horizon), low: horizon + deep, marks: {} }; }
+      const steps = air.sky.drawing(air.back, hour, seconds, date, air.front); let r, t = performance.now(); while (!(r = steps.next()).done) if (performance.now() - t > 12) { await flush(r.value); await breath(); t = performance.now(); }
+      const out = {}; if (r.value) for (const k of ['back', 'front']) out[k] = air[k].canvas.transferToImageBitmap(); if (air.sky.path(air.glint, air.low) !== false) out.glint = air.glint.canvas.transferToImageBitmap();
+      for (const k of ['sun', 'moon']) { const d = air.sky.disc(k); if (d.mark === air.marks[k]) continue; air.marks[k] = d.mark; const c = new OffscreenCanvas(1, 1); d.paint(c); out[k] = c.transferToImageBitmap(); out[`${k}R`] = d.r; }
+      postMessage({ id, out }, Object.values(out).filter(b => b.close));
+    }
+    root.onmessage = ({ data: o }) => { line = line.then(() => paint(o)).catch(e => postMessage({ id: o.id, error: String(e?.message || e) })); }; postMessage({ ready: true });
+  }
+
+  // ---- the island. Jobs come one after the other; between two short turns it listens, so a job nobody wants any more ends at once
+  if (inside && root.name !== 'sky') {
     const loaded = { parts: new Map(), big: new Map(), far: new Map() }, jobs = [], cells = new Map(), running = [], QUIET = 40_000; let tidy = 0;
-    const load = (dir, n) => { const m = loaded[dir]; if (!m.has(n)) m.set(n, fetch(`${dir}/${n}.webp`).then(r => { if (!r.ok) throw new Error(`picture missing: ${n}`); return r.blob(); }).then(b => createImageBitmap(b))); return m.get(n); };
+    const load = (dir, n) => { const m = loaded[dir]; if (!m.has(n)) m.set(n, picture(dir, n)); return m.get(n); };
     const pictures = { parts: {}, big: {}, far: {} };      // name -> picture; one list each, so that what is made from them (src/roads.js) is kept
     async function gather(want, big, far) {      // far: the plain pictures for the whole island; what has none is taken from the others
       const need = needs(want), get = async (dir, names) => { await Promise.all(names.filter(n => need(n) && !(n in pictures[dir])).map(async n => { pictures[dir][n] = await load(dir, n); })); };
@@ -41,12 +60,10 @@
       const near = pictures.near ??= {}; for (const l of [pictures.parts, pictures.big]) for (const n in l) near[n] = l[n]; return near;
     }
     const free = () => { for (const p of loaded.big.values()) p.then(b => b.close(), () => {}); loaded.big.clear(); pictures.big = {}; pictures.near = null; };      // the large pictures are given back when nobody has looked closely for a while
-    const breath = (() => { const c = new MessageChannel(), line = []; c.port1.onmessage = () => line.shift()(); return () => new Promise(ok => { line.push(ok); c.port2.postMessage(0); }); })();      // what has come in meanwhile is heard now (a timer would wait 4 ms every time)
-    const flush = c => c?.width && c.height ? createImageBitmap(c, 0, 0, 1, 1).then(b => b.close()) : 0;
     async function next() { while (!running.length && jobs.length) await run(jobs.shift()); }
     async function run(o) {      // o.first: somebody is looking at that place now, so it is done before what is just being drawn
       running.push(o); try {
-        if (o.big) { clearTimeout(tidy); tidy = setTimeout(free, QUIET); } const steps = KINDS[o.kind](o, await gather(o.want, o.big, o.want.plain && o.kind !== 'pieces')); let r = null;
+        if (o.big) { clearTimeout(tidy); tidy = setTimeout(free, QUIET); } const steps = KINDS[o.kind](o, await gather(o.want, o.big, o.want.plain && !o.fine)); let r = null;
         while (!o.off) { const t = performance.now(); do r = steps.next(); while (!r.done && performance.now() - t < 12); if (r.done) break; await flush(r.value); await breath(); const i = o.first ? -1 : jobs.findIndex(j => j.first); if (i >= 0) await run(jobs.splice(i, 1)[0]); }
         if (o.off) steps.return(); else { const out = Object.entries(r.value).map(([k, c]) => [k, c.transferToImageBitmap()]); zero(...Object.values(r.value)); postMessage({ id: o.id, out }, out.map(x => x[1])); }
       } catch (e) { postMessage({ id: o.id, error: String(e?.message || e) }); }
@@ -83,5 +100,12 @@
     function close() { die('closed'); desk = null; }
     return desk;
   }
-  root.OstojaEasel = { needs, whole, pieces, patches, scrap, open, edit, ROWS };
+  // The Worker of the sky: ready as above; ask({ make, hour, seconds, date }, done(out), fail)
+  let loft = null; function aloft() {
+    if (loft || inside) return loft; const waiting = new Map(), late = []; let w = null, n = 0; const told = () => late.splice(0).forEach(f => f()), die = why => { if (loft.dead) return; Object.assign(loft, { dead: true, ready: false, why }); w?.terminate(); clearTimeout(limit); const lost = [...waiting.values()]; waiting.clear(); told(); for (const j of lost) j.fail?.(); };
+    loft = { ready: false, dead: false, get waiting() { return !loft.ready && !loft.dead; }, when: f => late.push(f), ask(job, done, fail) { waiting.set(++n, { done, fail }); w.postMessage({ id: n, ...job }); }, close() { die('closed'); loft = null; } }; const limit = setTimeout(() => die('no answer'), 3000); limit.unref?.();
+    try { if (!root.Worker || !root.OffscreenCanvas || !root.createImageBitmap || !root.ImageBitmapRenderingContext) throw new Error('no Worker'); w = new Worker('easel.js', { name: 'sky' }); } catch (e) { die(e.message); return loft; }
+    w.onerror = e => { e.preventDefault?.(); die(e.message || 'the Worker did not start'); }; w.onmessage = ({ data: o }) => { if (o.ready) { clearTimeout(limit); loft.ready = true; return told(); } if (o.error) return die(o.error); const j = waiting.get(o.id); waiting.delete(o.id); j?.done(o.out); }; return loft;
+  }
+  root.OstojaEasel = { aloft, needs, whole, pieces, patches, scrap, open, edit, ROWS };
 })(globalThis);
