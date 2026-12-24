@@ -14,10 +14,11 @@
   const soon = (() => { const C = root.MessageChannel; if (!C) return f => setTimeout(f, 0); const c = new C(), line = []; c.port1.onmessage = () => line.shift()?.(); c.port1.unref?.(); c.port2.unref?.(); return f => { line.push(f); c.port2.postMessage(0); }; })();
   // drawing on a canvas is only noted down until somebody needs it: it is done now, or one later step would pay for all of it
   const flush = c => { if (c?.width && c.height) root.createImageBitmap?.(c, 0, 0, 1, 1).then(b => b.close?.(), () => {}); };
+  let calm = 0;      // until then nothing of this is drawn: the dice are in the air and have the phone for themselves (rest)
   const TURN = 8, ROWS = 96;      // milliseconds of work before the screen has its turn; the rows of one strip of a large canvas
   function worker(soonest = soon, turnOf = TURN) {      // one job at a time: run(kind, steps, done, want) takes the steps in turns and hands their result to done; give(): somebody else goes on with it
     let job = null;
-    const turn = (j, all) => { if (j !== job) return; const t = performance.now(); let r; try { do { r = j.steps.next(); if (!r.done && !all) flush(r.value); } while (!r.done && (all || performance.now() - t < turnOf)); } catch (e) { job = null; throw e; } if (r.done) { job = null; j.done(r.value); } else if (!all) soonest(() => turn(j)); };
+    const turn = (j, all) => { if (j !== job) return; const t = performance.now(); let r; if (!all && t < calm) { setTimeout(() => turn(j), 60).unref?.(); return; } try { do { r = j.steps.next(); if (!r.done && !all) flush(r.value); } while (!r.done && (all || performance.now() - t < turnOf)); } catch (e) { job = null; throw e; } if (r.done) { job = null; j.done(r.value); } else if (!all) soonest(() => turn(j)); };
     const stop = () => { const j = job; job = null; j?.steps.return(); };
     return { get job() { return job; }, stop, give() { const j = job; job = null; return j; }, run(kind, steps, done, want) { stop(); job = { kind, steps, done, want }; turn(job); }, finish() { while (job) turn(job, true); } };
   }
@@ -169,15 +170,17 @@
       air = { key, style, g, w, sky: OstojaSky.create({ w: SW, horizon: HZ, art, seed: map.seed ?? 4, ratio, style: { ...style, foot: tone } }) };
     }
     function paintSky() {
-      if (!air || !box.offsetWidth || root.document.hidden) return; sky.style.backgroundColor = `rgb(${OstojaSky.tone(hour, air.style.glow).far[3].map(Math.round)})`;
-      if (skies.job) { skyDue = true; return; }      // one sky at a time: a slow one is not thrown away for the next
-      skies.run('sky', air.sky.drawing(air.g, hour, performance.now() / 1000, date), () => { air.sky.path(air.w, HZ + DEEP); if (skyDue) { skyDue = false; paintSky(); } });
+      if (!air || !box.offsetWidth || root.document.hidden || V.still || performance.now() < calm) return;      // still: the settings lie over it sky.style.backgroundColor = `rgb(${OstojaSky.tone(hour, air.style.glow).far[3].map(Math.round)})`;
+      if (skies.job) { skyDue = true; return true; }      // one sky at a time: a slow one is not thrown away for the next
+      skies.run('sky', air.sky.drawing(air.g, hour, performance.now() / 1000, date), () => { air.sky.path(air.w, HZ + DEEP); if (skyDue) { skyDue = false; paintSky(); } }); return true;
     }
     const drift = setInterval(() => { if (!at.size && far > 4 && !skies.job) paintSky(); }, 1500); drift.unref?.();      // the clouds drift
     signal?.addEventListener('abort', () => { P?.stop(); clearInterval(drift); clearTimeout(timer); clearTimeout(late); work.stop(); skies.stop(); drop(); zero(...soft, lights, heaven, glint); });
+    let lit = null;      // the hour and the picture that have their light already: most calls change nothing
     V.time = h => {
+      if (lit && lit[0] === h && lit[1] === air && lit[2] === bright) return;
       if (h < hour - 12) date++; else if (h > hour + 12) date--; hour = h; const l = OstojaScene.light(h), d = dusk(h), c = l.low.map(Math.round);
-      tint.style.backgroundColor = d.tint; lights.style.opacity = d.lamps; haze.style.background = `linear-gradient(rgba(${c},.08),rgba(${c},.18) 14%,rgba(${c},0))`; if (bright) bright.style.opacity = OstojaSea.glint(l); paintSky();
+      tint.style.backgroundColor = d.tint; lights.style.opacity = d.lamps; haze.style.background = `linear-gradient(rgba(${c},.08),rgba(${c},.18) 14%,rgba(${c},0))`; if (bright) bright.style.opacity = OstojaSea.glint(l); lit = paintSky() ? [h, air, bright] : null;
     };
     V.set = (next, speed) => {      // a changed map keeps the place we look at; speed(team): how fast a new piece of this player arrives, 0 or nothing: it simply stands there
       const old = map, was = spec; map = next; V.W = fieldOf(map.cells.length);
@@ -220,5 +223,6 @@
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); box.addEventListener('wheel', e => { e.preventDefault(); V.zoom(Math.exp(-e.deltaY * .0015), ...spot(e)); }, { passive: false });
     root.addEventListener('resize', () => { if (map && box.offsetWidth) V.whole(); }, { signal }); return V;
   }
-  root.OstojaView = { create, piece, ahead, dusk, LOOK };
+  const rest = ms => { calm = ms ? performance.now() + ms : 0; };
+  root.OstojaView = { create, piece, ahead, dusk, rest, LOOK };
 })(globalThis);

@@ -36,3 +36,13 @@ test('a missing picture still shows a die with its pips; a stopped roll ends at 
   const I = globalThis.Image; globalThis.Image = class { decode() { return Promise.reject(new Error('gone')); } }; const w = await watch('ember', [6, 6]); globalThis.Image = I; assert.ok(w.most > 2000); assert.equal(w.sum, '<b>12</b>');
   const l = layer(), r = D.roll(l, { dice: [1, 1] }); setTimeout(r.stop, 30); await r.shown; await r.gone; assert.equal(l.children.length, 0); assert.deepEqual(errors, []);
 });
+test('a halt in the middle does not eat the throw: the dice still fly for all to see', async () => {
+  const real = globalThis.requestAnimationFrame; let late = 0; globalThis.requestAnimationFrame = f => setTimeout(() => f(performance.now() + (late += 2000)), 1);      // every picture comes two seconds late
+  const r = D.roll(layer(), { dice: [2, 5], skin: 'sea' }); await r.shown; r.stop(); globalThis.requestAnimationFrame = real; assert.ok(late / 2000 > 20, `only ${late / 2000} pictures`); assert.deepEqual(errors, []);
+});
+test('the circles of the filigree that are written down are the ones a search finds', async () => {
+  const { pack, nameOf } = await import('./ornament.js'), { CIRCLES } = await import('./circles.js'), names = Object.keys(CIRCLES); assert.equal(names.length, 12);
+  for (const name of names) { const n = +name[0], o = Object.fromEntries(JSON.parse(name.slice(2))); assert.equal(nameOf(n, o), name); assert.deepEqual(pack(n, o), pack(n, o, [])); }
+  for (const id of ['porcelain', 'lantern']) { const asked = new Set(), text = fs.readFileSync(new URL(`styles/${id}.js`, import.meta.url), 'utf8'), [, list] = /filigree\(c, n, (\{[^}]*\})\)/.exec(text); for (let n = 1; n < 7; n++) { const { w, style, leaves, bud, ...o } = Function('n', `return (${list})`)(n); asked.add(nameOf(n, o)); } for (const x of asked) assert.ok(names.includes(x), `${id}: run tools/build-dice-circles.mjs`); }
+});
+test('the models stay light enough for a phone: no triangles smaller than a pixel by the thousand', async () => { for (const { id } of LOOKS) { const n = (await model(id)).geometry.index.count / 3; assert.ok(n < 11000, `${id} ${n}`); } });

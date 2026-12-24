@@ -33,9 +33,10 @@ function build(T) {
     ready = true;      // the wooden table of the review page (design/round22) is left out: in the game the dice stand on the island
   }
   // ---- shape: six charts bent over the rounded edges, with the pips cut out as real bowls or raised as real domes
+  // Coarser than the picked models (at most 4 arc steps, half the steps along an edge): on a phone a die is 130 pixels wide, and triangles smaller than a pixel make the chip paint every pixel several times.
   // o: r edge radius, seg arc steps, along steps along an edge, pip {r, h(rho), rings, n}, warp(p, n) moves points in and out
   function shape(o) {
-    const r = o.r, F = .5 - r, L = F + r * Math.PI / 4, k = o.seg ?? 6, m = o.along ?? 1, P = [], N = [], UVs = [], TG = [], PT = [], I = [], base = [], p2 = o.pip;
+    const r = o.r, F = .5 - r, L = F + r * Math.PI / 4, k = Math.min(4, o.seg ?? 4), m = Math.ceil((o.along ?? 1) / 2), P = [], N = [], UVs = [], TG = [], PT = [], I = [], base = [], p2 = o.pip;
     const at = (f, s, t) => { const c = (x) => Math.max(-F, Math.min(F, x)), a = c(s), b = c(t), x = Math.tan((s - a) / r), y = Math.tan((t - b) / r), l = Math.hypot(x, y, 1), n = [0, 1, 2].map(j => (RT[f][j] * x + UP[f][j] * y + AX[f][j]) / l); return [[0, 1, 2].map(j => RT[f][j] * a + UP[f][j] * b + AX[f][j] * F + r * n[j]), n]; };
     const put = (f, s, t, h = 0, nn = null, part = 0, rho = 0) => { let [p, n] = at(f, s, t); if (o.warp && !part) { const d = o.warp(p, n); p = p.map((x, j) => x + n[j] * d); } P.push(p[0] + AX[f][0] * h, p[1] + AX[f][1] * h, p[2] + AX[f][2] * h); const q = nn || n; N.push(...q); const cx = f % 3, cy = f / 3 | 0; UVs.push((cx + .5 + s / L * .5 * GUT) / 3, (cy + .5 + t / L * .5 * GUT) / 2); TG.push(...RT[f]); PT.push(part, rho, f); return P.length / 3 - 1; };
     for (let f = 0; f < 6; f++) {
@@ -66,19 +67,22 @@ function build(T) {
   // ---- textures: ornament drawn on a canvas -> blurred copy -> colour and relief computed on the graphics chip
   // surf (GLSL): void surf(F f, inout S s). f: q place on the side, p/n place and direction in the die, side, v pip count, m ornament (r,g,b), b blurred, d pip distance; s: c colour, h height, r roughness, k metal, g glow
   const sets = new Map();
-  async function bake(renderer, id, o) {
-    const C = o.size ?? 512, W = C * 3, H = C * 2, cv = drawAtlas(o.draw, C, .5 - o.r + o.r * Math.PI / 4, GUT, .5 - o.r), mt = new T.CanvasTexture(cv); mt.generateMipmaps = true; mt.minFilter = T.LinearMipmapLinearFilter; mt.flipY = true; mt.colorSpace = T.NoColorSpace;
-    const b1 = rt(W / 2, H / 2, true), b2 = rt(W / 2, H / 2, true), blur = `uniform sampler2D t; uniform vec2 e; void main(){ vec4 s = vec4(0.); float w = 0.; for (int i = -12; i <= 12; i++) { float x = float(i) / 5., g = exp(-x * x * .7); s += g * texture(t, vU + e * float(i)); w += g; } o_ = s / w; }`, bl = (o.blur ?? .012) / 12 * C / (2 * (.5 - o.r + o.r * Math.PI / 4)) * GUT * 2.2;
-    await pass(renderer, b1, blur, { t: { value: mt }, e: { value: new T.Vector2(bl / W, 0) } }); await pass(renderer, b2, blur, { t: { value: b1.texture }, e: { value: new T.Vector2(0, bl / H) } });
+  async function bake(renderer, id, o, step) {      // step(): the screen has its turn; it throws when this look is not wanted any more
+    const C = o.size ?? 512, W = C * 3, H = C * 2, made = [], keep = x => { made.push(x); return x; }; let done = null;
+    try {
+    const cv = await drawAtlas(o.draw, C, .5 - o.r + o.r * Math.PI / 4, GUT, .5 - o.r, step), mt = keep(new T.CanvasTexture(cv)); mt.generateMipmaps = true; mt.minFilter = T.LinearMipmapLinearFilter; mt.flipY = true; mt.colorSpace = T.NoColorSpace;
+    const b1 = keep(rt(W / 2, H / 2, true)), b2 = keep(rt(W / 2, H / 2, true)), blur = `uniform sampler2D t; uniform vec2 e; void main(){ vec4 s = vec4(0.); float w = 0.; for (int i = -12; i <= 12; i++) { float x = float(i) / 5., g = exp(-x * x * .7); s += g * texture(t, vU + e * float(i)); w += g; } o_ = s / w; }`, bl = (o.blur ?? .012) / 12 * C / (2 * (.5 - o.r + o.r * Math.PI / 4)) * GUT * 2.2;
+    await pass(renderer, b1, blur, { t: { value: mt }, e: { value: new T.Vector2(bl / W, 0) } }); await pass(renderer, b2, blur, { t: { value: b1.texture }, e: { value: new T.Vector2(0, bl / H) } }); await step();
     const head = NOISE + CHART(o.r) + `uniform sampler2D tM, tB; struct F { vec2 q; vec3 p, n; int side, v; vec4 m, b; float d; vec2 dq; float e; }; struct S { vec3 c; float h, r, k, g; };
       const int CNT[6] = int[6](1, 6, 2, 5, 3, 4); const vec2 PP[21] = vec2[21](${[1, 2, 3, 4, 5, 6].flatMap(n => PIPS[n]).map(p => `vec2(${p.map(x => x.toFixed(4)).join(',')})`)}); const int P0[7] = int[7](0, 0, 1, 3, 6, 10, 15);
       ${o.surf}
       void eval(vec2 u, out F f, out S s){ vec2 c = u * vec2(3., 2.), ce = floor(c); f.side = int(ce.x) + 3 * int(ce.y); f.v = CNT[f.side]; f.q = (fract(c) - .5) * 2. * LL / ${GUT}; chart(f.side, f.q, f.p, f.n); f.m = texture(tM, u); f.b = texture(tB, u); f.d = 9.; f.dq = vec2(0.); for (int i = 0; i < f.v; i++) { vec2 w = f.q - PP[P0[f.v] + i]; float l = length(w); if (l < f.d) { f.d = l; f.dq = w; } } f.e = LL - max(abs(f.q.x), abs(f.q.y)); s = S(vec3(.5), 0., .5, 0., 0.); surf(f, s); }\n`, u = { tM: { value: mt }, tB: { value: b2.texture } };
-    const col = rt(W, H, false, true), nor = rt(W, H, false, true), hgt = rt(W, H, true, false);
-    await pass(renderer, col, head + `void main(){ F f; S s; eval(vU, f, s); o_ = vec4(sqrt(clamp(s.c, 0., 1.)), s.g); }`, u); await pass(renderer, hgt, head + `void main(){ F f; S s; eval(vU, f, s); o_ = vec4(s.h, s.r, s.k, f.m.r); }`, u);
+    const col = keep(rt(W, H, false, true)), nor = keep(rt(W, H, false, true)), hgt = keep(rt(W, H, true, false));
+    await pass(renderer, col, head + `void main(){ F f; S s; eval(vU, f, s); o_ = vec4(sqrt(clamp(s.c, 0., 1.)), s.g); }`, u); await step(); await pass(renderer, hgt, head + `void main(){ F f; S s; eval(vU, f, s); o_ = vec4(s.h, s.r, s.k, f.m.r); }`, u); await step();
     await pass(renderer, nor, `uniform sampler2D t; void main(){ ivec2 i = ivec2(gl_FragCoord.xy), z = ivec2(${W - 1}, ${H - 1}); \n#define G(a, b) texelFetch(t, clamp(i + ivec2(a, b), ivec2(0), z), 0).x
       vec4 c = texelFetch(t, i, 0); vec2 g = vec2(G(1, 0) - G(-1, 0) + .5 * (G(1, 1) - G(-1, 1) + G(1, -1) - G(-1, -1)), G(0, 1) - G(0, -1) + .5 * (G(1, 1) - G(1, -1) + G(-1, 1) - G(-1, -1))) / 4. * ${(C * GUT / (2 * (.5 - o.r + o.r * Math.PI / 4))).toFixed(3)}; vec2 n = -g / sqrt(1. + dot(g, g)); o_ = vec4(.5 + .5 * sign(n) * sqrt(abs(n)), c.y, c.z); }`, { t: { value: hgt.texture } });
-    [b1, b2, hgt, mt].forEach(x => x.dispose()); return { col, nor, size: [W, H] };
+    return done = { col, nor, size: [W, H] };
+    } finally { for (const x of made) if (x !== done?.col && x !== done?.nor) x.dispose(); }
   }
   const VERT = `in vec3 aT, aP; out vec3 vP, vN, vL, vT; out vec2 vV; flat out vec3 vA; out float vRho; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vL = position; vN = mat3(modelMatrix) * normal; vT = mat3(modelMatrix) * aT; vV = uv; vA = aP; vRho = aP.y; gl_Position = projectionMatrix * viewMatrix * w; }`;
   const HEAD = `precision highp float; precision highp int; in vec3 vP, vN, vL, vT; in vec2 vV; flat in vec3 vA; in float vRho; out vec4 o_; uniform sampler2D tC, tN;\n`;
@@ -126,7 +130,7 @@ function build(T) {
     const tx = { c: { value: null }, n: { value: null } }; let geo = sets.get(id + '#g'); if (!geo) sets.set(id + '#g', geo = (o.geometry ?? shape)(o, { shape, pack, T, at: null })); if (!sets.has(id + '#t')) sets.set(id + '#t', tx); const t = sets.get(id + '#t');
     const mesh = new T.Mesh(geo, o.glass ? glass(o, t) : solid(o, t)), all = [mesh]; mesh.name = id; for (const e of o.extra?.(api, t) ?? []) { mesh.add(e); all.push(e); }
     const u = mesh.userData = { id, r: o.r, shadow: o.shadow ?? [0, 0, 0], light: o.light ?? [0, 0, 0], other: null, triangles: all.reduce((n, m) => n + m.geometry.index.count / 3, 0), texture: o.surf ? [(o.size ?? 512) * 3, (o.size ?? 512) * 2] : null, dispose() { const b = sets.get(id + '#b'); if (b) { b.col.dispose(); b.nor.dispose(); sets.delete(id + '#b'); t.c.value = t.n.value = null; } },
-      async prepare(renderer) { await world(renderer); if (o.surf && !sets.has(id + '#b')) { const b = await bake(renderer, id, o); sets.set(id + '#b', b); t.c.value = b.col.texture; t.n.value = b.nor.texture; } } };
+      async prepare(renderer, step = async () => {}) { await world(renderer); if (o.surf && !sets.has(id + '#b')) { const b = await bake(renderer, id, o, step); sets.set(id + '#b', b); t.c.value = b.col.texture; t.n.value = b.nor.texture; } } };
     for (const m of all) m.onBeforeRender = () => { const w = m.material.uniforms; if (w.uInv) w.uInv.value.copy(mesh.matrixWorld).invert(); if (w.uM) w.uM.value.copy(mesh.matrixWorld); if (w.uOther && u.other) w.uOther.value.copy(u.other.matrixWorld).invert(); m.material.uniformsNeedUpdate = true; };
     return mesh;
   }
@@ -135,5 +139,5 @@ function build(T) {
   const api = { T, U, NOISE, LIGHT, SOLID, die, shape, pack, solid, glass, ground, scene, world, pass, rt }; return api;
 }
 // Two ready pip shapes. rho 1 = rim, 0 = middle.
-export const bowl = (r, d, lip = .1) => ({ r, n: 36, rings: [1, 1 - lip * .5, 1 - lip, 1 - lip, .8, .66, .5, .34, .17, .001], h: q => { const e = 1 - lip, k = d * .16; if (q > e) return -k * (1 - (1 - (1 - q) / lip) ** 2) ** 1 * ((1 - q) / lip); return -k - (d - k) * (1 - (q / e) ** 2) ** .8; } });
-export const dome = (r, h, collar = .12) => ({ r, n: 36, rings: [1, 1 - collar, 1 - collar, .86 - collar * .4, .7, .55, .38, .2, .001], h: q => { const e = 1 - collar; if (q > e) return -.012 * (1 - q) / collar; return -.012 + (h + .012) * Math.sqrt(Math.max(0, 1 - (q / e) ** 2)); } });
+export const bowl = (r, d, lip = .1) => ({ r, n: 20, rings: [1, 1 - lip * .5, 1 - lip, 1 - lip, .8, .55, .28, .001], h: q => { const e = 1 - lip, k = d * .16; if (q > e) return -k * (1 - (1 - (1 - q) / lip) ** 2) ** 1 * ((1 - q) / lip); return -k - (d - k) * (1 - (q / e) ** 2) ** .8; } });
+export const dome = (r, h, collar = .12) => ({ r, n: 20, rings: [1, 1 - collar, 1 - collar, .86 - collar * .4, .62, .32, .001], h: q => { const e = 1 - collar; if (q > e) return -.012 * (1 - q) / collar; return -.012 + (h + .012) * Math.sqrt(Math.max(0, 1 - (q / e) ** 2)); } });
