@@ -74,7 +74,7 @@
       running.push(o); try {
         if (o.big) { clearTimeout(tidy); tidy = setTimeout(free, QUIET); } const steps = KINDS[o.kind](o, await gather(o.want, o.big && [o.W, o.F, o.list ? o.list.map(k => [k.x, k.y, k.t, k.t]) : o.rects.map(r => r.map(v => v / o.s))], o.want.plain && !o.fine)); let r = null;
         while (!o.off) { const t = performance.now(); do r = steps.next(); while (!r.done && performance.now() - t < 12); if (r.done) break; await flush(r.value); await breath(); const i = o.first ? -1 : jobs.findIndex(j => j.first); if (i >= 0) await run(jobs.splice(i, 1)[0]); }
-        if (o.off) steps.return(); else { const out = Object.entries(r.value).map(([k, c]) => [k, c.transferToImageBitmap()]); zero(...Object.values(r.value)); postMessage({ id: o.id, out }, out.map(x => x[1])); }
+        if (o.off) steps.return(); else { const out = Object.entries(r.value).map(([k, c]) => [k, c.transferToImageBitmap()]); zero(...Object.values(r.value)); postMessage({ id: o.id, out }, out.map(x => x[1])); if (o.kind === 'whole') gather(o.want).catch(() => {}); }      // the detailed pictures of this island are fetched and decoded before somebody looks closely
       } catch (e) { postMessage({ id: o.id, error: String(e?.message || e) }); }
       running.splice(running.indexOf(o), 1);
     }

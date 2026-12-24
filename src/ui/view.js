@@ -7,7 +7,7 @@
   const tone = L => OstojaScene.tone(L);
   const dusk = hour => { const L = OstojaScene.light(hour); return { tint: `rgb(${tone(L)})`, lamps: L.night * .8 + L.glow * .25 }; };      // the same as css, and how bright the windows are
   // the sky's own size (it is stretched to the screen): all of it, so that it reaches past the screen wherever the island is moved to, and the middle part one sees with the whole island; the height of its hills, of the water under them. A sharp piece in canvas pixels a side (drawn here: small, so one piece never holds a finger up for long; by the Worker), how many pixels of them are kept, and how many at most the pieces of the double tap have, which stay for the whole island
-  const SW = 1400, CORE = 800, HZ = 260, SHORE = CORE + 28, DEEP = 240, TILE = 512, SHEET = 768, KEPT = 14e6, FLOOR = 8.5e6, RIM = .3, FADE = 220, BIG = {};
+  const SW = 1400, CORE = 800, HZ = 260, SHORE = CORE + 28, DEEP = 240, TILE = 512, SHEET = 512, KEPT = 14e6, FLOOR = 8.5e6, RIM = .3, FADE = 220, BIG = {};
   const zero = (...list) => { for (const c of list) c.width = c.height = 0; };      // a canvas that is done gives its memory back at once
   const sized = (w, h, c = document.createElement('canvas')) => { c.width = Math.round(w); c.height = Math.round(h); return c; };
   // ---- work in turns. soon(f): after whatever the screen has waiting
@@ -130,7 +130,7 @@
     const stale = () => [...tiles.values()].some(c => c.stale), release = () => { if (held !== null && work.job?.kind !== 'patch' && !stale()) { top.innerHTML = held; held = null; sizes(); } };
     // ---- sharper pieces for closer zooms, one at a time. Here they are drawn only while the view stands still; the Worker draws them under a moving finger too, and in quiet moments those around the screen and, from far, those of the double tap
     let shown = 0;      // the sharpness of the pieces on the screen now, 0: the whole picture is enough
-    const base = () => { const s = (near?.() ?? 126 / V.W) * dpr() * scale, w = s * V.W; return Math.min(w > 360 && w < 424 ? 360 / V.W : s, Math.sqrt(FLOOR / (F.w * F.h))); }, level = (z = V.z) => { const need = z * dpr() * scale; if (!F || need <= s0 * 1.05) return 0; let s = base(); while (s < need * .85) s *= 1.3; return Math.min(s, 640 / V.W); };      // canvas pixels for one picture pixel, in few steps; the first one is that of the double tap
+    const base = () => { const s = (near?.() ?? 126 / V.W) * dpr() * scale, w = s * V.W; return Math.min(w > 360 && w < 424 ? 360 / V.W : s, Math.sqrt(FLOOR / (F.w * F.h))); }, level = (z = V.z) => { const need = z * dpr() * scale; if (!F || need <= s0 * (light() ? 1.05 : 1.3)) return 0; let s = base(); while (s < need * .85) s *= 1.3; return Math.min(s, 640 / V.W); };      // canvas pixels for one picture pixel, in few steps; the first one is that of the double tap
     function seen(S, v = V, rim = 0) {      // the pieces of this sharpness that are on the screen (rim: and so many screens around it), the middle first
       const [bw, bh] = size(), T = desk().ready ? SHEET : TILE, t = T / S, m = V.W * .9, B = F.box, mx = (bw / 2 - v.x) / v.z, my = (bh / 2 - v.y) / v.z, r = rim * Math.max(bw, bh) / v.z, x0 = Math.max(0, -v.x / v.z - r, B[0] - m), x1 = Math.min(F.w, (bw - v.x) / v.z + r, B[2] + m), y0 = Math.max(0, -v.y / v.z - r, B[1] - m), y1 = Math.min(F.h, (bh - v.y) / v.z + r, B[3] + m), out = [];
       for (let j = Math.floor(y0 / t); j * t < y1; j++) for (let i = Math.floor(x0 / t); i * t < x1; i++) out.push({ id: `${S.toFixed(3)} ${T} ${i} ${j}`, S, x: i * t, y: j * t, t, d: Math.hypot((i + .5) * t - mx, (j + .5) * t - my) });
@@ -168,7 +168,7 @@
         for (const [i, c] of made.entries()) { const { id, S, x, y, t } = next[i], old = tiles.has(id); drop(id); Object.assign(c, { S, at: [x, y], side: t, of: want, fresh: !old, on: false, since: 0 }); c.style.cssText = `left:0;top:0;width:${c.width}px;height:${c.height}px;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${1 / S})`; c.low = S === S0; tiles.set(id, c); (c.low ? under : sharp).append(c); }      // placed by a transform: left and top would be rounded to whole pixels, and the lines of two pieces would not meet
         const rank = id => { const i = keep.indexOf(id); return i < 0 ? 1 / 0 : i; }; for (const id of [...tiles.keys()].sort((a, b) => rank(b) - rank(a)).slice(0, Math.max(0, tiles.size - most))) drop(id);      // too many: those of another sharpness go first, then the farthest
         cover(); release(); later(0);
-      }, want, ask('pieces', { want, W: V.W, F, list: next, fine: true, big, first: list.includes(next[0]) }));
+      }, want, ask('pieces', { want, W: V.W, F, list: next, fine: true, big, first: list.includes(next[0]) && !list.some(k => tiles.has(k.id)) }));      // only the very first one goes ahead of a new house
     }
     let due = false; function later(ms = 150) { if (ms && due && desk().ready) return; clearTimeout(timer); due = true; timer = setTimeout(() => { due = false; pump(); }, ms); timer.unref?.(); }      // the Worker is asked every now and then, also while the view moves; without it: once the view stands still
     // ---- moving

@@ -99,7 +99,7 @@ test('9: the light lies on the ground of just those fields as they are seen, onc
 });
 
 // ---- point 3: the pictures come from a Worker. Here one that is played by hand
-const workers = []; class Hand { constructor() { this.jobs = []; workers.push(this); } postMessage(o) { this.jobs.push(o); } terminate() { this.gone = true; } say(data) { this.onmessage({ data }); } answer(o) { const n = o.kind === 'whole' ? ['land', 'dark', 'bright', 'lamps'] : o.list.map((_, i) => i), size = o.kind === 'whole' ? [900, 600] : [776, 776]; this.say({ id: o.id, out: n.map(k => [k, { width: size[0], height: size[1], close() {} }]) }); } }
+const workers = []; class Hand { constructor() { this.jobs = []; workers.push(this); } postMessage(o) { this.jobs.push(o); } terminate() { this.gone = true; } say(data) { this.onmessage({ data }); } answer(o) { const n = o.kind === 'whole' ? ['land', 'dark', 'bright', 'lamps'] : o.list.map((_, i) => i), size = o.kind === 'whole' ? [900, 600] : [520, 520]; this.say({ id: o.id, out: n.map(k => [k, { width: size[0], height: size[1], close() {} }]) }); } }
 const tick = (ms = 0) => new Promise(ok => setTimeout(ok, ms)), withWorker = async f => { const old = globalThis.createImageBitmap; Object.assign(globalThis, { Worker: Hand, OffscreenCanvas: class {}, createImageBitmap: async () => ({ close() {} }) }); OstojaEasel.open().close(); try { await f(); } finally { OstojaEasel.open().close(); delete globalThis.Worker; delete globalThis.OffscreenCanvas; globalThis.createImageBitmap = old; } };
 
 test('3: with a Worker the island and its sharp pieces are painted away from the screen, from far no detailed one, from close those on the screen and a rim around it, and so many of them at most', () => withWorker(async () => {
@@ -163,3 +163,17 @@ test('106: the large pictures are fetched only for what a sharp piece shows, and
     assert.ok(some < all * .75, `${some / n} of ${all / n}`);
   } } finally { document.createElement = make; }
 });
+
+test('103: sun and moon glide on canvases of their own, moved and not painted; the sky behind them comes from a Worker', () => withWorker(async () => {
+  OstojaEasel.aloft().close(); globalThis.ImageBitmapRenderingContext = class {}; const from = workers.length, pic = (w, h) => ({ width: w, height: h, close() {} }); try {
+    const s = screen(), { V } = s, [back, discs, front] = s.kids[1].children, [sun, moon] = discs.children; let changed = 0; for (const c of [back, front, sun, moon, s.glint]) { c.cloneNode = node; c.replaceWith = () => changed++; } V.set(isle(9, 'srednia')); const all = workers.slice(from), w = all.find((x, i) => i === 0); assert.equal(all.length, 2, 'one for the island, one for the sky'); w.say({ ready: true }); await tick();
+    const first = w.jobs.find(o => o.make); assert.ok(first, 'the sky is asked for'); w.say({ id: first.id, out: { back: pic(900, 200), front: pic(900, 200), glint: pic(9, 9), sun: pic(200, 200), sunR: 80, moon: pic(240, 240), moonR: 95 } }); assert.deepEqual([back.width, front.width, sun.width], [900, 900, 200]); assert.equal(sun.style.width, '160px'); assert.equal(back.style.transform, discs.style.transform); assert.equal(back.style.transform, front.style.transform);
+    V.time(9); await tick(30); for (const o of w.jobs.slice(1)) w.say({ id: o.id, out: {} }); const asked = w.jobs.length, was = sun.style.transform; await tick(60); V.time(9.03); assert.equal(w.jobs.length, asked, 'nothing is painted for a small step'); assert.notEqual(sun.style.transform, was); assert.match(sun.style.transition, /^transform \d+(\.\d+)?ms steps\(\d+\)/, 'the browser moves it there by itself'); V.time(14); assert.equal(sun.style.transition, 'none', 'another hour of the settings is there at once');
+    all[1].say({ ready: true }); w.say({ error: 'out of memory' }); await tick(); assert.ok(w.gone && changed >= 4, 'it goes on without that Worker, on fresh canvases'); s.off.abort();
+  } finally { OstojaEasel.aloft().close(); delete globalThis.ImageBitmapRenderingContext; }
+}));
+
+test('103: after a new game the pictures are loaded a few at a time, and with a Worker none of the large ones on the page', () => withWorker(async () => {
+  const made = [], were = globalThis.Image; globalThis.Image = class { constructor() { made.push(this); } set src(v) { this.name = v; setTimeout(() => this.onload(), 1); } }; globalThis.OSTOJA_BIG = Array.from({ length: 185 }, (_, i) => `gross${i}`); globalThis.OSTOJA_FAR = Array.from({ length: 40 }, (_, i) => `fern${i}`);
+  try { const s = screen(); s.V.set(isle(9, 'duza')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); let most = 0; for (let i = 0, n = 0; i < 90; i++) { await tick(10); most = Math.max(most, made.length - n); n = made.length; } assert.ok(most <= 8, `${most} at once`); assert.ok(!made.some(i => i.name.startsWith('big/')), 'the Worker has those'); s.off.abort(); } finally { globalThis.Image = were; delete globalThis.OSTOJA_BIG; delete globalThis.OSTOJA_FAR; }
+}));
