@@ -13,22 +13,22 @@ function mount({ store = memory(), connect } = {}) {
 }
 // ---- 115: everybody's points, on the win screen and in the statistics
 const table = (seats, { store } = {}) => { const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i ? { bot: 1, name: ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'][i - 1] } : { me: 1 }) }); p.begin(false); const g = p.st.game; g.s = { ...g.s, phase: 'main', dice: [3, 5], rolls: [35] }; p.draw(); return p; };
-const tally = html => [...(/<ol class="tally[^"]*">(.*?)<\/ol>/.exec(html)?.[1] ?? '').matchAll(/<span>([^<]*)<\/span><b>(\d+)<\/b>/g)].map(m => [m[1], +m[2]]);
-const listed = (p, points) => p.st.game.names.map((n, t) => [n, points[t]]).sort((a, b) => b[1] - a[1]);
+const tally = html => [...(/<ol class="sums">(.*?)<\/ol>/.exec(html)?.[1] ?? '').matchAll(/<p>([^<]*)<\/p><b>(\d+) punkt[^<]*<\/b>/g)].map(m => [m[1], +m[2]]);      // since round 60 the window after the end is the summary
+const listed = (p, points) => { const first = p.st.game.names[p.st.winner]; return p.st.game.names.map((n, t) => [n, points[t]]).sort((a, b) => (b[0] === first) - (a[0] === first) || b[1] - a[1]); };      // the winner first, as on the end screen
 function finish(p, points, winner) {      // the game ends as the rules leave it, and the end screen comes
   const g = p.st.game, best = points.flatMap((x, t) => x === Math.max(...points) ? [t] : []); g.s = { ...g.s, over: { reason: winner === null ? 'zastoj' : 'cel', points, winner, best: winner === null ? best : [winner] } }; p.a.DO.back();
 }
 for (const [what, seats, points, winner] of [['a win', 4, [9, 4, 3, 2], 0], ['a loss', 6, [4, 9, 3, 2, 2, 1], 1], ['a draw', 3, [6, 6, 3], null], ['a duel', 2, [12, 7], 0]]) {
   test(`115: ${what}: the end screen and its statistics list the points of all ${seats}; so does the last game in the menu`, () => {
-    const store = memory(), p = table(seats, { store }); p.tap('sheet:pause'); p.tap('sheet:stats'); assert.doesNotMatch(p.html(), /tally/, "nobody's points during a game"); p.tap('close');
+    const store = memory(), p = table(seats, { store }); p.tap('sheet:pause'); p.tap('sheet:stats'); assert.doesNotMatch(p.html(), /tally|sums/, "nobody's points during a game"); p.tap('close');
     finish(p, points, winner); assert.equal(p.st.screen, 'result'); const end = p.html(); for (const x of points) assert.ok(end.includes(OstojaWords.make('pl').say(winner === null && x === Math.max(...points) ? 'end.each' : 'pts', { n: x })), `${x} points on the end screen`);
     p.tap('sheet:stats'); assert.deepEqual(tally(p.html()), listed(p, points)); assert.match(p.html(), /Rzutów: 1\./);
-    const q = mount({ store }); q.tap('sheet:mgear'); q.tap('sheet:stats'); assert.deepEqual(tally(q.html()), listed(p, points)); assert.deepEqual([...p.faults, ...q.faults], []); p.end(); q.end();
+    const q = mount({ store }); q.tap('sheet:mgear'); q.tap('past'); q.tap('sheet:stats'); assert.deepEqual(tally(q.html()), listed(p, points)); assert.deepEqual([...p.faults, ...q.faults], []); p.end(); q.end();
   });
 }
 test('115: giving up: the points are listed at once and kept, also before the first roll', () => {
   const store = memory(), p = table(4, { store }), g = p.st.game; g.s = { ...g.s, rolls: [] }; p.a.DO.lose(); assert.equal(p.st.screen, 'result'); const points = g.s.over.points;
-  p.tap('sheet:stats'); assert.deepEqual(tally(p.html()), listed(p, points)); const q = mount({ store }); q.tap('sheet:mgear'); q.tap('sheet:stats'); assert.deepEqual(tally(q.html()), listed(p, points)); p.end(); q.end();
+  p.tap('sheet:stats'); assert.deepEqual(tally(p.html()), listed(p, points)); const q = mount({ store }); q.tap('sheet:mgear'); q.tap('past'); q.tap('sheet:stats'); assert.deepEqual(tally(q.html()), listed(p, points)); p.end(); q.end();
 });
 test('115: a game that was never finished keeps its rolls but no points', () => {
   const store = memory({ 'ostoja.stats': '{"rolls":[35],"names":["Ty","Jagna"]}' }), q = mount({ store }); q.tap('sheet:mgear'); q.tap('sheet:stats'); assert.match(q.html(), /Rzutów: 1\./); assert.doesNotMatch(q.html(), /tally/); q.end();

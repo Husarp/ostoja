@@ -9,22 +9,38 @@
   const PHASES = ['start', 'roll', 'discard', 'market', 'thief', 'main'], LAND = ['las', 'gory', 'glina', 'zboze', 'owce', 'pust'];
   const need = (ok, what) => { if (!ok) throw new Error(`bad save: ${what}`); };
   // g: the game as app.js holds it (s, names, levels, people, ...); me: who had the phone
-  const pack = (g, me) => JSON.stringify({ v: VERSION, lv: LEVELS, at: g.at, s: { ...g.s, last: [] }, me, names: g.names, levels: g.levels, people: g.people, hues: g.hues, waited: g.waited, asked: g.asked, shown: g.shown, setup: g.setup, log: g.log, clock: g.clock && root.OstojaRoom.clock.stop(g.clock, Date.now()) });
+  const pack = (g, me) => JSON.stringify({ v: VERSION, lv: LEVELS, at: g.at, s: { ...g.s, last: [] }, me, names: g.names, levels: g.levels, people: g.people, hues: g.hues, waited: g.waited, asked: g.asked, shown: g.shown, setup: g.setup, log: g.log, clock: g.clock && root.OstojaRoom.clock.stop(g.clock, Date.now()), spent: g.spent });
+  // The island and what stands on it, as they are read back: damaged data never reaches the board.
+  const isle = map => need(map && [map.cells, map.ports, map.roads, map.houses].every(Array.isArray) && map.cells.length && map.cells.every(c => Number.isInteger(c.q) && Number.isInteger(c.r) && LAND.includes(c.t) && Number.isInteger(c.n)), 'the island');
+  const pieces = (map, sits) => { const M = root.OstojaMoves, g = root.OstojaRules.board(map).g; need(map.houses.every(h => sits(h.team) && ['wies', 'miasto'].includes(h.kind) && g.corners.has(M.cornerId(h, h.c))) && map.roads.every(r => sits(r.team) && g.edges.has(M.edgeId(r, r.e))), 'the pieces'); };
+  const called = names => names.every(x => typeof x === 'string' && x.length <= 100 && !/[<>"]/.test(x)), dyes = (hues, n) => Array.isArray(hues) && hues.length === n && hues.every(root.OstojaRoom.isHue) && new Set(hues).size === n, span = x => Number.isFinite(x) && x >= 0 ? x : undefined;
   // Gives back what pack() was given; throws when the text is damaged, from another version, or a game that cannot go on.
   function unpack(text) {
     const R = root.OstojaRules, M = root.OstojaMoves; let d; try { d = JSON.parse(text); } catch { throw new Error('bad save: not readable'); }      // the reader's own message could quote the text, names and all
     need(d?.v === VERSION, 'another version'); if (d.lv === undefined) { if (Array.isArray(d.levels)) d.levels = d.levels.map(l => l + 1); if (Array.isArray(d.setup?.seats)) d.setup.seats = d.setup.seats.map(seat); d.lv = LEVELS; } need(d.lv === LEVELS, 'the levels'); const { s, names, levels, people, setup } = d, n = s?.players, sits = p => Number.isInteger(p) && p >= 0 && p < n, rows = a => Array.isArray(a) && a.length === n;
     need(s?.v === 1 && !s.over && Number.isInteger(n) && n >= 2 && n <= 6 && PHASES.includes(s.phase) && sits(s.turn) && sits(s.first) && s.target > 0 && Number.isInteger(s.rng), 'the game');
-    const map = s.map; need(map && [map.cells, map.ports, map.roads, map.houses, s.offers, s.rolls, s.pending, s.knights].every(Array.isArray) && map.cells.length && map.cells.every(c => Number.isInteger(c.q) && Number.isInteger(c.r) && LAND.includes(c.t) && Number.isInteger(c.n)), 'the island');
+    const map = s.map; isle(map); need([s.offers, s.rolls, s.pending, s.knights].every(Array.isArray), 'the game');
     need(rows(s.hands) && rows(s.made) && s.hands.every(h => Object.entries(h).every(([k, x]) => M.GOODS.includes(k) && Number.isInteger(x) && x >= 0)), 'the hands'); { const { rycerz, ...cost } = R.cost(s); need(R.prices('wlasne', cost), 'the costs'); }      // a game from before the choice of costs keeps the old ones
-    need(rows(names) && names.every(x => typeof x === 'string' && x.length <= 100 && !/[<>"]/.test(x)) && rows(levels) && levels.every(l => [0, 1, 2, 3, 4].includes(l)), 'the players');
+    need(rows(names) && called(names) && rows(levels) && levels.every(l => [0, 1, 2, 3, 4].includes(l)), 'the players');
     need(Array.isArray(people) && people.length && people.every(sits) && new Set(people).size === people.length && rows(setup?.seats), 'the players');
-    need(d.hues == null || rows(d.hues) && d.hues.every(root.OstojaRoom.isHue) && new Set(d.hues).size === n, 'the colours');      // a game of 0.2.0 has none
+    need(d.hues == null || dyes(d.hues, n), 'the colours');      // a game of 0.2.0 has none
     const time = x => x === null || Number.isFinite(x) && x >= 0, c = d.clock; need(c == null || typeof c.key === 'string' && c.from === null && time(c.left) && c.kept && typeof c.kept === 'object' && Object.values(c.kept).every(time) && R.CLOCKS.includes(s.clock), 'the clock');
-    const g = R.board(map).g; need(map.houses.every(h => sits(h.team) && ['wies', 'miasto'].includes(h.kind) && g.corners.has(M.cornerId(h, h.c))) && map.roads.every(r => sits(r.team) && g.edges.has(M.edgeId(r, r.e))), 'the pieces');
+    pieces(map, sits);
     const next = R.waiting(s); need(next.length && next.every(sits), 'nobody to move'); const moves = R.legal(R.view(s, next[0]), next[0]); need(moves.length, 'no move left'); R.apply(s, moves[0]);      // one move tried out: the state holds together
-    if (!Number.isFinite(d.at)) d.at = 0;      // when the last move was made; 0.2.0 did not write it down
+    if (!Number.isFinite(d.at)) d.at = 0; d.spent = span(d.spent);      // when the last move was made, and how long the game has been played; 0.2.0 did not write them down
     return d;
   }
-  root.OstojaSave = { KEY, KEYS, VERSION, LEVELS, seat, pack, unpack };
+  // The last finished game (play review of 0.2.0, point 158), in a place of its own: what its end screen, its summary and its island need, and nobody's cards. One is kept, the newest.
+  const LAST = 'ostoja.result', SHOWN = ['v', 'map', 'players', 'target', 'on', 'awards', 'knights', 'thief', 'rolls', 'round', 'turn', 'over'];
+  // names: as the end screen says them; levels: the level of a bot, null for a person
+  const packEnd = ({ s, me, names, levels, hues, spent }) => JSON.stringify({ v: VERSION, at: Date.now(), s: Object.fromEntries(SHOWN.filter(k => s[k] !== undefined).map(k => [k, s[k]])), me, names, levels, hues, spent });
+  function unpackEnd(text) {
+    let d; try { d = JSON.parse(text); } catch { throw new Error('bad result: not readable'); }
+    const s = d?.s, n = s?.players, sits = p => Number.isInteger(p) && p >= 0 && p < n, whole = (l, least = 0) => Array.isArray(l) && l.length === n && l.every(x => Number.isInteger(x) && x >= least), o = s?.over;
+    need(d?.v === VERSION && s?.v === 1 && Number.isInteger(n) && n >= 2 && n <= 6 && sits(d.me) && sits(s.turn) && Number.isInteger(s.round) && Array.isArray(s.rolls) && s.rolls.every(Number.isInteger) && Array.isArray(s.knights), 'the game');
+    need(o && whole(o.points) && (o.winner === null ? Array.isArray(o.best) && o.best.length > 1 && o.best.every(sits) : sits(o.winner)) && (o.kronika === undefined || whole(o.kronika)) && (s.awards == null || Object.values(s.awards).every(p => p === null || sits(p))), 'the end');
+    need(Array.isArray(d.names) && d.names.length === n && called(d.names) && Array.isArray(d.levels) && d.levels.length === n && d.levels.every(l => l === null || [0, 1, 2, 3, 4].includes(l)) && dyes(d.hues, n), 'the players'); isle(s.map); pieces(s.map, sits); d.spent = span(d.spent);
+    d.s = { ...s, phase: 'main', clock: 0, dice: null, hands: Array.from({ length: n }, () => ({})), offers: [], pending: [], last: [] }; return d;      // the rest of a game, empty: nothing is played any more
+  }
+  root.OstojaSave = { LAST, packEnd, unpackEnd, KEY, KEYS, VERSION, LEVELS, seat, pack, unpack };
 })(globalThis);
