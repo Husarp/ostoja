@@ -1,9 +1,9 @@
 // The computer players. choose(view, level) gets only what a player may see and returns one legal move. Levels: 0 very easy, 1 easy, 2 normal, 3 hard, 4 master.
 // A player whose turn it is not gets null back when there is nothing it wants to do. Nothing is remembered between two calls: the same view always gives the same move.
 // Idea: every plan (a town, or a village with the paths to it) has a time: how many rounds until its goods are there, from dice odds, the hand and the exchange rates.
-// Very easy and easy take a roughly good plan, normal the best next plan, hard plays the rest of the game through in its head for each plan and takes the one that wins soonest.
+// Very easy often puts its plan off and spends the goods on whatever it can build at once; easy takes a roughly good plan, normal the best next plan, hard plays the rest of the game through in its head for each plan and takes the one that wins soonest.
 // Master looks at the whole table after each thing it could buy, swap or give away, guesses everybody's chance to win from it, and does what helps itself most, which can be holding somebody else up.
-// Measured, two against two, 400 games a line, cards and awards on, large / medium map: easy beats very easy 63 / 68 %, normal beats easy 82 / 80 %, hard beats normal 67 / 63 %, master beats hard 64 / 59 % (tools/simulate.mjs levels).
+// Measured, two against two, 400 games a line, cards and awards on, large / medium map: easy beats very easy 67 / 69 %, normal beats easy 82 / 80 %, hard beats normal 67 / 63 %, master beats hard 58 / 64 % (tools/simulate.mjs levels).
 // Trading: a swap is worth the time it saves. Very easy never asks, and says yes to a fair swap it needs. Easy asks for what it lacks and takes what looks about fair. Normal weighs every swap against its plan and keeps away from whoever is about to win.
 // Hard and master also work out what the others are after and what they hold from the goods everybody saw (`known` in the view, never a hidden hand), and swap only where they gain more than they give.
 (root => {
@@ -235,15 +235,16 @@
     return null;
   }
   // The master looks at every small swap: what it brings against what it brings the others, and how likely one of them says yes.
+  // After an offer that is gone (accepted, withdrawn, or no longer possible) it asks no more in that turn: what it was cannot be seen any more, and nobody should be asked the same twice.
   function propose(v, hand) {
-    const mine = v.offers.filter(o => o.from === v.me), made = v.made[v.me]; if (made >= LIMIT[4]) return null; const q = quickly(v, 3, plans(v, 3)), now = q(hand);
+    const mine = v.offers.filter(o => o.from === v.me), made = v.made[v.me]; if (made >= LIMIT[4] || made > mine.length) return null; const q = quickly(v, 3, plans(v, 3)), now = q(hand);
     const them = R.partners(v, v.me).filter(p => v.counts[p] > 0 && !danger(v, p)).map(p => other(v, p, 4)), out = [], old = (give, get) => mine.some(o => !R.asks(o) && GOODS.every((k, i) => give[i] <= (o.give[k] || 0) && get[i] >= (o.get[k] || 0))), said = (p, give, get) => mine.some(o => o.answers[p] === 'nie' && !R.asks(o) && GOODS.some((k, i) => get[i] && o.get[k]) && !GOODS.some((k, i) => give[i] > (o.give[k] || 0) && o.give[k]));
     for (let i = 0; i < N; i++) if (hand[i]) for (let j = 0; j < N; j++) if (i !== j) for (const [a, b] of [[1, 1], [2, 1], [1, 2]]) {
       const give = one(i, a), get = one(j, b); if (hand[i] < a || old(give, get)) continue; const to = []; let miss = 1; for (const o of them) { const has = mayHave(o, get); if (has < .2 || said(o.p, give, get)) continue; const his = helps(o, give, get); if (his < .1) continue; to.push(o.p); miss *= 1 - has * keen(his); } if (!to.length || 1 - miss < SURE[4]) continue;
       out.push({ give, get, to, yes: 1 - miss, s: (now - q(swap(hand, get, give)) + .2) * (1 - miss) });
     }
-    const gone = made - mine.length, list = out.sort((a, c) => c.s - a.s).slice(0, 6 + gone).map(x => { const l = x.to.map(p => ({ p, s: worth(v, 4, hand, x.give, x.get, p, 0) })).filter(y => y.s > 0); return { ...x, to: l.map(y => y.p), s: Math.max(...l.map(y => y.s)) * x.yes }; }).filter(x => x.to.length).sort((a, c) => c.s - a.s);
-    const x = list[gone]; return x ? { type: 'offer', player: v.me, to: x.to, give: bag(x.give), get: bag(x.get) } : null;      // offers that are gone again count too: the next one is always another
+    const list = out.sort((a, c) => c.s - a.s).slice(0, 6).map(x => { const l = x.to.map(p => ({ p, s: worth(v, 4, hand, x.give, x.get, p, 0) })).filter(y => y.s > 0); return { ...x, to: l.map(y => y.p), s: Math.max(...l.map(y => y.s)) * x.yes }; }).filter(x => x.to.length).sort((a, c) => c.s - a.s);
+    const x = list[0]; return x ? { type: 'offer', player: v.me, to: x.to, give: bag(x.give), get: bag(x.get) } : null;
   }
 
   // An own offer somebody could still accept, although it no longer helps (the good came another way).
@@ -335,7 +336,7 @@
       const old = stale(v, level, l, hand); if (old) return old;
       const ask = proposal(v, level, l, hand); if (ask) return ask; if (now) return now;      // the bank takes four for one, so normal and hard ask the others first
       // Something else on the side, if the plan does not suffer from it
-      if (level < 2) { const x = l.slice(1).find(y => enough(hand, step(y).cost)); if (x && level && noise(me, v.round, 'side') < .5) return build(step(x)); }
+      if (level < 2) { const x = l.slice(1).find(y => enough(hand, step(y).cost)); if (x && (!level || noise(me, v.round, 'side') < .5)) return build(step(x)); }
       else for (const x of l.slice(1, 6)) if (enough(hand, x.cost) && wait(plus(hand, x.cost, -1), plus(look(v).me.income, x.pay, v.players / 36), rates, best.cost) <= best.t + (level > 2 ? .4 : .25) + (x.gain.own || x.gain.hurt > 1 ? .6 : 0)) return build(step(x));
       if (v.tales && level > 1 && v.deck && enough(hand, COST.karta) && wait(plus(hand, COST.karta, -1), look(v).me.income, rates, best.cost) <= best.t + (big && level > 2 ? .8 : .3)) return { type: 'buy', player: me };
     }
@@ -358,7 +359,7 @@
   const WEIGHTS = [-.351, -.36, .481, .812, .099, .194, .188, .343, .131, .107, .665, .292, -1.318, -.239, .029, -.252, .201];
   function traits(v, map, q, hand, awards, cards, kronika, was, taken) {
     const o = ground(v, map, q, was, taken), points = M.points(map, q) + (awards ? Object.entries(R.AWARDS).reduce((n, [k, a]) => n + (awards[k] === q ? a.points : 0), 0) : 0) + kronika, need = Math.max(0, v.target - points), n = total(hand), f = fields(map), key = points + ',' + hand.join();
-    let m = o.memo.get(key); if (!m) { let best = 0; for (const x of o.all) if (x.d <= 3) best = Math.max(best, f.sum.get(x.id) / (x.d + 1)); m = { best, left: Math.min(20, rounds({ ...v, map }, { ...o, points }, hand, o.all)) }; o.memo.set(key, m); }
+    let m = o.memo.get(key); if (!m) { let best = 0; for (const x of o.all) if (x.d <= 3) best = Math.max(best, f.sum.get(x.id) / (x.d + 1)); m = { best, left: Math.min(60, rounds({ ...v, map }, { ...o, points }, hand, o.all)) }; o.memo.set(key, m); }
     const lead = awards ? Math.max(-3, Math.min(3, R.longest(map, q) - Math.max(4, ...Array.from({ length: v.players }, (_, p) => p === q ? 0 : R.longest(map, p))))) : 0;
     return [need, m.left, 5 / (m.left + 1), Math.sqrt(total(o.income)), ...o.income.slice(0, 4).map(Math.sqrt), Math.min(n, 7), Math.max(0, n - 7), cards, lead, +(awards?.droga === q), +(awards?.porty === q), m.best, ((q - v.turn + v.players) % v.players || v.players) / v.players, o.houses.filter(h => !h.town).length];
   }

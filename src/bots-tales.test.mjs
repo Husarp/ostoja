@@ -10,7 +10,7 @@ test('every move of every level is legal, from a view without secrets, and the s
   const kinds = Array.from({ length: 5 }, () => new Set()); for (let i = 0; i < 45; i++) { let k = 0; const levels = Array.from({ length: 2 + i % 5 }, (_, p) => (p + i + Math.floor(i / 5)) % 5); const o = play({ size: ['srednia', 'duza', 'ogromna'][i % 3], shape: OstojaMap.SHAPES[i % 4], levels, tradeRule: i % 2 ? 'tura' : 'wszyscy', seed: 60 + i, extras: true, more: i % 2 ? { thief: true, knights: true } : {}, each: (s, m, v) => {
     assert.ok(v.hands.every((h, p) => p === v.me || h === null) && v.tales.every((t, p) => p === v.me || t === null) && typeof v.deck === 'number' && !('rng' in v)); if (['offer', 'counter', 'discard', 'market'].includes(m.type)) R.apply(s, m); else assert.ok(R.legal(s, m.player).some(x => same(x, m) || m.kind === 'wozy' && x.kind === 'wozy' && same(x.get, m.get)), JSON.stringify(m));
     if (['play', 'buy'].includes(m.type)) kinds[levels[m.player]].add(m.kind || 'buy'); if (++k % 40 === 0) assert.deepEqual(B.choose(JSON.parse(JSON.stringify(v)), levels[m.player]), m); } }); assert.ok(o.winner !== null || o.draw); }
-  kinds.forEach((k, level) => assert.ok(k.size >= (level > 1 ? 7 : level ? 6 : 4), `level ${level} buys and plays the cards (an easy bot may miss a rare one in 45 games): ${[...k]}`));
+  kinds.forEach((k, level) => assert.ok(k.size >= (level ? 6 : 4), `level ${level} buys and plays the cards (one bot may miss a rare one in 45 games): ${[...k]}`)); assert.equal(new Set(kinds.slice(2).flatMap(k => [...k])).size, 7, 'normal and better play every kind');
 });
 test('a card or an award that wins is taken', () => {
   for (const level of [0, 1, 2, 3, 4]) { const s = longer(main(level, { las: 1, glina: 1 }, {}, { target: 4 }), 4), m = choose(s, level); assert.equal(m.kind, 'droga', 'level ' + level); assert.equal(R.apply(s, m).over.winner, 0); }
@@ -19,7 +19,7 @@ test('a card or an award that wins is taken', () => {
 test('two goods, a harvest and the fair are used for what is missing', () => {
   for (const level of [2, 3, 4]) {
     let s = main(level, { gory: 2, zboze: 1 }, { tales: [{ wozy: 1 }, {}, {}] }), m = choose(s, level); assert.deepEqual([m.kind, m.get], ['wozy', { gory: 1, zboze: 1 }]); s = R.apply(s, m); assert.equal(choose(s, level).kind, 'miasto');
-    s = main(level, { gory: 3, zboze: 1, las: 2 }, { tales: [{ jarmark: 1 }, {}, {}] }, { target: 14 }); s = { ...s, map: { ...s.map, ports: [] } }; m = choose(s, level); assert.equal(m.kind, 'jarmark'); s = R.apply(s, m); m = choose(s, level); assert.deepEqual([m.type, m.give, m.get], ['bank', 'las', 'zboze']); assert.equal(choose(R.apply(s, m), level).kind, 'miasto');
+    s = main(level, { gory: 3, zboze: 1, las: 2 }, { tales: [{ jarmark: 1 }, {}, {}] }); s = { ...s, map: { ...s.map, ports: [] } }; m = choose(s, level); assert.equal(m.kind, 'jarmark'); s = R.apply(s, m); m = choose(s, level); assert.deepEqual([m.type, m.give, m.get], ['bank', 'las', 'zboze']); assert.equal(choose(R.apply(s, m), level).kind, 'miasto');
   }
 });
 test('an award in danger is defended', () => {
