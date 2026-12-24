@@ -26,19 +26,31 @@ test('137: the map may go to a new town only while nothing lies over the island,
   } finally { delete globalThis.matchMedia; delete globalThis.OstojaView; }
 });
 
+test('134: the setup screen is seen before its island is made; it is made once, for the small map, for the painting ahead and for the game', async () => {
+  const frames = [], { make } = OstojaMap, made = [], ahead = [], real = globalThis.requestAnimationFrame; OstojaMap.make = o => { made.push(o.size); return make(o); }; globalThis.requestAnimationFrame = f => frames.push(f); globalThis.OstojaView = { ...noted, fine() {}, ahead: m => ahead.push(m) }; try {
+    const p = table(); p.DO.go('setup'); p.st.set.size = 'duza'; assert.match(p.html(), /data-map/); assert.deepEqual([made.length, ahead.filter(Boolean).length], [0, 0]); frames.splice(0).forEach(f => f()); await new Promise(ok => setTimeout(ok, 20));
+    assert.deepEqual(made, ['duza']); assert.equal(ahead.at(-1).seed, p.st.set.seed); p.html(); p.html(); assert.equal(made.length, 1, 'a tap on the screen makes no new one'); p.DO.seed(); p.html(); assert.equal(made.length, 1); p.a.begin(); assert.equal(made.length, 2, 'the game does not wait for a frame'); assert.equal(p.st.game.map.seed, p.st.set.seed); assert.deepEqual(p.faults, []); await new Promise(ok => setTimeout(ok, 5)); clearTimeout(p.st.game.timer);
+  } finally { OstojaMap.make = make; globalThis.requestAnimationFrame = real; delete globalThis.OstojaView; }
+});
+
 // ---- the view itself, on an empty screen; the pieces on their way (src/ui/placing.js) are played by hand
 let env, P; globalThis.OstojaPlacing = { board: e => { env = e; const list = []; return P = { list, get busy() { return list.length > 0; }, shown: s => s, play(added) { list.push(...added.map(one => ({ one }))); return true; }, stop() { return list.splice(0).map(o => o.one); }, done(o) { list.splice(list.indexOf(o), 1); env.over(o); } }; } };
 Object.assign(globalThis, { document: { createElement: node }, devicePixelRatio: 2.625, addEventListener() {}, Image: class { set src(v) { Promise.resolve().then(() => this.onload?.()); } } }); await import('./easel.js'); await import('./view.js'); const real = globalThis.OstojaView;
 let frames = []; globalThis.requestAnimationFrame = f => frames.push(f); globalThis.cancelAnimationFrame = i => { frames[i - 1] = null; }; const tick = (ms = 0) => new Promise(ok => setTimeout(ok, ms)), run = async (ms, each) => { for (const end = performance.now() + ms; performance.now() < end;) { const l = frames; frames = []; l.forEach(f => f?.(performance.now())); each?.(); await tick(4); } };
 function screen(w = 412, h = 892) {
   const box = node(), kids = Array.from({ length: 7 }, node); kids[1].append(node(), node(), node()); kids[1].children[1].append(node(), node()); Object.assign(box, { offsetWidth: w, offsetHeight: h, getBoundingClientRect: () => ({ left: 0, top: 0, width: box.offsetWidth }) }); Object.defineProperty(box, 'children', { get: () => kids });
-  const off = new AbortController(), V = real.create(box, art, { tap() {}, safe: () => ({ top: 44, bottom: 146 }), near: () => 96 * Math.min(w / 314, h / 620) / V.W, signal: off.signal }), finger = (type, id, x, y) => box.on[type]({ pointerId: id, type, clientX: x, clientY: y, target: { closest: () => null } }); return { V, off, finger, at: () => [V.x, V.y, V.z] };
+  const off = new AbortController(), V = real.create(box, art, { tap() {}, safe: () => ({ top: 44, bottom: 146 }), near: () => 96 * Math.min(w / 314, h / 620) / V.W, signal: off.signal }), finger = (type, id, x, y) => box.on[type]({ pointerId: id, type, clientX: x, clientY: y, target: { closest: () => null } }); return { V, off, finger, top: kids[6], at: () => [V.x, V.y, V.z] };
 }
 const isle = (seed, size) => B.settle(OstojaMap.make({ seed, size, shape: 'losowa' }), 4), town = (map, i) => { const h = map.houses.filter(h => h.kind === 'wies')[i]; return M.build(map, h.team, 'miasto', { id: M.cornerId(h, h.c), q: h.q, r: h.r, c: h.c }); }, seat = (V, h, map) => { const m = /left:([-\d.]+)px;top:([-\d.]+)px/.exec(V.pos(...B.stand(map.cells, h))); return [V.x + m[1] * V.z, V.y + m[2] * V.z]; };
 const calm = (more = {}) => Object.assign(() => 1, { visit: () => ({ ms: 60, stay: 40, own: false, ...more }) });
 
 test('126: two fingers come as close on every size of island: a field takes about three quarters of a phone, and the sharp pieces are nearly as fine as the screen there', () => {
   for (const size of ['srednia', 'duza', 'ogromna']) { const s = screen(), { V } = s; V.set(isle(9, size)); V.flush(); V.zoom(99); const px = V.z * V.W; assert.ok(px > 288 && px < 320, `${size}: ${px}`); assert.ok(px > 1.7 * V.W - 1e-6, 'never less than before'); V.zoom(1e-9); assert.ok(V.z * V.W < 60); s.off.abort(); }
+});
+
+test('134: two fingers that make the island small paint its numbers anew only a few times, never smaller than 20 points, and at the end in the exact size', () => {
+  const s = screen(), { V } = s, set = []; s.top.style.setProperty = (k, v) => { if (k === '--nf') set.push([v, V.z]); }; V.set(isle(9, 'duza')); V.flush(); V.zoom(4); set.length = 0; s.finger('pointerdown', 1, 100, 400); s.finger('pointerdown', 2, 312, 400); for (let i = 0; i <= 60; i++) s.finger('pointermove', 2, 312 - 3 * i, 400);
+  assert.ok(V.z * V.W < 60, `${V.z * V.W}`); const seen = set.filter(([v]) => v); assert.ok(seen.length > 1 && seen.length < 7, `${seen.length} sizes`); for (const [v, z] of seen) assert.ok(v * 17 * z > 20 - 1e-6 && v * 17 * z < 23.3); s.finger('pointerup', 2, 132, 400); const now = set.at(-1)[0] * 17 * V.z; assert.ok(now > 20 - 1e-6 && now < 21.01, `${now}`); s.off.abort();
 });
 
 test('137: a town that is placed: the map glides there, a little closer, the town begins once it is there, and the map glides back to the very same place', async () => {
