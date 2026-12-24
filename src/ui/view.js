@@ -111,7 +111,7 @@
     function mend(rects, made, want) {      // made: ground and lights of each of them, one after the other
       const out = rects.map((r, i) => [...r, { land: made[i * 2], lights: made[i * 2 + 1] }]), now = bare(want), seen0 = new Map(), old = of => { if (!seen0.has(of)) seen0.set(of, changed(of, now).length > 0); return seen0.get(of); };
       painted = want; const l = lights.getContext('2d'), seenNow = shown ? seen(shown).map(k => k.id) : [];
-      OstojaEasel.edit(land, g => { for (const [x, y, w, h, d] of out) { g.clearRect(x, y, w, h); g.drawImage(d.land, x, y); } });
+      OstojaEasel.edit(land, g => { for (const [x, y, w, h, d] of out) { g.clearRect(x, y, w, h); g.drawImage(d.land, x, y); } }); land.unknown = !!land.style.visibility;
       for (const [x, y, w, h, d] of out) {
         l.clearRect(x / 2, y / 2, w / 2, h / 2); l.drawImage(d.lights, x / 2, y / 2);      // the places are whole and even
         zero(d.land, d.lights);
@@ -144,16 +144,24 @@
     const hole = () => { const l = [...tiles.values()].filter(firm); cut(land, land.style.visibility ? [] : l); cut(under, l.some(c => c.low) ? l.filter(c => !c.low) : []); };
     // From the plain picture to the detailed pieces and back the change is soft: a new piece comes in slowly, and all of them when another sharpness is shown. Until a piece is all there, what lies under it is not cut away
     const firm = c => c.on && performance.now() - c.since >= FADE; let showed = 0, fading = 0;
+    // What was drawn out of sight costs its first frame on the screen much more than the next ones, and a pinch would need five such pieces and the whole picture at once: so each is handed over in a quiet moment, one a frame, far too faint to be seen
+    let handing = null; const handed = () => { const c = handing; if (!c) return; handing = null; c.style.opacity = ''; if (c === land) { c.style.visibility = 'hidden'; return; } c.style.transform = c.place; if (!c.on) c.style.display = 'none'; };
+    function hand() {
+      const next = root.requestAnimationFrame; if (!next || handing || at.size || goal || root.document.hidden || signal?.aborted) return; const c = land?.unknown && land.style.visibility ? land : [...tiles.values()].find(c => c.unknown && !c.on); if (!c) return;
+      handing = c; c.style.opacity = '.004'; if (c === land) c.style.visibility = ''; else { const [bw, bh] = size(); c.place = c.style.transform; c.style.transform = `translate(${(bw / 2 - V.x) / V.z}px,${(bh / 2 - V.y) / V.z}px) scale(${8 / c.width / V.z})`; c.style.display = ''; }      // a piece may lie outside the screen: as a speck in the middle of it
+      next(() => next(() => { if (handing === c) { c.unknown = false; handed(); } hand(); }));
+    }
     function put(c, on, soft) {
+      if (handing === c) { if (!on) return; handed(); } if (on) c.unknown = false;
       if (!c.on === !on) { if (!on && !c.style.display && performance.now() - c.since >= FADE) c.style.display = 'none'; return; } c.on = on; c.since = soft ? performance.now() : -1e9; if (on) c.style.display = ''; else if (!soft) c.style.display = 'none';
       c.style.animation = soft ? `${on ? 'v-in' : 'v-out'} ${FADE}ms linear both` : 'none'; if (soft) { clearTimeout(fading); fading = setTimeout(cover, FADE + 20); fading.unref?.(); }
     }
     function cover() {      // The pieces of the double tap lie under all others as soon as they fill the screen, so nothing gets soft when the island is moved or made smaller. Of the other sharpnesses at hand the one that fills most of the screen is shown, and only what lies on the screen; under a full set of its pieces the soft picture would only shine out around their edges
-      if (!land) return; const S = level(), on = new Set(); let best = 0, full = false; shown = 0;
+      if (!land) return; if (handing === land) handed(); const S = level(), on = new Set(); let best = 0, full = false; shown = 0;
       if (S) { const S0 = base(), low = seen(S0); full = low.every(k => tiles.has(k.id)); if (!full || S !== S0) for (const s of new Set([S, ...[...tiles.values()].map(c => c.S)])) { if (full && s === S0) continue; const l = seen(s), have = l.filter(k => tiles.has(k.id)), n = have.length / l.length; if (n > best) { best = n; shown = s; on.clear(); for (const k of have) on.add(k.id); } } if (full && best < 1) { shown ||= S0; for (const k of low) on.add(k.id); } }
-      const turn = !shown !== !showed; showed = shown; for (const [id, c] of tiles) { put(c, on.has(id), turn || on.has(id) && c.fresh); c.fresh = false; } const v = (full || best === 1) && [...on].every(id => firm(tiles.get(id))) ? 'hidden' : ''; if (land.style.visibility !== v) land.style.visibility = v; hole();
+      const turn = !shown !== !showed; showed = shown; for (const [id, c] of tiles) { put(c, on.has(id), turn || on.has(id) && c.fresh); c.fresh = false; } const v = (full || best === 1) && [...on].every(id => firm(tiles.get(id))) ? 'hidden' : ''; if (land.style.visibility !== v) land.style.visibility = v; if (!v) land.unknown = false; hole();
     }
-    const drop = id => { for (const k of id ? [id] : [...tiles.keys()]) { const c = tiles.get(k); if (!c) continue; c.remove(); zero(c); tiles.delete(k); } if (land) { land.style.visibility = ''; hole(); } };
+    const drop = id => { for (const k of id ? [id] : [...tiles.keys()]) { const c = tiles.get(k); if (!c) continue; c.remove(); zero(c); tiles.delete(k); } if (land) { if (handing === land) handed(); land.style.visibility = ''; hole(); } };
     function block(k, all) {      // k and its neighbours, up to four, if they are missing too: drawn in one go
       const at = (x, y) => all.find(o => o.S === k.S && Math.abs(o.x - x) < 1e-6 && Math.abs(o.y - y) < 1e-6); let out = [k];
       for (const w of [k.t, -k.t]) for (const h of [k.t, -k.t]) for (const l of [[k, at(k.x + w, k.y)], [k, at(k.x, k.y + h)], [k, at(k.x + w, k.y), at(k.x, k.y + h), at(k.x + w, k.y + h)]]) if (l.length > out.length && l.every(Boolean)) out = l; return out;
@@ -164,13 +172,13 @@
       const lack = l => l.filter(k => !tiles.has(k.id)), old = list.filter(k => tiles.get(k.id)?.stale), low = far && S ? seen(S0, v, brim) : [], most = Math.max(list.length + (S === S0 ? 0 : low.length), Math.floor(KEPT / ((far ? SHEET : TILE) + 8) ** 2)), more = S && S !== S0 && far ? [...low, ...seen(S, v, brim)] : low; let next = old.length ? old : lack(list);      // pieces that show an old state change together
       const keep = [...new Set([...list, ...more].map(k => k.id))].slice(0, most);
       if (!old.length && next.length) next = far && list.length > next.length ? block(next[0], next) : next.slice(0, 1);      // the middle one first and alone
-      if (!next.length) { cover(); release(); if (!at.size && !goal && !P?.busy) next = lack(more).filter(k => keep.includes(k.id)); if (!next.length) return; next = block(next[0], next); }
+      if (!next.length) { cover(); release(); hand(); if (!at.size && !goal && !P?.busy) next = lack(more).filter(k => keep.includes(k.id)); if (!next.length) return; next = block(next[0], next); }
       const big = next[0].S * V.W > 360; if (big && !bigIn) { const l = loadBig(); if (!far) return l.then(() => later(0)); }      // the soft picture waits a moment for them
       const want = bare(far ? spec : painted); cuts.run('tiles', OstojaEasel.pieces(want, V.W, F, dressed(want, big && !far ? closer(art) : art), next), made => {
         if (far && changed(want, bare(spec)).length) { zero(...made); return later(0); }      // something was built meanwhile: they do not have it
-        for (const [i, c] of made.entries()) { const { id, S, x, y, t } = next[i], old = tiles.has(id); drop(id); Object.assign(c, { S, at: [x, y], side: t, of: want, fresh: !old, on: false, since: 0 }); c.style.cssText = `left:0;top:0;width:${c.width}px;height:${c.height}px;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${1 / S})`; c.low = S === S0; tiles.set(id, c); (c.low ? under : sharp).append(c); }      // placed by a transform: left and top would be rounded to whole pixels, and the lines of two pieces would not meet
+        for (const [i, c] of made.entries()) { const { id, S, x, y, t } = next[i], old = tiles.has(id); drop(id); Object.assign(c, { S, at: [x, y], side: t, of: want, fresh: !old, unknown: true, on: false, since: 0 }); c.style.cssText = `left:0;top:0;width:${c.width}px;height:${c.height}px;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${1 / S})`; c.low = S === S0; tiles.set(id, c); (c.low ? under : sharp).append(c); }      // placed by a transform: left and top would be rounded to whole pixels, and the lines of two pieces would not meet
         const rank = id => { const i = keep.indexOf(id); return i < 0 ? 1 / 0 : i; }; for (const id of [...tiles.keys()].sort((a, b) => rank(b) - rank(a)).slice(0, Math.max(0, tiles.size - most))) drop(id);      // too many: those of another sharpness go first, then the farthest
-        cover(); release(); later(0);
+        cover(); release(); hand(); later(0);
       }, want, ask('pieces', { want, W: V.W, F, list: next, fine: true, big, first: list.includes(next[0]) && !list.some(k => tiles.has(k.id)) }));      // only the very first one goes ahead of a new house
     }
     let due = false; function later(ms = 150) { if (ms && due && desk().ready) return; clearTimeout(timer); due = true; timer = setTimeout(() => { due = false; pump(); }, ms); timer.unref?.(); }      // the Worker is asked every now and then, also while the view moves; without it: once the view stands still

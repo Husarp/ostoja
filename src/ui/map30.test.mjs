@@ -118,6 +118,16 @@ test('49c: nothing gets soft when the island is made a little smaller or moved: 
   const z = V.z; let soft = 0; await two(380, 270, 24, () => { if (land.style.visibility !== 'hidden') soft++; }); assert.ok(V.z < z / 1.3); assert.equal(soft, 0, 'the soft picture never shows on the way'); s.off.abort();
 }));
 
+test('134: what was drawn out of sight is handed to the screen in quiet moments, one a frame and too faint to be seen; then it lies as it was drawn, and nothing waits any more when a pinch needs it', () => withWorker(async () => {
+  let frames = []; const real_ = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = f => frames.push(f); try {
+    const s = screen(), { V } = s, map = isle(9, 'duza'); V.set(map); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); let i = 1; const faint = () => [...s.sharp(), s.world.children[2]].filter(c => c.style.opacity === '.004'), all = async each => { for (let idle = 0; idle < 14; ) { const l = frames; frames = []; l.forEach(f => f(0)); each?.(); if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) w.answer(o); } else idle += l.length ? 0 : 1; await tick(12); } }; await all(); V.look(6, 6, 126 / V.W); let one = 0;
+    await all(() => { const l = faint(); assert.ok(l.length <= 1, 'one a frame'); one += l.length; for (const c of l) assert.ok(!c.on && !c.style.display); });
+    const ahead = s.sharp().filter(c => !c.on); assert.ok(ahead.length > 1 && one >= ahead.length, `${one} times for ${ahead.length}`); for (const c of s.sharp()) { assert.equal(c.unknown, false); assert.equal(c.style.opacity || '', ''); assert.equal(c.style.transform, undefined, 'where its cssText has put it'); } assert.ok(ahead.every(c => c.style.display === 'none'));
+    const land = s.world.children[2]; assert.equal(land.style.visibility, 'hidden'); land.unknown = true; V.look(6, 6, 126 / V.W); await tick(200); await all(); assert.equal(land.unknown, false, 'the whole picture, too, after somebody has built'); assert.equal(land.style.visibility, 'hidden'); assert.equal(land.style.opacity, '');
+    land.unknown = true; s.finger('pointerdown', 1, 200, 400); await tick(200); await all(() => assert.equal(faint().length, 0, 'not under a finger')); assert.equal(land.unknown, true); s.finger('pointerup', 1, 0, 0); s.off.abort();
+  } finally { globalThis.requestAnimationFrame = real_; }
+}));
+
 test('49b: a day that passes is painted only as often as it can be seen, and ends in its own light', () => {
   const s = screen(), { V } = s, tint = s.kids[4]; V.set(isle(9, 'srednia')); V.flush(); V.time(16); const seen = new Set(), steps = []; for (let h = 16; h < 23; h += .04) steps.push(h); for (const h of [...steps, 23]) { V.time(h); seen.add(tint.style.backgroundColor); }
   assert.ok(seen.size > 8, 'evening comes in small steps'); assert.ok(seen.size < steps.length / 2, `${seen.size} lights in ${steps.length} seconds`); assert.equal(tint.style.backgroundColor, real.dusk(23).tint); s.off.abort();
