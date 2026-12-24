@@ -22,11 +22,11 @@ globalThis.measure = (() => {
   const over = async (ms, f) => { const t0 = performance.now(); for (let t = 0; t < 1;) { await frame(); t = Math.min(1, (performance.now() - t0) / ms); f(t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2); } };
   async function pinch(from, to, ms, each) { const cx = 180, cy = 380, set = (type, d) => { touch(type, 71, cx - d / 2, cy - d / 3); touch(type, 72, cx + d / 2, cy + d / 3); }; set('pointerdown', from); await over(ms, k => { set('pointermove', from * (to / from) ** k); each?.(); }); set('pointerup', to); }
   async function pan(path, ms, each) { let [x, y] = path[0]; touch('pointerdown', 71, x, y); for (const [a, b] of path.slice(1)) { const [u, v] = [x, y]; await over(ms, k => { touch('pointermove', 71, x = u + (a - u) * k, y = v + (b - v) * k); each?.(); }); } touch('pointerup', 71, x, y); }
-  // ---- how sharp the island is right now: canvas pixels per screen pixel at points of the screen where it lies; the least of them counts, and the part of them under .85
+  // ---- how sharp the island is right now: canvas pixels per screen pixel at points of the screen where it lies; the least of them counts, and the part of them under .76 (the plain picture is shown up to 1.3 times its size, src/ui/view.js level)
   function sharp(middle) {
     const w = el.querySelector('.v-world'), b = view().getBoundingClientRect(), W = w.getBoundingClientRect(), dpr = devicePixelRatio, l = [...w.querySelectorAll('canvas')].filter(c => !c.style.opacity && c.width && c.style.display !== 'none' && getComputedStyle(c).visibility !== 'hidden').map(c => { const r = c.getBoundingClientRect(); return [r, c.width / (r.width * dpr)]; }), out = [];
     for (let i = 0; i < 9; i++) for (let j = 0; j < 15; j++) { const x = b.left + b.width * (i + .5) / 9, y = b.top + b.height * (j + .5) / 15; if (x < W.left + W.width * .12 || x > W.right - W.width * .12 || y < W.top + W.height * .2 || y > W.bottom - W.height * .15 || middle && Math.hypot(x - 180, y - 380) > 90) continue; let k = 0; for (const [r, s] of l) if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) k = s; out.push(k); }      // the last one lies on top
-    return { least: out.length ? Math.min(...out) : 1, most: Math.max(1, ...out), soft: out.length ? out.filter(k => k < .85).length / out.length * 100 : 0 };
+    return { least: out.length ? Math.min(...out) : 1, most: Math.max(1, ...out), soft: out.length ? out.filter(k => k < .76).length / out.length * 100 : 0 };
   }
   async function until(f, limit = 15000) { const t = performance.now(); while (!f() && performance.now() - t < limit) await frame(); return performance.now() - t; }
   const quiet = async (ms = 700, limit = 25000) => { const t0 = performance.now(); let last = t0; while (performance.now() - last < ms && performance.now() - t0 < limit) { if (app.V?.busy) last = performance.now(); await nap(50); } };
@@ -37,7 +37,7 @@ globalThis.measure = (() => {
     await until(() => app.V && !view().classList.contains('v-new') && app.V.z); out.island = performance.now() - t; await until(() => sharp().soft === 0); out['island sharp'] = performance.now() - t; out['new game: longest block'] = Math.max(0, ...long.filter(([a]) => a > t).map(x => x[1]));
     const whole = app.V.z, near = app.near(), k = Math.min(3, near * 1.1 / whole), a = 80, b = a * k; out['whole: canvas per screen pixel'] = sharp().least;
     // the first pinch comes at once, before anything is ready ahead
-    await frames('pinch in', out, () => pinch(a, b, 600)); out['in: sharp middle'] = await until(() => sharp(true).least >= .85); out['in: sharp all'] = out['in: sharp middle'] + await until(() => sharp().soft === 0); out['in: least canvas per screen pixel'] = sharp().least;
+    await frames('pinch in', out, () => pinch(a, b, 600)); out['in: sharp middle'] = await until(() => sharp(true).least >= .76); out['in: sharp all'] = out['in: sharp middle'] + await until(() => sharp().soft === 0); out['in: least canvas per screen pixel'] = sharp().least;
     await quiet(); await frames('pan', out, () => pan([[250, 500], [90, 330], [260, 300], [120, 520], [250, 500]], 450)); await quiet();
     { let worst = 0, n = 0, soft = 0; await pan([[250, 500], [90, 330], [260, 300], [120, 520], [250, 500]], 450, () => { const s = sharp().soft; worst = Math.max(worst, s); n++; soft += s > 0; }); out['pan: soft worst %'] = worst; out['pan: soft frames %'] = soft / n * 100; } await quiet();
     await frames('pinch out', out, () => pinch(b, a, 600)); await quiet(); await pinch(a, b, 500); await quiet();
