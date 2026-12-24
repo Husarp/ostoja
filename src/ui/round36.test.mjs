@@ -25,7 +25,7 @@ test('both languages have every key, with the same places for names and numbers 
   for (const [k, t] of Object.entries(TEXT)) {
     assert.equal(t.length, 2, k); const [pl, en] = t, all = [pl].flat(); assert.ok(Array.isArray(pl) ? pl.length === 3 : typeof pl === 'string', k); assert.equal(typeof en, 'string', k); assert.equal(!!en, !!all[0], `${k}: empty in one language`);
     for (const x of all) { assert.equal(places(x), places(en), k); assert.equal(tags(x), tags(en), k); } for (const x of all) for (const m of x.matchAll(/#([^}]*)\}/g)) assert.equal(m[1].split('|').length, 3, k); for (const m of en.matchAll(/#([^}]*)\}/g)) assert.equal(m[1].split('|').length, 2, k);
-    assert.doesNotMatch(en.replace('Polski', ''), /[ąćęłńóśźż]/i, k); assert.doesNotMatch(en, /harbour|colour|neighbour|\bcatan\b|settler/i, `${k}: American, and no names of other games`); assert.doesNotMatch(all.join(), /opowie[sś]/i, `${k}: development cards, not tales`);
+    assert.doesNotMatch(en.replace('Polski', '').replace('Język / Language', ''), /[ąćęłńóśźż]/i, k);      // the language asked for and the question about it stand in their own words assert.doesNotMatch(en, /harbour|colour|neighbour|\bcatan\b|settler/i, `${k}: American, and no names of other games`); assert.doesNotMatch(all.join(), /opowie[sś]/i, `${k}: development cards, not tales`);
   }
 });
 test('numbers and gender: the forms of Polish, one and many in English', () => {

@@ -7,12 +7,25 @@
 // onchange's `what` is 'status', 'room', 'view' or 'clock'. 'view' comes once per move, so view.last can be shown move by move; 'clock' once, when the last ten seconds begin.
 // state.clock = { ends, of, seats }: the moment (by this phone's own Date.now(), however wrong it is) at which the game goes on without these seats, of how many ms; null = it waits as long as it takes.
 (root => {
-  const ROOM = root.OstojaRoom, KEY = 'ostoja.online', API = '/v1/ostoja/', TIMES = { ping: 20_000, silent: 45_000, answer: 10_000, wake: 4000, retry: [500, 1000, 2000, 4000, 8000, 15_000, 30_000] }, TRIES = 4;
+  const ROOM = root.OstojaRoom, KEY = 'ostoja.online', API = '/v1/ostoja/', TIMES = { ping: 20_000, silent: 45_000, answer: 10_000, wake: 4000, grace: 6000, retry: [500, 1000, 2000, 4000, 8000, 15_000, 30_000] }, TRIES = 4;
 
   function create({ url, store = null, lang = () => undefined, onchange = () => {}, Socket = root.WebSocket, fetch = root.fetch?.bind(root), times = {} }) {
     const T = { ...TIMES, ...times }, base = String(url).replace(/\/+$/, ''), box = f => { try { return f(); } catch { return null; } };      // the storage may be blocked
     const state = { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null, error: null };
-    let ws = null, up = false, key = null, tries = 0, met = false, turn = 0, heard = 0, nextId = 1, n = 0, retry, beat, limit, last, queue = [], sent = false, entered = null;      // turn: counts entries, so that an answer to an older one is ignored
+    let ws = null, up = false, key = null, tries = 0, met = false, turn = 0, heard = 0, nextId = 1, n = 0, retry, beat, limit, last, queue = [], sent = false, entered = null, quiet, told = null;      // turn: counts entries, so that an answer to an older one is ignored; told: the room as the server said it last
+    // A break shorter than `grace` is not spoken of (play review of 0.2.0): somebody whose connection broke is shown as gone only when it stayed broken that long, so who is back before
+    // was never gone; my own break is `brief` until then. The server and what it decides are as they were.
+    const known = new Map();      // person -> { here: as shown, timer }
+    const still = () => { for (const k of known.values()) { clearTimeout(k.timer); delete k.timer; } };
+    function calm(m) {
+      for (const p of m.people) {
+        const k = known.get(p.id);
+        if (!p.here && k?.here) { k.timer ??= setTimeout(() => { known.set(p.id, { here: false }); state.room = calm(told); show('room'); }, T.grace); k.timer.unref?.(); }
+        else { clearTimeout(k?.timer); known.set(p.id, { here: p.here }); }
+      }
+      const as = (id, x) => ({ ...x, here: known.get(id)?.here ?? x.here });
+      return { ...m, people: m.people.map(p => as(p.id, p)), seats: m.seats.map(s => s.who ? as(s.who, s) : s) };
+    }
 
     const tell = what => onchange(state, what), status = (s, error = state.error) => { if (state.status === s && state.error === error) return; state.status = s; state.error = error; tell('status'); };
     function timed(m) {      // the server says how long is left, never when: only the way of the message is missing in it
@@ -22,14 +35,14 @@
     const saved = () => { const k = box(() => JSON.parse(store.getItem(KEY))); return k && typeof k.ticket === 'string' && ROOM.CODE.test(k.code) ? k : null; };
     const keep = k => box(() => k ? store.setItem(KEY, JSON.stringify(k)) : store.removeItem(KEY));
     const settle = out => { entered?.(out); entered = null; };
-    function cut() { up = sent = false; clearTimeout(retry); clearTimeout(limit); clearInterval(beat); const old = ws; ws = null; if (old) { old.onopen = old.onmessage = old.onclose = old.onerror = null; box(() => old.close()); } }
+    function cut() { still(); up = sent = false; clearTimeout(retry); clearTimeout(limit); clearInterval(beat); const old = ws; ws = null; if (old) { old.onopen = old.onmessage = old.onclose = old.onerror = null; box(() => old.close()); } }
     function finish(why) {      // out of the room, no coming back by itself
-      cut(); clearTimeout(last); turn++; key = null; Object.assign(state, { code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null }); const left = queue; queue = [];
+      cut(); clearTimeout(last); clearTimeout(quiet); known.clear(); state.brief = false; turn++; key = null; Object.assign(state, { code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null }); const left = queue; queue = [];
       status('off', why); settle({ ok: false, why: why || 'left' }); for (const q of left) q.done({ ok: false, why: why || 'left' });
     }
     function failed(least = 0) {      // the connection broke or never came up
       cut(); clearTimeout(last); if (!key) return; tries++; if (!met && key.join && tries >= TRIES) return finish('network');
-      status(met || !key.join ? 'lost' : 'connecting'); const wait = Math.max(least, T.retry[Math.min(tries, T.retry.length) - 1]); retry = setTimeout(dial, wait * (.75 + Math.random() * .5));      // not all phones at the same moment
+      const how = met || !key.join ? 'lost' : 'connecting'; if (how === 'lost' && state.status !== 'lost') { state.brief = true; clearTimeout(quiet); quiet = setTimeout(() => { state.brief = false; tell('status'); }, T.grace); quiet.unref?.(); } status(how); const wait = Math.max(least, T.retry[Math.min(tries, T.retry.length) - 1]); retry = setTimeout(dial, wait * (.75 + Math.random() * .5));      // not all phones at the same moment
     }
     function dial() {
       cut(); let s; try { s = new Socket(`${base.replace(/^http/, 'ws')}${API}socket?code=${key.code}`); } catch { return failed(); }
@@ -41,11 +54,11 @@
     const ping = () => box(() => ws.send('ping'));
     const GOT = {
       welcome(m) {
-        clearTimeout(limit); up = met = true; tries = 0; n = m.n; nextId = Math.max(nextId, m.done + 1); key = { code: key.code, ticket: key.ticket, name: key.name }; keep(key); Object.assign(state, { code: m.code, me: m.me }); listen();
+        clearTimeout(limit); clearTimeout(quiet); state.brief = false; up = met = true; tries = 0; n = m.n; nextId = Math.max(nextId, m.done + 1); key = { code: key.code, ticket: key.ticket, name: key.name }; keep(key); Object.assign(state, { code: m.code, me: m.me }); listen();
         const all = queue; queue = []; for (const [i, q] of all.entries()) if (i === 0 && q.id && m.done >= q.id) q.done({ ok: true }); else if (q.n !== m.n) q.done({ ok: false, why: 'late' }); else queue.push(q);      // done before the break; overtaken by the game; or still to do
         settle({ ok: true, code: m.code }); pump();
       },
-      room(m) { state.room = m; state.host = m.host === state.me; state.seat = m.seats.findIndex(s => s.who === state.me); if (m.phase !== 'game') state.clock = null; if (m.phase === 'lobby') state.view = null; timed(m); show('room'); },
+      room(m) { told = m; state.room = calm(m); state.host = m.host === state.me; state.seat = m.seats.findIndex(s => s.who === state.me); if (m.phase !== 'game') state.clock = null; if (m.phase === 'lobby') state.view = null; timed(m); show('room'); },
       view(m) { const old = state.view, map = m.view.map ? { ...old?.map, ...m.view.map } : old?.map; if (!map?.cells) return failed(); n = m.n; state.view = { ...m.view, map }; timed(m); show('view'); },      // the fields stay the same object: the rules keep their tables by it
       ok(m) { answer(m.id, { ok: true }); }, no(m) { answer(m.id, { ok: false, why: m.why, text: m.text }); },
       bye(m) { if (m.why === 'busy' && (met || !key.join)) return failed(30_000); if (['gone', 'left', 'removed', 'started'].includes(m.why)) keep(null); finish(m.why); },
