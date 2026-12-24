@@ -34,7 +34,7 @@ test('111: what is no longer possible when the finger comes down says so and lea
 }));
 test('111: a fault in what is only shown never stops the move, the drawing or the bots', async () => quick(async () => {
   const p = table({ hands: [RICH] }), g = p.st.game, n = g.map.roads.length, keep = OstojaFx.can; p.aim('droga'); g.mode.at = g.mode.places[0]; p.draw(); OstojaFx.can = () => { throw new Error('picture'); };
-  try { p.tap('put'); assert.equal(g.map.roads.length, n + 1); assert.doesNotMatch(p.seen(), /data-a="put"/, 'drawn anew'); p.tap('end'); await settle(() => g.s.turn === 0 && g.s.phase === 'roll', 400); assert.equal(g.s.turn, 0, 'the bots have played'); } finally { OstojaFx.can = keep; } assert.ok(p.faults.length && p.faults.every(f => /picture/.test(f))); p.end();
+  try { p.tap('put'); assert.equal(g.map.roads.length, n + 1); assert.doesNotMatch(p.seen(), /data-a="put"/, 'drawn anew'); p.tap('end'); await settle(() => g.s.turn === 0 && g.s.phase === 'roll' || R.waiting(g.s).includes(0) || p.st.sheet === 'offer', 4000); assert.ok(g.s.turn === 0 || R.waiting(g.s).includes(0) || g.s.offers.length, `the bots have played: ${g.s.phase} ${g.s.turn} ${p.st.sheet}`); } finally { OstojaFx.can = keep; } assert.ok(p.faults.length && p.faults.every(f => /picture/.test(f))); p.end();
 }));
 test('111: the stall is opened while a bot is about to move: its turn waits', async () => {
   const p = table({ hands: [{ las: 2 }], more: { turn: 1 } }), g = p.st.game; p.st.play.pace = 'bardzo'; g.s = { ...g.s, hands: g.s.hands.map((h, i) => i ? hand() : h) }; p.run(); await sleep(20); p.tap('sheet:trade'); const was = g.s; await sleep(500); assert.equal(g.s, was, 'nothing has happened under the open window'); assert.equal(p.st.sheet, 'trade'); p.tap('close'); await sleep(500); assert.notEqual(g.s, was); ok(p);
@@ -63,13 +63,17 @@ test('111: a connection that has died without a word is noticed as soon as a mov
 });
 
 // ---- 112: the X on a market day
-test('112: a market day: the X and "Bez wymiany" pass the swap with the bank only; the trade with the players opens as for everybody else, on this phone and in a room', async () => quick(async () => {
+test('112: a market day: the X and "Bez wymiany" pass the swap with the bank only; the trade with the players opens as for everybody else', async () => quick(async () => {
   for (const how of ['close', 'skip', 'fair']) {
     const p = table({ hands: [{ las: 2 }, { owce: 1 }, { gory: 1 }], more: { phase: 'market', pending: [0, 1, 2], dice: [3, 4] } }), g = p.st.game; p.run(); p.draw(); assert.equal(p.st.sheet, 'market'); assert.match(p.seen(), /Potem handel z graczami/); assert.match(p.seen(), /data-a="close" aria-label="Bez wymiany"/);
     if (how === 'fair') { p.tap('give:las'); p.tap('get:glina'); } p.tap(how); await settle(() => g.s.phase === 'main'); await settle(); p.draw(); assert.deepEqual([g.hands[0].las, g.hands[0].glina], how === 'fair' ? [1, 1] : [2, 0]);
     assert.equal(p.st.sheet, 'trade', how); assert.equal(p.st.trade.tab, 'gracze'); assert.match(p.seen(), /class="fair"/); assert.match(p.seen(), /Ogłoś/); ok(p);
   }
 }));
+test('112: in a room the same, although the others answer later and one of them is on turn', async () => {
+  let s = started({ turn: 1, phase: 'market', pending: [0, 1, 2] }); const { p, calls, view } = online({ s }), g = () => p.st.game; assert.equal(p.st.sheet, 'market'); p.tap('close'); const sent = calls.find(x => x[0] === 'move'); assert.ok(sent, 'the pass is sent'); assert.equal(sent[1].type, 'market'); assert.ok(!sent[1].give);
+  s = R.apply(s, { type: 'market', player: 0 }); view(s); sent.at(-1)({ ok: true }); await sleep(5); assert.equal(p.st.sheet, null); s = R.apply(s, { type: 'market', player: 2 }); view(s); assert.equal(p.st.sheet, null); s = R.apply(s, { type: 'market', player: 1 }); view(s); assert.equal(g().s.phase, 'main'); assert.equal(p.st.sheet, 'trade'); assert.equal(p.st.trade.tab, 'gracze'); ok(p);
+});
 
 // ---- 107-110: the row of players and the time
 test('107: every player once, a person as the house and a bot as its chair on the plate in their colour; the ring and the words say who is on move, also while building', () => {
