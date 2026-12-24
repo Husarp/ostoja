@@ -189,16 +189,16 @@
       if (skies.job) { skyDue = true; return true; }      // one sky at a time: a slow one is not thrown away for the next
       skies.run('sky', air.sky.drawing(air.g, hour, performance.now() / 1000, date), () => { air.sky.path(air.w, HZ + DEEP); if (skyDue) { skyDue = false; paintSky(); } }); return true;
     }
-    const drift = setInterval(() => { if (!at.size && far > 4 && !skies.job) paintSky(); }, 1500); drift.unref?.();      // the clouds drift
+    const drift = setInterval(() => { if (!at.size && far > 4 && !skies.job) paintSky(); }, 2500); drift.unref?.();      // the clouds drift
     signal?.addEventListener('abort', () => { P?.stop(); clearInterval(drift); halt(); clearTimeout(timer); clearTimeout(late); work.stop(); skies.stop(); drop(); zero(...soft, lights, heaven, glint); });
     let shone = null, lit0 = null;      // the hour and the picture that have their light already: most calls change nothing; lit0: the light that lies on the island, that of the last call
     V.time = h => {
       if (shone && shone[0] === h && shone[1] === air && shone[2] === bright) return; const jump = !lit0 || lit0.bright !== bright || Math.abs(h - hour) > .25;
-      if (h < hour - 12) date++; else if (h > hour + 12) date--; hour = h; const l = OstojaScene.light(h), t = tone(l), lamps = l.night * .8 + l.glow * .25, now = [...t, ...l.low.map(Math.round), lamps * 100, OstojaSea.glint(l) * 100];
-      if (jump || now.some((v, i) => Math.abs(v - lit0.on[i]) >= 3) || now.every((v, i) => v === lit0.last[i]) && now.some((v, i) => v !== lit0.on[i])) {      // a day passes by: a change too small to be seen waits until it is worth a drawing, or the light stands still
+      if (h < hour - 12) date++; else if (h > hour + 12) date--; hour = h; const l = OstojaScene.light(h), t = tone(l), lamps = l.night * .8 + l.glow * .25, now = [...t, ...l.low.map(v => v / 3), lamps * 100, OstojaSea.glint(l) * 100];
+      if (jump || now.some((v, i) => Math.abs(v - lit0.on[i]) >= 5) || now.every((v, i) => v === lit0.last[i]) && now.some((v, i) => v !== lit0.on[i])) {      // a day passes by: a change too small to be seen waits until it is worth a drawing, or the light stands still
         const c = l.low.map(Math.round); tint.style.backgroundColor = `rgb(${t})`; lights.style.opacity = lamps; lights.style.visibility = lamps ? '' : 'hidden'; haze.style.background = `linear-gradient(rgba(${c},.08),rgba(${c},.18) 14%,rgba(${c},0))`; if (bright) bright.style.opacity = OstojaSea.glint(l); lit0 = { bright, on: now, last: now };
       } else lit0.last = now;
-      if (!jump && (far <= 4 || performance.now() - skyAt < 1400)) { skyLate = true; shone = [h, air, bright]; return; }      // no sky on the screen, or it has just been painted: the next drift takes the hour along
+      if (!jump && (far <= 4 || performance.now() - skyAt < 2400)) { skyLate = true; shone = [h, air, bright]; return; }      // no sky on the screen, or it has just been painted: the next drift takes the hour along
       shone = paintSky() ? [h, air, bright] : null;
     };
     V.set = (next, speed) => {      // a changed map keeps the place we look at; speed(team): how fast a new piece of this player arrives, 0 or nothing: it simply stands there
@@ -248,5 +248,5 @@
     root.addEventListener('resize', () => { if (!map || !box.offsetWidth) return; kept = null; if (box.offsetWidth !== wide) V.whole(); else apply(); }, { signal }); return V;      // a turned phone shows the whole island; bars that come and go at the top or bottom move nothing
   }
   const rest = ms => { calm = ms ? performance.now() + ms : 0; };
-  root.OstojaView = { create, piece, ahead, dusk, rest, LOOK };
+  root.OstojaView = { create, piece, ahead, dusk, rest, warm: () => { desk(); }, LOOK };
 })(globalThis);

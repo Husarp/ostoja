@@ -117,6 +117,11 @@ test('49c: nothing gets soft when the island is made smaller or moved: the piece
   const z = V.z; let soft = 0; await two(380, 70, 24, () => { if (V.z * 2.625 > 1.3 && land.style.visibility !== 'hidden') soft++; }); assert.ok(V.z < z / 3); assert.equal(soft, 0, 'the soft picture never shows on the way'); s.off.abort();
 }));
 
+test('49b: a day that passes is painted only as often as it can be seen, and ends in its own light', () => {
+  const s = screen(), { V } = s, tint = s.kids[4]; V.set(isle(9, 'srednia')); V.flush(); V.time(16); const seen = new Set(), steps = []; for (let h = 16; h < 23; h += .04) steps.push(h); for (const h of [...steps, 23]) { V.time(h); seen.add(tint.style.backgroundColor); }
+  assert.ok(seen.size > 8, 'evening comes in small steps'); assert.ok(seen.size < steps.length / 2, `${seen.size} lights in ${steps.length} seconds`); assert.equal(tint.style.backgroundColor, real.dusk(23).tint); s.off.abort();
+});
+
 test('3: where the Worker does not start, or fails on the way, the view paints by itself', () => withWorker(async () => {
   const s = screen(), { V } = s; V.set(isle(9, 'srednia')); assert.equal(s.world.children.length, 2); const w = workers.at(-1); w.onerror({ message: 'blocked' }); assert.ok(w.gone); V.flush(); assert.equal(s.world.children.length, 5, 'did not start'); s.off.abort();
   OstojaEasel.open().close(); const t = screen(); t.V.set(isle(9, 'srednia')); const v = workers.at(-1); v.say({ ready: true }); assert.equal(v.jobs.length, 1); v.say({ id: v.jobs[0].id, error: 'picture missing' }); for (let i = 0; i < 400 && t.V.busy; i++) await tick(5); assert.equal(t.world.children.length, 5, 'failed on the way'); t.off.abort();

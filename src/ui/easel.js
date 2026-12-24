@@ -52,7 +52,7 @@
       if (o.isle && o.cells) { cells.set(o.isle, o.cells); for (const k of cells.keys()) if (cells.size > 3) cells.delete(k); }
       if (o.stop) { if (now?.id === o.stop) now.off = true; const i = jobs.findIndex(j => j.id === o.stop); if (i >= 0) jobs.splice(i, 1); } else if (o.kind) { o.want.cells = cells.get(o.isle); jobs.push(o); next(); }
     };
-    try { const g = new OffscreenCanvas(8, 8).getContext('2d'); g.filter = 'blur(1px)'; if (g.filter !== 'blur(1px)') throw new Error('no filter'); postMessage({ ready: true }); } catch (e) { postMessage({ error: String(e?.message || e) }); }
+    try { const g = new OffscreenCanvas(8, 8).getContext('2d'); g.filter = 'blur(1px)'; if (g.filter !== 'blur(1px)') throw new Error('no filter'); postMessage({ ready: true }); gather({ houses: [], cells: [] }).catch(() => {}); } catch (e) { postMessage({ error: String(e?.message || e) }); }      // the pictures every island needs are fetched and decoded before the first one is asked for
   }
 
   // ---- a finished picture on the page: a canvas that only shows it (moving it costs the browser far less than moving a canvas somebody may draw on, and nothing is copied when it arrives); where there is no such thing, a plain canvas.
