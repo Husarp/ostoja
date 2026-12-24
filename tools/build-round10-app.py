@@ -4,7 +4,7 @@ from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__)); S = f'{H}/../src/'; D = f'{H}/../design/'; P = os.environ.get('OUT', f'{D}round10/app').rstrip('/') + '/'
 PARTS = next(p for p in (f'{D}round10/page/', f'{D}round9/page/') if os.path.exists(p + 'parts.js'))      # the newest cut board parts
 shutil.rmtree(P + 'ui', ignore_errors=True); os.makedirs(P + 'ui'); shutil.rmtree(P + 'parts', ignore_errors=True)
-shutil.copytree(PARTS + 'parts', P + 'parts', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa'))]); shutil.copy(PARTS + 'parts.js', P)
+shutil.copytree(PARTS + 'parts', P + 'parts', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa', 'wies'))]); shutil.copy(PARTS + 'parts.js', P)
 for n, f in (('zlodziej', 'zlodziej-x0'), ('rycerz', 'rycerz-x0')): im = Image.open(f'{D}round6/page/{f}.webp'); im.thumbnail((120, 200)); im.save(f'{P}ui/{n}.webp', quality=90)
 # ---- the island (src/ui/view.js): the new sky's pictures beside the board parts, and the twice as large ones for the closest zoom (big/, loaded when asked for)
 sky = {f[:-5]: Image.open(f'{D}round17/sky-parts/{f}').size for f in sorted(os.listdir(f'{D}round17/sky-parts')) if f.endswith('.webp')}
@@ -13,8 +13,10 @@ beach = {}      # the painted beach (src/beach.js) and what lies on it, drawn tw
 for f in sorted(os.listdir(f'{D}round28/parts')):
     n = f[:-5]
     if n == 'brzeg-jasna' or n in [f'pl-trawa{i}' for i in range(8)] or n.startswith(('pl-kam', 'pl-glaz', 'pl-sznur')): w, h = Image.open(f'{D}round28/parts/{f}').size; beach[n] = [w / 2, h / 2] if n.startswith('pl-') else [w, h]; shutil.copy(f'{D}round28/parts/{f}', P + 'parts')
-shutil.rmtree(P + 'big', ignore_errors=True); shutil.copytree(PARTS + 'big', P + 'big', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa'))])
-open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps({**sky, **beach})});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};globalThis.OSTOJA_SND=null;\n')
+shutil.rmtree(P + 'big', ignore_errors=True); shutil.copytree(PARTS + 'big', P + 'big', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa', 'wies'))])
+village = {}      # the picked village (round 39), in place of the first one: on grass, on a mountain, in the forest
+for f in sorted(os.listdir(f'{D}round39/parts')): village[f[:-5]] = Image.open(f'{D}round39/parts/{f}').size; shutil.copy(f'{D}round39/parts/{f}', P + 'parts'); shutil.copy(f'{D}round39/big/{f}', P + 'big')
+open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps({**sky, **beach, **village})});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};globalThis.OSTOJA_SND=null;\n')
 import numpy as np
 a = np.array(Image.open(PARTS + 'parts/morze.webp').convert('RGB').resize((1200, 800))).astype(float); m = 200      # the sea repeats without a seam: its end fades into its beginning
 f = np.linspace(0, 1, m); a[:, :m] = a[:, :m] * f[None, :, None] + a[:, -m:] * (1 - f)[None, :, None]; a = a[:, :-m]; a[:m] = a[:m] * f[:, None, None] + a[-m:] * (1 - f)[:, None, None]; Image.fromarray(a[:-m].clip(0, 255).astype('uint8')).save(P + 'ui/morze.webp', quality=84)

@@ -4,6 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import '.
 const drawn = [], ctx = canvas => new Proxy({ canvas }, { get: (t, k) => k in t ? t[k] : k === 'drawImage' ? (i, ...a) => { if (i?.name) drawn.push([i.name, ...a, canvas]); } : k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern' ? () => ({ addColorStop() {} }) : k === 'createImageData' || k === 'getImageData' ? (a, b, c, d) => ({ data: new Uint8ClampedArray((c ?? a) * (d ?? b) * 4) }) : k === 'measureText' ? () => ({ width: 1 }) : () => {} });
 const node = () => ({ style: { setProperty() {} }, classList: { toggle() {} }, children: [], on: {}, width: 300, height: 150, getContext() { return this.g ??= ctx(this); }, addEventListener(k, f) { this.on[k] = f; }, append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; }, insertBefore() {}, remove() {}, setPointerCapture() {}, get firstChild() { return this.children[0]; } });
 Object.assign(globalThis, { document: { createElement: node }, addEventListener() {}, devicePixelRatio: 3 }); await import('./ui/view.js');
+for (const n of [1, 2, 3]) for (const t of '012345l') OSTOJA_PARTS[`wies${n}-${t}`] = [136, 90];      // the village of round 39
 const art = Object.fromEntries(Object.entries(OSTOJA_PARTS).map(([name, [width, height]]) => [name, { name, width, height }]));
 const screen = () => { const box = node(), kids = Array.from({ length: 7 }, node); kids[1].append(node()); Object.assign(box, { offsetWidth: 360, offsetHeight: 740, getBoundingClientRect: () => ({ left: 0, top: 0, width: 360 }) }); Object.defineProperty(box, 'children', { get: () => kids }); let got = null; const off = new AbortController(), V = OstojaView.create(box, art, { tap: (x, y, px) => { got = [x, y, px]; }, safe: () => ({ top: 44, bottom: 74 }), signal: off.signal });
   return { V, off, tap(x, y) { got = null; const e = { pointerId: 1, type: 'pointerup', clientX: x, clientY: y, target: { closest: () => null } }; box.on.pointerdown(e); box.on.pointerup(e); return got; } }; };
@@ -14,10 +15,10 @@ test('numbers and houses of the picture stand exactly where pos() puts the signs
   for (const [size, shape, seed] of MAPS) {
     const map = OstojaBoard.settle(OstojaMap.make({ seed, size, shape }), 4), { V, off } = screen(); drawn.length = 0; V.set(map); V.flush();
     const F = OstojaBoard.frame({ ...OstojaView.LOOK, ...map }, V.W), S = Math.min(3, 4096 / Math.max(F.w, F.h), Math.sqrt(1.5e6 / (F.w * F.h))), seats = list => drawn.filter(d => list.includes(d[0]) && d.length === 6).map(([name, x, y, w, h]) => [name, (x + w / 2) / S, (y + h) / S]), fine = .5 / (1.7 * 3);      // S: the view's canvas pixels per picture pixel; fine: half a pixel of the screen at the closest zoom
-    const numbers = seats(['nr-plotno']), houses = seats(Object.keys(art).filter(n => /^(wies|miasto)\d-\d$/.test(n))); assert.equal(numbers.length, map.cells.filter(c => c.n).length, size);
+    const numbers = seats(['nr-plotno']); assert.equal(numbers.length, map.cells.filter(c => c.n).length, size);
     for (const c of map.cells) if (c.n) { const at = px(V.pos(c.q / 2 + .5, c.r * .54 + .36 + .13)); assert.ok(numbers.some(([, x, y]) => near(at, [x, y]) < fine), `${size} ${shape}: number at ${c.q},${c.r}`); }
     const { corner, ENDS } = OstojaBoard, quay = h => map.ports.some(p => ENDS[p.e].some(i => near(corner(p, i), corner(h, h.c)) < .05)), own = map.houses.filter(h => !quay(h));      // (a house at a harbour is part of the harbour's picture)
-    assert.ok(own.length > 0); for (const h of own) { const [x, y] = OstojaBoard.stand(map.cells, h), at = px(V.pos(x, y + (h.kind === 'miasto' ? .13 : .075))); assert.ok(houses.some(([, a, b]) => near(at, [a, b]) < fine), `${size} ${shape}: house at ${h.q},${h.r},${h.c}`); } off.abort();
+    assert.ok(own.length > 0); for (const h of own) { const { name, x, y, ax, ay } = OstojaBoard.home(map.cells, h), at = px(V.pos(x, y)); assert.ok(drawn.some(([n, a, b, u, v]) => n === `${name}-${h.team}` && near(at, [(a + ax * u) / S, (b + ay * v) / S]) < fine), `${size} ${shape}: house at ${h.q},${h.r},${h.c}`); } off.abort();
   }
 });
 
