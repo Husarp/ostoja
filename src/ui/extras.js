@@ -2,25 +2,25 @@
 // the last moves, the costs of everything, the island after the end, and the screen that stays on. app.js makes it with its helpers (c). All words are in words.js.
 (root => {
   root.OstojaExtras = c => {
-    const { st, G, my, me, R, M, NAMES, TEAM, B, sq, btn, ic, dom, cost, win, goods, things, act, aim, say, she, refuse } = c, W = c.words.say, turn = () => G().turn === me(), KEEP = 60;
+    const { st, G, my, me, R, M, NAMES, TEAM, T, B, sq, btn, ic, pic, dom, cost, win, goods, things, act, aim, say, she, refuse } = c, W = c.words.say, turn = () => G().turn === me(), KEEP = 60;
     const bag = o => Object.entries(o || {}).filter(x => x[1]).map(([k, n]) => k === 'any' ? W('any.n', { n }) : W('amount', { n, good: NAMES[k] }).replace(/ /g, '\u00a0')).join(', ');
 
-    // ---- the market day: said once, then one small window low on the screen; whoever wants nothing taps "Pomiń" and is asked no more
+    // ---- the market day: said once, then one small window low on the screen; whoever wants nothing taps "Bez wymiany" or the X. That passes the swap with the bank only: the trade between players opens for everybody
     const day = () => `<img class="dayp" src="a/szyldy-targ.webp" alt=""><span class="pn pn-maly"><b>${W('market.day')}</b></span><p>${W('market.how')}</p>`;
     function market() {
       const t = st.trade || {}, ok = t.give && t.get && t.give !== t.get;
-      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4>${sq('sheet:pause', 'zebatka', W('game.menu'), 'gear')}</div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', `${ic('k-pomin')}${W('skip')}`)}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>`;
+      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4><span class="hr">${sq('sheet:pause', 'zebatka', W('game.menu'), 'gear')}${sq('close', 'krzyzyk', W('market.pass'))}</span></div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', W('market.pass'))}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>`;
     }
 
-    // ---- the clock. Calm: a thin line under the name of the one on turn, or in my own window. The last ten seconds: a number at the name; my own also at the top where a window hides the names.
+    // ---- the clock. In the row of players the ring of the one on turn gets shorter, and the seconds stand under it; wherever that row is not to be seen they stand alone at the top. The last ten seconds: red.
     const left = () => R.CLOCKS && G().s.clock ? '<i class="tl"><i></i></i>' : '';
     let beat = 0, told = 0, chip = null; const sided = () => ['discard', 'market'].includes(G().s.phase);
     function clock({ el, row, page }) {
-      clearTimeout(beat); const n = st.screen === 'game' ? c.clockNow() : null, ms = n ? Math.min(n.left, n.of) : 0, late = !!n && n.runs && ms <= root.OstojaRoom.clock.LAST, at = !!n && !sided() && n.seats.includes(G().turn), mine = !!n && n.seats.includes(me()) && !G().veil, sec = Math.ceil(ms / 1000);
-      row.classList.toggle('timed', at); row.classList.toggle('late', at && late); for (const x of [row, page]) x.style.setProperty('--t', n ? (ms / n.of).toFixed(3) : 1); page.classList.toggle('late', late && mine);
-      if (late && at) for (const e of row.querySelectorAll?.('.cur .clk b') || []) e.textContent = sec;
+      clearTimeout(beat); const n = ['game', 'rules'].includes(st.screen) && G() && !G().s.over ? c.clockNow() : null, ms = n ? Math.min(n.left, n.of) : 0, late = !!n && n.runs && ms <= root.OstojaRoom.clock.LAST, at = !!n && !sided() && n.seats.includes(G().turn), mine = !!n && n.seats.includes(me()) && !G().veil, sec = Math.ceil(ms / 1000);
+      row.classList.toggle('timed', at); row.classList.toggle('late', late); for (const x of [row, page]) x.style.setProperty('--t', n ? (ms / n.of).toFixed(3) : 1); page.classList.toggle('late', late && mine);
+      for (const e of row.querySelectorAll?.('.sec') || []) e.textContent = n ? W('clock.n', { n: sec }) : '';
       if (!chip && root.document?.createElement && el.append) { chip = root.document.createElement('b'); chip.className = 'tick'; el.append(chip); }
-      if (chip) { chip.hidden = !(late && mine && (row.hidden || !at)); chip.textContent = sec; }
+      if (chip) { chip.hidden = !(n && row.hidden); chip.textContent = W('clock.n', { n: sec }); chip.classList?.toggle('late', late); el.classList.toggle('clocked', !chip.hidden); el.classList.toggle('stalled', !chip.hidden && st.sheet === 'trade'); }
       if (late && mine && told !== sec) { if (st.sound.tick) c.sound()?.tick(sec); told = sec; } if (!late) told = 0;
       if (n?.runs && ms > 0) { beat = setTimeout(() => { if (G()) clock({ el, row, page }); }, ms % 1000 || 1000); beat.unref?.(); }
     }
@@ -58,12 +58,38 @@
       }
     }
     const LOG = { roll: 'log.roll', bank: 'log.bank', market: 'log.market', discard: 'log.discard', buy: 'log.buy', 'log.play': 'log.play.me', award: 'award.me', 'late.other': 'log.missed', ...Object.fromEntries(['droga', 'wies', 'miasto', 'rycerz'].flatMap(k => [[`build.${k}`, `log.build.${k}`], [`undone.${k}`, `log.undo.${k}`]])) };
-    const tag = p => `<b class="tn${[2, 3].includes(p) ? ' ink' : ''}" style="--c:${TEAM[p]}">${G().names[p]}</b>`;
-    function line(e) {      // whole sentences; to the one who reads them they are said in the second person ("log."), but on a phone for several everybody goes by name
-      const g = G(), mine = p => p === me() && !(g.people.length > 1), w = (key, more) => W(mine(e.player) && LOG[key] || key, { who: tag(e.player), she: she(e.player), ...more }), t = e.type, gain = (e.got || []).map((x, p) => bag(x) ? `<span>${tag(p)} ${bag(x)}</span>` : '').join('');
-      const main = { roll: () => w('roll', { n: e.dice[0] + e.dice[1] }), build: () => w(`build.${e.kind}`), undo: () => w(`undone.${e.kind}`), bank: () => w('bank', { give: bag({ [e.give]: e.rate }), get: bag({ [e.get]: 1 }) }), market: () => w('market', { give: bag(e.give), get: bag(e.get) }), take: () => mine(e.player) || mine(e.from) ? W('take.me', mine(e.player) ? { who: tag(e.from), she: she(e.from), get: bag(e.give), give: bag(e.get) } : { who: tag(e.player), she: she(e.player), get: bag(e.get), give: bag(e.give) }) : w('take', { other: tag(e.from), give: bag(e.get), get: bag(e.give) }),
-        discard: () => w('discard', { things: things(e.n) }), buy: () => w('buy'), play: () => `${w('log.play', { card: W(`card.${e.kind}`) })} ${W(`tale.${e.kind}`, { good: NAMES[e.good], goods: bag(e.get) })}`, award: () => (e.player === null ? W : w)(e.player === null ? 'award.nobody' : 'award', { award: W(`award.${e.award}`) }), thief: () => w('thief'), missed: () => w(e.away ? 'away.missed' : 'late.other') }[t]();
-      return `<li><p>${main}</p>${gain ? `<small>${gain}</small>` : t === 'roll' ? `<small>${W('roll.nobody')}</small>` : ''}</li>`;
+    function sentence(e) {      // the whole sentence, for whoever has it read aloud; to the one who hears it in the second person ("log."), but on a phone for several everybody goes by name
+      const g = G(), mine = p => p === me() && !c.hot(), who = p => g.names[p], w = (key, more) => W(mine(e.player) && LOG[key] || key, { who: who(e.player), she: she(e.player), ...more }), t = e.type, gain = (Array.isArray(e.got) ? e.got : []).map((x, p) => bag(x) ? `${who(p)}: ${bag(x)}` : '').filter(Boolean).join('; ');
+      const main = { roll: () => w('roll', { n: e.dice[0] + e.dice[1] }), build: () => w(`build.${e.kind}`), undo: () => w(`undone.${e.kind}`), bank: () => w('bank', { give: bag({ [e.give]: e.rate }), get: bag({ [e.get]: 1 }) }), market: () => w('market', { give: bag(e.give), get: bag(e.get) }), take: () => mine(e.player) || mine(e.from) ? W('take.me', mine(e.player) ? { who: who(e.from), she: she(e.from), get: bag(e.give), give: bag(e.get) } : { who: who(e.player), she: she(e.player), get: bag(e.get), give: bag(e.give) }) : w('take', { other: who(e.from), give: bag(e.get), get: bag(e.give) }),
+        discard: () => w('discard', { things: things(e.n) }), buy: () => w('buy'), play: () => `${w('log.play', { card: W(`card.${e.kind}`) })} ${W(`tale.${e.kind}`, { good: NAMES[e.good], goods: bag(e.get) })}`, award: () => (e.player === null ? W : w)(e.player === null ? 'award.nobody' : 'award', { award: W(`award.${e.award}`) }), thief: () => w('thief'), missed: () => w(e.away ? 'away.missed' : 'late.other') }[t]?.() ?? '';
+      return `${main}${gain ? `. ${gain}` : t === 'roll' ? `. ${W('roll.nobody')}` : ''}`;
+    }
+
+    // ---- what happens, as pictures: who (house or chair on their colour) and what, goods with their numbers. The same in the rows over the island and in the list of the last moves (there with the name)
+    const who = (p, named) => `<span class="wh" style="--c:${TEAM[p]}">${c.face(p)}</span>${named ? `<b class="nm_">${G().names[p]}</b>` : ''}`, bunch = (o, sign = '') => Object.entries(o || {}).filter(x => x[1]).map(([k, n]) => `<span class="g"><s>${sign}${n}</s>${k === 'any' ? '<i class="p-kb-lipa any"></i>' : pic(`g-${k}`)}</span>`).join('');
+    const ARROW = ic('wprawo'), SWAP = `<span class="sw_">${ic('wymiana')}</span>`, thing = (k, p) => `<span class="th">${{ droga: '<i class="p-o-droga"></i>', wies: `<img src="parts/wies1-${p}.webp" alt="">`, miasto: `<i class="p-miasto-${T[p]}"></i>`, rycerz: '<img src="ui/rycerz.webp" alt="">' }[k]}</span>`;
+    function scene(e, named) {
+      const p = e.player, W_ = i => who(i, named), swap = (give, get) => `${bunch(give) || '<b>?</b>'}${SWAP}${bunch(get) || '<b>?</b>'}`;
+      return { roll: () => `${W_(p)}<span class="dd">${e.dice.map(d => root.OstojaDice?.face?.(st.look.dice, d) ?? pic(`kosc${d}`)).join('')}</span><b>${e.dice[0] + e.dice[1]}</b>`, build: () => W_(p) + ARROW + thing(e.kind, p), undo: () => `${W_(p)}${ic('k-wroc')}${thing(e.kind, p)}`, bank: () => W_(p) + swap({ [e.give]: e.rate }, { [e.get]: 1 }), market: () => W_(p) + swap(e.give, e.get), take: () => { const l = [W_(p) + bunch(e.get), W_(e.from) + bunch(e.give)]; return (e.from === me() ? l.reverse() : l).map(x => `<span class="one_">${x}</span>`).join(SWAP); },
+        discard: () => `${W_(p)}<span class="g"><s>−${e.n}</s><i class="p-kb-lipa any"></i></span>`, buy: () => `${W_(p)}${ARROW}<i class="p-tb-lupek cd"></i>`, play: () => `${W_(p)}${ARROW}<i class="p-tk-lupek-${e.kind} cd"></i>${e.get || e.got ? bunch(e.get || e.got, '+') : e.good ? bunch({ [e.good]: 1 }) : ''}`, award: () => p === null ? `<i class="p-aw-a-${e.award} md"></i>${ic('krzyzyk')}` : `<i class="p-aw-a-${e.award} md"></i>${ARROW}${W_(p)}`,
+        thief: () => `${W_(p)}<span class="th"><img src="ui/zlodziej.webp" alt=""></span>${e.good && !named && !c.hot() && [p, e.from].includes(me()) ? bunch({ [e.good]: 1 }, p === me() ? '+' : '−') : ''}`, missed: () => `${W_(p)}${ic('klepsydra')}`, wish: () => W_(p) + swap(e.give, e.get), accept: () => W_(p) + ic('ptaszek'), refuse: () => W_(p) + ic('krzyzyk'), counter: () => W_(p) + SWAP + '<b>?</b>' }[e.type]?.() ?? '';
+    }
+    // One event as rows for the screen: { html, label, mine }; none for what needs words, for what I have just done myself and see anyway, and for what is nobody's business.
+    function pictures(e) {
+      const many = c.hot(), p = e.player, mine = !many && p === me(), row = (html, label, mine) => ({ html, label, mine: !!mine });
+      if (e.type === 'harvest') {
+        const l = e.got.flatMap((x, i) => bag(x) ? [[x, i]] : []), own = many ? null : l.find(x => x[1] === me()), rest = l.filter(x => x !== own);
+        return [...own ? [row(who(me()) + bunch(own[0], '+'), W('harvest.me', { goods: bag(own[0]) }), true)] : [], ...rest.length ? [row(rest.map(([x, i]) => `<span class="one_">${who(i)}${bunch(x, '+')}</span>`).join(''), rest.map(([x, i]) => `${G().names[i]}: ${bag(x)}`).join('; '))] : []];
+      }
+      if (e.type === 'play') { const out = mine ? [] : [row(scene(e), sentence(e))], lost = !many && e.from?.includes?.(me()), won = mine && (e.get || e.got) ? e.get || e.got : mine && e.kind === 'danina' && e.from?.length ? { [e.good]: e.from.length } : null; if (won) out.push(row(who(p) + bunch(won, '+'), W('harvest.me', { goods: bag(won) }), true)); if (lost) out.push(row(who(me()) + bunch({ [e.good]: 1 }, '−'), W('tale.lose', { goods: bag({ [e.good]: 1 }) }), true)); return out; }
+      if (['accept', 'refuse', 'counter', 'wish', 'thief', 'roll'].includes(e.type)) { const label = c.tell(e); return label ? [row(scene(e), label, !many && e.type === 'thief' && (mine || e.from === me()))] : []; }
+      if (e.type === 'market' && !e.give || ['build', 'undo', 'buy'].includes(e.type) && mine || !['build', 'undo', 'buy', 'bank', 'market', 'take', 'discard', 'award'].includes(e.type)) return [];
+      return [row(scene(e), sentence(e), mine || !many && e.type === 'take' && e.from === me())];
+    }
+    const feed = l => l?.length ? `<div class="evs">${[...l].sort((a, b) => b.mine - a.mine).map(x => `<div class="ev${x.mine ? ' mine' : ''}" role="img" aria-label="${x.label}">${x.html}</div>`).join('')}</div>` : '';
+    function line(e) {      // in the list: the same pictures with the names, and under a roll who got what
+      const gain = (Array.isArray(e.got) ? e.got : []).map((x, p) => bag(x) ? `<span class="one_">${who(p)}${bunch(x, '+')}</span>` : '').join('');
+      return `<li><div class="ev" role="img" aria-label="${sentence(e)}">${scene(e, true)}</div>${gain ? `<div class="gain" aria-hidden="true">${gain}</div>` : ''}</li>`;
     }
     const moves = () => { const l = [...G().log || []].reverse(); return `<section class="pn sts pn-okno"><div class="hd2"><h4>${W('moves')}</h4>${sq('close', 'krzyzyk', W('close'))}</div>${l.length ? `<ul class="hist roll mvs">${l.map(line).join('')}</ul>` : `<p class="note">${W('moves.none')}</p>`}</section>`; };
 
@@ -87,6 +113,6 @@
       island() { st.sheet = null; st.screen = 'game'; G().mode = G().port = null; G().say = ''; setTimeout(() => c.view()?.whole()); }, toresult() { st.sheet = null; st.screen = 'result'; },
     };
     const end = () => { clearTimeout(beat); const l = lock; lock = null; st.screen = ''; l?.release().catch(() => {}); chip?.remove?.(); };
-    return { sheets: { market, moves, prices }, actions, day, left, clock, late, overdue, why, place, undo, undoable, log, keep, awake, after, end, bag };
+    return { sheets: { market, moves, prices }, actions, day, left, clock, late, overdue, why, place, undo, undoable, log, keep, awake, after, end, bag, pictures, feed, sentence };
   };
 })(globalThis);
