@@ -26,10 +26,10 @@ const M = OstojaMoves, stacks = p => { p.see(); return Object.fromEntries(M.GOOD
 const plus = (p, tab, side, ...goods) => { for (const k of goods) p.tap(`plus:${tab}:${side}:${k}`); };
 const W = OstojaWords.make('pl'), TEXT = OstojaWords.TEXT, FULL = { las: 9, gory: 9, glina: 9, zboze: 9, owce: 9 };
 
-test('19, 48: three signs, one place at a time; the last one stays open, also in the next game and after a restart', () => {
+test('19, 48: three signs, one place at a time; it opens at the players, whatever was open last', () => {
   const store = memory(), p = table({ hands: [FULL], store }); p.tap('sheet:trade'); for (const k of ['port', 'gracze', 'targ']) { p.tap(`tab:${k}`); assert.equal(p.html().match(/aria-pressed="true"[^>]*><img/g).length, 1); assert.match(p.html(), new RegExp(`data-a="tab:${k}"[^>]*aria-pressed="true"`)); assert.equal(p.html().match(/class="mid"/g).length, 1); }
-  p.tap('tab:gracze'); p.tap('close'); p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'gracze'); p.begin(false); p.st.trade = undefined; p.st.game.s = { ...p.st.game.s, phase: 'main', dice: [3, 5] }; p.DO.sheet('trade'); p.draw(); assert.equal(p.st.trade.tab, 'gracze'); p.end();
-  const q = mount({ store }); assert.equal(q.st.play.stall, 'gracze'); assert.deepEqual([...p.faults, ...q.faults], []); q.end();
+  p.tap('tab:port'); p.tap('close'); p.tap('sheet:trade'); assert.equal(p.st.trade.tab, 'gracze'); p.begin(false); p.st.trade = undefined; p.st.game.s = { ...p.st.game.s, phase: 'main', dice: [3, 5] }; p.DO.sheet('trade'); p.draw(); assert.equal(p.st.trade.tab, 'gracze'); p.end();
+  assert.deepEqual(p.faults, []);
 });
 test('20: several of a good on both sides; a tap adds, the plate under the card takes away, the amount stands on the card', () => {
   const p = table({ hands: [{ las: 3, gory: 1 }] }), g = p.st.game; p.tap('sheet:trade'); p.tap('tab:gracze'); plus(p, 'gracze', 'give', 'las', 'las', 'gory'); plus(p, 'gracze', 'get', 'zboze', 'owce', 'owce');
@@ -44,10 +44,10 @@ test('21: what I do not have is red and said: in the window of an offer and in t
   assert.match(p.html(), /class="lack"><s>3</); assert.match(p.html(), /Brakuje ci: 2 × glina/); assert.doesNotMatch(p.html(), /data-a="accept/); p.DO.close(); p.tap('sheet:trade'); p.tap('tab:targ'); assert.match(p.html(), /class="lack"><s>3</); assert.doesNotMatch(p.html(), /data-a="agree/);
   g.s = { ...g.s, hands: g.s.hands.map((h, i) => i ? h : hand({ glina: 3 })) }; assert.doesNotMatch(p.html(), /class="lack"/); p.tap(`agree:${g.s.offers[0].id}`); assert.equal(g.s.offers[0].answers[0].yes, true); assert.deepEqual(p.faults, []); p.end();
 }));
-test('22: one side may be skipped: "what do you give for this?", and "what are you looking for?" with nothing said about my goods', () => {
-  const p = table({ hands: [{ las: 3 }, { owce: 1 }] }), g = p.st.game; p.tap('sheet:trade'); p.tap('tab:gracze'); assert.doesNotMatch(p.html(), /data-a="swap"/); plus(p, 'gracze', 'get', 'zboze'); assert.match(p.html(), /data-a="open:give"[^>]*aria-pressed="true"/); assert.match(p.html(), />Zapytaj</); p.tap('swap'); assert.deepEqual([g.s.offers[0].give, g.s.offers[0].get], [null, { zboze: 1 }]);
-  p.tap('newoffer'); plus(p, 'gracze', 'give', 'las'); plus(p, 'gracze', 'get', 'zboze'); p.tap('open:get'); p.tap('swap'); assert.deepEqual([g.s.offers[0].give, g.s.offers[0].get], [{ las: 1 }, null]);
-  p.tap('tab:targ'); p.tap('ask'); assert.equal(g.s.offers.length, 1); assert.deepEqual([g.s.offers[0].give, g.s.offers[0].get], [null, null]); assert.match(p.html(), /myśli/); p.play({ type: 'counter', player: 1, offer: g.s.offers[0].id, give: { owce: 1 }, get: { las: 1 } }); assert.match(p.html(), new RegExp(`data-a="take:${g.s.offers[0].id}:1"`)); assert.deepEqual(p.faults, []); p.end();
+test('22: one side may be left out: "what do you give for this?", and "what are you looking for?" with nothing said about my goods', () => {
+  const p = table({ hands: [{ las: 3 }, { owce: 1 }] }), g = p.st.game; p.tap('sheet:trade'); p.tap('tab:gracze'); assert.doesNotMatch(p.html(), /data-a="swap"/); plus(p, 'gracze', 'get', 'zboze'); assert.match(p.html(), /Oddajesz<\/h5><small>inni powiedzą, za ile</); assert.doesNotMatch(p.html(), /Pomiń/); assert.match(p.html(), />Zapytaj</); p.tap('swap'); assert.deepEqual([g.s.offers[0].give, g.s.offers[0].get], [null, { zboze: 1 }]);
+  p.tap('newoffer'); plus(p, 'gracze', 'give', 'las'); plus(p, 'gracze', 'get', 'zboze'); p.tap('minus:gracze:get:zboze'); assert.match(p.html(), /inni powiedzą, co dadzą/); p.tap('swap'); assert.deepEqual([g.s.offers[0].give, g.s.offers[0].get], [{ las: 1 }, null]);
+  p.tap('tab:targ'); p.tap('ask'); assert.equal(g.s.offers.length, 2, 'the question stands beside the offer'); assert.deepEqual([g.s.offers[1].give, g.s.offers[1].get], [null, null]); assert.match(p.html(), /myśli/); p.play({ type: 'counter', player: 1, offer: g.s.offers[1].id, give: { owce: 1 }, get: { las: 1 } }); assert.match(p.html(), new RegExp(`data-a="take:${g.s.offers[1].id}:1"`)); assert.deepEqual(p.faults, []); p.end();
 });
 test('22: a wish stands at the player; "I have it" lays the offer ready; my own can be taken back', () => {
   const p = table({ hands: [{ las: 1 }, { owce: 3 }] }), g = p.st.game; p.play({ type: 'wish', player: 1, give: { owce: 1 }, get: { las: 2 } }); p.tap('sheet:trade'); p.tap('tab:targ'); assert.match(p.html(), /szuka.*odda/s); p.tap('have:1'); assert.deepEqual([p.st.trade.tab, p.st.trade.gracze], ['gracze', { give: { las: 1 }, get: { owce: 1 } }]); assert.equal(g.s.offers.length, 0, 'nothing is sent before I say so');

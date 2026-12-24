@@ -202,6 +202,15 @@
   function mayHave(o, get) { if (total(get) > o.n) return 0; const all = total(o.income); let p = 1; for (let i = 0; i < N; i++) if (get[i] > o.sure[i]) { const n = o.counted ? o.hidden : o.n, share = all > 0 ? (o.income[i] + all * .02) / (all * 1.1) : 1 / N; if (o.sure[i] + n < get[i]) return 0; p *= (1 - (1 - share) ** n) ** (get[i] - o.sure[i]); } return p; }
   // Rounds this player's next buy comes sooner by getting and giving these goods; a little for goods their own fields hardly give.
   function helps(o, gets, gives) { let s = 0; for (let i = 0; i < N; i++) s += .08 * o.rare[i] * (gets[i] - gives[i]); return o.now >= NEVER ? s : s + Math.max(-3, Math.min(3, o.now - o.need(o.hand.map((x, i) => Math.max(0, x + gets[i] - gives[i]))))); }
+  // Every named swap in an offer, as lists of goods seen from its owner: one, more when it leaves a choice, none for an open question.
+  const pairs = o => R.open(o) ? [] : R.ways(o.give).flatMap(a => R.ways(o.get).map(b => [vec(a), vec(b)]));
+  const refused = (mine, p, give, get) => mine.some(o => o.answers[p] === 'nie' && pairs(o).some(([a, b]) => get.some((x, i) => x && b[i]) && !give.some((x, i) => x > a[i] && a[i])));      // this player said no to a swap for that good, and no more is given for it now
+  // A second way that is as good for this player, laid into the same offer: "one wood for one sheep or one clay", or "one wood or one grain for one sheep". Whoever is asked says which; the two are different goods. list: other swaps worth asking for; good(give, get, p): would this player take it from p?
+  function widen(x, list, good) {
+    const text = JSON.stringify, other = (a, b) => text(a) === text(b) ? 0 : GOODS.some(k => a[k] && b[k]) ? 2 : 1, y = list.find(y => y !== x && !R.asks(y) && other(y.give, x.give) + other(y.get, x.get) === 1 && x.to.every(p => good(vec(y.give), vec(y.get), p))); if (!y) return x;
+    const either = side => other(x[side], y[side]) ? [x[side], y[side]] : x[side], give = either('give'), get = either('get'); if (R.ways(give).some(a => R.ways(get).some(b => GOODS.some(k => a[k] && b[k])))) return x;
+    return { ...x, give, get, to: [...x.to, ...y.to.filter(p => !x.to.includes(p) && good(vec(x.give), vec(x.get), p))] };
+  }
   const keen = his => Math.max(0, Math.min(1, (his - .1) / .4)), SURE = [.25, .25, .4, .4, .3];      // how likely a player with this gain says yes; how likely a yes must be before a level asks at all
 
   // Every swap worth asking for, best first: a good the plan lacks for one it can spare, with the players who could have it and could use what they get. What somebody said aloud (a standing wish) counts.
@@ -209,10 +218,10 @@
   function asks(v, level, l, hand) {
     const q = quickly(v, level, l), now = q(hand), cost = l[0].cost, out = [], least = level > 2 ? .1 : .02 * now; if (now >= NEVER) return out;
     const them = R.partners(v, v.me).filter(p => v.counts[p] > 0 && !(level > 1 && danger(v, p))).map(p => other(v, p, level)), mine = v.offers.filter(o => o.from === v.me); if (!them.length) return out;
-    const said = (p, give, get) => mine.some(o => o.answers[p] === 'nie' && !R.asks(o) && GOODS.some((k, i) => get[i] && o.get[k]) && !GOODS.some((k, i) => give[i] > (o.give[k] || 0) && o.give[k])), wish = (p, side, goods) => GOODS.some((k, i) => goods[i] && v.wishes?.[p]?.[side]?.[k]);
+    const wish = (p, side, goods) => { const w = v.wishes?.[p]?.[side]; return !!w && R.ways(w).some(x => GOODS.some((k, i) => goods[i] && x[k])); };
     const add = (give, get) => {
       const gain = now - q(swap(hand, get, give)) + premium(v, level, now, get, give); if (gain <= least) return; const to = []; let miss = 1;
-      for (const o of them) { const has = Math.max(mayHave(o, get), total(get) <= o.n && wish(o.p, 'give', get) ? .9 : 0); if (has < .2 || said(o.p, give, get)) continue; const his = helps(o, give, get) + (wish(o.p, 'get', give) ? .4 : 0); if (his < .1 || level > 2 && gain <= threat(v, o.p) * his + .05) continue; to.push(o.p); miss *= 1 - has * keen(his); }
+      for (const o of them) { const has = Math.max(mayHave(o, get), total(get) <= o.n && wish(o.p, 'give', get) ? .9 : 0); if (has < .2 || refused(mine, o.p, give, get)) continue; const his = helps(o, give, get) + (wish(o.p, 'get', give) ? .4 : 0); if (his < .1 || level > 2 && gain <= threat(v, o.p) * his + .05) continue; to.push(o.p); miss *= 1 - has * keen(his); }
       if (to.length && 1 - miss >= SURE[level] + (mine.length ? .15 : 0)) out.push({ give: bag(give), get: bag(get), to, s: gain * (1 - miss) });
     };
     let lack = 0, most = -1; for (let j = 0; j < N; j++) if (hand[j] < cost[j]) { lack++; if (most < 0 || cost[j] - hand[j] > cost[most] - hand[most]) most = j; for (let i = 0; i < N; i++) if (i !== j && hand[i] > cost[i]) { add(one(i), one(j)); if (level > 1 && hand[i] - cost[i] >= 2) add(one(i, 2), one(j)); if (level > 2 && cost[j] - hand[j] >= 2) add(one(i), one(j, 2)); } }
@@ -225,12 +234,13 @@
   }
   // The next offer of this turn. It takes the place of the one before, so that one is remembered: neither the same nor anything less generous is asked again.
   // Only what this player would really take is offered, so whoever says yes is not left standing.
+  const meaner = (o, give, get) => pairs(o).some(([a, b]) => give.every((x, i) => x <= a[i]) && get.every((x, i) => x >= b[i]));      // the same as this offer, or less generous
   function proposal(v, level, l, hand, limit = LIMIT[level]) {
     if (level > 3) return propose(v, hand);
     const mine = v.offers.filter(o => o.from === v.me), made = v.made[v.me]; if (made >= limit || !l.length || enough(hand, l[0].cost) || level < 2 && noise(v.round, v.me, 'ask') < .5) return null;      // easy thinks of trading only every other turn
-    const open = R.asks, old = x => mine.some(o => open(o) || open(x) ? JSON.stringify([o.give, o.get]) === JSON.stringify([x.give, x.get]) : GOODS.every(k => (x.give[k] || 0) <= (o.give[k] || 0) && (x.get[k] || 0) >= (o.get[k] || 0)));
-    for (const x of asks(v, level, l, hand).filter(x => !old(x)).slice(made - mine.length)) {      // offers that are gone again (taken, or no answer in time) count too: the next one is always another
-      const to = open(x) ? x.to : x.to.filter(p => worth(v, level, hand, vec(x.give), vec(x.get), p, 0) > 0); if (to.length) return { type: 'offer', player: v.me, to, give: x.give, get: x.get };
+    const open = R.asks, old = x => mine.some(o => R.open(o) || open(x) ? JSON.stringify([o.give, o.get]) === JSON.stringify([x.give, x.get]) : meaner(o, vec(x.give), vec(x.get))), good = (give, get, p) => worth(v, level, hand, give, get, p, 0) > 0;
+    const list = asks(v, level, l, hand).filter(x => !old(x)); for (const x of list.slice(made - mine.length)) {      // offers that are gone again (taken, or no answer in time) count too: the next one is always another
+      const to = open(x) ? x.to : x.to.filter(p => good(vec(x.give), vec(x.get), p)); if (!to.length) continue; const y = open(x) || level < 2 ? { ...x, to } : widen({ ...x, to }, list, good); return { type: 'offer', player: v.me, to: y.to, give: y.give, get: y.get };
     }
     return null;
   }
@@ -238,17 +248,17 @@
   // After an offer that is gone (accepted, withdrawn, or no longer possible) it asks no more in that turn: what it was cannot be seen any more, and nobody should be asked the same twice.
   function propose(v, hand) {
     const mine = v.offers.filter(o => o.from === v.me), made = v.made[v.me]; if (made >= LIMIT[4] || made > mine.length) return null; const q = quickly(v, 3, plans(v, 3)), now = q(hand);
-    const them = R.partners(v, v.me).filter(p => v.counts[p] > 0 && !danger(v, p)).map(p => other(v, p, 4)), out = [], old = (give, get) => mine.some(o => !R.asks(o) && GOODS.every((k, i) => give[i] <= (o.give[k] || 0) && get[i] >= (o.get[k] || 0))), said = (p, give, get) => mine.some(o => o.answers[p] === 'nie' && !R.asks(o) && GOODS.some((k, i) => get[i] && o.get[k]) && !GOODS.some((k, i) => give[i] > (o.give[k] || 0) && o.give[k]));
+    const them = R.partners(v, v.me).filter(p => v.counts[p] > 0 && !danger(v, p)).map(p => other(v, p, 4)), out = [], old = (give, get) => mine.some(o => meaner(o, give, get));
     for (let i = 0; i < N; i++) if (hand[i]) for (let j = 0; j < N; j++) if (i !== j) for (const [a, b] of [[1, 1], [2, 1], [1, 2]]) {
-      const give = one(i, a), get = one(j, b); if (hand[i] < a || old(give, get)) continue; const to = []; let miss = 1; for (const o of them) { const has = mayHave(o, get); if (has < .2 || said(o.p, give, get)) continue; const his = helps(o, give, get); if (his < .1) continue; to.push(o.p); miss *= 1 - has * keen(his); } if (!to.length || 1 - miss < SURE[4]) continue;
+      const give = one(i, a), get = one(j, b); if (hand[i] < a || old(give, get)) continue; const to = []; let miss = 1; for (const o of them) { const has = mayHave(o, get); if (has < .2 || refused(mine, o.p, give, get)) continue; const his = helps(o, give, get); if (his < .1) continue; to.push(o.p); miss *= 1 - has * keen(his); } if (!to.length || 1 - miss < SURE[4]) continue;
       out.push({ give, get, to, yes: 1 - miss, s: (now - q(swap(hand, get, give)) + .2) * (1 - miss) });
     }
     const list = out.sort((a, c) => c.s - a.s).slice(0, 6).map(x => { const l = x.to.map(p => ({ p, s: worth(v, 4, hand, x.give, x.get, p, 0) })).filter(y => y.s > 0); return { ...x, to: l.map(y => y.p), s: Math.max(...l.map(y => y.s)) * x.yes }; }).filter(x => x.to.length).sort((a, c) => c.s - a.s);
-    const x = list[0]; return x ? { type: 'offer', player: v.me, to: x.to, give: bag(x.give), get: bag(x.get) } : null;
+    const named = list.map(x => ({ to: x.to, give: bag(x.give), get: bag(x.get) })); return named.length ? { type: 'offer', player: v.me, ...widen(named[0], named, (give, get, p) => worth(v, 4, hand, give, get, p, 0) > 0) } : null;
   }
 
   // An own offer somebody could still accept, although it no longer helps (the good came another way).
-  function stale(v, level, l, hand) { const q = quickly(v, level, l), now = q(hand), o = v.offers.find(o => o.from === v.me && !R.asks(o) && o.to.some(p => !o.answers[p]) && now - q(swap(hand, vec(o.get), vec(o.give))) <= 0); return o ? { type: 'cancel', player: v.me, offer: o.id } : null; }
+  function stale(v, level, l, hand) { const q = quickly(v, level, l), now = q(hand), o = v.offers.find(o => o.from === v.me && !R.open(o) && o.to.some(p => !o.answers[p]) && pairs(o).every(([give, get]) => now - q(swap(hand, get, give)) <= 0)); return o ? { type: 'cancel', player: v.me, offer: o.id } : null; }
 
   // Is this swap worth it? `give` and `get` as this player sees them. Easy: about fair and something the plan lacks. Normal: it brings the plan on. Hard: it brings more than it gives the other.
   function worth(v, level, hand, give, get, from, id) {
@@ -273,22 +283,29 @@
   }
 
   // An offer of somebody else: yes, no, or what this player would swap instead. The answer to an open question ("one of anything", "what do you want for it?", "what are you looking for?") is a swap it would really make, and says no more than that.
+  // Of an offer with a choice it takes the way that does most for it.
   function answer(v, level, o) {
-    const no = { type: 'refuse', player: v.me, offer: o.id }, hand = vec(v.hands[v.me]), open = R.asks(o), plain = g => !!g && !g.any; if (level > 1 && danger(v, o.from)) return no;
-    if (!open && worth(v, level, hand, vec(o.get), vec(o.give), o.from, o.id) > 0) return { ...no, type: 'accept' };
+    const no = { type: 'refuse', player: v.me, offer: o.id }, hand = vec(v.hands[v.me]), open = R.open(o), named = R.named; if (level > 1 && danger(v, o.from)) return no;
+    let way = null; for (const [get, give] of pairs(o)) { const s = worth(v, level, hand, give, get, o.from, o.id); if (s > 0 && (!way || s > way.s)) way = { s, give, get }; }
+    if (way) return R.asks(o) ? { ...no, type: 'counter', give: bag(way.give), get: bag(way.get) } : { ...no, type: 'accept' };
     if (level < 2 && (!open || noise(o.id, v.me, 'any') < .5)) return no;      // easy does not haggle, and often has no idea what to say to an open question
-    const l = plans(v, level), q = l.length ? quickly(v, level, l) : null, now = q ? q(hand) : NEVER; if (now >= NEVER) return no; const own = other(v, o.from, level), least = gap(level, now) * 1.5, singles = GOODS.map((_, i) => one(i));
+    const l = plans(v, level), q = l.length ? quickly(v, level, l) : null, now = q ? q(hand) : NEVER; if (now >= NEVER) return no; const own = other(v, o.from, level), least = gap(level, now) * 1.5, singles = GOODS.map((_, i) => one(i)), all = g => R.ways(g).map(vec), has = (g, k) => named(g) && R.ways(g).some(x => x[k]);
     // n goods, each time the one that does best: to give (from the hand, not what the offer gives) or to get (what the other could have).
-    const pack = (n, get) => { let p = NONE; for (let x = 0; x < n; x++) { let top = null; for (const a of singles) { const y = plus(p, a), i = a.indexOf(1); if (get ? mayHave(own, y) < .2 || plain(o.get) && o.get[GOODS[i]] : y[i] > hand[i] || plain(o.give) && o.give[GOODS[i]]) continue; const s = get ? -q(plus(hand, y)) : -q(plus(hand, y, -1)) + .3 * helps(own, y, NONE); if (!top || s > top.s) top = { s, y }; } if (!top) return []; p = top.y; } return [p]; };
-    const pairs = singles.flatMap((a, i) => singles.slice(i).map(b => plus(a, b))), gives = plain(o.get) ? [vec(o.get), ...open ? [] : singles] : !o.get ? singles : o.get.any === 1 ? singles : o.get.any === 2 ? pairs : pack(o.get.any, false);
-    const gets = plain(o.give) ? [vec(o.give), ...open ? [] : singles.filter((_, i) => o.give[GOODS[i]]).map(a => plus(vec(o.give), a))] : !o.give ? [...singles, ...pairs] : pack(o.give.any, true); let best = null;
-    for (const give of gives) for (const get of gets) {      // for something other than asked, or a little more for it: only what the other could use, too
-      if (give.some((x, i) => x && (x > hand[i] || get[i]))) continue; const said = plain(o.give), has = said && get === gets[0] ? 1 : mayHave(own, get); if (has < .2) continue;
-      const his = helps(own, give, said && open ? NONE : get), gain = now - q(swap(hand, get, give)) + premium(v, level, now, get, give) - (level > 2 ? threat(v, o.from) * Math.max(.1, helps(own, give, get)) : 0); if (gain <= least || !open && his <= .05) continue;
-      const s = said ? his * has : has * gain * (.1 + keen(his)); if (!best || s > best.s) best = { s, give, get };
-    }
-    if (!best || worth(v, level, hand, best.give, best.get, o.from, o.id) <= 0) return no;
-    return { type: 'counter', player: v.me, offer: o.id, give: bag(best.give), get: bag(best.get) };
+    const pack = (n, get) => { let p = NONE; for (let x = 0; x < n; x++) { let top = null; for (const a of singles) { const y = plus(p, a), i = a.indexOf(1); if (get ? mayHave(own, y) < .2 || has(o.get, GOODS[i]) : y[i] > hand[i] || has(o.give, GOODS[i])) continue; const s = get ? -q(plus(hand, y)) : -q(plus(hand, y, -1)) + .3 * helps(own, y, NONE); if (!top || s > top.s) top = { s, y }; } if (!top) return []; p = top.y; } return [p]; };
+    const twos = singles.flatMap((a, i) => singles.slice(i).map(b => plus(a, b))), many = named(o.give) && R.ways(o.give).some(x => total(vec(x)) > 1), gives = named(o.get) ? [...all(o.get), ...open ? [] : singles] : !o.get ? many ? [...singles, ...twos] : singles : o.get.any === 1 ? singles : o.get.any === 2 ? twos : pack(o.get.any, false);      // whoever gives several goods is offered two for them, too
+    const said = named(o.give), ways = said ? all(o.give) : [], first = said ? [...ways, ...open ? [] : ways.flatMap(w => singles.filter((_, i) => w[i]).map(a => plus(w, a)))] : !o.give ? [...singles, ...twos] : pack(o.give.any, true);
+    const find = gets => {
+      let best = null;
+      for (const give of gives) for (const get of gets) {      // for something other than asked, or a little more for it: only what the other could use, too
+        if (give.some((x, i) => x && (x > hand[i] || get[i]))) continue; const sure = ways.includes(get) ? 1 : mayHave(own, get); if (sure < .2) continue;
+        const his = helps(own, give, said && open ? NONE : get), gain = now - q(swap(hand, get, give)) + premium(v, level, now, get, give) - (level > 2 ? threat(v, o.from) * Math.max(.1, helps(own, give, get)) : 0); if (gain <= least || !open && his <= .05) continue;
+        const s = said ? his * sure : sure * gain * (.1 + keen(his)); if (!best || s > best.s) best = { s, give, get };
+      }
+      return best && worth(v, level, hand, best.give, best.get, o.from, o.id) > 0 ? best : null;
+    };
+    // "What do you want for this?": when one or two goods are not enough, the lowest price that is, up to seven goods; only what the asker may well hold, from what everybody saw.
+    let best = find(first); if (!o.give && named(o.get)) for (let n = 3; !best && n <= R.ANY; n++) best = find([...singles.map(a => a.map(x => x * n)), ...pack(n, true)]);
+    return best ? { type: 'counter', player: v.me, offer: o.id, give: bag(best.give), get: bag(best.get) } : no;
   }
 
   // The master's swap on the market day, and what it gives away after a seven.

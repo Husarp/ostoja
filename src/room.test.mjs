@@ -317,3 +317,17 @@ test('guests in the lobby share one pot: coming again under a new ticket wins no
   assert.equal(no, 'busy'); assert.ok(h.room.data.changes < 2100, `${h.room.data.changes} changes`); assert.equal(h.say(1, 'name', { name: 'Ala' }).t, 'ok'); h.t += 86_400_001; assert.ok(h.hello('Next').id, 'the next day the room takes people again');
   const g = table(), b = g.join('B'); g.room.data.lobby = 2000; assert.equal(g.say(b, 'name', { name: 'x' }).why, 'busy'); assert.ok(g.room.here().includes(b), 'nobody is thrown out for what others did'); assert.equal(g.say(1, 'start').t, 'ok'); const p = g.room.data.people.find(p => p.id === b); assert.equal(p.used || 0, 0, 'the game begins with a full share');
 });
+test('145: all bots that are asked answer together, the one on turn as well, and it does not wait for whoever has asked it', () => {
+  const h = table(), ids = h.game(1, 3, { trade: 'wszyscy' }), me = seatOf(h, 1); playOn(h, ids, { until: s => s.phase === 'main' }); const turn = (me + 2) % 4, before = h.room.data.n; set(h, { turn, phase: 'main', offers: [], made: [0, 0, 0, 0], hands: Array(4).fill({ las: 3, gory: 3 }) }); h.room.data.talked = `${h.room.data.state.round},${turn}`; h.room.data.waited = 0;
+  assert.equal(h.say(1, 'hold', { on: true }).t, 'ok'); assert.equal(send(h, 1, { type: 'offer', to: [0, 1, 2, 3].filter(p => p !== me), give: { las: 1 }, get: { gory: 1 } }).t, 'ok'); const at = h.t, own = () => h.room.data.state.offers.find(o => o.from === me); assert.deepEqual(own().answers, {});
+  h.t = h.room.next(); assert.ok(h.t - at <= T.pause, `after ${h.t - at} ms`); h.room.tick(); assert.equal(Object.keys(own().answers).length, 3, 'all three at once'); assert.ok(h.room.data.n > before); assert.deepEqual(h.faults, []);
+});
+test('151: offers are not counted while one person plays with bots; when others have left, too', () => {
+  const alone = table(); alone.game(1, 2, { clock: 0 }); assert.equal(R.limit(alone.room.data.state), Infinity); const h = table(), ids = h.game(2, 1, { clock: 0 }); assert.equal(R.limit(h.room.data.state), 9); h.say(ids[1], 'leave'); assert.equal(R.limit(h.room.data.state), Infinity);
+});
+test('151: with a clock nobody can hold up the turn of a bot by offering again and again: when its time is over it plays on at once', () => {
+  const h = table(), ids = h.game(2, 1, { clock: 45, trade: 'wszyscy' }), me = seatOf(h, 1); playOn(h, ids, { until: s => s.phase === 'main' }); const turn = h.room.data.seats.findIndex(s => s.bot !== undefined); set(h, { turn, phase: 'main', offers: [], made: [0, 0, 0], hands: Array(3).fill({ las: 3, gory: 3 }) });
+  const from = h.t, mine = () => { const s = h.room.data.state; return s.turn === turn && s.phase === 'main'; }; let n = 0; h.say(1, 'hold', { on: true }); h.room.data.clock = { ...h.room.data.clock, from, left: 2000 };
+  for (; mine() && n < 200; n++) { h.t += 200; send(h, 1, { type: 'offer', to: [turn], give: { las: 1 + n % 2 }, get: { gory: 1 } }); for (let i = 0; i < 50 && mine() && h.room.next() <= h.t; i++) h.room.tick(); }
+  assert.ok(!mine(), 'the turn is over'); assert.ok(h.t - from <= 3000, `after ${h.t - from} ms`); assert.deepEqual(h.faults, []);
+});
