@@ -78,6 +78,10 @@ test('the first start asks; "Dobrze" saves the recommended settings', async () =
   const p = await phone({}, { settings: { setupAnswered: false } }); assert.match(p.text('dialog.ota-setup'), /Aktualizacje.*małe poprawki.*Dobrze.*Zmień/); assert.ok(p.find('dialog.ost.skin-9>section.pn-okno')); assert.equal(p.named('setUpdateSettings').length, 0);
   await p.tap('[data-ota-action=recommended]'); assert.deepEqual(p.named('setUpdateSettings'), [{ setupAnswered: true, smallFixes: true, majorUpdates: false, shellUpdates: true, wifiLimitMb: 20, mobileLimitMb: 5, checkFrequency: 'open', waitForUpdates: true }]); assert.equal(p.find('dialog'), null);
 });
+test('the language question of the very first start comes first: the question about updates waits for its answer', async () => {
+  const p = await phone({}, { settings: { setupAnswered: false }, st: { sheet: 'hello' } }); assert.equal(p.find('dialog'), null); assert.equal(p.named('setUpdateSettings').length, 0);
+  p.app.st.sheet = null; p.app.draw(); await wait(60); assert.ok(p.find('dialog.ota-setup'));
+});
 test('"Zmień" opens all the settings, and leaving them is an answer', async () => {
   const p = await phone({}, { settings: { setupAnswered: false } }); await p.tap('[data-ota-action=configure]'); assert.equal(p.find('dialog'), null); assert.equal(p.find('.ota-more').hidden, false); p.app.st.sheet = null; p.app.draw(); await wait(30); assert.deepEqual(p.named('setUpdateSettings'), [{ setupAnswered: true }]); assert.equal(p.find('dialog'), null);
 });

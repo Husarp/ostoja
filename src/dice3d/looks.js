@@ -9,5 +9,6 @@ export const LOOKS = [
   { id: 'ember', r: .10, up: 0, body: ['#5a5250', '#2c2624', '#120d0c', '#080505'], locked: false },
   { id: 'porcelain', r: .15, up: 0, body: ['#fdf0cf', '#d8c08c', '#8a7347', '#4d4230'], locked: false },
   { id: 'lantern', r: .12, up: .040, body: ['#f7dc90', '#bd8d35', '#6b4a16', '#3a270b'], locked: false },
+  { id: 'plain', r: .11, up: 0, body: ['#ffffff', '#e4e2db', '#a9a79f', '#55534c'], locked: false },      // the ordinary ones (play review of 0.2.0)
 ];
 export const DEFAULT = 'malachite', lookOf = id => LOOKS.find(l => l.id === id) || LOOKS[0];

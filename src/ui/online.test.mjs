@@ -39,7 +39,7 @@ test('a lost connection shows a notice; the menu offers the room again; a bot ga
 });
 // ---- two apps, one bot, one real room
 const until = async (f, why, ms = 8000) => { for (const end = Date.now() + ms; !f();) { assert.ok(Date.now() < end, `never: ${why}`); await sleep(2); } };
-const FAST = { ping: 5000, silent: 20_000, answer: 3000, wake: 500, retry: [5, 10] };
+const FAST = { ping: 5000, silent: 20_000, answer: 3000, wake: 500, grace: 300, retry: [5, 10] };
 async function pair(relay, trade = 'tura') {
   const phone = name => { const store = memory({ 'ostoja.name': name }); return mount({ store, connect: onchange => OstojaOnline.create({ url: 'http://page', store, onchange, Socket: relay.Socket, fetch: relay.fetch, times: FAST }) }); };
   const a = phone('Ola'), b = phone('Kuba'); a.tap('go:online'); a.tap('newroom'); a.st.set.seats = [{ me: 1 }, { open: 1 }, { bot: 1 }]; Object.assign(a.st.set, { size: 'srednia', trade }); a.draw(); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room opens');
@@ -60,7 +60,7 @@ test('two apps and a bot play a whole game in a real room, with broken connectio
   for (let i = 0, still = 0, n = 0; a.st.screen !== 'result' || b.st.screen !== 'result'; i++) {
     for (const p of [a, b]) { turn(p, met); if (p.faults.length) throw p.faults[0]; const g = p.st.game; if (g?.s && p.st.screen === 'game') { assert.equal(g.s.hands.filter(Boolean).length, 1); assert.ok(g.s.hands[g.s.me]); } } await sleep(1);
     const now = [...relay.rooms.values()][0].room.data.n; still = now === n ? still + 1 : 0; n = now; assert.ok(still < 4000, `stuck: ${a.st.game?.s.phase} ${a.st.sheet} ${b.st.sheet}`);
-    if (n > 40 && !was[0]) { was[0] = 1; const cells = a.st.game.map.cells; relay.cut(); await until(() => /Wracam do gry/.test(a.page.innerHTML), 'the notice'); await until(() => !/Wracam do gry/.test(a.page.innerHTML + b.page.innerHTML), 'both are back'); assert.equal(a.st.game.map.cells, cells, 'the picture stays'); }
+    if (n > 40 && !was[0]) { was[0] = 1; const cells = a.st.game.map.cells; relay.down = true; relay.cut(); await until(() => /Wracam do gry/.test(a.page.innerHTML), 'the notice'); relay.down = false; await until(() => !/Wracam do gry/.test(a.page.innerHTML + b.page.innerHTML), 'both are back'); assert.equal(a.st.game.map.cells, cells, 'the picture stays'); }
     if (n > 80 && !was[1]) { was[1] = 1; const s = b.st.game.s.me; b.end(); b = mount({ store: b.store, connect: onchange => OstojaOnline.create({ url: 'http://page', store: b.store, onchange, Socket: relay.Socket, fetch: relay.fetch, times: FAST }) }); b.tap('resume'); await until(() => b.st.screen === 'game', 'the new app is in the game'); assert.equal(b.st.game.s.me, s); }
   }
   assert.ok(was[1]); /* a seven with more than seven goods is chance; app2.test.mjs has it for certain */ for (const k of ['wies', 'droga']) assert.ok(met.has(k), `never seen: ${k} (${[...met]})`);
@@ -73,3 +73,15 @@ test('the island alone picks the win picture: the same with and without its seed
 test('harbour signs that are always shown never touch a number, even with the smallest fields', () => {
   let n = 0; for (const u of [1, 1.15, 1.3]) for (let seed = 1; seed < 80; seed++) for (const size of ['srednia', 'duza', 'ogromna']) { const m = OstojaMap.make({ seed, size }), W = 46; for (const p of m.ports) { const { x, y } = OstojaApp.seaAt(p); for (const c of m.cells) if (c.n) { const dx = Math.abs(x - c.q / 2 - .5) * W, dy = Math.abs(y - c.r * .54 - .36) * W; assert.ok(dx > (20 + 8.5) * u || dy > (8.5 + 8.5) * u, `${size} ${seed} ${p.e} u${u}: ${dx} ${dy}`); n++; } } } assert.ok(n > 1000);
 });
+
+// Play review of 0.2.0 (PLAN 123): a break of a moment is not spoken of, the host's neither.
+for (const [who, lost, other, name] of [['a guest', 1, 0, 'Kuba'], ['the host', 0, 1, 'Ola']]) {
+  test(`123: ${who} loses the connection for a moment: nothing is said, on either phone; for longer: it is said and marked, and then that they are back`, async () => {
+    const relay = OstojaRelay.create({ delay: 0 }), both = await pair(relay), p = both[lost], q = both[other], seat = lost, said = () => q.st.game.say ?? '', shown = () => q.st.game.seats[seat].here;
+    const room = [...relay.rooms.values()][0], socket = () => room.sockets.get(room.room.data.seats[seat].who), heard = [], look = setInterval(() => heard.push(/brak połączenia|wraca do gry/.test(said()) || /Wracam do gry/.test(p.page.innerHTML) || shown() === false), 2);
+    socket().shut(); await until(() => socket(), 'back at once'); await sleep(450); clearInterval(look); assert.ok(heard.length > 20 && !heard.includes(true), 'a break of a moment');
+    const start = Date.now(); relay.down = true; socket().shut(); await sleep(150); assert.equal(shown(), true); assert.doesNotMatch(said(), /brak połączenia/); assert.doesNotMatch(p.page.innerHTML, /Wracam do gry/);
+    await until(() => shown() === false, 'marked'); assert.ok(Date.now() - start >= 290); assert.match(said(), new RegExp(`${name}: brak połączenia`)); await until(() => /Wracam do gry/.test(p.page.innerHTML), 'my own notice');
+    relay.down = false; await until(() => shown() === true && !/Wracam do gry/.test(p.page.innerHTML), 'back'); assert.match(said(), new RegExp(`${name} wraca do gry`)); both.forEach(x => x.end()); relay.end(); assert.deepEqual([...p.faults, ...q.faults], []);
+  });
+}
