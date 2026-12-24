@@ -50,12 +50,12 @@
     }
     // One player in a list: the house, the name, what it is about, and at most one button.
     const row = (p, html, button = '', cls = '') => `<div class="rowp ${cls}">${dom(p)}<p><b class="${c.wide(G().names[p], 12).trim()}">${short(G().names[p], 16)}</b><span class="ex">${html}</span></p>${button}</div>`;
-    const take = (o, p) => { const a = o.answers[p], can = M.canPay(my(), a.get); return row(p, `${a.yes ? `<em>${say('row.yes')}</em>` : `<em>${say('row.gives')}</em>${list(a.give)}<em>${say('row.for')}</em>${list(a.get, true)}`}`, B('off', can ? `take:${o.id}:${p}` : 'none', say('row.take'), can ? '' : 'off', `${say('row.label', { ...label(p), give: words(a.give), get: words(a.get) })}${can ? '' : ` ${say('row.short', { goods: missing(a.get) })}`}`), 'yes'); };
+    const take = (o, p) => { const a = o.answers[p], can = M.canPay(my(), a.get); return row(p, `${a.yes && !R.asks(o) ? `<em>${say('row.yes')}</em>` : `<em>${say('row.gives')}</em>${list(a.give)}<em>${say('row.for')}</em>${list(a.get, true)}`}`, B('off', can ? `take:${o.id}:${p}` : 'none', say('row.take'), can ? '' : 'off', `${say('row.label', { ...label(p), give: words(a.give), get: words(a.get) })}${can ? '' : ` ${say('row.short', { goods: missing(a.get) })}`}`), 'yes'); };
     const thinks = p => row(p, `<em>${say('row.thinks')}</em><i class="dots"><i></i><i></i><i></i></i>`, '', 'wait'), no = p => row(p, `${ic('krzyzyk')}<em>${say('row.no')}</em>`, '', 'no');
     const others = () => { const n = G().names.length; return Array.from({ length: n - 1 }, (_, i) => (me() + 1 + i) % n); };
     function answers(t, o) {      // everybody I asked, one row each: I choose with whom, or nobody
       const l = others().filter(p => o.to.includes(p)), none = l.every(p => o.answers[p] === 'nie'), hint = ready(o) ? say('offer.choose') : none ? say('offer.allNo') : l.every(p => o.answers[p]) ? say('offer.choose') : say('offer.wait');
-      return [`<div class="hn mine"><h5>${say(R.asks(o) ? 'offer.asked' : 'offer.mine')}</h5><div class="deal">${list(o.give)}${ic('wymiana')}${list(o.get)}</div></div><div class="wl">${l.map(p => !o.answers[p] ? thinks(p) : o.answers[p] === 'nie' ? no(p) : take(o, p)).join('')}</div>`, counter(line(hint), t.note),
+      return [`<div class="hn mine"><h5>${say(R.open(o) ? 'offer.asked' : 'offer.mine')}</h5><div class="deal">${list(o.give)}${ic('wymiana')}${list(o.get)}</div></div><div class="wl">${l.map(p => !o.answers[p] ? thinks(p) : o.answers[p] === 'nie' ? no(p) : take(o, p)).join('')}</div>`, counter(line(hint), t.note),
         `<div class="two${none ? ' solo' : ''}">${none ? '' : B('on', `cancel:${o.id}`, ic('k-nie') + say('offer.back'))}${go('newoffer', say('offer.new'), open())}</div>`];
     }
     function wants(t) {      // what everybody looks for, without a word about my own goods: their offers to me, the answers to my question, what they have announced
