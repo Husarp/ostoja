@@ -6,7 +6,7 @@ export const load = id => { if (!sets.has(id)) sets.set(id, Promise.all([1, 2, 3
 const hull = ps => { ps = [...ps].sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = l => { const h = []; for (const p of l) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; }; return [...half(ps), ...half(ps.reverse())]; };
 const trace = (c, ps) => { c.beginPath(); ps.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); }, light = n => .5 + .56 * Math.max(0, n.dot(SUN));
 export function open({ box, look, sharp, img }) {
-  const el = document.createElement('canvas'), k = sharp; el.width = Math.round(box.w * k); el.height = Math.round(box.h * k); const c = el.getContext('2d');
+  const el = document.createElement('canvas'), k = Math.min(2, sharp); el.width = Math.round(box.w * k); el.height = Math.round(box.h * k); const c = el.getContext('2d');
   const at = (cam, v) => { const [x, y] = onLayer(cam, v); return [(x - box.x) * k, (y - box.y) * k]; };
   return { el, end() { el.remove(); el.width = el.height = 0; }, draw({ cam, dice, scale, shade }) {
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, el.width, el.height); c.imageSmoothingQuality = 'high'; c.lineJoin = 'round';

@@ -1,8 +1,9 @@
 // Ornaments drawn on a canvas in die units (1 = the side of the die, y up). Red, green and blue are three free layers for the style.
 import { PIPS, SIDE } from './kit.js';
-export function drawAtlas(draw, C, L, G, F) {
+import { CIRCLES } from './circles.js';
+export async function drawAtlas(draw, C, L, G, F, step) {      // step(): after every side the screen has its turn
   const cv = typeof document === 'undefined' ? globalThis.makeCanvas(C * 3, C * 2) : Object.assign(document.createElement('canvas'), { width: C * 3, height: C * 2 }), c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, C * 3, C * 2);
-  if (draw) for (let f = 0; f < 6; f++) { c.save(); const x = f % 3, y = 1 - (f / 3 | 0); c.beginPath(); c.rect(x * C, y * C, C, C); c.clip(); c.translate((x + .5) * C, (y + .5) * C); const k = C * G / (2 * L); c.scale(k, -k); c.lineCap = c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter'; draw(c, SIDE[f], { side: f, L, F, px: 1 / k }); c.restore(); }
+  if (draw) for (let f = 0; f < 6; f++) { c.save(); const x = f % 3, y = 1 - (f / 3 | 0); c.beginPath(); c.rect(x * C, y * C, C, C); c.clip(); c.translate((x + .5) * C, (y + .5) * C); const k = C * G / (2 * L); c.scale(k, -k); c.lineCap = c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter'; draw(c, SIDE[f], { side: f, L, F, px: 1 / k }); c.restore(); await step?.(); }
   return cv;
 }
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -11,13 +12,17 @@ const M = { a: [1, 0, 0, 1], x: [-1, 0, 0, 1], y: [1, 0, 0, -1], r: [-1, 0, 0, -
 export const SYM = { 1: Object.values(M), 4: Object.values(M), 5: Object.values(M), 6: [M.a, M.x, M.y, M.r], 2: [M.a, M.r, M.d, M.e], 3: [M.a, M.r, M.d, M.e] };
 const turn = (m, [x, y]) => [m[0] * x + m[1] * y, m[2] * x + m[3] * y];
 // Filigree: the free place between pips and frame is filled with circles that touch each other; each circle later holds a scroll.
-export function pack(n, { half = .4, pip = .12, min = .016, max = .075, keep = [], round = .06, gap = 0, grid = 150, count = 200 } = {}) {
-  const S = SYM[n], obs = [...PIPS[n].map(p => [...p, pip]), ...keep], out = [], pts = []; for (let j = 0; j <= grid; j++) for (let i = 0; i <= grid; i++) pts.push([(i / grid * 2 - 1) * half, (j / grid * 2 - 1) * half]);
-  const wall = (x, y) => { const h = half - round, a = Math.abs(x) - h, b = Math.abs(y) - h; return round - Math.hypot(Math.max(a, 0), Math.max(b, 0)) - Math.min(Math.max(a, b), 0); };
+// Finding them takes a phone more than a second, so the ones of the picked looks are written down in circles.js (tools/build-dice-circles.mjs); found: where a search puts what it finds, and then nothing is looked up.
+export const nameOf = (n, o) => `${n} ${JSON.stringify(Object.entries(o).sort())}`;
+export function pack(n, o = {}, found = null) {
+  const { half = .4, pip = .12, min = .016, max = .075, keep = [], round = .06, gap = 0, grid = 150, count = 200 } = o, S = SYM[n], known = !found && CIRCLES[nameOf(n, o)], out = [], pts = []; for (let j = 0; j <= grid; j++) for (let i = 0; i <= grid; i++) pts.push([(i / grid * 2 - 1) * half, (j / grid * 2 - 1) * half]);
+  const put = (b, v) => { const r = v - gap, seen = []; for (const m of S) { const p = turn(m, pts[b]); if (seen.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-6)) continue; seen.push(p); out.push({ x: p[0], y: p[1], r, m, own: S.filter(k => { const z = turn(k, pts[b]); return Math.hypot(z[0] - pts[b][0], z[1] - pts[b][1]) < 1e-6; }).length }); } return seen; };
+  if (known) { for (const [b, v] of known) put(b, v); return out; }
+  const obs = [...PIPS[n].map(p => [...p, pip]), ...keep], wall = (x, y) => { const h = half - round, a = Math.abs(x) - h, b = Math.abs(y) - h; return round - Math.hypot(Math.max(a, 0), Math.max(b, 0)) - Math.min(Math.max(a, b), 0); };
   const free = pts.map(([x, y]) => { let d = wall(x, y); for (const [a, b, r] of obs) d = Math.min(d, Math.hypot(x - a, y - b) - r); for (const m of S) { const [a, b] = turn(m, [x, y]), q = Math.hypot(a - x, b - y) / 2; if (q > half / grid * .9) d = Math.min(d, q); } return d; });
   while (out.length < count) {
     let b = -1, v = min; free.forEach((d, i) => { const w = Math.min(d, max) + 1e-6 * i / pts.length; if (w > v) { v = w; b = i; } }); if (b < 0) break;
-    const r = Math.min(free[b], max) - gap, seen = []; for (const m of S) { const p = turn(m, pts[b]); if (seen.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-6)) continue; seen.push(p); out.push({ x: p[0], y: p[1], r, m, own: S.filter(k => { const z = turn(k, pts[b]); return Math.hypot(z[0] - pts[b][0], z[1] - pts[b][1]) < 1e-6; }).length }); }
+    const top = Math.min(free[b], max), r = top - gap, seen = put(b, top); found?.push([b, top]);
     for (const p of seen) pts.forEach(([x, y], i) => { const d = Math.hypot(x - p[0], y - p[1]) - r - gap * 2; if (d < free[i]) free[i] = d; });
   }
   return out;
