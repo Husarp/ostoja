@@ -98,7 +98,7 @@ test('8: online two quick answers both go out; the same button twice goes once',
 test('9: a bot that throws does not stop the game; the fault is in the log', async () => quick(async () => {
   const choose = OstojaBots.choose;
   try { const p = table({ more: { phase: 'roll', turn: 1, dice: null } }), g = p.st.game; g.s = { ...g.s, on: { ...g.s.on, market: false } };      // a market day would rightly wait for me
-    OstojaBots.choose = () => { throw new Error('a broken bot'); }; p.run(); await settle(() => g.s.turn === 0, 300); assert.equal(g.s.turn, 0, 'both bots have had their turns'); assert.ok(p.faults.includes('bot: a broken bot')); p.end(); }
+    OstojaBots.choose = () => { throw new Error('a broken bot'); }; p.st.play.wait = false; p.run(); await settle(() => g.s.turn === 0, 300); assert.equal(g.s.turn, 0, 'both bots have had their turns'); assert.ok(p.faults.includes('bot: a broken bot')); p.end(); }
   finally { OstojaBots.choose = choose; }
 }));
 

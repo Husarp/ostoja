@@ -16,7 +16,8 @@
     } else if (playing && g?.s?.over) DO.toresult();      // looking at the island after the end
     else if (playing) {
       const m = g?.mode;
-      if (m && !g.opening && m.kind !== 'zlodziej') DO.stop();
+      if (g?.cards?.length) DO.next();      // what waits for a tap
+      else if (m && !g.opening && m.kind !== 'zlodziej') DO.stop();
       else if (g?.port) DO.noport();
       else DO.sheet('pause');
     } else if (st.screen === 'result') DO.home();

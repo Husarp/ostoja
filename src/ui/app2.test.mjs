@@ -84,8 +84,8 @@ test('19: tale cards: bought while building, held behind the goods, played from 
   assert.deepEqual(p.faults, []); p.end();
 }));
 test('19: the card everybody is shown says who plays what; medallions stand on the name plates, points never', () => {
-  const p = table({ hands: [{ las: 1 }], more: { awards: { droga: 2, rycerze: null, porty: 0 } } }), g = p.st.game, seen = []; const card = OstojaFx.card; OstojaFx.card = (layer, html) => seen.push(html);
-  g.s = { ...g.s, turn: 1, tales: g.s.tales.map((t, i) => i === 1 ? { jarmark: 1 } : t) }; p.play({ type: 'play', player: 1, kind: 'jarmark' }); OstojaFx.card = card; assert.equal(seen.length, 1); assert.match(seen[0], /Jagna gra kartę/); assert.match(seen[0], /data-tale="jarmark"/); assert.match(seen[0], /2 za 1/);
+  const p = table({ hands: [{ las: 1 }], more: { awards: { droga: 2, rycerze: null, porty: 0 } } }), g = p.st.game;
+  g.s = { ...g.s, turn: 1, tales: g.s.tales.map((t, i) => i === 1 ? { jarmark: 1 } : t) }; p.play({ type: 'play', player: 1, kind: 'jarmark' }); assert.equal(g.cards.length, 1); const seen = p.see(); assert.match(seen, /data-a="next"/); assert.match(seen, /Jagna gra kartę/); assert.match(seen, /data-tale="jarmark"/); assert.match(seen, /2 za 1/); g.cards[0].at = 0; p.tap('next'); assert.doesNotMatch(p.see(), /data-tale/);
   g.s = { ...g.s, awards: { droga: 2, rycerze: null, porty: 0 } }; const html = p.see(); assert.match(p.row.innerHTML, /p-aw-a-droga/); assert.match(p.row.innerHTML, /p-aw-a-porty/); p.DO.who('2'); assert.match(p.see(), /Borys: [^<]*najdłuższa droga/); assert.doesNotMatch(p.see(), /Borys: [^<]*towar/); assert.doesNotMatch(html.replace(/Jeden punkt[^<]*/g, ''), /punkt|pkt/); assert.deepEqual(p.faults, []); p.end();
 });
 
@@ -116,7 +116,7 @@ test('new game: with six players the way back to five is a button of its own; pe
 function step(p, met, random) {
   const { st, DO } = p, g = st.game; if (st.screen !== 'game') return false; const s = g.s, me = g.people.includes(st.viewer) ? st.viewer : null;
   if (st.sheet === 'cover') { met.add('cover'); assert.ok(g.veil); p.tap('openhand'); st.viewer = g.cover; return true; }
-  const who = st.viewer; if (g.veil) return false;
+  const who = st.viewer; if (g.veil) return false; if (g.cards?.length && !st.sheet && st.screen === 'game') { g.cards[0].at = 0; p.tap('next'); met.add('read'); return true; }
   if (st.sheet === 'offer') { const o = s.offers.find(o => o.to.includes(who) && !o.answers[who]); if (!o) return false; met.add('offer'); const html = p.html(); assert.match(html, /proponuje wymianę/);
     if (!R.asks(o) && M.canPay(g.hands[who], o.get) && random() < .5) { p.tap(`accept:${o.id}`); met.add('accept'); } else if (!R.asks(o) && random() < .3) { p.tap(`reply:${o.id}`); const k = M.GOODS.find(x => g.hands[who][x]); if (k) { p.DO.unreply(); p.DO.reply(o.id); if (p.html().includes(`data-a="counter:${o.id}"`)) { p.tap(`counter:${o.id}`); met.add('counter'); return true; } } p.DO.unreply(); p.tap(`refuse:${o.id}`); } else p.tap(`refuse:${o.id}`); return true; }
   if (s.phase === 'discard') { if (!s.pending.includes(who) || st.sheet !== 'discard') return false; met.add('discard'); let n = R.due(s, who); for (const k of M.GOODS) for (let i = 0; i < g.hands[who][k] && n; i++, n--) p.tap(`mark:drop:${k}`); p.tap('discard'); return true; }
@@ -161,7 +161,7 @@ test('whole games offline by script: one person against three bots, and two peop
   const one = new Set(), two = new Set();
   for (const seed of [11, 27, 35, 52]) for (const x of await game({ seats: 4, people: 1, trade: 'tura', seed })) one.add(x);
   for (const seed of [5, 43, 61, 78]) for (const x of await game({ seats: 4, people: 2, trade: 'wszyscy', seed })) two.add(x);
-  for (const k of ['wies', 'droga', 'discard', 'buy', 'tale', 'offer', 'take', 'made']) assert.ok(one.has(k) || two.has(k), `never seen: ${k} (${[...one]} | ${[...two]})`); assert.ok(two.has('cover')); assert.ok(!one.has('cover'));
+  for (const k of ['wies', 'droga', 'discard', 'buy', 'tale', 'offer', 'take', 'made', 'read']) assert.ok(one.has(k) || two.has(k), `never seen: ${k} (${[...one]} | ${[...two]})`); assert.ok(two.has('cover')); assert.ok(!one.has('cover'));
 }));
 
 // ---- two phones in one real room
