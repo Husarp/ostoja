@@ -23,7 +23,7 @@ test('no die sinks into the ground or hangs above it', async () => {
       const p = plan(th, [2, 5], 360, 640, look); for (let i = 0; i <= 60; i += 3) for (const d of p.fly(i / 60).dice) { const y = low(row(d)); assert.ok(y > -.05, `${look.id} sinks ${y}`); } } }
 });
 test('the looks are the picked ones, seven, malachite first; nothing about locks on the screen', () => {
-  assert.deepEqual(LOOKS.map(l => l.name).sort(), ['Kryształ', 'Latarnia', 'Malachit', 'Morskie szkło', 'Nocna emalia', 'Porcelana', 'Żar'].sort()); assert.equal(DEFAULT, 'malachite'); assert.ok(LOOKS.every(l => l.locked === false));
+  assert.deepEqual(LOOKS.map(l => l.id).sort(), ['crystal', 'ember', 'enamel', 'lantern', 'malachite', 'porcelain', 'sea']); assert.equal(DEFAULT, 'malachite'); assert.ok(LOOKS.every(l => l.locked === false));
   const html = D.tiles('ember'); assert.equal(html.match(/data-a="set:look\.dice=/g).length, 7); assert.match(html, /ko-kafel on" data-a="set:look\.dice=ember"/); assert.doesNotMatch(html, /lock/); assert.match(D.face('sea', 4), /ko-sea-4\.webp/); assert.match(D.face('no such look', 4), /ko-malachite-4\.webp/);
   for (const l of LOOKS) { for (const n of [1, 2, 3, 4, 5, 6, 'para']) assert.ok(fs.existsSync(new URL(`design/round25/a/ko-${l.id}-${n}.webp`, ROOT)), l.id + n); const old = new URL(`design/round22/dice/src/styles/${l.id}.js`, ROOT); if (fs.existsSync(old)) assert.equal(fs.readFileSync(new URL(`styles/${l.id}.js`, import.meta.url), 'utf8'), fs.readFileSync(old, 'utf8'), `${l.id} was changed`); }
 });

@@ -2,7 +2,7 @@
 (root => {
   const KEY = 'ostoja.hints', ALL = ['place', 'map', 'roll', 'build', 'trade', 'end'];
   root.OstojaHints = c => {
-    const { st, G, my, me, R, M, keep, btn, ic, free } = c, W = root.OstojaWords.say; let seen; try { seen = JSON.parse(keep.getItem(KEY)); } catch { /* damaged: as if new */ } seen = Array.isArray(seen) ? seen.filter(x => ALL.includes(x)) : [];
+    const { st, G, my, me, R, M, keep, btn, ic, free } = c, W = c.words.say; let seen; try { seen = JSON.parse(keep.getItem(KEY)); } catch { /* damaged: as if new */ } seen = Array.isArray(seen) ? seen.filter(x => ALL.includes(x)) : [];
     const store = () => { try { keep.setItem(KEY, JSON.stringify(seen)); } catch { /* shown again next time */ } }, done = id => { if (!seen.includes(id)) { seen.push(id); store(); } };
     // Which one fits what the player sees right now.
     const fits = id => {

@@ -7,8 +7,11 @@
   const R = root.OstojaRules, B = root.OstojaBots, Map_ = root.OstojaMap;
   const VERSION = 5;      // raise it whenever rules, map making or messages change so that an old phone and a new server no longer understand each other
   const LETTERS = 'ACDEFGHJKMNPRTUWXY3479', CODE = new RegExp(`^[${LETTERS}]{6}$`), TICKET = /^[0-9a-f]{32}$/;      // no 0 O Q, 1 I L, 2 Z, 5 S, 6, 8 B, V
-  // First names for the computer players; she: which form of a verb goes with the name ("zbudowała", "zbudował").
-  const BOTS = [...['Ania', 'Basia', 'Ewa', 'Gosia', 'Hania', 'Julia', 'Kasia', 'Magda', 'Marta', 'Monika', 'Ola', 'Zosia'].map(name => ({ name, she: true })), ...['Bartek', 'Janek', 'Krzysiek', 'Kuba', 'Marek', 'Michał', 'Olek', 'Paweł', 'Piotrek', 'Staszek', 'Tomek', 'Wojtek'].map(name => ({ name, she: false }))];
+  // First names for the computer players, by the language of whoever starts the game; she: which form of a verb goes with the name ("zbudowała", "zbudował").
+  const named = (she, he) => [...she.map(name => ({ name, she: true })), ...he.map(name => ({ name, she: false }))], BOTS = {
+    pl: named(['Ania', 'Basia', 'Ewa', 'Gosia', 'Hania', 'Julia', 'Kasia', 'Magda', 'Marta', 'Monika', 'Ola', 'Zosia'], ['Bartek', 'Janek', 'Krzysiek', 'Kuba', 'Marek', 'Michał', 'Olek', 'Paweł', 'Piotrek', 'Staszek', 'Tomek', 'Wojtek']),
+    en: named(['Alice', 'Emma', 'Grace', 'Hannah', 'Lucy', 'Molly', 'Nora', 'Olivia', 'Rose', 'Ruby', 'Sophie', 'Zoe'], ['Ben', 'Charlie', 'Daniel', 'Ethan', 'Harry', 'Henry', 'Jack', 'Leo', 'Max', 'Noah', 'Oscar', 'Sam']),
+  };
   const SET = { size: 'duza', shape: 'losowa', deal: 'rowny', costs: 'klasyczne', own: null, early: false, trade: 'tura', tales: true, awards: true, thief: false, knights: false, market: true, clock: 90 };
   const ALLOWED = { size: Object.keys(Map_.SIZES), shape: Map_.SHAPES, deal: ['rowny', 'losowy'], costs: [...Object.keys(root.OstojaMoves.COSTS), 'wlasne'], early: [true, false], trade: ['tura', 'wszyscy'], tales: [true, false], awards: [true, false], thief: [true, false], knights: [true, false], market: [true, false], clock: R.CLOCKS };
   const MAX_TEXT = 2048, MAX_PEOPLE = 12, MAX_SEATS = 6, FRAMES_IN = 10_000, CHANGES = 10_000, SHARE = 2500, LOBBY = 2000;      // CHANGES: how many moves and changes one room may make a day, about ten long games; SHARE: how many messages that change something one person may send a day, a move counts twice in CHANGES: so nobody can use up more than half of it for all; LOBBY: what all guests together may change before a game begins (joining counts), a pot of its own: whoever leaves and comes in again wins nothing by it, and it takes nothing from the host or from a running game
@@ -18,9 +21,9 @@
   const newTicket = () => [...root.crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
   function newCode() { let code = ''; const top = 256 - 256 % LETTERS.length; while (code.length < 6) for (const b of root.crypto.getRandomValues(new Uint8Array(12))) if (b < top && code.length < 6) code += LETTERS[b % LETTERS.length]; return code; }
   // Names for this many bots, drawn at random: all different, and none that somebody at the table has already.
-  function botNames(count, taken = [], random = number) { const has = new Set(taken.map(n => String(n).toLowerCase())), left = BOTS.filter(b => !has.has(b.name.toLowerCase())); return Array.from({ length: count }, () => ({ ...left.splice(random() % left.length, 1)[0] })); }
+  function botNames(count, taken = [], random = number, lang = 'pl') { const has = new Set(taken.map(n => String(n).toLowerCase())), left = BOTS[lang].filter(b => !has.has(b.name.toLowerCase())); return Array.from({ length: count }, () => ({ ...left.splice(random() % left.length, 1)[0] })); }
   // Letters, digits and a few harmless signs only, so a name can never carry markup or invisible characters.
-  const cleanName = name => (typeof name === 'string' ? [...name.slice(0, 200).normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ._-]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, 16).join('').trim() : '') || 'Gracz';
+  const cleanName = name => (typeof name === 'string' ? [...name.slice(0, 200).normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ._-]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, 16).join('').trim() : '') || '?';
   function read(raw) { if (typeof raw !== 'string' || raw.length > MAX_TEXT) return null; try { const m = JSON.parse(raw); return m && typeof m === 'object' && !Array.isArray(m) && typeof m.t === 'string' ? m : null; } catch { return null; } }
   class Refused extends Error { constructor(why, text = '') { super(text || why); this.why = why; } }
   const need = (ok, why, text) => { if (!ok) throw new Refused(why, text); };
@@ -122,15 +125,17 @@
       if (here.has(id)) send(id, { t: 'ok', id: m.id });
     }
     const inLobby = () => need(data.phase === 'lobby', 'started'), hostOnly = id => need(data.host === id, 'host'), seatNo = i => { need(Number.isInteger(i) && i >= 0 && i < data.seats.length, 'bad'); return data.seats[i]; };
-    const names = () => [...data.people.map(p => p.name), ...data.seats.filter(s => s.bot !== undefined).map(s => s.name)], drawn = () => botNames(1, names(), random)[0];
+    const names = () => [...data.people.map(p => p.name), ...data.seats.filter(s => s.bot !== undefined).map(s => s.name)], drawn = () => botNames(1, names(), random, data.lang)[0];
     function rename() { const has = new Set(data.people.map(p => p.name.toLowerCase())); data.seats = data.seats.map(s => s.bot !== undefined && has.has(s.name.toLowerCase()) ? { ...s, ...drawn() } : s); }      // a person came with the name of a bot: the bot gets another one
+    // The bots get names in the language of the host's phone, which comes with the messages that may draw one (seat, again). A phone from before that sends none: Polish, as it was.
+    const tongue = m => { if (Object.hasOwn(BOTS, m.lang)) data.lang = m.lang; };
     const DO = {      // false: nothing has changed
       name(id, m, p) { inLobby(); if (cleanName(m.name) === p.name) return false; p.name = cleanName(m.name); rename(); tellRoom(); },
       sit(id, m) { inLobby(); const s = seatNo(m.seat); need(!s.who && s.bot === undefined, 'taken'); const old = seatOf(id); if (old >= 0) data.seats[old] = {}; data.seats[m.seat] = { who: id }; tellRoom(); },
       stand(id) { inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); data.seats[i] = {}; tellRoom(); },
       seat(id, m) {      // the host puts a bot on a seat or empties it; a person who sat there is out of the room
         inLobby(); hostOnly(id); const s = seatNo(m.seat); need(m.bot === null || [0, 1, 2].includes(m.bot), 'bad'); need(s.who !== id, 'seat'); if (!s.who && (s.bot ?? null) === m.bot) return false;
-        if (s.who) { drop(s.who, 'removed'); remove(s.who); }
+        tongue(m); if (s.who) { drop(s.who, 'removed'); remove(s.who); }
         data.seats[m.seat] = {}; if (m.bot !== null) data.seats[m.seat] = { ...(s.bot === undefined ? drawn() : s), bot: m.bot }; tellRoom();
       },
       seats(id, m) { inLobby(); hostOnly(id); need(Number.isInteger(m.count) && m.count >= 2 && m.count <= MAX_SEATS, 'bad'); if (m.count === data.seats.length) return false; need(!data.seats.slice(m.count).some(s => s.who), 'taken'); data.seats = Array.from({ length: m.count }, (_, i) => data.seats[i] || {}); tellRoom(); },
@@ -151,7 +156,7 @@
         need(playing(), 'phase'); need(typeof m.on === 'boolean', 'bad'); const seat = seatOf(id), turn = turnNow(), held = data.held?.turn === turn ? data.held.seats : {};
         if (m.on ? !botAt(data.state.turn) || seat in held : !(held[seat] > now())) return false; data.held = { turn, seats: { ...held, [seat]: m.on ? now() + T.offer : 0 } };
       },
-      again(id) { hostOnly(id); need(data.phase === 'over', 'phase'); data.phase = 'lobby'; data.state = data.clock = null; for (const s of data.seats) delete s.missed; data.seats = data.seats.map(s => s.left ? {} : s); for (const s of data.seats) if (s.bot !== undefined) delete s.name; data.seats = data.seats.map(s => s.bot === undefined ? s : { ...drawn(), bot: s.bot }); tellRoom(); },      // a new game, new bots
+      again(id, m) { hostOnly(id); need(data.phase === 'over', 'phase'); tongue(m); data.phase = 'lobby'; data.state = data.clock = null; for (const s of data.seats) delete s.missed; data.seats = data.seats.map(s => s.left ? {} : s); for (const s of data.seats) if (s.bot !== undefined) delete s.name; data.seats = data.seats.map(s => s.bot === undefined ? s : { ...drawn(), bot: s.bot }); tellRoom(); },      // a new game, new bots
       leave(id) { drop(id, 'left'); remove(id); tellRoom(); },
     };
 

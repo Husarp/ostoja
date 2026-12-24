@@ -22,7 +22,7 @@
     } else if (st.screen === 'result') DO.home();
     else if (st.screen === 'menu') return false;
     else {
-      const back = page?.querySelector('.hd [aria-label="Wstecz"]');      // every other screen has its own arrow
+      const back = page?.querySelector('.hd [data-a]');      // every other screen has its own arrow
       if (back) { back.click(); return true; }
       DO.go('menu');
     }

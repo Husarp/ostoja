@@ -1,5 +1,5 @@
 // Round 21, second part of the app: the seven, the market stall with offers and answers, tale cards, awards and the phone handed over, statistics, texts, start pictures. Played through the app's own buttons.
-import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import './in-polish.mjs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, home: (cells, h) => ({ name: h.kind === 'wies' ? 'wies1' : 'miasto0', x: h.at[0], y: h.at[1], ax: .5, ay: .5 }), dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };      // where a house would stand: the drawing is not tested here
 globalThis.OstojaView = { create: () => ({ W: 125, x: 0, y: 0, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: (x, y) => `left:${x}px;top:${y}px` }) };
@@ -75,8 +75,8 @@ test('16, 21: an offer to me: accept, refuse and another proposal; a yes keeps m
 
 test('19: tale cards: bought while building, held behind the goods, played from their own window', async () => quick(async () => {
   const p = table({ hands: [{ las: 1, gory: 1, zboze: 2, owce: 2 }, { gory: 3 }, { gory: 1 }] }), g = p.st.game; assert.ok(g.s.tales, 'the setup switched them on');
-  p.tap('sheet:build'); let html = p.see(); assert.match(html, /Opowieść/); assert.doesNotMatch(html, /rycerz|Rycerz/); const had = p.a.st.game.s.deck.length ?? p.st.game.s.deck; p.tap('buy'); assert.equal(Object.values(g.s.tales[0]).reduce((a, b) => a + b, 0), 1); assert.deepEqual(hand(g.s.hands[0]), hand({ las: 1, zboze: 1, owce: 1 }), 'paid once');
-  g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { danina: 1, wozy: 1, jarmark: 1, drogowcy: 1, kronika: 1 }), fresh: g.s.fresh?.map(() => ({})), bought: undefined, played: false }; html = p.see(); assert.match(html, /data-a="sheet:tales" aria-label="Opowieści: 5"/); assert.equal(html.match(/class="stack/g).length, 6); p.tap('sheet:tales'); html = p.html(); for (const k of ['danina', 'wozy', 'jarmark', 'drogowcy', 'kronika']) assert.ok(html.includes(`data-a="tale:${k}"`), k); assert.match(html, /Punkt na koniec gry/); assert.match(html, /Zagraj/);
+  p.tap('sheet:build'); let html = p.see(); assert.match(html, /Karta rozwoju/); assert.doesNotMatch(html, /rycerz|Rycerz/); const had = p.a.st.game.s.deck.length ?? p.st.game.s.deck; p.tap('buy'); assert.equal(Object.values(g.s.tales[0]).reduce((a, b) => a + b, 0), 1); assert.deepEqual(hand(g.s.hands[0]), hand({ las: 1, zboze: 1, owce: 1 }), 'paid once');
+  g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { danina: 1, wozy: 1, jarmark: 1, drogowcy: 1, kronika: 1 }), fresh: g.s.fresh?.map(() => ({})), bought: undefined, played: false }; html = p.see(); assert.match(html, /data-a="sheet:tales" aria-label="Karty rozwoju: 5"/); assert.equal(html.match(/class="stack/g).length, 6); p.tap('sheet:tales'); html = p.html(); for (const k of ['danina', 'wozy', 'jarmark', 'drogowcy', 'kronika']) assert.ok(html.includes(`data-a="tale:${k}"`), k); assert.match(html, /Punkt na koniec gry/); assert.match(html, /Zagraj/);
   p.tap('tale:danina'); assert.match(p.html(), /Który towar\?/); assert.doesNotMatch(p.html(), /data-a="tell:danina"/); p.tap('askgood:gory'); p.tap('tell:danina'); assert.equal(g.s.hands[0].gory, 2); assert.equal(g.s.hands[1].gory, 2);
   g.s = { ...g.s, played: false }; p.tap('sheet:tales'); p.tap('tale:wozy'); p.tap('mark:take:glina'); p.tap('mark:take:glina'); p.DO.mark('take:glina'); p.tap('tell:wozy'); assert.equal(g.s.hands[0].glina, 2);
   g.s = { ...g.s, played: false }; p.tap('sheet:tales'); p.tap('tale:jarmark'); p.tap('tell:jarmark'); assert.equal(R.rate(g.s, 0, 'glina'), 2);
@@ -85,7 +85,7 @@ test('19: tale cards: bought while building, held behind the goods, played from 
 }));
 test('19: the card everybody is shown says who plays what; medallions stand on the name plates, points never', () => {
   const p = table({ hands: [{ las: 1 }], more: { awards: { droga: 2, rycerze: null, porty: 0 } } }), g = p.st.game, seen = []; const card = OstojaFx.card; OstojaFx.card = (layer, html) => seen.push(html);
-  g.s = { ...g.s, turn: 1, tales: g.s.tales.map((t, i) => i === 1 ? { jarmark: 1 } : t) }; p.play({ type: 'play', player: 1, kind: 'jarmark' }); OstojaFx.card = card; assert.equal(seen.length, 1); assert.match(seen[0], /Jagna opowiada/); assert.match(seen[0], /data-tale="jarmark"/); assert.match(seen[0], /2 za 1/);
+  g.s = { ...g.s, turn: 1, tales: g.s.tales.map((t, i) => i === 1 ? { jarmark: 1 } : t) }; p.play({ type: 'play', player: 1, kind: 'jarmark' }); OstojaFx.card = card; assert.equal(seen.length, 1); assert.match(seen[0], /Jagna gra kartę/); assert.match(seen[0], /data-tale="jarmark"/); assert.match(seen[0], /2 za 1/);
   g.s = { ...g.s, awards: { droga: 2, rycerze: null, porty: 0 } }; const html = p.see(); assert.match(p.row.innerHTML, /p-aw-a-droga/); assert.match(p.row.innerHTML, /p-aw-a-porty/); p.DO.who('2'); assert.match(p.see(), /Borys: 0 towarów, najdłuższa droga/); assert.doesNotMatch(html.replace(/Jeden punkt[^<]*/g, ''), /punkt|pkt/); assert.deepEqual(p.faults, []); p.end();
 });
 
@@ -98,9 +98,9 @@ test('11: statistics: a bar for every sum against the usual, the history newest 
 });
 
 test('29: the texts speak only of what is in the game: no thief, no knights, the new trade, tale cards and awards when they are on', () => {
-  const menu = mount(); menu.DO.go('rules'); let html = menu.html(); assert.doesNotMatch(html, /[Zz]łodzi|[Rr]ycer|Dublet/); for (const t of ['Siódemka', 'Ty wybierasz, z', 'cokolwiek', 'Karta opowieści', 'Opowieści', 'Nagrody', 'od 5 dróg', 'od 2']) assert.ok(html.includes(t), t);
-  const p = table({ set: { tales: false, awards: false } }); p.tap('sheet:pause'); p.tap('go:rules'); html = p.html(); assert.doesNotMatch(html, /Opowieści|Nagrody|Karta opowieści/); assert.match(html, /w tej grze \d+/);
-  p.tap('back'); p.tap('sheet:build'); assert.doesNotMatch(p.see(), /Opowieść|rycerz/i); assert.doesNotMatch(p.see(), /sheet:tales/); menu.end(); p.end();
+  const menu = mount(); menu.DO.go('rules'); let html = menu.html(); assert.doesNotMatch(html, /[Zz]łodzi|[Rr]ycer|Dublet/); for (const t of ['Siódemka', 'Ty wybierasz, z', 'cokolwiek', 'Karta rozwoju', 'Karty rozwoju', 'Nagrody', 'od 5 dróg', 'od 2']) assert.ok(html.includes(t), t);
+  const p = table({ set: { tales: false, awards: false } }); p.tap('sheet:pause'); p.tap('go:rules'); html = p.html(); assert.doesNotMatch(html, /Nagrody|Kart[ay] rozwoju/); assert.match(html, /w tej grze \d+/);
+  p.tap('back'); p.tap('sheet:build'); assert.doesNotMatch(p.see(), /Karta rozwoju|rycerz/i); assert.doesNotMatch(p.see(), /sheet:tales/); menu.end(); p.end();
 });
 
 test('3: another start picture at every start, the same one on the screens around it', () => {

@@ -7,15 +7,15 @@
   const target = (size, players) => TARGETS[size]?.[players - 2] ?? null;
   // Tale cards: how many of each kind are in the deck, [players 2, 3, 4, 5, 6].
   const TALES = {
-    danina: { name: 'Danina', text: 'Wybierz towar. Każdy, kto go ma, oddaje ci jeden.', deck: [2, 3, 3, 4, 4] },
-    zaciag: { name: 'Zaciąg', text: 'Postaw rycerza przy swoim domu za darmo.', deck: [4, 5, 6, 7, 8] },
-    drogowcy: { name: 'Drogowcy', text: 'Zbuduj dwie drogi za darmo.', deck: [3, 3, 4, 5, 6] },
-    wozy: { name: 'Dwa wozy', text: 'Weź z banku dwa dowolne towary.', deck: [3, 3, 4, 5, 6] },
-    jarmark: { name: 'Jarmark', text: 'W tej turze bank wymienia 2 za 1.', deck: [2, 2, 3, 3, 4] },
-    dozynki: { name: 'Dożynki', text: 'Jedno pole przy twoim domu daje ci plon jeszcze raz.', deck: [3, 3, 4, 5, 6] },
-    kronika: { name: 'Kronika', text: 'Jeden punkt. Zostaje tajemnicą do końca gry.', deck: [2, 3, 3, 4, 4] },
+    danina: { deck: [2, 3, 3, 4, 4] },
+    zaciag: { deck: [4, 5, 6, 7, 8] },
+    drogowcy: { deck: [3, 3, 4, 5, 6] },
+    wozy: { deck: [3, 3, 4, 5, 6] },
+    jarmark: { deck: [2, 2, 3, 3, 4] },
+    dozynki: { deck: [3, 3, 4, 5, 6] },
+    kronika: { deck: [2, 3, 3, 4, 4] },
   };
-  const AWARDS = { droga: { name: 'Najdłuższa droga', least: 5, points: 2 }, rycerze: { name: 'Najwięcej rycerzy', least: 3, points: 2 }, porty: { name: 'Najwięcej portów', least: 2, points: 2 } };
+  const AWARDS = { droga: { least: 5, points: 2 }, rycerze: { least: 3, points: 2 }, porty: { least: 2, points: 2 } };
   const must = (ok, why) => { if (!ok) throw new Error('Illegal move: ' + why); }, cellKey = c => `${c.q},${c.r}`, sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0), clean = o => Object.fromEntries(Object.entries(o).filter(x => x[1]));
   const on = (s, k) => s.on?.[k] ?? true;      // is this part of the game played? `on` holds the switches of a game (thief, knights, market); a game from before them has everything
   const daytime = round => ['dzien', 'dzien', 'zachod', 'noc'][(round - 1) % 4];

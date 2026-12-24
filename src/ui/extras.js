@@ -2,14 +2,14 @@
 // the last moves, the costs of everything, the island after the end, and the screen that stays on. app.js makes it with its helpers (c). All words are in words.js.
 (root => {
   root.OstojaExtras = c => {
-    const { st, G, my, me, R, M, NAMES, TEAM, B, sq, btn, ic, dom, cost, win, goods, things, act, aim, say, she, refuse } = c, W = root.OstojaWords.say, turn = () => G().turn === me(), KEEP = 60;
-    const bag = o => Object.entries(o || {}).filter(x => x[1]).map(([k, n]) => k === 'any' ? W('any.n', { n }) : `${n}\u00a0×\u00a0${NAMES[k]}`).join(', ');
+    const { st, G, my, me, R, M, NAMES, TEAM, B, sq, btn, ic, dom, cost, win, goods, things, act, aim, say, she, refuse } = c, W = c.words.say, turn = () => G().turn === me(), KEEP = 60;
+    const bag = o => Object.entries(o || {}).filter(x => x[1]).map(([k, n]) => k === 'any' ? W('any.n', { n }) : W('amount', { n, good: NAMES[k] }).replace(/ /g, '\u00a0')).join(', ');
 
     // ---- the market day: said once, then one small window low on the screen; whoever wants nothing taps "Pomiń" and is asked no more
     const day = () => `<img class="dayp" src="a/szyldy-targ.webp" alt=""><span class="pn pn-maly"><b>${W('market.day')}</b></span><p>${W('market.how')}</p>`;
     function market() {
       const t = st.trade || {}, ok = t.give && t.get && t.give !== t.get;
-      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4>${sq('sheet:pause', 'zebatka', 'Menu gry', 'gear')}</div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', `${ic('k-pomin')}${W('skip')}`)}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>`;
+      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4>${sq('sheet:pause', 'zebatka', W('game.menu'), 'gear')}</div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', `${ic('k-pomin')}${W('skip')}`)}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>`;
     }
 
     // ---- the clock. Calm: a thin line under the name of the one on turn, or in my own window. The last ten seconds: a number at the name; my own also at the top where a window hides the names.
@@ -57,19 +57,20 @@
         if (more) log({ type, player, ...more });
       }
     }
+    const LOG = { roll: 'log.roll', bank: 'log.bank', market: 'log.market', discard: 'log.discard', buy: 'log.buy', 'log.play': 'log.play.me', award: 'award.me', 'late.other': 'log.missed', ...Object.fromEntries(['droga', 'wies', 'miasto', 'rycerz'].flatMap(k => [[`build.${k}`, `log.build.${k}`], [`undone.${k}`, `log.undo.${k}`]])) };
     const tag = p => `<b class="tn${[2, 3].includes(p) ? ' ink' : ''}" style="--c:${TEAM[p]}">${G().names[p]}</b>`;
-    function line(e) {      // whole sentences; about myself the form without a gender
-      const w = (key, more) => W(key, { who: tag(e.player), she: she(e.player), ...more }), t = e.type, gain = (e.got || []).map((x, p) => bag(x) ? `<span>${tag(p)} ${bag(x)}</span>` : '').join('');
-      const main = { roll: () => w('roll', { n: e.dice[0] + e.dice[1] }), build: () => w(`build.${e.kind}`), undo: () => w(`undone.${e.kind}`), bank: () => w('bank', { give: bag({ [e.give]: e.rate }), get: bag({ [e.get]: 1 }) }), market: () => w('market', { give: bag(e.give), get: bag(e.get) }), take: () => w('take', { other: tag(e.from), give: bag(e.get), get: bag(e.give) }),
-        discard: () => w('discard', { things: things(e.n) }), buy: () => w('buy'), play: () => `${w('tale.tells')}: ${R.TALES[e.kind].name}. ${W(`tale.${e.kind}`, { good: NAMES[e.good], goods: bag(e.get) })}`, award: () => W(e.player === null ? 'award.nobody' : 'award', { award: R.AWARDS[e.award].name, who: e.player === null ? '' : tag(e.player) }), thief: () => w('thief'), missed: () => w(e.away ? 'away.missed' : 'late.other') }[t]();
+    function line(e) {      // whole sentences; to the one who reads them they are said in the second person ("log."), but on a phone for several everybody goes by name
+      const g = G(), mine = p => p === me() && !(g.people.length > 1), w = (key, more) => W(mine(e.player) && LOG[key] || key, { who: tag(e.player), she: she(e.player), ...more }), t = e.type, gain = (e.got || []).map((x, p) => bag(x) ? `<span>${tag(p)} ${bag(x)}</span>` : '').join('');
+      const main = { roll: () => w('roll', { n: e.dice[0] + e.dice[1] }), build: () => w(`build.${e.kind}`), undo: () => w(`undone.${e.kind}`), bank: () => w('bank', { give: bag({ [e.give]: e.rate }), get: bag({ [e.get]: 1 }) }), market: () => w('market', { give: bag(e.give), get: bag(e.get) }), take: () => mine(e.player) || mine(e.from) ? W('take.me', mine(e.player) ? { who: tag(e.from), she: she(e.from), get: bag(e.give), give: bag(e.get) } : { who: tag(e.player), she: she(e.player), get: bag(e.get), give: bag(e.give) }) : w('take', { other: tag(e.from), give: bag(e.get), get: bag(e.give) }),
+        discard: () => w('discard', { things: things(e.n) }), buy: () => w('buy'), play: () => `${w('log.play', { card: W(`card.${e.kind}`) })} ${W(`tale.${e.kind}`, { good: NAMES[e.good], goods: bag(e.get) })}`, award: () => (e.player === null ? W : w)(e.player === null ? 'award.nobody' : 'award', { award: W(`award.${e.award}`) }), thief: () => w('thief'), missed: () => w(e.away ? 'away.missed' : 'late.other') }[t]();
       return `<li><p>${main}</p>${gain ? `<small>${gain}</small>` : t === 'roll' ? `<small>${W('roll.nobody')}</small>` : ''}</li>`;
     }
-    const moves = () => { const l = [...G().log || []].reverse(); return `<section class="pn sts pn-okno"><div class="hd2"><h4>${W('moves')}</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div>${l.length ? `<ul class="hist roll mvs">${l.map(line).join('')}</ul>` : `<p class="note">${W('moves.none')}</p>`}</section>`; };
+    const moves = () => { const l = [...G().log || []].reverse(); return `<section class="pn sts pn-okno"><div class="hd2"><h4>${W('moves')}</h4>${sq('close', 'krzyzyk', W('close'))}</div>${l.length ? `<ul class="hist roll mvs">${l.map(line).join('')}</ul>` : `<p class="note">${W('moves.none')}</p>`}</section>`; };
 
     // ---- what everything costs in this game, with what I am short of
     function prices() {
       const s = G().s, p = R.cost(s), face = { droga: '<i class="nar p-o-droga"></i>', wies: dom(me()), miasto: `<i class="nar p-miasto-${c.T[me()]}"></i>`, rycerz: '<img src="ui/rycerz.webp" alt="">', karta: '<i class="nar p-tb-lupek"></i>' };
-      return win(W('prices'), `<div class="cl2 prc">${['droga', 'wies', 'miasto', ...R.on(s, 'knights') ? ['rycerz'] : [], ...s.tales ? ['karta'] : []].map(k => `<div class="li">${face[k]}<p>${W(`thing.${k}`)}${M.POINTS[k] ? `<small>${c.pts(M.POINTS[k])}</small>` : ''}</p>${cost(p[k], G().veil ? null : my())}</div>`).join('')}</div>${G().veil ? '' : `<p class="note">${W('prices.red')}</p>`}`);
+      return win(W('prices'), `<div class="cl2 prc">${['droga', 'wies', 'miasto', ...R.on(s, 'knights') ? ['rycerz'] : [], ...s.tales ? ['karta'] : []].map(k => `<div class="li">${face[k]}<p${k === 'karta' ? ' class="dev"' : ''}>${W(`thing.${k}`)}${M.POINTS[k] ? `<small>${c.pts(M.POINTS[k])}</small>` : ''}</p>${cost(p[k], G().veil ? null : my())}</div>`).join('')}</div>${G().veil ? '' : `<p class="note">${W('prices.red')}</p>`}`);
     }
 
     // ---- the screen stays on while a game is on it (Screen Wake Lock; without it, or refused, the phone does as it always does)
