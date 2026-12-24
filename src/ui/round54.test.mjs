@@ -81,3 +81,11 @@ test('121: a slider in the look settings, normal in the middle; the island gets 
     const q = table(3, { store }); assert.equal(got.at(-1), 1.5); assert.deepEqual([...p.faults, ...q.faults], []); p.end(); q.end();
   } finally { OstojaView.create = real; }
 });
+
+// ---- 122: the card in the list of things to build is no taller than the other pictures there
+test('122: the development card keeps to its row: its picture as high as the others, its two words tight enough for two lines', () => {
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8'), num = re => +re.exec(css)[1];
+  const tall = num(/\.li>i\.nar\.p-tb-lupek\{width:(\d+)px/) * 512 / 330, others = num(/\.ost \.li>img\{height:(\d+)px/), row = num(/\.ost \.li\{[^}]*height:calc\((\d+)px\*var\(--tx,1\)\)/);
+  assert.ok(tall <= others + 1, `${tall} against ${others}`); assert.equal(num(/\.li>i\.nar\.p-tb-lupek\{width:(\d+)px;margin:0 [\d.]+px/) + 2 * num(/\.li>i\.nar\.p-tb-lupek\{width:\d+px;margin:0 ([\d.]+)px/), num(/\.ost \.li>i\{width:(\d+)px/), 'the name starts where the others start');
+  assert.ok(2 * num(/\.li p\.dev\{line-height:\.92;font-size:calc\(([\d.]+)px/) * .92 <= row);
+});
