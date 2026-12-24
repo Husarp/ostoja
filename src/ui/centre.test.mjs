@@ -26,5 +26,5 @@ test('44: leather and gold is there with all its pictures, and only it goes into
   const named = new Set([...sheet.matchAll(/url\(([^)]+)\)/g)].map(x => x[1])); for (const f of named) assert.ok(existsSync(new URL(S + f, ROOT)), f); assert.deepEqual(readdirSync(new URL(`${S}skin-${own}/`, ROOT)).map(f => `skin-${own}/${f}`).sort(), [...named].sort());
 });
 test('45: the slider can be grabbed on at least 44 px and shows its number', () => {
-  assert.ok(+css.match(/\.sld input\{[^}]*height:(\d+)px/)[1] >= 44); assert.match(ui, /class="sv">\$\{loud\(v\)\}/); assert.doesNotMatch(ui, /class="ticks"/);
+  assert.ok(+css.match(/\.sld input\{[^}]*height:(\d+)px/)[1] >= 44); assert.match(ui, /class="sv">\$\{amount\(path, v\)\}/); assert.match(ui, /amount = \(path, v\) => .*: loud\(v\);/); assert.doesNotMatch(ui, /class="ticks"/);
 });
