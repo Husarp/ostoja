@@ -67,7 +67,7 @@ test('6: a window is written only when it differs, never under a finger, and its
   const on = {}, was = globalThis.addEventListener; globalThis.addEventListener = (k, f) => { on[k] = f; };
   try {
     const p = table({ more: { rolls: [16, 134, 266, 25] } }), g = p.st.game; let html = '', writes = 0, list = { scrollTop: 0 };
-    Object.defineProperty(p.page, 'innerHTML', { get: () => html, set: v => { html = v; writes++; list = { scrollTop: 0 }; } }); p.page.querySelectorAll = () => [list];
+    Object.defineProperty(p.page, 'innerHTML', { get: () => html, set: v => { html = v; writes++; list = { scrollTop: 0 }; } }); p.page.querySelectorAll = s => s.startsWith('.roll') ? [list] : [];
     p.DO.sheet('stats'); p.draw(); writes = 0; p.draw(); p.draw(); assert.equal(writes, 0, 'nothing changed, nothing written');
     list.scrollTop = 120; g.s = { ...g.s, rolls: [...g.s.rolls, 35] }; p.draw(); assert.equal(writes, 1); assert.equal(list.scrollTop, 120, 'the list is where it was');
     p.el.on.pointerdown({ target: p.page }); g.s = { ...g.s, rolls: [...g.s.rolls, 45] }; p.draw(); assert.equal(writes, 1, 'held while the finger is down');

@@ -26,14 +26,17 @@ for n in ('dal-g', 'dal-d'):      # the far shore and its mirror image side by s
 # ---- the picked look (design/round14): only the pictures the app uses, and the CSS that stretches them
 L = f'{D}round14/look/'; meta = json.load(open(f'{D}round14/parts.json')); shutil.rmtree(P + 'a', ignore_errors=True); os.makedirs(P + 'a'); css = ''
 FONTS = {'cinzel': ('Cinzel', 800), 'brygada-1918': ('Brygada 1918', 600, 700), 'yeseva-one': ('Yeseva One', 400), 'almendra': ('Almendra', 700), 'berkshire-swash': ('Berkshire Swash', 400), 'fondamento': ('Fondamento', 400)}
+CAP = {'cinzel': .716, 'brygada-1918': .672, 'yeseva-one': .703, 'almendra': .672, 'fondamento': .703}      # a line of text is as high as its capital letters and stands on the baseline: so a capital is in the middle of its line and with it of every button (the fonts' own ascent and descent put Cinzel 5 % of its size too high; a hair more than its real .703, as a browser rounds upwards). Checked by src/ui/centre.test.mjs
 RANGE = {'latin': 'U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212', 'latin-ext': 'U+0100-02BA,U+1E00-1E9F'}
 for f, (name, *weights) in FONTS.items():
+    mid = f';ascent-override:{CAP[f]:.1%};descent-override:0%;line-gap-override:0%' if f in CAP else ''
     for w in weights:
-        for r in RANGE: n = f'{f}-{r}-{w}-normal.woff2'; shutil.copy(f'{L}f/{n}', f'{P}a/{n}'); css += f"@font-face{{font-family:'{name}';src:url(a/{n}) format('woff2');font-weight:{w};font-display:swap;unicode-range:{RANGE[r]}}}\n"
+        for r in RANGE: n = f'{f}-{r}-{w}-normal.woff2'; shutil.copy(f'{L}f/{n}', f'{P}a/{n}'); css += f"@font-face{{font-family:'{name}';src:url(a/{n}) format('woff2');font-weight:{w};font-display:swap;unicode-range:{RANGE[r]}{mid}}}\n"
     if f in ('almendra', 'berkshire-swash', 'fondamento'): css += f"@font-face{{font-family:'{name}';src:url(a/yeseva-one-latin-400-normal.woff2) format('woff2');font-weight:{weights[0]};unicode-range:U+30-39}}\n"      # their own digits are uneven
 def take(n): shutil.copy(f'{L}a/{n}.webp', P + 'a'); return meta[n]
 data = lambda f, kind: f'url(data:image/{kind};base64,{base64.b64encode(open(f, "rb").read()).decode()})'      # a mask from another file is refused on the sandboxed review page
 for n in sorted(f[2:-4] for f in os.listdir(f'{D}round21/look/a') if f.startswith('i-') and f.endswith('.svg')): css += f'.ost .i-{n}{{--i:{data(f"{D}round21/look/a/i-{n}.svg", "svg+xml")}}}\n'      # the icons of round 21
+for f in sorted(os.listdir(f'{D}round42/look/a')): css += f'.ost .{f[:-4]}{{--i:{data(f"{D}round42/look/a/{f}", "svg+xml")}}}\n'      # outlines beside the words of buttons
 # the faces of the turning dice and the picked bot badges (cards-dice page, 6A: lamb, fox, bear)
 for n in [f'sc-{i}' for i in range(1, 7)] + [f'bz-zwierz-{i}' for i in (1, 2, 3)]:
     shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
@@ -43,7 +46,7 @@ for n in [f'tk-lupek-{k}' for k in ('danina', 'zaciag', 'drogowcy', 'wozy', 'jar
 shutil.copy(f'{D}round16/look/a/drzwi.webp', P + 'a')
 for n in ('start-mgla', 'start-port', 'start-las', 'start-zima'): shutil.copy(f'{D}round21/look/a/{n}.webp', P + 'a'); css += f'.ost .bg-{n}{{background-image:url(a/{n}.webp)}}\n'
 shutil.rmtree(P + 'skins', ignore_errors=True)      # other button sets (look.skin); today's stone needs none
-if os.path.isdir(f'{D}round21/look/skins'): shutil.copytree(f'{D}round21/look/skins', P + 'skins', ignore=(lambda d, l: [f for f in l if d.endswith('skins') and f.split('.')[0] != 'skin-4']) if os.environ.get('APP_ONLY') else None)      # the phone app takes only the button look it uses
+if os.path.isdir(f'{D}round21/look/skins'): shutil.copytree(f'{D}round21/look/skins', P + 'skins', ignore=(lambda d, l: [f for f in l if d.endswith('skins') and f.split('.')[0] != 'skin-9']) if os.environ.get('APP_ONLY') else None)      # the phone app takes only the button look it uses
 for n in ('menu', 'w-swit', 'w-uczta', 'w-remis'): take(n); css += f'.ost .bg-{n}{{background-image:url(a/{n}.webp)}}\n'
 for f in os.listdir(f'{D}round25/a'): shutil.copy(f'{D}round25/a/{f}', P + 'a')      # the seven looks of the dice: sides, pairs, the piece of the island in the settings
 L21 = f'{D}round21/look/'      # round 21: the waiting room, the notice tablet, the painted icons

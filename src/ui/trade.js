@@ -32,11 +32,11 @@
     }
     function trade() {
       const g = G(), mineTurn = g.turn === me(), t = st.trade ??= { tab: mineTurn && !waiting() ? 'bank' : 'gracze', give: null, get: null, n: 1, m: 1 }, bank = t.tab === 'bank' && mineTurn, tabs = mineTurn ? seg('trade.tab', t.tab, [['bank', 'Bank i porty'], ['gracze', 'Gracze']]) : '', note = t.note ? `<p class="note">${t.note}</p>` : '';
-      if (bank) { const r = k => R.rate(g.s, me(), k), need = t.give && r(t.give), ok = t.give && t.get && t.get !== 'any' && t.give !== t.get && my()[t.give] >= need; return stall(`${tabs}<div class="hn"><h5>Oddajesz</h5></div>${goods('give', k => `${r(k)} za 1`, k => my()[k] < r(k))}${t.give && t.get && t.get !== 'any' ? deal({ [t.give]: need }, { [t.get]: 1 }) : '<div class="deal"></div>'}<div class="hn"><h5>Dostajesz</h5></div>${goods('get')}${note}${B('off', ok ? 'swap' : 'none', 'Wymień', `go${ok ? '' : ' off'}`)}`); }
+      if (bank) { const r = k => R.rate(g.s, me(), k), need = t.give && r(t.give), ok = t.give && t.get && t.get !== 'any' && t.give !== t.get && my()[t.give] >= need; return stall(`${tabs}<div class="hn"><h5>Oddajesz</h5></div>${goods('give', k => `${r(k)} za 1`, k => my()[k] < r(k))}${t.give && t.get && t.get !== 'any' ? deal({ [t.give]: need }, { [t.get]: 1 }) : '<div class="deal"></div>'}<div class="hn"><h5>Dostajesz</h5></div>${goods('get')}${note}${B('off', ok ? 'swap' : 'none', `${ic('k-wymien')}Wymień`, `go${ok ? '' : ' off'}`)}`); }
       const offers = mine(), more = open();
-      if (offers.length && !(t.make && more)) return stall(`${tabs}<div class="hn"><h5>Twoja oferta</h5></div>${table(offers)}<p class="note">${t.note || (waiting() ? 'Stuknij, by wymienić.' : 'Czekasz na odpowiedzi.')}</p>${more ? B('off', 'newoffer', `${ic('plus')}Nowa oferta`, 'go') : ''}`);
+      if (offers.length && !(t.make && more)) return stall(`${tabs}<div class="hn"><h5>Twoja oferta</h5></div>${table(offers)}<p class="note">${t.note || (waiting() ? 'Stuknij, by wymienić.' : 'Czekasz na odpowiedzi.')}</p>${more ? B('off', 'newoffer', `${ic('k-plus')}Nowa oferta`, 'go') : ''}`);
       const main = g.s.phase === 'main' && !g.air, ok = main && t.give && t.get && t.give !== t.get && my()[t.give] >= t.n;
-      return stall(`${tabs}${builder(t)}${!main ? '<p class="note">Poczekaj, aż padną kości.</p>' : note}<div class="two${offers.length ? '' : ' solo'}">${offers.length ? B('on', 'offers', 'Wróć') : ''}${B('off', ok ? 'swap' : 'none', 'Zaproponuj', ok ? '' : 'off')}</div>`);
+      return stall(`${tabs}${builder(t)}${!main ? '<p class="note">Poczekaj, aż padną kości.</p>' : note}<div class="two${offers.length ? '' : ' solo'}">${offers.length ? B('on', 'offers', `${ic('k-wroc')}Wróć`) : ''}${B('off', ok ? 'swap' : 'none', `${ic('k-wyslij')}Zaproponuj`, ok ? '' : 'off')}</div>`);
     }
 
     // ---- an offer somebody made to me: a small window, the island stays in sight
@@ -48,19 +48,19 @@
         const give = picks('give'), get = picks('get'), full = (g, p) => g?.any ? sum(p) === g.any : sum(p) > 0, so = (g, p) => g?.any ? `<br>Wybrane: ${sum(p)} z ${g.any}.` : '';
         if (any) {
           const ok = (!pickGive || full(o.get, give)) && (!pickGet || full(o.give, get)) && M.canPay(my(), pickGive ? clean(give) : o.get);
-          return panel(`${head}<p class="note">${pickGet ? pickGive ? 'Czego szukasz i co za to dasz?' : `Szuka: ${words(o.get)}. Co chcesz w zamian?` : `Dostajesz ${words(o.give)}. Co dasz w zamian?`}${pickGive ? so(o.get, give) : so(o.give, get)}</p>${pickGive ? picker('give', (k, p) => my()[k] - p, k => !!o.give?.[k] || !!get[k] || !my()[k]) : ''}${pickGet ? picker('get', (k, p) => p, k => !!o.get?.[k] || !!give[k]) : ''}<div class="two">${B('on', 'unreply', 'Wróć')}${B('off', ok ? `counter:${o.id}` : 'none', 'Wyślij', ok ? '' : 'off')}</div>`, 'low');
+          return panel(`${head}<p class="note">${pickGet ? pickGive ? 'Czego szukasz i co za to dasz?' : `Szuka: ${words(o.get)}. Co chcesz w zamian?` : `Dostajesz ${words(o.give)}. Co dasz w zamian?`}${pickGive ? so(o.get, give) : so(o.give, get)}</p>${pickGive ? picker('give', (k, p) => my()[k] - p, k => !!o.give?.[k] || !!get[k] || !my()[k]) : ''}${pickGet ? picker('get', (k, p) => p, k => !!o.get?.[k] || !!give[k]) : ''}<div class="two">${B('on', 'unreply', `${ic('k-wroc')}Wróć`)}${B('off', ok ? `counter:${o.id}` : 'none', `${ic('k-wyslij')}Wyślij`, ok ? '' : 'off')}</div>`, 'low');
         }
         const ok = sum(give) && sum(get) && M.canPay(my(), give);
-        return panel(`${head}<h5>Dajesz</h5>${picker('give', (k, p) => my()[k] - p, k => !my()[k] || !!get[k])}<h5>Chcesz</h5>${picker('get', (k, p) => p, k => !!give[k])}<div class="two">${B('on', 'unreply', 'Wróć')}${B('off', ok ? `counter:${o.id}` : 'none', 'Wyślij', ok ? '' : 'off')}</div>`, 'low');
+        return panel(`${head}<h5>Dajesz</h5>${picker('give', (k, p) => my()[k] - p, k => !my()[k] || !!get[k])}<h5>Chcesz</h5>${picker('get', (k, p) => p, k => !!give[k])}<div class="two">${B('on', 'unreply', `${ic('k-wroc')}Wróć`)}${B('off', ok ? `counter:${o.id}` : 'none', `${ic('k-wyslij')}Wyślij`, ok ? '' : 'off')}</div>`, 'low');
       }
       const can = o.get?.any ? GOODS.reduce((n, k) => n + (o.give?.[k] ? 0 : my()[k]), 0) >= o.get.any : !o.get || M.canPay(my(), o.get);
-      return panel(`${head}<div class="two lbl"><h5>Oddajesz</h5><h5>Dostajesz</h5></div>${deal(o.get, o.give)}${can ? '' : '<p class="note">Nie masz tych towarów.</p>'}<div class="${any ? 'two' : 'three'}">${B('on', `refuse:${o.id}`, 'Nie')}${any ? B('off', can ? `reply:${o.id}` : 'none', 'Wybierz', can ? '' : 'off') : B('on', `reply:${o.id}`, 'Inaczej') + B('off', can ? `accept:${o.id}` : 'none', 'Zgoda', can ? '' : 'off')}</div>`);
+      return panel(`${head}<div class="two lbl"><h5>Oddajesz</h5><h5>Dostajesz</h5></div>${deal(o.get, o.give)}${can ? '' : '<p class="note">Nie masz tych towarów.</p>'}<div class="${any ? 'two' : 'three'}">${B('on', `refuse:${o.id}`, `${ic('k-nie')}Nie`)}${any ? B('off', can ? `reply:${o.id}` : 'none', `${ic('k-dalej')}Wybierz`, can ? '' : 'off') : B('on', `reply:${o.id}`, 'Inaczej') + B('off', can ? `accept:${o.id}` : 'none', `${ic('k-zgoda')}Zgoda`, can ? '' : 'off')}</div>`);
     }
 
     // ---- a seven: more than seven goods, half of what is above goes back to the bank; the window stays until that is done
     function discard() {
       const g = G(), n = R.due(g.s, me()), chosen = sum(picks('drop')), ok = chosen === n;
-      return panel(`<div class="hd2"><h4>Siódemka</h4>${sq('sheet:pause', 'zebatka', 'Menu gry', 'gear')}</div><p class="note">Masz ${things(R.count(g.s, me()))}. Oddaj <b>${n}</b>: połowę tego, co ponad ${R.HAND}.</p>${picker('drop', (k, p) => my()[k] - p, k => !my()[k])}${B('off', ok ? 'discard' : 'none', `Oddaję ${chosen} z ${n}`, `go${ok ? '' : ' off'}`)}`, 'low');
+      return panel(`<div class="hd2"><h4>Siódemka</h4>${sq('sheet:pause', 'zebatka', 'Menu gry', 'gear')}</div><p class="note">Masz ${things(R.count(g.s, me()))}. Oddaj <b>${n}</b>: połowę tego, co ponad ${R.HAND}.</p>${picker('drop', (k, p) => my()[k] - p, k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}Oddaję ${chosen} z ${n}`, `go${ok ? '' : ' off'}`)}`, 'low');
     }
 
     const actions = {

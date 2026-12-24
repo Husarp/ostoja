@@ -13,17 +13,17 @@
 
     function tales() {
       const l = held();
-      return `<section class="tlist"><div class="hd2"><h4>Opowieści</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div>${l.length ? `<div class="own">${l.map(([k, n]) => btn(`tale:${k}`, `${tc(k, why(k) ? 'fresh' : 'up')}${n > 1 ? `<b class="badge p-n-kolo-lipa"><s>${n}</s></b>` : ''}${why(k) ? `<span class="why">${why(k)}</span>` : '<span class="b kon x-on lt tag">Zagraj</span>'}`, 'own1', `${R.TALES[k].name}${n > 1 ? ` × ${n}` : ''}`)).join('')}</div>` : `<p class="note">Nie masz jeszcze żadnej opowieści.<br>Kupisz ją przy budowaniu: ${Object.keys(R.cost(G().s).karta).map(k => NAMES[k]).join(', ')}.</p>`}</section>`;
+      return `<section class="tlist"><div class="hd2"><h4>Opowieści</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div>${l.length ? `<div class="own">${l.map(([k, n]) => btn(`tale:${k}`, `${tc(k, why(k) ? 'fresh' : 'up')}${n > 1 ? `<b class="badge p-n-kolo-lipa"><s>${n}</s></b>` : ''}${why(k) ? `<span class="why">${why(k)}</span>` : `<span class="b kon x-on lt tag">${ic('k-graj')}Zagraj</span>`}`, 'own1', `${R.TALES[k].name}${n > 1 ? ` × ${n}` : ''}`)).join('')}</div>` : `<p class="note">Nie masz jeszcze żadnej opowieści.<br>Kupisz ją przy budowaniu: ${Object.keys(R.cost(G().s).karta).map(k => NAMES[k]).join(', ')}.</p>`}</section>`;
     }
     // One card large, with what it asks for under it.
     function tale() {
-      const k = st.tale; if (!held().some(x => x[0] === k)) return tales(); const no = why(k), back = B('on', 'sheet:tales', 'Wróć'), two = (act_, label, ok = true) => `<div class="two">${back}${B('off', ok ? act_ : 'none', label, ok ? '' : 'off')}</div>`;
+      const k = st.tale; if (!held().some(x => x[0] === k)) return tales(); const no = why(k), back = B('on', 'sheet:tales', `${ic('k-wroc')}Wróć`), two = (act_, label, ok = true) => `<div class="two">${back}${B('off', ok ? act_ : 'none', label, ok ? '' : 'off')}</div>`;
       const ask = () => {
-        if (k === 'danina') return `<h5>Który towar?</h5><div class="gds">${GOODS.map(g => btn(`askgood:${g}`, card(g, my()[g]), `gd${st.ask === g ? ' on' : ''}`, NAMES[g])).join('')}</div>${two(`tell:${k}`, 'Zagraj', !!st.ask)}`;
-        if (k === 'wozy') { const n = Object.values(st.picks?.take || {}).reduce((a, b) => a + b, 0); return `<h5>Weź dwa towary</h5>${picker('take', (g, p) => p)}${two(`tell:${k}`, `Biorę ${n} z 2`, n === 2)}`; }
-        if (k === 'dozynki') return `<p class="note">Wybierz pole przy swoim domu.</p>${two(`tellat:${k}`, 'Wybierz pole')}`;
-        if (k === 'zaciag') return `<p class="note">Wybierz swój dom.</p>${two(`tellat:${k}`, 'Wybierz dom')}`;
-        return `<p class="note">${k === 'drogowcy' ? 'Postawisz dwie drogi za darmo.' : 'Do końca tury bank bierze 2 za 1.'}</p>${two(`tell:${k}`, 'Zagraj')}`;
+        if (k === 'danina') return `<h5>Który towar?</h5><div class="gds">${GOODS.map(g => btn(`askgood:${g}`, card(g, my()[g]), `gd${st.ask === g ? ' on' : ''}`, NAMES[g])).join('')}</div>${two(`tell:${k}`, `${ic('k-graj')}Zagraj`, !!st.ask)}`;
+        if (k === 'wozy') { const n = Object.values(st.picks?.take || {}).reduce((a, b) => a + b, 0); return `<h5>Weź dwa towary</h5>${picker('take', (g, p) => p)}${two(`tell:${k}`, `${ic('k-zgoda')}Biorę ${n} z 2`, n === 2)}`; }
+        if (k === 'dozynki') return `<p class="note">Wybierz pole przy swoim domu.</p>${two(`tellat:${k}`, `${ic('k-cel')}Wybierz pole`)}`;
+        if (k === 'zaciag') return `<p class="note">Wybierz swój dom.</p>${two(`tellat:${k}`, `${ic('k-cel')}Wybierz dom`)}`;
+        return `<p class="note">${k === 'drogowcy' ? 'Postawisz dwie drogi za darmo.' : 'Do końca tury bank bierze 2 za 1.'}</p>${two(`tell:${k}`, `${ic('k-graj')}Zagraj`)}`;
       };
       return `<section class="one">${tc(k, 'big')}<div class="ask pn pn-okno">${no ? `<p class="note">${no}</p>${back}` : ask()}</div></section>`;
     }

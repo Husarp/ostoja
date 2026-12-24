@@ -108,7 +108,7 @@ test('3: another start picture at every start, the same one on the screens aroun
   assert.equal(new Set(seen).size, 5);
 });
 test('new game: with six players the way back to five is a button of its own; people on one phone have names', () => {
-  const p = mount(); p.DO.go('setup'); for (let i = 0; i < 2; i++) p.DO.more(); assert.match(p.html(), /class="b kon x-on lt only" data-a="less"[^>]*>− Usuń gracza</); p.DO.less(); assert.doesNotMatch(p.html(), /lt only/);
+  const p = mount(); p.DO.go('setup'); for (let i = 0; i < 2; i++) p.DO.more(); assert.match(p.html(), /class="b kon x-on lt only" data-a="less"[^>]*><i class="ic i-k-usun i-k"><\/i>Usuń gracza</); p.DO.less(); assert.doesNotMatch(p.html(), /lt only/);
   p.tap('seat:1=open'); assert.match(p.html(), /data-a="nameseat:1"/); p.tap('nameseat:1'); p.page.innerHTML; p.st.nick = '<b>Aleksandra Maria'; p.tap('named'); assert.match(p.html(), /&#60;b&#62;Aleksandra/); p.tap('start'); assert.deepEqual(p.st.game.people, [0, 1]); assert.doesNotMatch(p.see(), /<b>Aleksandra/); p.end();
 });
 
