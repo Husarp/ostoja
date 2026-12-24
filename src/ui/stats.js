@@ -1,8 +1,8 @@
 // Statistics (App review 3, point 11): how often every sum of the two dice came, against how often it comes on average, and the rolls one by one, the newest first. The numbers of the last game stay on the phone.
 (root => {
   root.OstojaStats = c => {
-    const { G, R, T, TEAM, B, sq, btn, pic, dom, ic, keep, inGame } = c, KEY = 'ostoja.stats', say = root.OstojaWords.say;
-    const read = () => { try { const x = JSON.parse(keep.getItem(KEY)); return x && Array.isArray(x.rolls) && x.rolls.length && Array.isArray(x.names) && x.rolls.every(Number.isInteger) ? { rolls: x.rolls, names: x.names.map(n => String(n).replace(/</g, '&#60;')) } : null; } catch { return null; } };
+    const { G, R, T, TEAM, B, sq, btn, pic, dom, ic, keep, inGame } = c, KEY = 'ostoja.stats', say = c.words.say, yous = root.OstojaWords.TEXT.you;
+    const read = () => { try { const x = JSON.parse(keep.getItem(KEY)); return x && Array.isArray(x.rolls) && x.rolls.length && Array.isArray(x.names) && x.rolls.every(Number.isInteger) ? { rolls: x.rolls, names: x.names.map(n => yous.includes(n) ? say('you') : String(n).replace(/</g, '&#60;')) } : null; } catch { return null; } };
     // Kept after every roll, so that a game that was never finished has its numbers too.
     const save = () => { const g = G(); if (g?.s.rolls?.length) try { keep.setItem(KEY, JSON.stringify({ rolls: g.s.rolls, names: g.real || g.names })); } catch { /* a full or closed store: the numbers are a nicety */ } };
     const source = () => inGame() ? { rolls: G().s.rolls || [], names: G().names } : read();
@@ -11,10 +11,10 @@
       const line = list.map((v, i) => `${((i + .5) / 11 * 100).toFixed(2)},${(100 - usual(v) / top * 100).toFixed(2)}`).join(' ');
       const bars = list.map((v, i) => `<div class="col"><i class="bar" style="height:${(s.sums[v].share / top * 100).toFixed(1)}%;--at:${i * 37}px"></i><em style="bottom:${(s.sums[v].share / top * 100).toFixed(1)}%">${s.sums[v].n || ''}</em></div>`).join('');
       const rows = [...rolls].reverse().map((x, i) => { const p = Math.floor(x / 100), a = Math.floor(x / 10) % 10, b = x % 10; return `<li style="--c:${TEAM[p]}">${dom(p)}<p>${names[p] ?? ''}</p><i class="p-kosc${a}"></i><i class="p-kosc${b}"></i><b>${a + b}</b><s>${rolls.length - i}.</s></li>`; }).join('');
-      return `<section class="pn sts pn-okno"><div class="hd2"><h4>Statystyki</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div><p class="note">${s.total ? say('stats.note', { n: s.total }) : say('stats.none')}</p><div class="chart" role="img" aria-label="${list.map(v => `${v}: ${s.sums[v].n}`).join(', ')}">${bars}<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${line}"/></svg></div><div class="nums">${list.map(v => `<div><b class="${v === 6 || v === 8 ? 'hot' : ''}">${v}</b><small>${(usual(v) * s.total).toFixed(1).replace('.', ',')}</small></div>`).join('')}</div><p class="usual">${say('stats.usual')}</p>${s.total ? `<h5>Ostatnie rzuty</h5><ul class="hist roll">${rows}</ul>` : ''}</section>`;
+      return `<section class="pn sts pn-okno"><div class="hd2"><h4>${say('stats')}</h4>${sq('close', 'krzyzyk', say('close'))}</div><p class="note">${s.total ? say('stats.note', { n: s.total }) : say('stats.none')}</p><div class="chart" role="img" aria-label="${list.map(v => `${v}: ${s.sums[v].n}`).join(', ')}">${bars}<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${line}"/></svg></div><div class="nums">${list.map(v => `<div><b class="${v === 6 || v === 8 ? 'hot' : ''}">${v}</b><small>${(usual(v) * s.total).toFixed(1).replace('.', say('decimal'))}</small></div>`).join('')}</div><p class="usual">${say('stats.usual')}</p>${s.total ? `<h5>${say('stats.last')}</h5><ul class="hist roll">${rows}</ul>` : ''}</section>`;
     }
     // The gear of the main menu, once there is a last game: its numbers beside the settings.
-    const mgear = () => `<section class="pn win pn-okno"><div class="hd2"><h4>Menu</h4>${sq('close', 'krzyzyk', 'Zamknij')}</div>${B('on', 'sheet:settings', `${ic('k-ustawienia')}Ustawienia`)}${B('on', 'sheet:stats', `${ic('k-statystyki')}Ostatnia gra`)}</section>`;
+    const mgear = () => `<section class="pn win pn-okno"><div class="hd2"><h4>${say('menu')}</h4>${sq('close', 'krzyzyk', say('close'))}</div>${B('on', 'sheet:settings', `${ic('k-ustawienia')}${say('settings')}`)}${B('on', 'sheet:stats', `${ic('k-statystyki')}${say('stats.game')}`)}</section>`;
     return { sheets: { stats, mgear }, actions: {}, save, read };
   };
 })(globalThis);

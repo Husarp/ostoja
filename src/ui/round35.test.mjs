@@ -1,5 +1,5 @@
 // App review 4, points 14, 15, 18-28, 31 and 48 (ticket r35): the trade stall, the pace of the others, what happens after a roll, own costs, trading before the roll, whole sentences.
-import { readFileSync } from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../errors.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
+import { readFileSync } from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict'; import './in-polish.mjs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../errors.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, contains(t) { return t === this; }, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), innerHTML: '', offsetHeight: 700, offsetWidth: 340 });
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, home: (cells, h) => ({ name: h.kind === 'wies' ? 'wies1' : 'miasto0', x: h.at[0], y: h.at[1], ax: .5, ay: .5 }), dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
 globalThis.OstojaView = { create: (box, art_, o) => ({ tap: o.tap, W: 125, x: 0, y: 0, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: (x, y) => `left:${x}px;top:${y}px` }) };
@@ -24,7 +24,7 @@ const settle = async (ok = () => false, n = 80) => { for (let i = 0; i < n && !o
 const M = OstojaMoves, stacks = p => { p.see(); return Object.fromEntries(M.GOODS.map(k => [k, +p.hud.innerHTML.match(new RegExp(`data-good="${k}" role="img" aria-label="[^:]*: (\\d+)"`))[1]])); };
 
 const plus = (p, tab, side, ...goods) => { for (const k of goods) p.tap(`plus:${tab}:${side}:${k}`); };
-const W = OstojaWords, FULL = { las: 9, gory: 9, glina: 9, zboze: 9, owce: 9 };
+const W = OstojaWords.make('pl'), TEXT = OstojaWords.TEXT, FULL = { las: 9, gory: 9, glina: 9, zboze: 9, owce: 9 };
 
 test('19, 48: three signs, one place at a time; the last one stays open, also in the next game and after a restart', () => {
   const store = memory(), p = table({ hands: [FULL], store }); p.tap('sheet:trade'); for (const k of ['port', 'gracze', 'targ']) { p.tap(`tab:${k}`); assert.equal(p.html().match(/aria-pressed="true"[^>]*><img/g).length, 1); assert.match(p.html(), new RegExp(`data-a="tab:${k}"[^>]*aria-pressed="true"`)); assert.equal(p.html().match(/class="mid"/g).length, 1); }
@@ -107,10 +107,10 @@ test('14: trading and building before the roll, when the game was made so: build
 
 test('31: whole sentences with the right gender, and without one when it is not known', () => {
   assert.equal(W.say('build.miasto', { who: 'Borys', she: false }), 'Borys zbudował miasto'); assert.equal(W.say('build.miasto', { who: 'Jagna', she: true }), 'Jagna zbudowała miasto'); assert.equal(W.say('build.miasto', { who: 'Ola' }), 'Ola: nowe miasto'); assert.throws(() => W.say('nothing like this'), /no words/);
-  for (const [k, v] of Object.entries(W.TABLES.pl)) if (Array.isArray(v)) { assert.equal(v.length, 3, k); const slots = s => (s.match(/\{\w+\}/g) || []).sort().join(); assert.equal(slots(v[0]), slots(v[1]), k); assert.equal(slots(v[0]), slots(v[2]), k); }
+  for (const [k, v] of Object.entries(TEXT).map(([k, v]) => [k, v[0]])) if (Array.isArray(v)) { assert.equal(v.length, 3, k); const slots = s => (s.match(/\{\w+\}/g) || []).sort().join(); assert.equal(slots(v[0]), slots(v[1]), k); assert.equal(slots(v[0]), slots(v[2]), k); }
   const p = table({ hands: [{}, FULL, FULL], seats: 3 }), g = p.st.game; Object.assign(g.setup.seats[1], { she: true }); Object.assign(g.setup.seats[2], { she: false }); for (const [t, who, say] of [[1, 'Jagna', 'Jagna zbudowała drogę'], [2, 'Borys', 'Borys zbudował drogę']]) { g.s = { ...g.s, turn: t }; p.play({ type: 'build', player: t, kind: 'droga', place: R.places(g.s, t, 'droga')[0].id }); assert.ok(p.see().includes(say), `${who}: ${g.say}`); } assert.deepEqual(p.faults, []); p.end();
 });
 test('31: no key is asked for that has no words, and none lies unused', () => {
-  const src = ['app.js', 'trade.js', 'costs.js', 'tales.js', 'stats.js', 'extras.js', 'hints.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), keys = Object.keys(W.TABLES.pl), said = [...src.matchAll(/(?:\bsay|\bw|\bW|W\.say)\(\s*'([\w.]+)'/g)].map(m => m[1]).filter(k => /^[a-z]+(\.|$)/.test(k)); for (const k of said) assert.ok(keys.includes(k), `no words: ${k}`);
-  const dynamic = [...src.matchAll(/`([a-z.]+\.)\$\{/g)].map(m => m[1]); for (const k of keys) assert.ok(src.includes(`'${k}'`) || dynamic.some(d => k.startsWith(d)), `unused: ${k}`);
+  const src = ['app.js', 'trade.js', 'costs.js', 'tales.js', 'stats.js', 'extras.js', 'hints.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), keys = Object.keys(TEXT), said = [...src.matchAll(/(?:\bsay|\bw|\bW|W\.say)\(\s*'([\w.-]+)'/g)].map(m => m[1]).filter(k => /^[a-z]+(\.|$)/.test(k)); for (const k of said) assert.ok(keys.includes(k), `no words: ${k}`);
+  const dynamic = [...src.matchAll(/`([a-z.]+\.)\$\{/g)].map(m => m[1]).concat([...src.matchAll(/choices\('(\w+)'/g)].map(m => `${m[1]}.`)); for (const k of keys) assert.ok(src.includes(`'${k}'`) || dynamic.some(d => k.startsWith(d)), `unused: ${k}`);
 });

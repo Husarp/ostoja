@@ -9,10 +9,10 @@ internal object NativeStrings {
     const val PREFS = "native-appearance"
     const val LANG = "lang"
 
-    fun supported(language: String?) = language?.takeIf { it == "pl" }
+    fun supported(language: String?) = language?.takeIf { it == "pl" || it == "en" }
 
-    // Ostoja speaks Polish only, on every phone.
-    fun language(preferred: String?, system: Locale): String = supported(preferred) ?: "pl"
+    // The language chosen in the game (it comes with setUiTheme), else the phone's own: Polish on a Polish phone, English on every other.
+    fun language(preferred: String?, system: Locale): String = supported(preferred) ?: if (system.language == "pl") "pl" else "en"
 
     fun language(context: Context): String = language(
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LANG, null),
@@ -22,7 +22,7 @@ internal object NativeStrings {
     fun context(context: Context, language: String = language(context)): Context {
         val locales = LocaleList(Locale.forLanguageTag(language))
         if (context.resources.configuration.locales == locales) return context
-        // Keep Android's other configuration values and write numbers and dates the Polish way.
+        // Keep Android's other configuration values and write numbers and dates the way of that language.
         return context.createConfigurationContext(Configuration().apply { setLocales(locales) })
     }
 }

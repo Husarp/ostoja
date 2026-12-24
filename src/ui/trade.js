@@ -3,14 +3,14 @@
 // The stall has one size for everything: the signs, a middle part of a fixed height, a place for one line on the counter, the buttons. Whatever is chosen changes only what is painted in them.
 (root => {
   root.OstojaTrade = c => {
-    const { st, G, my, me, R, M, NAMES, B, sq, btn, ic, pic, dom, card, sw, things, stand, act, settle, holdOn } = c, GOODS = M.GOODS, say = root.OstojaWords.say, TABS = ['port', 'gracze', 'targ'];
+    const { st, G, my, me, R, M, NAMES, B, sq, btn, ic, pic, dom, card, sw, things, stand, act, settle, holdOn } = c, GOODS = M.GOODS, say = c.words.say, TABS = ['port', 'gracze', 'targ'];
     const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0), clean = o => Object.fromEntries(Object.entries(o || {}).filter(x => x[1] > 0)), copy = o => o && { ...o };
     const picks = name => (st.picks ??= {})[name] ??= {}, label = p => ({ who: G().real?.[p] ?? G().names[p] });
     const short = (name, max = 12) => { const c = name.match(/&[^;]+;|[\s\S]/gu) || []; return c.length > max ? `${c.slice(0, max - 1).join('').trim()}.` : name; };      // a long name stays on one line, cut with a dot; &#60; is one letter
     // Goods as small pictures. mine: they would come out of my hand, so what I do not have is red.
     const lacks = (o, k, n) => k !== 'any' && (my()[k] || 0) < n;
     const list = (o, mine = false) => `<span class="gs">${Object.entries(o || { any: '?' }).map(([k, n]) => `<span${mine && lacks(o, k, n) ? ' class="lack"' : ''}><s>${n}</s>${k === 'any' ? '<i class="p-kb-lipa any"></i>' : pic(`g-${k}`)}</span>`).join('')}</span>`;
-    const words = o => !o ? say('any') : Object.entries(o).map(([k, n]) => k === 'any' ? say('any.n', { n }) : `${n} × ${NAMES[k]}`).join(', '), missing = o => o && !o.any ? words(Object.fromEntries(M.missing(my(), o))) : '';
+    const words = o => !o ? say('any') : Object.entries(o).map(([k, n]) => k === 'any' ? say('any.n', { n }) : say('amount', { n, good: NAMES[k] })).join(', '), missing = o => o && !o.any ? words(Object.fromEntries(M.missing(my(), o))) : '';
     const mine = () => G().s.offers.find(o => o.from === me()), asked = () => G().s.offers.filter(o => o.to.includes(me()) && !o.answers[me()]);
     // Answers of others that I could take right now: with the offers that wait for me the number on the trade button.
     const waiting = () => Object.values(mine()?.answers || {}).filter(a => a !== 'nie' && M.canPay(my(), a.get)).length;
@@ -88,7 +88,7 @@
     // ---- a seven: more than seven goods, half of what is above goes back to the bank; the window stays until that is done
     function discard() {
       const g = G(), n = R.due(g.s, me()), chosen = sum(picks('drop')), ok = chosen === n;
-      return panel(`<div class="hd2"><h4>Siódemka</h4>${sq('sheet:pause', 'zebatka', 'Menu gry', 'gear')}</div><p class="note">Masz ${things(R.count(g.s, me()))}. Oddaj <b>${n}</b>: połowę tego, co ponad ${R.HAND}.</p>${c.left()}${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}Oddaję ${chosen} z ${n}`, `go${ok ? '' : ' off'}`)}`, 'low');
+      return panel(`<div class="hd2"><h4>${say('seven')}</h4>${sq('sheet:pause', 'zebatka', say('game.menu'), 'gear')}</div><p class="note">${say('seven.how', { things: things(R.count(g.s, me())), n, hand: R.HAND })}</p>${c.left()}${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}${say('seven.go', { n: chosen, of: n })}`, `go${ok ? '' : ' off'}`)}`, 'low');
     }
 
     const at = v => { const [tab, name, k] = v.split(':'), t = T()[tab]; return { tab, k, o: t[name], other: t[name === 'give' ? 'get' : 'give'], give: name === 'give' }; };

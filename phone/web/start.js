@@ -5,8 +5,9 @@
   const { version, news } = window.BUNDLE, cap = window.Capacitor, android = cap?.getPlatform?.() === 'android', plugin = n => android ? cap.Plugins?.[n] : null, ota = plugin('Ota');
   let app = null; const shown = () => new Promise(ok => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 1500); });      // a hidden page draws no frames
 
+  const { say } = window.OstojaBoot;
   if (window.OstojaBoot.old) {
-    window.OstojaBoot.stop('Ta wersja Androida jest za stara', 'Zaktualizuj „Android System WebView” w Sklepie Play i otwórz Ostoję ponownie.');
+    window.OstojaBoot.stop(say('old'), say('oldNote'));
     // The shell waits for this word (else ota-ui.js says it): without it the start counts as failed and the version before comes back.
     if (ota) ota.info().then(({ token }) => ota.appReady({ version, token })).catch(() => {});
     return;
@@ -24,7 +25,7 @@
 
   async function start() {
     const art = Object.fromEntries(await Promise.all(Object.keys(OSTOJA_PARTS).filter(n => !/duze|portret|mewa/.test(n)).map(load)));
-    app = window.app = OstojaApp.mount(el, art, { store, log, report: true, connect: onchange => OstojaOnline.create({ url: SERVER, store, onchange }) });
+    app = window.app = OstojaApp.mount(el, art, { store, log, report: true, connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
     app.st.version = version;
     if (el.dataset.error) throw new Error(el.dataset.error);
     const page = el.querySelector('.page');
@@ -38,6 +39,6 @@
   start().catch(e => {
     document.body.dataset.error = e.message; log.report('start', e);
     if (ota) setTimeout(() => { throw e; });      // the shell hears it and offers the way back
-    else window.OstojaBoot.stop('Ostoja nie uruchomiła się', 'Coś poszło nie tak przy wczytywaniu.', 'Spróbuj ponownie');
+    else window.OstojaBoot.stop(say('failed'), say('failedNote'), say('again'));
   });
 })();

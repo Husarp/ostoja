@@ -1,6 +1,6 @@
 // The update screens in Ostoja's look. What to say and when, the calls of the Android shell and the texts come from the
 // app-shell template (ota-logic.js, ota-texts.js, ota-ui.js: exact copies, replace them with newer ones, never edit them).
-// This file only puts them into the app: the notice stands among the buttons of the menu, the panel in Settings > Aplikacja,
+// This file only puts them into the app: the notice stands among the buttons of the menu, the panel in the settings, part App,
 // buttons, sliders and windows get the leather look (updates.css). Words: update-words.js.
 (root => {
   const LOOK = { theme: 'light', accent: '#8a2b1e' };      // the shell's own notices: parchment with the red of the leather
@@ -10,6 +10,8 @@
     const doc = root.document, { st } = app, lang = () => words[st.lang] ? st.lang : 'pl', say = key => words[lang()][key];
     const make = html => { const t = doc.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
     const icon = name => `<i class="ic i-${name}${name.startsWith('k-') ? ' i-k' : ''}"></i>`;
+    // What is new in both languages, { pl: [...], en: [...] }, or one list for all. The template keeps the list it is given, so the lines in it are changed.
+    const lines = [], tell = () => { spoken = lang(); lines.splice(0, lines.length, ...Array.isArray(news) ? news : news[spoken] || news.pl || []); }; let spoken; tell();
     let banner = null, standing = false, panel = null, more = false, scroll = 0, offline = 0, wish = null, updates = null;
 
     // ---- buttons and windows: the template's elements get the app's classes; safe to repeat
@@ -45,7 +47,7 @@
       if (menu) menu.classList.toggle('noted', on);
     }
 
-    // ---- the panel: the state, the check and one switch; everything else under "Więcej"
+    // ---- the panel: the state, the check and one switch; everything else under "More"
     const field = (key, html) => { const row = panel.querySelector(`[data-ota-field=${key}]`); row.append(make(html)); return row.lastChild; };
     const pick = (select, i) => { select.selectedIndex = i; select.dispatchEvent(new root.Event('change', { bubbles: true })); };
     function arrange() {
@@ -104,10 +106,10 @@
       if (panel) buttons(panel);
     }
 
-    const tidy = () => { if (!updates) return; place(); notice(); windows(); watch.takeRecords(); };
+    const tidy = () => { if (!updates) return; if (spoken !== lang()) { tell(); updates.changed(); } place(); notice(); windows(); watch.takeRecords(); };
     const watch = new root.MutationObserver(list => { tidy(); if (list.some(m => m.attributeName === 'data-is')) updates?.changed(); });
     updates = ui.mount({
-      version, appName: 'Ostoja', notes: news, texts: words, storage: 'ostoja.ota.', language: lang, theme: () => LOOK,
+      version, appName: 'Ostoja', notes: lines, texts: words, storage: 'ostoja.ota.', language: lang, theme: () => LOOK,
       canInterrupt: () => st.screen !== 'game',      // a game on the screen is never interrupted
       showSettings() { st.sheet = 'settings'; st.tab = 'app'; app.draw(); tidy(); },
     });

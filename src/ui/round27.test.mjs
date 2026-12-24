@@ -1,5 +1,5 @@
 // Round 27, the look through the whole game: faults found by playing it, and small comforts. Each test fails without its fix.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import './in-polish.mjs'; import { readFileSync } from 'node:fs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 const classes = () => { const s = new Set(); return { s, add: c => s.add(c), remove: c => s.delete(c), toggle(c, on) { on ? s.add(c) : s.delete(c); } }; };
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: classes(), on: {}, addEventListener(k, f) { this.on[k] = f; }, append() {}, appendChild() {}, remove() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, home: (cells, h) => ({ name: h.kind === 'wies' ? 'wies1' : 'miasto0', x: h.at[0], y: h.at[1], ax: .5, ay: .5 }), dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
@@ -73,7 +73,7 @@ test('the last building is seen standing before the end screen; coming back from
 }));
 
 test('a buzz when the turn comes to me, as the switch says', () => {
-  const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), hums = []; Object.defineProperty(globalThis, 'navigator', { value: { vibrate: n => hums.push(n) }, configurable: true });
+  const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), hums = []; Object.defineProperty(globalThis, 'navigator', { value: { language: 'pl', vibrate: n => hums.push(n) }, configurable: true });
   try {
     const p = table({ seats: 2, more: { turn: 1 } }); p.play({ type: 'end', player: 1 }); assert.equal(hums.length, 0, 'the first move after opening the app is no news'); p.st.game.s = { ...p.st.game.s, phase: 'main' }; p.play({ type: 'end', player: 0 }); p.st.game.s = { ...p.st.game.s, phase: 'main' }; p.play({ type: 'end', player: 1 }); assert.equal(hums.length, 1);
     p.DO.set('play.turns=false'); for (const player of [0, 1]) { p.st.game.s = { ...p.st.game.s, phase: 'main' }; p.play({ type: 'end', player }); } assert.equal(hums.length, 1, 'switched off'); assert.deepEqual(p.faults, []); p.end();
