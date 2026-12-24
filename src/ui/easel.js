@@ -26,6 +26,12 @@
   function* scrap(want, W, F, art) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s: 1, x: 0, y: 0, w: F.w, h: F.h, whole: true, bare: true, bands: ROWS }); zero(d.coast, d.mirror, d.shoal); return { land: d.land, lights: d.lights }; }
   // only the pictures this island needs are held: its fields, its coast, the harbours, and the houses of those who play
   const needs = want => { const teams = new Set(want.houses.map(h => String(h.team))), fields = new Set(want.cells.map(c => c.t + c.v)), ground = /^(klif|skarpa|skala|tyl|pl-|rzecz|droga-|nr-|trawa$|zwir$|piasek$|brzeg-)/; return n => { if (fields.has(n) || ground.test(n)) return true; const m = /^(?:port[abc](?:-m)?|wies\d|miasto\d)-(n|n-l|l|\d)$/.exec(n); return !!m && (!/\d/.test(m[1]) || teams.has(m[1])); }; };
+  // the part of the island a job shows, for the large pictures: its fields, and the harbours and houses beside them (areas: [x, y, w, h] in picture pixels)
+  const shown = (want, W, F, areas) => {
+    const L = OstojaBoard.lens(want, W, F.ox, F.oy, F.w, F.h, want.cells), id = o => `${o.q},${o.r}`, near = (rim, l = want.cells.filter(c => { const [x, y] = OstojaBoard.centre(c), [u, v] = L.to(F.ox + x * W, F.oy + y * W); return areas.some(([ax, ay, aw, ah]) => u > ax - rim * W && u < ax + aw + rim * W && v > ay - rim * W && v < ay + ah + rim * W); })) => [l, new Set(l.map(id))];
+    const [cells, at] = near(1.4), [, shore] = near(2); return { ...want, cells, ports: (want.ports || []).filter(p => shore.has(id(p))), houses: want.houses.filter(h => at.has(id(h))), all: want.houses };      // a harbour reaches farther than a field
+  };
+  const large = part => { const need = needs(part), docks = new Set(part.ports.flatMap(p => { const own = OstojaBoard.holder({ houses: part.all }, p), d = OstojaBoard.dock(p, own?.team, own?.kind === 'miasto'); return [d.name, `${d.name}-l`, `${d.base}-n`, `${d.base}-n-l`, `${d.base}-l`, `${d.base.slice(0, 5)}-n`]; })), homes = new Set(part.houses.map(h => `${h.kind}${h.team}`)); return n => { const m = /^(wies|miasto)\d-(\d)/.exec(n); return m ? homes.has(m[1] + m[2]) : n.startsWith('port') ? docks.has(n) : need(n); }; };
   const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), patches: (o, art) => patches(o.want, o.W, o.F, art, o.s, o.rects), pieces: (o, art) => pieces(o.want, o.W, o.F, art, o.list) };
 
   // ---- in a Worker. Two of them run this file: one paints the island, one (named sky) what stands behind it
@@ -50,20 +56,23 @@
 
   // ---- the island. Jobs come one after the other; between two short turns it listens, so a job nobody wants any more ends at once
   if (inside && root.name !== 'sky') {
-    const loaded = { parts: new Map(), big: new Map(), far: new Map() }, jobs = [], cells = new Map(), running = [], QUIET = 40_000; let tidy = 0;
+    const loaded = { parts: new Map(), big: new Map(), far: new Map() }, jobs = [], cells = new Map(), running = [], QUIET = 40_000, HELD = 15e6; let tidy = 0;
     const load = (dir, n) => { const m = loaded[dir]; if (!m.has(n)) m.set(n, picture(dir, n)); return m.get(n); };
     const pictures = { parts: {}, big: {}, far: {} };      // name -> picture; one list each, so that what is made from them (src/roads.js) is kept
-    async function gather(want, big, far) {      // far: the plain pictures for the whole island; what has none is taken from the others
-      const need = needs(want), get = async (dir, names) => { await Promise.all(names.filter(n => need(n) && !(n in pictures[dir])).map(async n => { pictures[dir][n] = await load(dir, n); })); };
+    async function gather(want, big, far) {      // big: [x, y, w, h] of what is shown closely, which gets the large pictures; far: the plain pictures for the whole island; what has none is taken from the others
+      const need = needs(want), get = async (dir, names, which = need) => { await Promise.all(names.filter(n => which(n) && !(n in pictures[dir])).map(async n => { pictures[dir][n] = await load(dir, n); })); };
       if (far) { const plain = root.OSTOJA_FAR || [], all = new Set(plain); await Promise.all([get('far', plain), get('parts', Object.keys(OSTOJA_PARTS).filter(n => !all.has(n)))]); for (const n in pictures.parts) if (!all.has(n)) pictures.far[n] = pictures.parts[n]; return pictures.far; }
-      await Promise.all([get('parts', Object.keys(OSTOJA_PARTS)), big && get('big', OSTOJA_BIG)]); if (!big) return pictures.parts;
+      const close = big && large(shown(want, ...big)); await Promise.all([get('parts', Object.keys(OSTOJA_PARTS)), big && get('big', OSTOJA_BIG, close)]); if (!big) return pictures.parts;
+      // only so many large pictures are held: of those this place does not show the ones seen longest ago go (not while another job is halfway through with them)
+      let held = 0; for (const n of OSTOJA_BIG) if (close(n) && n in pictures.big) { const b = pictures.big[n], p = loaded.big.get(n); delete pictures.big[n]; pictures.big[n] = b; loaded.big.delete(n); loaded.big.set(n, p); } for (const n in pictures.big) held += pictures.big[n].width * pictures.big[n].height;
+      if (running.length < 2) for (const n of Object.keys(pictures.big)) { if (held <= HELD || close(n)) continue; const b = pictures.big[n]; held -= b.width * b.height; b.close(); delete pictures.big[n]; loaded.big.delete(n); if (pictures.near) pictures.near[n] = pictures.parts[n]; }
       const near = pictures.near ??= {}; for (const l of [pictures.parts, pictures.big]) for (const n in l) near[n] = l[n]; return near;
     }
     const free = () => { for (const p of loaded.big.values()) p.then(b => b.close(), () => {}); loaded.big.clear(); pictures.big = {}; pictures.near = null; };      // the large pictures are given back when nobody has looked closely for a while
     async function next() { while (!running.length && jobs.length) await run(jobs.shift()); }
     async function run(o) {      // o.first: somebody is looking at that place now, so it is done before what is just being drawn
       running.push(o); try {
-        if (o.big) { clearTimeout(tidy); tidy = setTimeout(free, QUIET); } const steps = KINDS[o.kind](o, await gather(o.want, o.big, o.want.plain && !o.fine)); let r = null;
+        if (o.big) { clearTimeout(tidy); tidy = setTimeout(free, QUIET); } const steps = KINDS[o.kind](o, await gather(o.want, o.big && [o.W, o.F, o.list ? o.list.map(k => [k.x, k.y, k.t, k.t]) : o.rects.map(r => r.map(v => v / o.s))], o.want.plain && !o.fine)); let r = null;
         while (!o.off) { const t = performance.now(); do r = steps.next(); while (!r.done && performance.now() - t < 12); if (r.done) break; await flush(r.value); await breath(); const i = o.first ? -1 : jobs.findIndex(j => j.first); if (i >= 0) await run(jobs.splice(i, 1)[0]); }
         if (o.off) steps.return(); else { const out = Object.entries(r.value).map(([k, c]) => [k, c.transferToImageBitmap()]); zero(...Object.values(r.value)); postMessage({ id: o.id, out }, out.map(x => x[1])); }
       } catch (e) { postMessage({ id: o.id, error: String(e?.message || e) }); }
@@ -107,5 +116,5 @@
     try { if (!root.Worker || !root.OffscreenCanvas || !root.createImageBitmap || !root.ImageBitmapRenderingContext) throw new Error('no Worker'); w = new Worker('easel.js', { name: 'sky' }); } catch (e) { die(e.message); return loft; }
     w.onerror = e => { e.preventDefault?.(); die(e.message || 'the Worker did not start'); }; w.onmessage = ({ data: o }) => { if (o.ready) { clearTimeout(limit); loft.ready = true; return told(); } if (o.error) return die(o.error); const j = waiting.get(o.id); waiting.delete(o.id); j?.done(o.out); }; return loft;
   }
-  root.OstojaEasel = { aloft, needs, whole, pieces, patches, scrap, open, edit, ROWS };
+  root.OstojaEasel = { aloft, needs, shown, large, whole, pieces, patches, scrap, open, edit, ROWS };
 })(globalThis);

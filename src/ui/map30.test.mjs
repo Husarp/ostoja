@@ -144,3 +144,22 @@ test('43: what is painted on the page waits while a finger moves the island, but
   const s = screen(), { V } = s, map = isle(9, 'duza'); V.set(map); V.flush(); s.finger('pointerdown', 1, 200, 400); const c = map.cells[5]; V.set({ ...map, houses: [{ q: c.q, r: c.r, c: 0, team: 0 }] }); await tick(500); assert.ok(V.busy, 'the finger comes first'); s.finger('pointerup', 1, 200, 400);
   for (let i = 0; i < 200 && V.busy; i++) await tick(20); assert.ok(!V.busy, 'then it goes on'); s.off.abort();
 });
+
+test('104: the picture gets lighter by itself after some seconds of late frames, only once, and tells the app; a choice counts more', () => withWorker(async () => {
+  const s = screen(), { V } = s, was = globalThis.devicePixelRatio; globalThis.devicePixelRatio = 2.6; try {
+    let told = 0; real.fine('auto', false, () => told++); for (let i = 0; i < 600; i++) real.beat(i % 5 ? 17 : 60); assert.equal(real.light, false, 'a late frame now and then is nothing'); for (let i = 0; i < 9; i++) real.beat(4000); assert.equal(real.light, false, 'nor is a halt, or the app in the background');
+    V.set(isle(9, 'duza')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); await tick(); V.look(6, 6, 126 / V.W); await tick(250); const fine = w.jobs.find(o => o.kind === 'pieces').list[0].S; for (const o of w.jobs.slice(1)) if (o.kind) w.answer(o); await tick(20);
+    let n = 0; while (!real.light && n < 999) { real.beat(70); n++; } assert.ok(n * 70 > 2000 && n * 70 < 12000, `after ${n * 70} ms`); assert.equal(told, 1); for (let i = 0; i < 900; i++) real.beat(16); assert.equal(real.light, true, 'and it stays: never to and fro'); assert.equal(told, 1);
+    const from = w.jobs.length; await tick(60); for (const o of w.jobs) if (o.kind === 'pieces' && !o.done) { o.done = true; try { w.answer(o); } catch { /* answered */ } } await tick(300); const next = w.jobs.slice(from - 1).filter(o => o.kind === 'pieces').at(-1); assert.ok(next && next.list[0].S < fine * .8, 'coarser pieces, less to paint');
+    real.fine('ladna', true); assert.equal(real.light, false); for (let i = 0; i < 300; i++) real.beat(90); assert.equal(real.light, false, 'nice was chosen: it stays nice'); real.fine('lekka'); assert.equal(real.light, true); real.fine('auto', true); assert.equal(real.light, true, 'known from last time');
+  } finally { real.fine('auto', false); globalThis.devicePixelRatio = was; s.off.abort(); }
+}));
+
+test('106: the large pictures are fetched only for what a sharp piece shows, and none of those is missing', () => {
+  const drawn = new Set(), make = document.createElement; document.createElement = () => { const c = node(), g = c.getContext(); c.g = new Proxy(g, { get: (t, k) => k === 'drawImage' ? (i, ...r) => { const [x, y, w, h] = r.length > 4 ? r.slice(4) : r; if (i.name && !(x > c.width || y > c.height || x + w < 0 || y + h < 0)) drawn.add(i.name); } : k === 'createPattern' ? i => { if (i.name) drawn.add(i.name); return {}; } : t[k], set: (t, k, v) => { t[k] = v; return true; } }); return c; };
+  try { for (const seed of [9, 25]) {
+    const map = isle(seed, 'duza'), W = 125, want = { ...real.LOOK, ...map }, F = B.frame(want, W); want.half = F.half; let all = 0, some = 0, n = 0; const names = Object.keys(OSTOJA_PARTS), need = OstojaEasel.needs(want);
+    for (let y = F.box[1]; y < F.box[3]; y += 300) for (let x = F.box[0]; x < F.box[2]; x += 300) { drawn.clear(); const k = { S: 640 / W, x, y, t: 768 * W / 640 }, steps = OstojaEasel.pieces(want, W, F, art, [k]); while (!steps.next().done); const large = OstojaEasel.large(OstojaEasel.shown(want, W, F, [[x, y, k.t, k.t]])), lost = [...drawn].filter(m => need(m) && !large(m)); assert.deepEqual(lost, [], `${seed} ${x} ${y}`); n++; for (const m of names) if (need(m)) { all++; some += large(m); } }
+    assert.ok(some < all * .75, `${some / n} of ${all / n}`);
+  } } finally { document.createElement = make; }
+});
