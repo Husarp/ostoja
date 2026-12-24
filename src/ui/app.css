@@ -171,10 +171,10 @@
 /* the clock: a thin line at the foot of the name on turn, a number for the last ten seconds */
 /* the seconds wherever the row of players is not seen: in a strip of their own at the top, over every window; in the stall beside its sign */
 .ost .tick{position:absolute;z-index:3;left:50%;top:calc(4px*var(--u));transform:translateX(-50%);min-width:52px;padding:4px 10px;border-radius:11px;text-align:center;background:rgba(6,28,42,.9);color:#fff7e0;font:400 14px/1 'Yeseva One';box-shadow:0 0 0 1.2px #b98a4c,0 2px 5px rgba(0,0,0,.45);zoom:var(--u);pointer-events:none}.ost .tick.late{background:#c4210f}
-.ost.clocked .page>.fr{border-top:27px solid transparent}.ost.stalled .tick{left:calc(8px*var(--u));transform:none}.ost.stalled .stall .fair{left:58px;padding:5px 10px}
+.ost.clocked .page>.fr{border-top:27px solid transparent}.ost.stalled .tick{left:calc(8px*var(--u));transform:none}.ost.stalled .stall .fair{left:58px;padding:5px 9px;font-size:calc(12.5px*var(--k))}
 .ost .tl{display:block;height:4px;border-radius:3px;background:rgba(112,42,20,.25)}.ost .tl i{height:100%;border-radius:3px;background:#8a3a22;transform:scaleX(var(--t,1));transform-origin:0 50%}.ost .page.late .tl i{background:#c4210f}
 .ost .nope{position:absolute;z-index:6;left:50%;top:44px;transform:translateX(-50%);width:max-content;max-width:290px;padding:8px 16px;border-radius:14px;text-align:center;font-weight:700;color:#fff7e0;background:rgba(6,28,42,.92);box-shadow:0 0 0 1.5px #b98a4c,0 4px 12px rgba(0,0,0,.5);pointer-events:none;text-shadow:0 1px 2px #06202c}
-.ost .aw_ small{position:absolute;left:-5px;top:-6px;width:17px;height:17px;display:grid;place-items:center;border-radius:50%;background:#7d2416;color:#fff6e0;font-size:9.5px;box-shadow:0 0 0 1.3px #f3dca4}
+.ost .aw_ small{position:absolute;z-index:2;left:-6px;top:-6px;width:21px;height:21px;display:grid;place-items:center;border-radius:50%;background:#a3200f;color:#fff6e0;font-size:15px;box-shadow:0 0 0 1.5px #f3dca4,0 1px 3px rgba(0,0,0,.6)}.ost .aw_ small .ic{width:15px;height:15px}
 /* market day: its sign when it begins, the small window, and the word over the stall */
 .ost .fx .shown .dayp{width:120px;filter:drop-shadow(0 5px 6px rgba(0,0,0,.55))}.ost .mday h5{text-align:left}.ost .mday .gds{padding-top:11px}
 .ost .stall .fair{position:absolute;left:0;top:-33px;padding:5px 14px;border-radius:13px;font:800 calc(15px*var(--k)*var(--tq))/1.15 var(--f);color:#ffe9b8;background:rgba(6,28,42,.82);text-shadow:0 1px 2px #000}

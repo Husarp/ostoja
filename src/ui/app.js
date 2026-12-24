@@ -496,7 +496,7 @@
     // What the island wears. In the settings only the small piece changes with every tap; the whole island is painted anew once, when the settings are closed and gone from the screen.
     let worn = null, dressing = 0; const dress = () => { const is = [st.look.mark, st.look.line].join(); if (!worn) worn = { is, look: lookOf() }; else if (worn.is !== is && st.sheet !== 'settings' && !dressing) { dressing = setTimeout(() => { dressing = 0; if (gone.signal.aborted || st.sheet === 'settings') return; worn = null; safely(draw); }, 80); dressing.unref?.(); } };
     let heard = st.screen;
-    const gone_ = x => !!x?.who && x.here === false, tail = i => gone_(G().seats?.[i]) ? `<small title="${W.say('away')}">${ic('klepsydra')}</small>` : '';      // the mark of somebody without a connection
+    const gone_ = x => !!x?.who && x.here === false, tail = i => gone_(G().seats?.[i]) ? `<small title="${W.say('away')}">${ic('k-koniec')}</small>` : '';      // the mark of somebody without a connection
     const botOf = i => { const g = G(); return g.online ? g.seats[i]?.bot : g.people.includes(i) ? undefined : g.levels[i]; }, face = i => botOf(i) === undefined ? dom(i) : lvl(botOf(i), true);      // a person is the house in their colour, a bot its chair
     function turnRow() {      // everybody in one row that never moves: with names where they fit, else only the pictures; the ring marks who is on move, and in a game with a clock it runs out (extras.js)
       const g = G(); row.hidden = !!st.sheet && !['offer', 'discard', 'market', 'build'].includes(st.sheet); const mine = g.turn === me && !hot();
