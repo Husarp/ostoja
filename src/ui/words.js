@@ -10,7 +10,7 @@
     'land.las': ['Las', 'Forest'], 'land.gory': ['Góry', 'Mountains'], 'land.glina': ['Glina', 'Clay pit'], 'land.zboze': ['Pole zboża', 'Grain field'], 'land.owce': ['Pastwisko', 'Pasture'],
     'land.gives': ['{land}: {good} przy {n}', '{land}: {good} on a roll of {n}'], 'land.none': ['Pustkowie: nic nie daje', 'Wasteland: gives nothing'],
     'thing.droga': ['Droga', 'Road'], 'thing.wies': ['Wioska', 'Village'], 'thing.miasto': ['Miasto', 'Town'], 'thing.rycerz': ['Rycerz', 'Knight'], 'thing.karta': ['Karta rozwoju', 'Development card'],
-    'amount': ['{n} × {good}', '{n} {good}'], 'things': ['{n#towar|towary|towarów}', '{n#resource|resources}'], 'pts': ['{n#punkt|punkty|punktów}', '{n#point|points}'], 'own.wies': ['{n#wioska|wioski|wiosek}', '{n#village|villages}'], 'own.miasto': ['{n#miasto|miasta|miast}', '{n#town|towns}'], 'own.card': ['{card}: {n}', '{card}: {n}'],
+    'amount': ['{n} × {good}', '{n} {good}'], 'things': ['{n#towar|towary|towarów}', '{n#resource|resources}'], 'pts': ['{n#punkt|punkty|punktów}', '{n#point|points}'],
     'you': ['Ty', 'You'], 'player': ['Gracz', 'Player'], 'player.n': ['Gracz {n}', 'Player {n}'], 'decimal': [',', '.'],
     // ---- development cards and awards
     'card.danina': ['Danina', 'Tribute'], 'card.danina.text': ['Wybierz towar. Każdy, kto go ma, oddaje ci jeden.', 'Name a resource. Everyone who has it gives you one.'],

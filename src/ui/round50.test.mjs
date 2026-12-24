@@ -29,10 +29,10 @@ test('5: a long level word stands alone and smaller, long names get smaller lett
   } finally { keys.forEach((k, i) => { T[k] = words[i]; }); }
   assert.match(css, /:is\(\.lvl,\.plot\) small\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap/); assert.match(css, /\.nme\{[^}]*text-overflow:ellipsis/); const wide = +css.match(/\.plot \.nm\{max-width:(\d+)px/)[1]; assert.ok(wide < (81.8 - 50) / 100 * 314, 'narrower than the way to the next house');
 });
-test('6: the end: points in the winner\'s ribbon, the others in a table, and the parts add up', () => {
+test('6: the end: points in the winner\'s ribbon, the others in a table, nothing but points', () => {
   const p = mount(); p.st.set.seats = [{ me: 1 }, { bot: 1 }, { bot: 1 }]; p.a.begin(false); const g = p.st.game, R = OstojaRules; let map = g.s.map;      // each has two villages already
   [[0, 'wies'], [0, 'miasto'], [0, 'miasto'], [1, 'wies'], [2, 'miasto']].forEach(([t, k], i) => { map = OstojaMoves.build(map, t, k, OstojaMoves.places(map, t, 'wies', { first: true })[i * 4]); });
   g.s = { ...g.s, map, awards: { droga: 0, rycerze: null, porty: 1 }, tales: [{ kronika: 1 }, {}, {}] }; g.s.over = { reason: 'cel', winner: 0, best: [0], points: [0, 1, 2].map(t => R.points(g.s, t)) }; p.st.winner = 0; p.st.screen = 'result'; assert.deepEqual(g.s.over.points, [12, 5, 5]);
-  const html = p.html(), won = html.match(/class="won">(.*?)<\/div>/)[1]; assert.match(html, /<small>12 punktów<\/small>|class="big">12 punktów/); for (const x of ['3 wioski', '2 miasta', 'Najdłuższa droga', 'Kronika: 1']) assert.ok(won.includes(`aria-label="${x}"`), x);
-  const rows = html.match(/<div class="rest.*?<\/div>/)[0].match(/<p>.*?<\/p>/g); assert.equal(rows.length, 2); for (const r of rows) assert.match(r, /<s>[23]\.<\/s>.*<b aria-label="5 punktów">5<\/b>/); p.a.end(); assert.deepEqual(p.faults, []);
+  const html = p.html(), none = /class="won"|class="from"|p-dom-|p-miasto-/; assert.match(html, /<small>12 punktów<\/small>|class="big">12 punktów/); assert.doesNotMatch(html, none, 'only the points, no villages and towns (P75)');
+  const rows = html.match(/<div class="rest.*?<\/div>/)[0].match(/<p>.*?<\/p>/g); assert.equal(rows.length, 2); for (const r of rows) assert.match(r, /<s>[23]\.<\/s>.*<b>5 punktów<\/b>/); p.a.end(); assert.deepEqual(p.faults, []);
 });
