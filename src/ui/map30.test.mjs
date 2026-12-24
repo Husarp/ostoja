@@ -106,7 +106,7 @@ test('3: with a Worker the island and its sharp pieces are painted away from the
   const s = screen(), { V } = s, map = isle(9, 'ogromna'); V.set(map); const w = workers.at(-1); w.say({ ready: true }); assert.equal(w.jobs[0].kind, 'whole'); assert.equal(w.jobs[0].cells.length, map.cells.length); w.answer(w.jobs[0]); await tick(); assert.equal(s.world.children.length, 4, 'the island is there');
   for (let i = 1, idle = 0; idle < 12; ) { if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) { assert.equal(o.kind, 'pieces'); assert.equal(o.cells, undefined, 'the fields go over once'); w.answer(o); } } else idle++; await tick(20); }
   const made = s.sharp(); assert.ok(made.length > 4, `${made.length} ready while the whole island is looked at`); assert.ok(made.reduce((n, c) => n + c.width * c.height, 0) <= 12e6, 'the memory they take is bounded'); assert.ok(made.every(c => c.style.display === 'none'), 'not in the way until they are needed');
-  V.look(6, 3, 126 / V.W); const land = s.world.children.find(c => c.width === 900 && c.style.visibility); assert.ok(s.sharp().some(c => c.style.display !== 'none'), 'sharp at once'); assert.equal(land?.style.visibility, 'hidden'); s.off.abort();
+  V.look(6, 3, 126 / V.W); const land = s.world.children[2]; assert.ok(s.sharp().some(c => c.style.display !== 'none'), 'sharp at once'); for (let i = 0, n = w.jobs.length - 1; i < 60 && land.style.visibility !== 'hidden'; i++) { if (w.jobs[n]) w.answer(w.jobs[n++]); await tick(10); } assert.equal(land.style.visibility, 'hidden', 'and with the last pieces the soft picture goes'); s.off.abort();
 }));
 
 test('3: where the Worker does not start, or fails on the way, the view paints by itself', () => withWorker(async () => {
