@@ -4,13 +4,13 @@ import test from 'node:test';
 await import('../web/back.js');
 const { press } = globalThis.OstojaPhoneBack;
 function run(st, arrow) {
-  const did = []; const app = { st: { sheet: null, game: null, upd: {}, ...st }, draw: () => did.push('draw'), DO: new Proxy({}, { get: (_, n) => v => did.push(v === undefined ? n : `${n}:${v}`) }) };
+  const did = []; const app = { st: { sheet: null, game: null, ...st }, draw: () => did.push('draw'), DO: new Proxy({}, { get: (_, n) => v => did.push(v === undefined ? n : `${n}:${v}`) }) };
   return [press(app, { querySelector: () => arrow ? { click: () => did.push('arrow') } : null }), ...did];
 }
-test('the menu lets the app go to the background, but closes the news first', () => {
+test('the menu lets the app go to the background, but closes the news first; the first question waits', () => {
   assert.deepEqual(run({ screen: 'menu' }), [false]);
-  assert.deepEqual(run({ screen: 'menu', upd: { step: 'new' } }), [false]);
-  assert.deepEqual(run({ screen: 'menu', upd: { step: 'news' } }), [true, 'later', 'draw']);
+  let closed = 0; const dialog = setup => ({ classList: { contains: () => setup }, close: () => closed++ });
+  assert.equal(press({}, null, dialog(false)), true); assert.equal(closed, 1); assert.equal(press({}, null, dialog(true)), true); assert.equal(closed, 1);
 });
 test('windows close first', () => {
   assert.deepEqual(run({ screen: 'menu', sheet: 'settings' }), [true, 'close', 'draw']);

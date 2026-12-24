@@ -1,112 +1,123 @@
-// Updates as the player sees them: turns the state of the Android shell (com.husarp.ota) into the app's own notice
-// (st.upd in src/ui/app.js) and the taps on it into calls of the shell. It works only when the app gives its notice out
-// (app.offer and app.drawBar, see NEEDS.md); without that the shell shows its own plain notices and this file does nothing
-// but open them.
+// The update screens in Ostoja's look. What to say and when, the calls of the Android shell and the texts come from the
+// app-shell template (ota-logic.js, ota-texts.js, ota-ui.js: exact copies, replace them with newer ones, never edit them).
+// This file only puts them into the app: the notice stands among the buttons of the menu, the panel in Settings > Aplikacja,
+// buttons, sliders and windows get the leather look (updates.css). Words: update-words.js.
 (root => {
-  const parts = v => String(v || '').split('.').map(Number);
-  const newer = (a, b) => { const x = parts(a), y = parts(b); if (!a || !b || x.some(isNaN) || y.some(isNaN)) return false; for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-  const FAILED = /^(Download failed|(?:Shell |Android app )?Update processing failed|Install failed|(?:Android )?App install failed|Restart failed|Could not apply)|Not enough storage/i;
-  const failure = info => [info.status, info.shellStatus].find(s => FAILED.test(s || '')) || '';
-  const same = (a, b) => !!a && !!b && a.channel === b.channel && a.version === b.version;
+  const LOOK = { theme: 'light', accent: '#8a2b1e' };      // the shell's own notices: parchment with the red of the leather
+  const ICONS = { check: 'k-odswiez', github: 'k-link', news: 'k-lista', maintenance: 'k-ustawienia', logs: 'k-zasady', recommended: 'k-zgoda', configure: 'k-zmien', close: 'k-zgoda', details: 'k-dalej' };
 
-  // What the shell has now: { channel, phase, version, size, versionCode, webVersion, transfer } or null.
-  // web = only the game's files; shell = the whole Android app; combined = both at once.
-  function current(info) {
-    if (!info || info.trial) return null;
-    const is = (channel, phase, o) => ({ channel, phase, version: o.version, size: o.size, versionCode: o.versionCode, webVersion: o.webVersion, transfer: o.transfer || null });
-    if (info.combined) return is('combined', info.combined.phase, info.combined);
-    const app = o => o && o.versionCode > info.runningShellVersionCode, web = o => o && newer(o.version, info.webVersion);
-    if (info.installingVersion) return is(info.installingChannel || 'web', 'installing', { version: info.installingVersion });
-    if (info.shellDownloading && info.shellDownloadVersion) return is('shell', 'downloading', { version: info.shellDownloadVersion, versionCode: info.shellDownloadVersionCode, transfer: info.shellTransfer });
-    if (info.busy !== false && newer(info.webDownloadVersion, info.webVersion)) return is('web', 'downloading', { version: info.webDownloadVersion, transfer: info.webTransfer });
-    if (app(info.shellReady)) return is('shell', 'ready', info.shellReady);
-    if (web(info.staged)) return is('web', 'ready', info.staged);
-    if (app(info.shellAvailable)) return is('shell', 'available', info.shellAvailable);
-    if (web(info.available) && !info.available.needsShell) return is('web', 'available', info.available);
-    return null;
-  }
+  function create({ app, el, page, version, news = [], ui = root.OtaUI, words = root.OstojaUpdateWords }) {
+    const doc = root.document, { st } = app, lang = () => words[st.lang] ? st.lang : 'pl', say = key => words[lang()][key];
+    const make = html => { const t = doc.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+    const icon = name => `<i class="ic i-${name}${name.startsWith('k-') ? ' i-k' : ''}"></i>`;
+    let banner = null, standing = false, panel = null, more = false, scroll = 0, offline = 0, wish = null, updates = null;
 
-  // How the check asked for at `since` ended: 'checking', 'failed' or 'done'.
-  function checked(info, since, now) {
-    const all = [info.updateChecks?.web, info.updateChecks?.shell].filter(Boolean);
-    if (/^Checking/.test(info.status || '') || /^Checking/.test(info.shellStatus || '') || all.some(c => c.checking)) return 'checking';
-    // Offline the shell records no attempt: then the check is over when it is no longer busy.
-    if (!all.some(c => Math.max(c.lastAttemptAt || 0, c.lastSuccessAt || 0) > since)) return info.busy === false && now - since > 3000 ? 'failed' : 'checking';
-    return all.some(c => c.error || c.code) ? 'failed' : 'done';
-  }
-
-  const mb = bytes => Math.max(.1, Math.round((bytes || 0) / 1e5) / 10), NO_FILE = 'Nie udało się pobrać', NO_ANSWER = 'Nie udało się sprawdzić';
-
-  function create({ ota, app, version, news = [], keep, now = Date.now, every = (f, ms) => setInterval(f, ms), stop = t => clearInterval(t) }) {
-    const { st, DO, offer } = app, has = !!offer && typeof app.drawBar === 'function', call = f => Promise.resolve().then(f), box = f => { try { return f(); } catch { return null; } };
-    if (!has) {      // the shell's own notices do the work; the app's button opens the shell's screen, which checks at once
-      DO.update = () => { call(() => ota.check()).catch(() => {}); call(() => ota.settings()).catch(() => {}); };
-      return { refresh: () => Promise.resolve(), has, end() {} };
-    }
-    let hidden = '', asked = 0, manual = false, last = null, timer = null, busy = false, again = false, ended = false;
-    let mine = null;      // a download the player started: { old: the failure the shell already showed then, until, begun }
-
-    const step = (s, why = '') => { const o = st.upd; if (o.step === s && (o.why || '') === why) return false; o.step = s; o.why = why; return true; };
-    function put(i) { offer.version = i.channel === 'combined' && i.webVersion ? i.webVersion : i.version; const size = i.transfer?.total > 0 ? i.transfer.total : i.size; if (size > 0) offer.mb = mb(size); }
-    function look(info) {      // the shell's state -> the notice; true when it changed
-      const o = st.upd, item = current(info), broken = failure(info), idle = !item || item.phase === 'available';
-      if (item) { last = item; put(item); }
-      if (mine) {
-        if (!broken) mine.old = '';
-        if (!idle) mine.begun = true;
-        const failed = idle && (broken && broken !== mine.old || now() > mine.until);
-        if (failed) { mine = null; return step('failed', NO_FILE); }
-        if (idle) return false;      // the shell has not started yet
-        if (item.phase !== 'downloading') mine = null;
+    // ---- buttons and windows: the template's elements get the app's classes; safe to repeat
+    function buttons(box) {
+      for (const b of box.querySelectorAll('.ota-button')) {
+        const main = b.classList.contains('ota-primary'), a = b.dataset.otaAction, name = a === 'offer' ? b.textContent === say('installRestart') ? 'k-instaluj' : 'k-pobierz' : ICONS[a];
+        if (!b.classList.contains('b')) b.classList.add('b', ...main ? ['koff', 'x-off', 'dk'] : ['kon', 'x-on', 'lt']);
+        if (!name || !b.textContent || b.querySelector(`.i-${name}`)) continue;
+        for (const old of b.querySelectorAll('.ic')) old.remove();
+        b.prepend(make(icon(name)));
       }
-      if (!item) {
-        const c = asked ? checked(info, asked, now()) : '';
-        if (c === 'checking' && now() - asked < 45000) return step('check');
-        if (c) { asked = 0; return c === 'done' ? step('latest') : step('failed', NO_ANSWER); }
-        return ['failed', 'latest'].includes(o.step) ? false : step(null);
+    }
+    function windows() {      // the first question and "what is new"
+      for (const d of doc.querySelectorAll('dialog.ota-dialog')) {
+        if (!d.classList.contains('ost')) {
+          d.classList.add(...el.classList); for (const v of ['--u', '--ts']) d.style.setProperty(v, el.style.getPropertyValue(v));
+          d.addEventListener('click', e => { if (e.target.closest('[data-ota-action=configure]')) more = true; }, true);      // who wants to change something sees it all
+          const box = make('<section class="pn win pn-okno" tabindex="-1"></section>'); box.append(...d.childNodes); d.append(box); box.focus({ preventScroll: true });
+          for (const li of box.querySelectorAll('li')) li.prepend(make(icon('ptaszek')));
+        }
+        buttons(d);
       }
-      asked = 0;
-      if (item.phase === 'downloading') { o.at = Math.min(offer.mb, (item.transfer?.done || 0) / 1e6); o.speed = (item.transfer?.speed || 0) / 1e6; return step('load'); }
-      if (item.phase === 'installing') return false;
-      if (item.phase === 'available' && o.step === 'failed') return false;
-      return step(hidden === item.version || !st.auto && !manual ? null : item.phase === 'ready' ? 'ready' : 'new');
     }
-    function watch() { const on = !!mine || ['load', 'check'].includes(st.upd.step); if (on && !timer) timer = every(refresh, 250); else if (!on && timer) { stop(timer); timer = null; } }
-    function show(info) { if (['news', 'restart'].includes(st.upd.step)) return; const changed = look(info); if (changed) app.draw(); else if (st.upd.step === 'load') app.drawBar(); watch(); }
-    async function refresh() {
-      if (ended) return; if (busy) { again = true; return; } busy = true;
-      try { do { again = false; const info = await ota.getState(); if (!ended) show(info); } while (again && !ended); } catch { /* the next event asks again */ } finally { busy = false; }
-    }
-    const both = i => ({ versionCode: i.versionCode, webVersion: i.webVersion });
 
-    Object.assign(DO, {
-      update() { asked = now(); hidden = ''; manual = true; step('check'); watch(); call(() => ota.check()).then(refresh, () => { asked = 0; step('failed', NO_ANSWER); app.draw(); watch(); }); },
-      load() {
-        const i = last; if (!i) return DO.update(); st.upd.at = 0; st.upd.speed = 0; step('load'); mine = { old: null, until: now() + 8000 };
-        call(() => ota.getState()).then(s => { if (mine) mine.old = failure(s); }).then(() => i.channel === 'combined' ? ota.downloadCombined(both(i)) : i.channel === 'shell' ? ota.downloadShell({ downloadOnly: true }) : ota.download({ downloadOnly: true }))
-          .then(refresh, () => { mine = null; step('failed', NO_FILE); app.draw(); watch(); });
-        watch();
-      },
-      retry() { if (st.upd.why === NO_FILE) DO.load(); else DO.update(); },
-      install() {
-        const i = last; if (!i) return; st.sheet = null; st.screen = 'menu';      // never out of the middle of a game: it waits, stored, behind the menu
-        if (i.channel === 'web') step('restart');
-        call(() => ota.setSafeToInterrupt({ safe: true })).then(() => i.channel === 'web' ? ota.restart() : i.channel === 'combined' ? ota.installCombined(both(i)) : ota.installShell())
-          .then(refresh, () => { if (st.upd.step === 'restart') st.upd.step = null; refresh(); });
-      },
-      later() { if (st.upd.step !== 'news') { hidden = last?.version || ''; manual = false; } st.upd.step = null; refresh(); },      // closed: quiet until the app starts again
-      github() { call(() => ota.openReleases()).catch(() => {}); },
+    // ---- the notice: only in the menu, never over a game or a window
+    function notice() {
+      banner ??= doc.querySelector('.ota-banner'); if (!banner) return;
+      if (!banner.classList.contains('nt')) { banner.classList.add('nt', 'pn-maly'); const x = banner.querySelector('.ota-close'); x.className += ' b kkw x-kw lt x'; x.innerHTML = icon('krzyzyk'); watch.observe(banner, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true }); }
+      buttons(banner);
+      const menu = page.querySelector('.home .stk'), on = !!menu && !st.sheet && banner.classList.contains('ota-shown');
+      if (on !== standing) { standing = on; banner.classList.toggle('ota-in', on); }      // it slides in once, not with every redrawing of the menu
+      if (on && banner.parentNode !== menu) menu.prepend(banner); else if (!on && banner.parentNode) banner.remove();
+      if (menu) menu.classList.toggle('noted', on);
+    }
+
+    // ---- the panel: the state, the check and one switch; everything else under "Więcej"
+    const field = (key, html) => { const row = panel.querySelector(`[data-ota-field=${key}]`); row.append(make(html)); return row.lastChild; };
+    const pick = (select, i) => { select.selectedIndex = i; select.dispatchEvent(new root.Event('change', { bubbles: true })); };
+    function arrange() {
+      const find = s => panel.querySelector(s), all = s => [...panel.querySelectorAll(s)], check = find('.ota-check'), rest = make('<div class="ota-more"></div>');
+      rest.append(...all('.ota-settings>.ota-row,.ota-group,.ota-versions,.ota-links'));
+      check.querySelector('strong').before(make(`<strong data-own-loading hidden>${say('own.loading')}</strong>`)); find('[data-ota-feedback]').after(make('<p class="ota-muted" data-own-offline role="status"></p>'), find('[data-ota-action=check]'));      // what is new comes before another check
+      panel.append(make(`<label class="ota-row"><span><b>${say('own.auto')}</b></span><input type="checkbox" role="switch" data-own-auto></label>`), make('<button type="button" class="rw ota-open"><span></span></button>'), rest);
+      for (const select of all('select')) {      // the choice itself stays the template's, hidden; the app's arrows or slider turn it
+        const key = select.dataset.otaSelect, turn = by => { if (!select.disabled) pick(select, (select.selectedIndex + by + select.length) % select.length); };
+        select.hidden = true;
+        if (key === 'checkFrequency') {
+          const step = field(key, `<div class="step"><button type="button" class="arr" aria-label="${say('own.before')}">${icon('wlewo')}</button><span role="status"></span><button type="button" class="arr" aria-label="${say('own.after')}">${icon('wprawo')}</button></div>`);
+          step.firstChild.onclick = () => turn(-1); step.lastChild.onclick = () => turn(1);
+        } else {
+          const row = select.closest('.ota-row'), bar = field(key, '<b class="sv"></b>') && field(key, '<span class="sld"><i class="fil"></i><i class="gk"></i><input type="range" min="0" step="1"></span>'), input = bar.querySelector('input');
+          row.classList.add('rw', 'sl'); input.setAttribute('aria-label', row.querySelector('span').textContent);
+          const show = i => { const text = select.options[i]?.textContent || ''; bar.style.setProperty('--v', select.length > 1 ? 10 * i / (select.length - 1) : 0); row.querySelector('.sv').textContent = text; input.setAttribute('aria-valuetext', text); };
+          input.oninput = () => { input.held = true; show(+input.value); }; input.onchange = () => { input.held = false; pick(select, +input.value); }; input.show = show;
+        }
+      }
+      // The template paints its panel now and then and tells nobody. Each time it sets "disabled" of the check button: then ours is painted too.
+      const button = find('[data-ota-action=check]'), own = Object.getOwnPropertyDescriptor(root.HTMLButtonElement.prototype, 'disabled');
+      Object.defineProperty(button, 'disabled', { configurable: true, get() { return own.get.call(this); }, set(v) { own.set.call(this, v); root.queueMicrotask(paint); } });
+      find('[data-own-auto]').onchange = e => auto(e.target.checked);
+      find('.ota-open').onclick = () => { more = !more; paint(); };
+      button.addEventListener('click', () => { offline = root.navigator.onLine === false ? Date.now() : 0; paint(); });
+      paint();
+    }
+    // Off: nothing downloads by itself. On: what the first question recommends; big versions keep asking.
+    function auto(on) {
+      wish = { on, until: Date.now() + 3000 }; const over = () => { wish = null; updates.changed(); };
+      Promise.resolve().then(() => root.Capacitor.Plugins.Ota.setUpdateSettings({ smallFixes: on, shellUpdates: on, ...on ? {} : { majorUpdates: false } })).catch(over);
+    }
+    function paint() {
+      if (!panel?.querySelector('.ota-more')) return;
+      const find = s => panel.querySelector(s), text = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+      for (const select of panel.querySelectorAll('select')) {
+        const row = select.closest('.ota-row'), range = row.querySelector('input[type=range]'), i = select.selectedIndex;
+        if (!range) text(row.querySelector('.step>span'), select.options[i]?.textContent || '');
+        else if (!range.held) { range.max = select.length - 1; range.value = i; range.show(i); }
+        for (const x of row.querySelectorAll('input,button')) x.disabled = select.disabled;
+      }
+      const loading = !find('.ota-progress').hidden;      // the shell has no offer while it downloads, so the state would say that this is the newest version
+      find('[data-own-loading]').hidden = !loading; for (const s of ['[data-ota-check]', '[data-ota-check-time]', '.ota-check .ota-symbol']) find(s).hidden = loading;
+      const parts = root.OtaLogic.switches.automatic.map(k => find(`[data-ota-switch=${k}]`)), now = parts.some(x => x.checked), main = find('[data-own-auto]');
+      if (wish && (wish.on === now || Date.now() > wish.until)) wish = null;
+      main.checked = wish ? wish.on : now; main.disabled = !!wish || parts[0].disabled;
+      text(find('.ota-open span'), say(more ? 'own.less' : 'own.more')); find('.ota-open').setAttribute('aria-expanded', more); find('.ota-more').hidden = !more;
+      if (offline && Date.now() - offline > 8000) offline = 0; text(find('[data-own-offline]'), offline ? say('own.offline') : '');
+    }
+    function place() {
+      const slot = page.querySelector('.ota-slot');
+      if (!slot && panel) { panel = null; offline = 0; updates.settingsClosed(); }
+      else if (slot && slot !== panel) { const again = !!panel; panel = slot; updates.renderSettings(slot); arrange(); buttons(slot); const list = slot.closest('.pg'); if (list && again) list.scrollTop = scroll; }
+      else if (slot && !slot.querySelector('.ota-more')) arrange();      // drawn anew by the template, in another language
+      if (panel) buttons(panel);
+    }
+
+    const tidy = () => { if (!updates) return; place(); notice(); windows(); watch.takeRecords(); };
+    const watch = new root.MutationObserver(list => { tidy(); if (list.some(m => m.attributeName === 'data-is')) updates?.changed(); });
+    updates = ui.mount({
+      version, appName: 'Ostoja', notes: news, texts: words, storage: 'ostoja.ota.', language: lang, theme: () => LOOK,
+      canInterrupt: () => st.screen !== 'game',      // a game on the screen is never interrupted
+      showSettings() { st.sheet = 'settings'; st.tab = 'app'; app.draw(); tidy(); },
     });
-    // Settings, Aplikacja: "Sprawdzaj aktualizacje". Off: nothing is offered and nothing is downloaded by itself.
-    const AUTO = 'ostoja.updates', set = DO.set;
-    st.auto = box(() => keep.getItem(AUTO)) !== 'no';
-    DO.set = v => { const was = st.auto; set(v); if (st.auto === was) return; box(() => keep.setItem(AUTO, st.auto ? 'yes' : 'no')); call(() => ota.setUpdateSettings({ smallFixes: st.auto, shellUpdates: st.auto })).catch(() => {}); refresh(); };
-
-    // What is new: once, on the first start of a newer version. The notes travel inside the version itself.
-    const SEEN = 'ostoja.seen', seen = box(() => keep.getItem(SEEN));
-    if (seen !== version) box(() => keep.setItem(SEEN, version));
-    if (newer(version, seen) && news.length) { offer.version = version; offer.news = news; st.upd.step = 'news'; }
-    return { refresh, has, end() { ended = true; if (timer) stop(timer); } };
+    if (!updates) return null;
+    watch.observe(page, { attributes: true, attributeFilter: ['data-is'], childList: true, subtree: true });
+    watch.observe(doc.body, { childList: true });
+    page.addEventListener('scroll', e => { if (e.target.classList?.contains('pg')) scroll = e.target.scrollTop; }, true);
+    doc.body.addEventListener('click', e => { if (e.target.closest?.('.ota-button,.ota-close,.ota-open,.ota-slot .arr,.ota-slot input')) app.beep?.(); }, true);
+    st.ota = true;
+    return updates;
   }
-  root.OstojaUpdates = { create, current, checked, newer };
+  root.OstojaUpdates = { create };
 })(globalThis);
