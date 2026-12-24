@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import '.
 // ---- an empty screen
 const drawn = [], ctx = canvas => new Proxy({ canvas }, { get: (t, k) => k in t ? t[k] : k === 'drawImage' ? (i, ...a) => { if (i?.name) drawn.push([i.name, ...a, canvas]); } : k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern' ? () => ({ addColorStop() {} }) : k === 'createImageData' || k === 'getImageData' ? (a, b, c, d) => ({ data: new Uint8ClampedArray((c ?? a) * (d ?? b) * 4) }) : k === 'measureText' ? () => ({ width: 1 }) : () => {} });
 const node = () => ({ style: { setProperty() {} }, classList: { toggle() {} }, children: [], on: {}, width: 300, height: 150, getContext() { return this.g ??= ctx(this); }, addEventListener(k, f) { this.on[k] = f; }, append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; }, insertBefore() {}, remove() {}, setPointerCapture() {}, get firstChild() { return this.children[0]; } });
-Object.assign(globalThis, { document: { createElement: node }, addEventListener() {}, devicePixelRatio: 3 }); await import('./ui/view.js');
+Object.assign(globalThis, { document: { createElement: node }, addEventListener() {}, devicePixelRatio: 3 }); await import('./ui/easel.js'); await import('./ui/view.js');
 const art = Object.fromEntries(Object.entries(OSTOJA_PARTS).map(([name, [width, height]]) => [name, { name, width, height }]));
 const screen = () => { const box = node(), kids = Array.from({ length: 7 }, node); kids[1].append(node()); Object.assign(box, { offsetWidth: 360, offsetHeight: 740, getBoundingClientRect: () => ({ left: 0, top: 0, width: 360 }) }); Object.defineProperty(box, 'children', { get: () => kids }); let got = null; const off = new AbortController(), V = OstojaView.create(box, art, { tap: (x, y, px) => { got = [x, y, px]; }, safe: () => ({ top: 44, bottom: 74 }), signal: off.signal });
   return { V, off, tap(x, y) { got = null; const e = { pointerId: 1, type: 'pointerup', clientX: x, clientY: y, target: { closest: () => null } }; box.on.pointerdown(e); box.on.pointerup(e); return got; } }; };
@@ -46,5 +46,5 @@ test('the island fits its picture: no field is bent out of it, and there is room
 });
 
 test('the whole island is on the screen, every field of it, on the largest maps too', () => {
-  for (const [size, shape, seed] of MAPS) { const map = OstojaMap.make({ seed, size, shape }), { V, off } = screen(); V.set(map); V.flush(); V.whole(); for (const c of map.cells) assert.equal(V.off(...OstojaBoard.centre(c)), 0, `${size} ${shape}: field ${c.q},${c.r}`); off.abort(); }
+  for (const [size, shape, seed] of MAPS) { const map = OstojaMap.make({ seed, size, shape }), { V, off } = screen(); V.set(map); V.flush(); V.whole(); for (const c of map.cells) { const [u, v] = px(V.pos(...OstojaBoard.centre(c))), x = V.x + u * V.z, y = V.y + v * V.z; assert.ok(x > 0 && x < 360 && y > 44 && y < 740 - 74, `${size} ${shape}: field ${c.q},${c.r} at ${x},${y}`); } off.abort(); }
 });

@@ -1,7 +1,10 @@
 /* the bent island (src/ui/view.js): the sky's canvases, the sharp pieces of the closest zoom, and markers that sit as their place on the bent ground does (--k, --m from V.pos) */
 .ost .v-sky canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}.ost .v-glint{left:0;top:0;transform-origin:0 0;will-change:transform}.ost .v-sharp>*{position:absolute}
+.ost .v-far{right:auto;top:0;transform-origin:0 0;will-change:transform}
+.ost .v-lit{left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none;mix-blend-mode:color-dodge}.ost .v-lit canvas{position:absolute;animation:ost-shine 1.6s ease-in-out both}@keyframes ost-shine{0%,100%{opacity:0}30%,60%{opacity:1}}      /* the fields that pay */
 .ost .far .num{transform:translate(-50%,-50%) scale(calc(var(--ns)*var(--k,1)))}
 .ost .man{transform-origin:50% 94%;transform:translate(-50%,-94%) scale(var(--k,1))}
-.ost img.ghost{transform-origin:50% 100%;transform:translate(-50%,-100%) scale(var(--k,1))}.ost img.ghost.dock{transform-origin:0 0;transform:scale(var(--k,1)) var(--at)}
+.ost img.ghost{transform-origin:50% 100%;transform:translate(-50%,-100%) scale(var(--k,1))}.ost .ghost.quay{filter:drop-shadow(0 0 6px #fff);transform-origin:0 0;transform:var(--m,) scaleY(var(--v,1)) var(--at)}      /* a harbour lies on the ground: turned, pressed and raised as the painted one (.dock is the bar of buttons, not this) */
+.ost .ghost.quay img{display:block;width:100%}
 .ost .hexa{transform-origin:0 0;transform:var(--m,) translate(-50%,-50%)}
 .ost .v-new>.v-top,.ost .v-new>.v-lights{visibility:hidden}      /* a new island: its signs and windows wait for it */

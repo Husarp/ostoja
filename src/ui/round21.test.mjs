@@ -73,15 +73,14 @@ test('20: sound goes in ten steps with its number, 0 is off; the switches are an
 test('26, 27: road places lie along the road; all stay lit, a tap elsewhere moves the piece, a tap beside does nothing', () => {
   const p = mine({ las: 9, glina: 9 }); p.a.aim('droga'); p.draw(); const g = p.st.game, list = g.mode.places; assert.ok(list.length > 1);
   assert.equal(view.html.match(/class="hole lane" style="[^"]*--a:[-\d.]+rad;--len:[\d.]+px/g).length, list.length); assert.doesNotMatch(view.html, /class="hole wies"/);
-  view.along = () => ({ x: 40, y: 50, angle: 30, length: 100 }); p.draw(); assert.match(view.html, /class="hole lane" style="left:40\.00px;top:50\.00px;--a:30\.0deg;--len:72px/, 'the view says where a road lies on the bent ground'); delete view.along; p.draw();
+  view.along = () => ({ x: 40, y: 50, angle: 30, length: 100 }); p.draw(); assert.match(view.html, /class="hole lane" style="left:40\.00px;top:50\.00px;--a:30\.0deg;--len:84px/, 'the view says where a road lies on the bent ground'); delete view.along; p.draw();
   const at = q => view.tap(q.x, q.y, 100); at(list[0]); assert.equal(g.mode.at, list[0]); assert.equal(view.html.match(/class="hole lane"/g).length, list.length - 1); assert.match(view.html, /class="way"/);
   at(list[1]); assert.equal(g.mode.at, list[1]); view.tap(-50, -50, 100); assert.equal(g.mode.at, list[1]); assert.equal(view.html.match(/class="hole lane"/g).length, list.length - 1);
   assert.match(p.see(), /data-a="put"/); assert.doesNotMatch(p.see(), /data-a="unpick"/);
 });
 test('a button set is loaded by look.skin', () => { const p = mount({ look: { skin: '3' } }); assert.ok(p.el.classList.list.has('skin-3')); assert.ok(mount().el.classList.list.has('skin-4')); });
 
-test('26: building with every place outside the picture goes to the nearest one, and stays when one can be seen', () => {
-  const at = []; let off = () => 50; const p = mine({ las: 9, glina: 9 }); view.off = (x, y) => off(x, y); view.show = (x, y) => at.push([x, y]);
-  p.a.aim('droga'); const l = p.st.game.mode.places; assert.equal(at.length, 1); assert.ok(l.some(q => q.x === at[0][0] && q.y === at[0][1]));
-  p.st.game.mode = null; off = x => x === l.at(-1).x ? 0 : 70; p.a.aim('droga'); assert.equal(at.length, 1, 'one place can be seen: nothing moves');
+test('r30, 6: choosing what to build never moves the island, also when no free place is in the picture', () => {
+  const at = [], p = mine({ las: 9, glina: 9 }); for (const k of ['show', 'look', 'whole', 'zoom']) view[k] = (...a) => at.push([k, ...a]);
+  p.a.aim('droga'); p.draw(); assert.ok(p.st.game.mode.places.length); p.DO.unaim?.(); p.st.game.mode = null; p.DO.sheet('build'); p.draw(); p.DO.close(); p.draw(); assert.deepEqual(at, []);
 });
