@@ -1,0 +1,48 @@
+// Small things of the play review of 0.2.0 (ticket r54, PLAN points 115-118 and 120-123).
+import { readFileSync } from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict'; import './in-polish.mjs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../errors.js'; import '../room.js'; import '../online.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
+const node = () => ({ style: { setProperty(k, v) { this[k] = v; } }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, contains: () => true, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
+globalThis.OstojaView = { create: () => ({ W: 125, x: 0, y: 0, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: () => '' }) };
+await import('./save.js'); await import('./app.js');
+const R = OstojaRules, art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
+function mount({ store = memory(), connect } = {}) {
+  const el = node(), kids = [node(), node(), node(), node(), node()], faults = []; Object.defineProperty(el, 'children', { get: () => kids });
+  const a = OstojaApp.mount(el, art, { store, connect, log: { report: (k, e) => faults.push(e), step() {} } });
+  return { ...a, a, el, store, faults, row: kids[1], hud: kids[2], page: kids[3], see() { a.draw(); return kids[1].innerHTML + kids[2].innerHTML + kids[3].innerHTML; }, html() { a.draw(); return kids[3].innerHTML; },
+    tap(x) { const [k, ...v] = x.split(':'); assert.ok((a.draw(), kids[1].innerHTML + kids[2].innerHTML + kids[3].innerHTML).includes(`data-a="${x}"`), `no button ${x}`); a.DO[k](v.join(':')); a.draw(); } };
+}
+// ---- 115: everybody's points, on the win screen and in the statistics
+const table = (seats, { store } = {}) => { const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i ? { bot: 1, name: ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'][i - 1] } : { me: 1 }) }); p.begin(false); const g = p.st.game; g.s = { ...g.s, phase: 'main', dice: [3, 5], rolls: [35] }; p.draw(); return p; };
+const tally = html => [...(/<ol class="tally[^"]*">(.*?)<\/ol>/.exec(html)?.[1] ?? '').matchAll(/<span>([^<]*)<\/span><b>(\d+)<\/b>/g)].map(m => [m[1], +m[2]]);
+const listed = (p, points) => p.st.game.names.map((n, t) => [n, points[t]]).sort((a, b) => b[1] - a[1]);
+function finish(p, points, winner) {      // the game ends as the rules leave it, and the end screen comes
+  const g = p.st.game, best = points.flatMap((x, t) => x === Math.max(...points) ? [t] : []); g.s = { ...g.s, over: { reason: winner === null ? 'zastoj' : 'cel', points, winner, best: winner === null ? best : [winner] } }; p.a.DO.back();
+}
+for (const [what, seats, points, winner] of [['a win', 4, [9, 4, 3, 2], 0], ['a loss', 6, [4, 9, 3, 2, 2, 1], 1], ['a draw', 3, [6, 6, 3], null], ['a duel', 2, [12, 7], 0]]) {
+  test(`115: ${what}: the end screen and its statistics list the points of all ${seats}; so does the last game in the menu`, () => {
+    const store = memory(), p = table(seats, { store }); p.tap('sheet:pause'); p.tap('sheet:stats'); assert.doesNotMatch(p.html(), /tally/, "nobody's points during a game"); p.tap('close');
+    finish(p, points, winner); assert.equal(p.st.screen, 'result'); const end = p.html(); for (const x of points) assert.ok(end.includes(OstojaWords.make('pl').say(winner === null && x === Math.max(...points) ? 'end.each' : 'pts', { n: x })), `${x} points on the end screen`);
+    p.tap('sheet:stats'); assert.deepEqual(tally(p.html()), listed(p, points)); assert.match(p.html(), /Rzutów: 1\./);
+    const q = mount({ store }); q.tap('sheet:mgear'); q.tap('sheet:stats'); assert.deepEqual(tally(q.html()), listed(p, points)); assert.deepEqual([...p.faults, ...q.faults], []); p.end(); q.end();
+  });
+}
+test('115: giving up: the points are listed at once and kept, also before the first roll', () => {
+  const store = memory(), p = table(4, { store }), g = p.st.game; g.s = { ...g.s, rolls: [] }; p.a.DO.lose(); assert.equal(p.st.screen, 'result'); const points = g.s.over.points;
+  p.tap('sheet:stats'); assert.deepEqual(tally(p.html()), listed(p, points)); const q = mount({ store }); q.tap('sheet:mgear'); q.tap('sheet:stats'); assert.deepEqual(tally(q.html()), listed(p, points)); p.end(); q.end();
+});
+test('115: a game that was never finished keeps its rolls but no points', () => {
+  const store = memory({ 'ostoja.stats': '{"rolls":[35],"names":["Ty","Jagna"]}' }), q = mount({ store }); q.tap('sheet:mgear'); q.tap('sheet:stats'); assert.match(q.html(), /Rzutów: 1\./); assert.doesNotMatch(q.html(), /tally/); q.end();
+});
+function fake() {
+  const c = { state: { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, error: null }, saved: () => null, close() {}, wake() {} };
+  for (const k of ['host', 'join', 'resume', 'name', 'move', 'seat', 'seats', 'set', 'start', 'again', 'leave']) c[k] = () => Promise.resolve({ ok: true });
+  c.push = (what, more) => { Object.assign(c.state, more); c.on(c.state, what); }; c.connect = on => { c.on = on; return c; }; return c;
+}
+const SET = { size: 'srednia', shape: 'losowa', deal: 'losowy', trade: 'tura', seed: 5, tales: false, awards: false };
+test('115: online, a guest: the points of everybody at the end and in the statistics', () => {
+  const c = fake(), store = memory({ 'ostoja.name': 'Kuba' }), p = mount({ store, connect: c.connect }), map = OstojaMap.make(SET), s = R.create({ map, players: 2, seed: 3 });
+  const seats = [{ who: 1, name: 'Ola', here: true }, { who: 2, name: 'Kuba', here: true }], room = { phase: 'game', host: 1, set: SET, people: [{ id: 1, name: 'Ola' }, { id: 2, name: 'Kuba' }], seats };
+  p.tap('go:online'); c.push('room', { status: 'playing', me: 2, room }); c.push('view', { view: R.view(s, 1) }); assert.equal(p.st.screen, 'game');
+  c.push('view', { view: R.view({ ...s, rolls: [35], phase: 'main', over: { reason: 'cel', points: [15, 4], winner: 0, best: [0], draw: false } }, 1) }); p.a.DO.back(); assert.equal(p.st.screen, 'result');
+  p.tap('sheet:stats'); assert.deepEqual(tally(p.html()).map(x => x[1]), [15, 4]); assert.deepEqual(JSON.parse(store.getItem('ostoja.stats')).points, [15, 4]); assert.deepEqual(p.faults, []); p.end();
+});
