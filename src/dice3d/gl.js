@@ -3,9 +3,10 @@
 import { THREE } from './three.js';
 import { kitOf } from './kit.js';
 import { SKY } from './glsl.js';
+import { lookOf } from './looks.js';
 import { DEPTH, SUN, UNIT, onLayer, shadowOf } from './throw.js';
 import { crystal } from './styles/crystal.js'; import { sea } from './styles/sea.js'; import { enamel } from './styles/enamel.js'; import { ember } from './styles/ember.js'; import { porcelain } from './styles/porcelain.js'; import { malachite } from './styles/malachite.js'; import { lantern } from './styles/lantern.js'; import { plain } from './styles/plain.js';
-const STYLES = { crystal, sea, enamel, ember, porcelain, malachite, lantern, plain }, FAR = 1 / DEPTH, TRIES = 3, QUICK = .8;      // QUICK: while the dice fly they are drawn less sharp, nobody can see it
+const STYLES = { crystal, sea, enamel, ember, porcelain, malachite, lantern, plain }, FAR = 1 / DEPTH, TRIES = 3, QUICK = .8, CLEAR = .65;      // QUICK: while the dice fly they are drawn less sharp, nobody can see it; those one looks into (LOOKS, clear) still less, and rays inside glass end sooner
 const KEY = 'ostoja.dice.sharp', known = () => { try { const v = +globalThis.localStorage.getItem(KEY); return v >= .45 && v < 1 ? v : 1; } catch { return 1; } }, keep = () => { try { globalThis.localStorage.setItem(KEY, sharp); } catch { /* it is found out again */ } };      // how sharp this phone can draw them in time, so that the first throw of the day is as smooth as the last one
 let G = null, fails = 0, none = false, line = Promise.resolve(), want = null, busy = false, sharp = known(), crawl = 0, need = [64, 64]; const broken = new Set(), STOP = new Error('another look is wanted');
 export const state = () => ({ on: !!G, ready: G?.id ?? null, sharp, none, broken: [...broken] });
@@ -29,7 +30,7 @@ function aim(g, W, H, box, cam, scale) {      // the same view as onLayer(): the
 export function reserve(w, h) { need = [Math.max(need[0], w), Math.max(need[1], h)].map(x => Math.ceil(x / 64) * 64); }
 function grow(g) { if (g.w >= need[0] && g.h >= need[1]) return; [g.w, g.h] = need; g.renderer.setSize(g.w, g.h, false); }
 const breath = () => new Promise(ok => globalThis.requestIdleCallback ? requestIdleCallback(() => ok(), { timeout: 100 }) : setTimeout(ok));      // the screen has its turn
-function leave(g) { if (!g.dice) return; for (const d of g.dice) { g.scene.remove(d); d.material.dispose(); d.geometry.dispose(); } g.dice[0].userData.dispose(); g.dice = g.id = null; }
+function leave(g) { if (!g.dice) return; for (const d of g.dice) { g.scene.remove(d); d.material.dispose(); } g.dice[0].userData.dispose(); g.dice = g.id = null; }
 const POSE = { cam: { dir: { x: 0, y: .829, z: .559 }, up: { x: 0, y: .559, z: -.829 }, unit: UNIT }, box: { x: 0, y: 0, w: 48, h: 48 } };
 // everything for one look: its textures and programs, proved by a first tiny picture; the look before it is thrown out
 export function ready(id) {
@@ -39,7 +40,7 @@ export function ready(id) {
     const a = STYLES[id].make(g.T), b = STYLES[id].make(g.T); a.userData.other = b; b.userData.other = a; g.dice = [a, b]; g.scene.add(a, b); a.position.set(-.9, .5, 0); b.position.set(.9, .5, 0); g.bad = '';
     try {
       await step(); await a.userData.prepare(g.renderer, step); aim(g, 48, 48, POSE.box, POSE.cam, .3); g.kit.scene(g.cam, g.dice, { texture: null, rect: [0, 0, 1, 1] }); await g.renderer.compileAsync(g.scene, g.cam); await step();
-      grow(g); g.renderer.setViewport(0, 0, 48, 48); g.renderer.setScissorTest(false); g.renderer.clear(); g.renderer.render(g.scene, g.cam); if (g.bad) throw new Error(g.bad); g.id = id;
+      grow(g); g.kit.pool(g.renderer, g.dice); g.renderer.setViewport(0, 0, 48, 48); g.renderer.setScissorTest(false); g.renderer.clear(); g.renderer.render(g.scene, g.cam); if (g.bad) throw new Error(g.bad); g.id = id;
     } catch (e) { if (G === g) { leave(g); if (e !== STOP) { broken.add(id); globalThis.ostojaLog?.report?.('dice', e); } } throw e; }
   });
 }
@@ -48,14 +49,14 @@ export const forget = () => { if (G && !busy) leave(G); };
 
 // one throw: W x H the layer, box the part of it that is drawn, k picture pixels for one layer pixel, under a canvas with the island below that part; steady: always fully sharp (still pictures)
 export function open({ W, H, box, k, under, steady }) {
-  const g = G, { T, renderer, canvas, kit } = g, [a, b] = g.dice; let free; busy = new Promise(ok => { free = () => { busy = false; ok(); }; });
+  const g = G, { T, renderer, canvas, kit } = g, [a, b] = g.dice, clear = lookOf(g.id).clear; let free; busy = new Promise(ok => { free = () => { busy = false; ok(); }; });
   const pic = new T.CanvasTexture(under); pic.minFilter = T.LinearFilter; pic.generateMipmaps = false; const t0 = performance.now(); let last = 0, slow = 0, quick = 0, drawn = 0, late = 0, size = 0, pw = 2, ph = 2;
   reserve(box.w * k, box.h * k); grow(g); canvas.style.cssText = ''; const lost = () => G !== g || !!renderer.getContext().isContextLost?.();
   const fit = s => { if (s === size) return; size = s; pw = Math.max(2, Math.round(box.w * s)); ph = Math.max(2, Math.round(box.h * s)); renderer.setViewport(0, 0, pw, ph); const w = g.w * box.w / pw, h = g.h * box.h / ph; canvas.style.cssText = `position:absolute;left:${box.x}px;top:${box.y + box.h - h}px;width:${w}px;height:${h}px`; }; fit(k);
   return { el: canvas, lost, area: () => [pw, ph], draw(st, still) {
     const now = performance.now(), gap = now - last; last = now; if (drawn++ > 1 && gap < 500 && !steady) { slow = gap > 27 ? slow + 1 : 0; quick += gap < 20; late += gap > 60; if (slow >= 3 && sharp > .45) { sharp = Math.max(.45, sharp * Math.max(.6, Math.min(.85, 22 / gap))); slow = 0; } }      // too slow for this phone: less sharp from now on
-    const { cam, scale, shade } = st; fit(steady || still ? k : k * Math.max(.4, sharp * (scale === 1 ? QUICK : 1))); [a, b].forEach((m, i) => { m.position.copy(st.dice[i].p).multiplyScalar(1 / scale); m.quaternion.copy(st.dice[i].q); });      // growing = the camera comes closer; the light sums inside the looks want dice of size one
-    aim(g, W, H, box, cam, scale); kit.U.uTime.value = (now - t0) / 1000; g.uShade.value = shade; g.ground.visible = shade > .01; kit.scene(g.cam, g.dice, { texture: pic, rect: [0, 0, 1, 1] });
+    const { cam, scale, shade } = st; const flies = scale === 1 && !steady; fit(steady || still ? k : k * Math.max(.4, sharp * (flies ? clear ? CLEAR : QUICK : 1))); for (const d of g.dice) d.userData.quick(flies); [a, b].forEach((m, i) => { m.position.copy(st.dice[i].p).multiplyScalar(1 / scale); m.quaternion.copy(st.dice[i].q); });      // growing = the camera comes closer; the light sums inside the looks want dice of size one
+    aim(g, W, H, box, cam, scale); kit.U.uTime.value = (now - t0) / 1000; g.uShade.value = shade; g.ground.visible = shade > .01; kit.scene(g.cam, g.dice, { texture: pic, rect: [0, 0, 1, 1] }); kit.pool(renderer, g.dice);
     const area = [box.w, box.h, 0, 0], grow = ([x, y], r) => { area[0] = Math.min(area[0], x - box.x - r); area[1] = Math.min(area[1], y - box.y - r); area[2] = Math.max(area[2], x - box.x + r); area[3] = Math.max(area[3], y - box.y + r); };
     for (const { p } of st.dice) { grow(onLayer(cam, p), UNIT * scale * 1.05); if (shade > .01) grow(onLayer(cam, shadowOf(p)), UNIT * 2.1); }
     renderer.setScissorTest(false); renderer.setRenderTarget(null); renderer.clear(); const x = Math.max(0, area[0]), y = Math.max(0, area[1]), w = Math.min(box.w, area[2]) - x, h = Math.min(box.h, area[3]) - y; if (w <= 0 || h <= 0) return;

@@ -73,5 +73,14 @@ test('121: the chosen size of the numbers is painted on the island; seen from fa
   const { art, screen } = await pictures(), map = { ...OstojaMap.make({ seed: 5, size: 'srednia' }), harbour: 'nic' }, F = { ox: 60, oy: 40, w: 660, h: 430 }, draw = more => OstojaBoard.draw({ ...map, ...more }, 60, F.ox, F.oy, F.w, F.h, art).land;
   const plain = draw(); assert.equal(differ(plain, draw({ nums: 1 })), 0); assert.ok(differ(plain, draw({ nums: 1.5 }), 8) > 500, 'larger markers'); assert.ok(differ(plain, draw({ nums: .7 }), 8) > 500, 'smaller markers');
   const S = screen(), set = {}; S.top.style.setProperty = (k, v) => { set[k] = v; }; for (const nums of [1, 1.5, .7]) { S.V.set({ ...map, nums }); S.V.flush(); const across = set['--nf'] * 17 * S.V.z / nums; assert.ok(across > 20 - 1e-6 && across < 21.01, `${nums}: ${across}`); } S.V.look(3, 3, S.V.z * 9); assert.equal(set['--nf'], 0, 'from near nothing is worked out for every number'); S.off.abort();
-  assert.match(readFileSync(new URL('./ui/view.css', import.meta.url), 'utf8'), /\.far \.num\{[^}]*scale\(max\(var\(--ns\)\*var\(--k,1\),var\(--nf,0\)\)\)/);
+  assert.match(readFileSync(new URL('./ui/view.css', import.meta.url), 'utf8'), /\.num\{[^}]*scale\(max\(var\(--ns\)\*var\(--k,1\),var\(--nf,0\)\)\)/);
+});
+
+test('138: a white road is white on every ground, and has a dark rim beside it', { skip }, async () => {
+  const { art } = await pictures(), M = OstojaMoves, base = { ...OstojaView.LOOK, ...OstojaMap.make({ seed: 5, size: 'srednia' }), harbour: 'nic', houses: [], roads: [] }, F = { ox: 60, oy: 40, w: 660, h: 430 }, W = 60, s = 2.5, light = d => Array.from({ length: d.length / 4 }, (_, i) => d[4 * i] * .3 + d[4 * i + 1] * .59 + d[4 * i + 2] * .11);
+  for (const t of ['glina', 'gory', 'owce', 'zboze', 'pust', 'las']) {
+    const map = { ...base, cells: base.cells.map(c => ({ ...c, t, v: 0 })) }, g = M.graph(map), edge = [...g.edges.values()].find(e => { const [a, b] = [e.a, e.b].map(i => g.corners.get(i)); return a.cells.length === 3 && b.cells.length === 3 && Math.abs(a.x - b.x) > .3; }), spec = M.build(map, 3, 'droga', edge), c = OstojaBoard.draw(spec, W, F.ox, F.oy, F.w, F.h, art, { s, x: 0, y: 0, w: F.w, h: F.h, dark: true }).land, L = OstojaBoard.lens(spec, W, F.ox, F.oy, F.w, F.h, spec.cells), [a, b] = [edge.a, edge.b].map(i => g.corners.get(i));
+    const across = []; for (let i = 0; i < 7; i++) { const k = .3 + i * .06, [x, y] = L.to(F.ox + (a.x + (b.x - a.x) * k) * W, F.oy + (a.y + (b.y - a.y) * k) * W).map(v => Math.round(v * s)); across.push(light(c.getContext('2d').getImageData(x, y - 16, 1, 33).data)); }
+    const mean = l => l.reduce((n, v) => n + v, 0) / l.length, middle = mean(across.map(l => Math.max(...[...l.keys()].slice(8, 25).map(i => mean(l.slice(i - 1, i + 2)))))), rim = mean(across.map(l => Math.min(...l.slice(4, 29)))); assert.ok(middle > 215, `${t}: ${middle}`); assert.ok(rim < 110, `${t}: ${rim}`);      // it was 193, a light brown
+  }
 });

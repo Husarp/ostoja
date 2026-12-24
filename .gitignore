@@ -60,6 +60,7 @@ node_modules/
 /tools/*
 !/tools/build-round10-app.py
 !/tools/far_parts.py
+!/tools/simple_parts.py
 !/tools/page-relay.js
 !/tools/node-dice.mjs
 !/tools/simulate.mjs
