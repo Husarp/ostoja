@@ -76,3 +76,13 @@ test('230: three looks of the numbers from afar, as now by default; the choice i
   const q = mount({ store: s }); assert.equal(q.st.look.far, 'plotno'); q.end(); const r = mount({ store: memory({ 'ostoja.settings': '{"look.far":"x"}' }) }); assert.equal(r.st.look.far, 'krazek'); r.end();
 });
 test('228, 229: the die on the end of the turn, the sack for any good', () => { const app = String(readFileSync(new URL('./app.js', import.meta.url))), trade = String(readFileSync(new URL('./trade.js', import.meta.url))); assert.match(app, /game\.end\.two'\)\}<\/span>\$\{pic\('koniec'\)\}/); assert.match(trade, /class="pc p-any"/); assert.doesNotMatch(css, /\.any::after/); });
+const dice = f => { const had = globalThis.OstojaDice; globalThis.OstojaDice = { ...had, tiles: () => '', LOOKS: [{ id: 'krysztal', clear: true }, { id: 'drewno' }] }; try { f(); } finally { globalThis.OstojaDice = had; } };
+test('249: every tab of the settings has its own picture and colours, one frame for all', async () => {
+  const { existsSync } = await import('node:fs'), p = mount(); p.DO.sheet('settings');
+  dice(() => { for (const t of ['dzwiek', 'wyglad', 'kosci', 'gra', 'app']) { p.DO.set(`tab=${t}`); assert.match(p.html(), new RegExp(`class="pn stg pn-okno u-${t}"><i class="plc">`)); assert.ok(css.includes(`.u-${t}`), t); assert.ok(existsSync(new URL(`../../design/round76/look/ust-${t}.webp`, import.meta.url)), t); } });
+  clean(p);
+});
+test('250: "see-through dice may lag" stands there only when such dice are chosen', () => {
+  const p = mount();
+  dice(() => { p.DO.sheet('settings'); p.DO.set('tab=kosci'); p.st.look.dice = 'drewno'; assert.doesNotMatch(p.html(), /class="hvy"/); p.st.look.dice = 'krysztal'; assert.match(p.html(), /class="hvy" role="status"/); clean(p); });
+});

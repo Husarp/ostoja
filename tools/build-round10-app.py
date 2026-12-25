@@ -55,6 +55,7 @@ for k, high in (('bt', 200), ('bs', 96)):      # and the same seats with the clo
 for n in [f'tk-lupek-{k}' for k in ('danina', 'zaciag', 'drogowcy', 'wozy', 'jarmark', 'dozynki', 'kronika')] + ['tb-lupek', 'aw-a-droga', 'aw-a-porty', 'aw-a-rycerze', 'kb-lipa']:
     shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
 shutil.copy(f'{D}round16/look/a/drzwi.webp', P + 'a')
+for f in sorted(os.listdir(f'{D}round76/look')): shutil.copy(f'{D}round76/look/{f}', P + 'a')      # the settings: a picture and a coloured leather for every tab
 for n in ('zwoj', 'zwoj-karta'): shutil.copy(f'{D}round74/look/{n}.webp', P + 'a')      # what is new: a rolled-up scroll and the open parchment
 for n, f in (('koniec', 'kostka'), ('any', 'any-znak-worek-maly')):      # the end of the turn (round 70, 1F) and the card "any good" (2A, the sack a little smaller)
     shutil.copy(f'{D}round70/page/look/{f}.webp', f'{P}a/{n}.webp'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
