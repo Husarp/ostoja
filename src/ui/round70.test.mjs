@@ -53,8 +53,8 @@ test('222, 223: English is chosen on every phone, also a Polish one; a flag besi
   } finally { if (had) Object.defineProperty(globalThis, 'navigator', had); else delete globalThis.navigator; }
 });
 test('221: the tutorial calls the player by the name typed at the start, as plain text; without a name it does not', () => {
-  const p = first(memory()); p.a.DO.greet(); p.type('<b>Ola'); p.a.DO.greet(); assert.match(p.all(), /Hello, &#60;b&#62;Ola! Build/); assert.deepEqual(p.faults, []); p.a.end();
-  const q = first(memory()); q.a.DO.greet(); q.a.DO.greet(); assert.match(q.all(), /<p>Build villages/); q.a.end();
+  const p = first(memory()); p.a.DO.greet(); p.type('<b>Ola'); p.a.DO.greet(); assert.match(p.all(), /Hello, &#60;b&#62;Ola! The goal/); assert.deepEqual(p.faults, []); p.a.end();
+  const q = first(memory()); q.a.DO.greet(); q.a.DO.greet(); assert.match(q.all(), /<p>The goal is victory points/); q.a.end();
 });
 await import('./meter.js');
 const graded = async (store, f) => { const { make } = OstojaMeter, asked = [], hears = [], had = OstojaView.fine; Object.assign(OstojaView, { simple: true, fine(how, g) { asked.push(`${how} ${g}`); OstojaView.simple = how === 'lekka' || how === 'auto' && g > 1; } }); OstojaMeter.make = o => { if (!o.only) hears.push(o); return { frame() {}, tap() {}, loaded() {}, rest() {} }; }; try { await f(asked, hears); } finally { OstojaMeter.make = make; delete OstojaView.simple; if (had) OstojaView.fine = had; else delete OstojaView.fine; } };
