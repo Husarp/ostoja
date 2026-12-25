@@ -5,11 +5,11 @@
 (root => {
   const WARM = 'rgb(255,214,160)', BLOOM = '#ff9d2e', POOL = [.47, .30, .42], ROAD = { all: .13, near: .38, far: .40, wide: [.12, .075, .035] };      // POOL: how wide and deep in fields, how strong in the middle. ROAD: every road / beside a village at most, and how many fields from it that ends; the strokes one over the other that make its soft edge
   const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
-  // The windows of a picture, washed out: tight = just round them, wide = what they light up. Small, and made once for each picture; across: how many fields wide it stands on the map, so the light reaches as far from a harbour's windows as from a village's
+  // The windows of a picture, washed out: tight = just round them, wide = what they light up. Small, and made once for each picture; across: how many fields wide it stands on the map, so the light reaches as far from a harbour's windows as from a village's. Many faint copies beside each other instead of a blur, which weak phones pay for dearly
   const kept = new WeakMap(), FIELD = 230;
   function halo(pic, across) {
     let o = kept.get(pic); if (o) return o; const w = Math.max(8, Math.round(FIELD * across)), h = Math.max(1, Math.round(w * pic.height / pic.width));
-    const soft = (r, times, dye) => { const c = sheet(w, h), q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.filter = `blur(${r}px)`; q.drawImage(pic, 0, 0, w, h); q.filter = 'none'; const d = sheet(w, h), t = d.getContext('2d'); for (let i = 0; i < times; i++) t.drawImage(c, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = dye; t.fillRect(0, 0, w, h); c.width = c.height = 0; return d; };
+    const soft = (r, times, dye) => { const c = sheet(w, h), q = c.getContext('2d'), N = 24; q.globalCompositeOperation = 'lighter'; q.globalAlpha = 1 / N; for (let i = 0; i < N; i++) { const l = r * 1.5 * Math.sqrt((i + .5) / N), t = i * 2.4; q.drawImage(pic, Math.cos(t) * l, Math.sin(t) * l, w, h); } const d = sheet(w, h), t = d.getContext('2d'); for (let i = 0; i < times; i++) t.drawImage(c, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = dye; t.fillRect(0, 0, w, h); c.width = c.height = 0; return d; };
     kept.set(pic, o = { tight: soft(1.6, 2, BLOOM), wide: soft(6, 6, '#000') }); return o;
   }
   // l: the lights' canvas, land: the finished ground, H canvas pixels of l for one of land; W a field in pixels of land; seat(x, y) -> [px, py, z] a place in fields -> on land, and how large things are there
