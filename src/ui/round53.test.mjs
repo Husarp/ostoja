@@ -63,15 +63,15 @@ test('111: a connection that has died without a word is noticed as soon as a mov
 });
 
 // ---- 112: the X on a market day
-test('112: a market day: the X and "Bez wymiany" pass the swap with the bank only; the trade with the players opens as for everybody else', async () => quick(async () => {
-  for (const how of ['close', 'skip', 'fair']) {
-    const p = table({ hands: [{ las: 2 }, { owce: 1 }, { gory: 1 }], more: { phase: 'market', pending: [0, 1, 2], dice: [3, 4] } }), g = p.st.game; p.run(); p.draw(); assert.equal(p.st.sheet, 'market'); assert.match(p.seen(), /Potem handel z graczami/); assert.match(p.seen(), /data-a="close" aria-label="Bez wymiany"/);
+test('112: a market day: "Bez wymiany" passes the swap with the bank only; the trade with the players opens as for everybody else', async () => quick(async () => {
+  for (const how of ['skip', 'fair']) {
+    const p = table({ hands: [{ las: 2 }, { owce: 1 }, { gory: 1 }], more: { phase: 'market', pending: [0, 1, 2], dice: [3, 4] } }), g = p.st.game; p.run(); p.draw(); assert.equal(p.st.sheet, 'market'); assert.match(p.seen(), /Potem handel z graczami/); assert.match(p.seen(), /data-a="skip"[^>]*>(?:<[^>]*>)*Bez wymiany/);
     if (how === 'fair') { p.tap('give:las'); p.tap('get:glina'); } p.tap(how); await settle(() => g.s.phase === 'main'); await settle(); p.draw(); assert.deepEqual([g.hands[0].las, g.hands[0].glina], how === 'fair' ? [1, 1] : [2, 0]);
     assert.equal(p.st.sheet, 'trade', how); assert.equal(p.st.trade.tab, 'gracze'); assert.match(p.seen(), /class="fair"/); assert.match(p.seen(), /Ogłoś/); ok(p);
   }
 }));
 test('112: in a room the same, although the others answer later and one of them is on turn', async () => {
-  let s = started({ turn: 1, phase: 'market', pending: [0, 1, 2] }); const { p, calls, view } = online({ s }), g = () => p.st.game; assert.equal(p.st.sheet, 'market'); p.tap('close'); const sent = calls.find(x => x[0] === 'move'); assert.ok(sent, 'the pass is sent'); assert.equal(sent[1].type, 'market'); assert.ok(!sent[1].give);
+  let s = started({ turn: 1, phase: 'market', pending: [0, 1, 2] }); const { p, calls, view } = online({ s }), g = () => p.st.game; assert.equal(p.st.sheet, 'market'); p.tap('skip'); const sent = calls.find(x => x[0] === 'move'); assert.ok(sent, 'the pass is sent'); assert.equal(sent[1].type, 'market'); assert.ok(!sent[1].give);
   s = R.apply(s, { type: 'market', player: 0 }); view(s); sent.at(-1)({ ok: true }); await sleep(5); assert.equal(p.st.sheet, null); s = R.apply(s, { type: 'market', player: 2 }); view(s); assert.equal(p.st.sheet, null); s = R.apply(s, { type: 'market', player: 1 }); view(s); assert.equal(g().s.phase, 'main'); assert.equal(p.st.sheet, 'trade'); assert.equal(p.st.trade.tab, 'gracze'); ok(p);
 });
 
@@ -99,9 +99,9 @@ test('108: in a game with a clock the seconds are on every window: in the row wh
 // ---- 113: what happens, as pictures
 const rows = p => [...p.seen().matchAll(/<div class="(ev[^"]*)" role="img" aria-label="(.*?)">(.*?)<\/div>/g)].map(m => ({ mine: / mine/.test(m[1]), label: m[2].replace(/\u00a0/g, ' '), html: m[3], text: m[3].replace(/<[^>]+>/g, ' ').trim() }));
 test('113: trades, buildings, the bank and gains are pictures with numbers and no words, each with its sentence to be read aloud; mine come first and are larger', () => {
-  const p = table({ seats: 4, hands: [{ owce: 3 }, RICH, RICH, RICH], more: { turn: 1 } }), g = p.st.game; p.play({ type: 'offer', player: 1, to: [2], give: { las: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 2, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 2 }); p.draw(); let l = rows(p);
+  const p = table({ seats: 4, hands: [{ owce: 3 }, RICH, RICH, RICH], more: { turn: 1, visible: true } }), g = p.st.game; p.play({ type: 'offer', player: 1, to: [2], give: { las: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 2, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 2 }); p.draw(); let l = rows(p);
   const deal = l.find(x => /wymieniają/.test(x.label)); assert.ok(!deal.mine); assert.match(deal.html, /--c:#3e7cce.*<s>2<\/s><i class="p-g-las".*i-wymiana.*<s>1<\/s><i class="p-g-owce".*--c:#eeb230/, 'house, goods, arrows, goods, house'); assert.doesNotMatch(deal.text, /[a-zń]/i, 'no words');
-  p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id }); p.play({ type: 'bank', player: 1, give: 'glina', get: 'gory' }); p.draw(); l = rows(p); assert.ok(l.some(x => /p-o-droga/.test(x.html) && x.label === 'Jagna: nowa droga' || /drog/.test(x.label))); assert.ok(l.some(x => /<s>4<\/s><i class="p-g-glina"/.test(x.html))); assert.ok(l.length <= 3, 'never more than three');
+  p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id }); p.play({ type: 'bank', player: 1, give: 'glina', get: 'gory' }); p.draw(); l = rows(p); assert.ok(l.some(x => /p-o-droga/.test(x.html) && x.label === 'Jagna: nowa droga' || /drog/.test(x.label))); assert.ok(!l.some(x => /p-g-glina|bank/.test(x.html + x.label)), 'what a neighbour does with the bank is nobody\'s business'); assert.ok(l.length <= 3, 'never more than three');
   p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 0, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 0 }); p.draw(); l = rows(p); assert.ok(l[0].mine); assert.match(l[0].html, /--c:#d8463c.*p-g-owce.*i-wymiana.*p-g-zboze.*--c:#3e7cce/, 'what I give stands beside me'); assert.equal(l.filter(x => x.mine).length, 1); ok(p);
 });
 test('113: what a thief took is seen by the two it concerns and by nobody else', () => {

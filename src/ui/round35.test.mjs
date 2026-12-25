@@ -58,9 +58,9 @@ test('23, 24: everybody who agrees is shown, I choose one or nobody, a line says
   p.tap('sheet:trade'); p.tap('tab:gracze'); let id = offer(); assert.equal(p.html().match(/data-a="take:/g).length, 2); assert.match(p.html(), /rowp no/); p.tap(`cancel:${id}`); assert.deepEqual([g.s.offers.length, g.s.hands[0].las], [0, 4], 'with nobody');
   id = offer(); p.tap(`take:${id}:2`); assert.deepEqual([g.s.hands[0].las, g.s.hands[0].zboze, g.s.hands[1].las, g.s.hands[2].las], [3, 1, 0, 1]); assert.match(p.html(), /Borys dał ci 1\s×\szboże za 1\s×\sdrewno/); assert.deepEqual(p.faults, []); p.end();
 });
-test('25: an offer never covers what I am doing: it waits with a number on the trade button and comes when I am done', async () => quick(async () => {
-  const p = table({ hands: [{ las: 9, gory: 9 }, { zboze: 3 }], more: { turn: 1 } }), g = p.st.game; p.tap('sheet:pause'); p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 1 }, get: { las: 1 } }); p.run(); await settle(undefined, 10); assert.equal(p.st.sheet, 'pause'); assert.match(p.see(), /class="badge[^"]*"><s>1</); p.tap('close'); p.run(); assert.equal(p.st.sheet, 'offer');
-  p.tap(`refuse:${g.s.offers[0].id}`); assert.equal(g.s.offers[0]?.answers[0] ?? 'nie', 'nie'); assert.deepEqual(p.faults, []); p.end();
+test('25: an offer comes over what I am doing, and what I was doing is there again after the answer', async () => quick(async () => {
+  const p = table({ hands: [{ las: 9, gory: 9 }, { zboze: 3 }], more: { turn: 1 } }), g = p.st.game; p.tap('sheet:pause'); p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 1 }, get: { las: 1 } }); p.run(); await settle(undefined, 10); assert.equal(p.st.sheet, 'offer'); p.st.popped = 0;
+  p.tap(`refuse:${g.s.offers[0].id}`); assert.equal(g.s.offers[0]?.answers[0] ?? 'nie', 'nie'); assert.equal(p.st.sheet, 'pause'); assert.deepEqual(p.faults, []); p.end();
 }));
 test('26: in a bot\'s turn I offer only to the one on turn', () => {
   const p = table({ seats: 4, hands: [{ las: 4 }], more: { turn: 2 } }), g = p.st.game; p.tap('sheet:trade'); p.tap('tab:gracze'); plus(p, 'gracze', 'give', 'las'); plus(p, 'gracze', 'get', 'zboze'); assert.match(p.html(), /Trafi do: Borys/); p.tap('swap'); assert.deepEqual(g.s.offers[0].to, [2]); p.end();
