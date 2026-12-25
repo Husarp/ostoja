@@ -86,3 +86,6 @@ test('a town for a village: its houses stand inside the wall before the tower co
   const T = setup(4), v = M.build(T.map, 0, 'wies', T.hill), S = await stand(v, { W }); S.set(M.build(v, 0, 'miasto', T.hill), mine); frame(clock); const o = S.P.list[0], h = o.house; frame(clock += 1); frame(clock += 530); const box = inside({ x: h.x - h.w * .3, y: h.y - h.h * .5, w: h.w * .6, h: h.h * .3 }, S.s0), seen = copy(S.see(11)); while (S.P.busy) frame(clock += 60);
   const other = (x, y) => !box(x, y), n = diff(seen, pixels(S.see(11)), S.land.width, other, 40); assert.ok(n < 120, `${n} pixels between the walls are not there yet`);
 });
+test('the Worker is not ready yet: the piece is drawn here, arrives and leaves nothing over the board', async () => {
+  const T = setup(4), S = await stand(T.map, { W, away: () => false }); S.set(M.build(T.map, 0, 'wies', T.hill), mine); playAll(S); await breath(); assert.equal(S.over.length, 0);
+});

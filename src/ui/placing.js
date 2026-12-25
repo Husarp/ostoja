@@ -197,7 +197,7 @@
       for (const [k, c] of [...tiles]) { if (!meet(b, { x: c.at[0], y: c.at[1], w: c.width / c.S, h: c.height / c.S })) continue; if (!o.d || same0 || c.S !== b.s) { env.drop(k); continue; } const u = Math.round((b.x - c.at[0]) * b.s), v = Math.round((b.y - c.at[1]) * b.s); edit(c, q => { q.clearRect(u, v, o.d.land.width, o.d.land.height); q.drawImage(o.d.land, u, v); }); }
       if (d !== o.d) zero(d.land, d.lights); clean(o); env.over?.(o);
     }
-    function clean(o) { o.asked?.stop(); o.canvas?.remove(); for (const d of o.got || []) zero(d.land, d.lights); zero(o.canvas, o.solid, o.d?.land, o.d?.lights, o.bare, o.mask, o.rest, o.lamps?.was, o.lamps?.sheet); }
+    function clean(o) { o.asked?.stop?.(); o.canvas?.remove(); for (const d of o.got || []) zero(d.land, d.lights); zero(o.canvas, o.solid, o.d?.land, o.d?.lights, o.bare, o.mask, o.rest, o.lamps?.was, o.lamps?.sheet); }
     function* guarded(o) { try { yield* begin(o); } catch (e) { setTimeout(() => { throw e; }); if (list.includes(o)) settle(o); } }
     function step(now) {
       loop = 0; let one = true; try { for (const o of [...list]) try {
