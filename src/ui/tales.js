@@ -30,7 +30,7 @@
 
     // ---- for the other screens
     const buyItem = may => {      // in the build list
-      if (!G().s.tales) return ''; const can = M.canPay(my(), R.cost(G().s).karta), ready = may && can && deck() > 0;
+      if (!G().s.tales) return ''; if (!may) return `<div class="li poor look"><i class="nar p-tb-lupek"></i><p class="dev">${say('thing.karta')}</p>${cost(R.cost(G().s).karta, G().veil ? null : my())}</div>`; const can = M.canPay(my(), R.cost(G().s).karta), ready = can && deck() > 0;
       return btn(ready ? 'buy' : 'cant:karta', `<i class="nar p-tb-lupek"></i><p class="dev">${say('thing.karta')}</p>${cost(R.cost(G().s).karta, my())}${ic('wprawo')}`, `li${ready ? '' : ' poor'}${can && deck() ? '' : ' short'}`);
     };
     // The sixth card of the hand: all my tale cards as one pile with their number. It is there from the start, grey like goods I have none of, so nothing moves when the first one comes.
