@@ -60,7 +60,7 @@
     // What is done for a player whose time is over (v: what that player sees): roll, a good place in the opening, the most plentiful goods given back, no swap, or the end of the turn, which also ends offers and paths from a card.
     late(v) {
       if (v.phase === 'roll' || v.phase === 'main') return { type: v.phase === 'roll' ? 'roll' : 'end', player: v.me }; const l = R.legal(v, v.me);
-      if (!sided(v)) try { const m = B.choose(v, 2); if (m) return m; } catch {} return l[0];
+      if (!sided(v)) try { const m = B.choose(v, 2, true); if (m) return m; } catch {} return l[0];
     },
   };
 

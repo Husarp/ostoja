@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { play } from '../tools/simulate.mjs';
 const R = OstojaRules, B = OstojaBots, M = OstojaMoves, same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 const main = (level, hand, more = {}, o = {}) => { let s = R.create({ map: OstojaMap.make({ seed: 7 }), players: 3, target: 40, seed: 3, tales: true, awards: true, ...o }); while (s.phase === 'start') s = R.apply(s, B.choose(R.view(s, s.turn), level)); return { ...s, phase: 'main', hands: [hand, {}, {}], awards: { droga: null, rycerze: null, porty: null }, ...more }; };
-const choose = (s, level) => { const m = B.choose(R.view(s, s.turn), level); R.apply(s, m); return m; };
+const choose = (s, level) => { const m = B.choose(R.view(s, s.turn), level, true); R.apply(s, m); return m; };      // true: what the level knows, without its slips
 // The first `n` paths of the longest line player 0 can lay from where it stands.
 const longer = (s, n) => { const b = R.board(s.map); let map = s.map; while (R.longest(map, 0) < n) { const now = R.longest(map, 0), e = M.places(map, 0, 'droga', { g: b.g }).find(x => R.longest(M.build(map, 0, 'droga', x), 0) > now); assert.ok(e); map = M.build(map, 0, 'droga', e); } return { ...s, map }; };
 
