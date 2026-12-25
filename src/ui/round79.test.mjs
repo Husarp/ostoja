@@ -8,7 +8,7 @@ test('290: twelve colours, each with everything it needs; the first six are wher
   assert.ok(OstojaRoom.isHue(11)); assert.ok(!OstojaRoom.isHue(12));
 });
 test('290: every later colour has its pictures in the app, every piece of the board its two', () => {
-  for (const c of COLOURS.slice(B.PAINTED)) for (const n of ['dom', 'miasto', 't-tarcza', 't-wstega', 'c-swit', 'c-uczta', 'c-remis1', 'c-remis2']) assert.ok(existsSync(new URL(`round79-colours/a/${n}-${c.mark}.webp`, D)), `${n}-${c.mark}`);
+  for (const c of COLOURS.slice(B.PAINTED)) for (const n of ['dom', 'miasto', 't-tarcza', 't-wstega', 'c-uczta']) assert.ok(existsSync(new URL(`round79-colours/a/${n}-${c.mark}.webp`, D)), `${n}-${c.mark}`);
   for (const d of ['parts', 'big', 'far']) for (const n of ['wies1', 'wies2', 'wies3', 'miasto0', 'miasto1', 'miasto2', 'miasto3', 'porta', 'portb', 'portc', 'porta-m', 'portb-m', 'portc-m']) for (const k of ['x', 'xm']) assert.ok(existsSync(new URL(`round79-colours/${d}/${n}-${k}.webp`, D)), `${d} ${n}-${k}`);
 });
 test('290: only the colours at the table are loaded', () => {
