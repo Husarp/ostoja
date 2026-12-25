@@ -18,7 +18,7 @@
       else if (st.sheet === 'fault' || !playing) DO.close();
       else if (ANSWERS.includes(st.sheet) || ['settings', 'stats', 'giveup', 'quit', 'moves', 'prices'].includes(st.sheet)) DO.sheet('pause');
       else if (st.sheet === 'tale') DO.sheet('tales');
-      else DO.close();
+      else DO.close();      // my harvest too: it is opened from the bar, not from the menu
     } else if (playing && g?.s?.over) DO.toresult();      // looking at the island after the end
     else if (playing) {
       const m = g?.mode;

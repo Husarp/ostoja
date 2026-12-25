@@ -16,7 +16,7 @@ test('the first start: from the name back to the language, from the language out
 test('what is new: back to the settings it was opened from, else away', () => { assert.deepEqual(run({ screen: 'menu', sheet: 'news', aback: true }), [true, 'sheet:settings', 'draw']); assert.deepEqual(run({ screen: 'menu', sheet: 'news', aback: false }), [true, 'close', 'draw']); });
 test('windows close first', () => {
   assert.deepEqual(run({ screen: 'menu', sheet: 'settings' }), [true, 'close', 'draw']);
-  for (const sheet of ['build', 'trade', 'tales', 'victim', 'pause', 'fault']) assert.deepEqual(run({ screen: 'game', sheet, game: {} }), [true, 'close', 'draw']);
+  for (const sheet of ['build', 'trade', 'tales', 'victim', 'pause', 'fault', 'harvest']) assert.deepEqual(run({ screen: 'game', sheet, game: {} }), [true, 'close', 'draw']);
   for (const sheet of ['settings', 'giveup', 'quit']) assert.deepEqual(run({ screen: 'game', sheet, game: {} }), [true, 'sheet:pause', 'draw']);
 });
 test('round 47: the lists of the game menu lead back to it, the island after the end to the result', () => {
