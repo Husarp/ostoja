@@ -427,7 +427,7 @@
       }
       if (twice) { g.say = ''; if (px < 74) V.look(x, y, near(), true); else V.whole(true); return draw(); }      // two taps: closer, or the whole island
       const had = g.port, h = close(harbours, 28 * u); g.port = null; if (h) { last = 0; g.port = h.p; return draw(); }
-      if (!had) { const c = g.map.cells.find(c => { const dx = Math.abs(x - c.q / 2 - .5), dy = Math.abs(y - c.r * .54 - .36); return dx < .5 && dy < .36 - dx * .36; }); if (c) say(c.t === 'pust' ? W.say('land.none') : W.say('land.gives', { land: W.say(`land.${c.t}`), good: NAMES[c.t], n: c.n })); }
+      if (!had) { const c = g.map.cells.find(c => { const dx = Math.abs(x - c.q / 2 - .5), dy = Math.abs(y - c.r * .54 - .36); return dx < .5 && dy < .36 - dx * .36; }); if (c) say(c.t === 'pust' ? W.say('land.none') : W.say('land.gives', { land: W.say(`land.${c.t}`), good: NAMES[c.t], n: c.n })); if (c && Fields?.mine(c)) { const at = last; setTimeout(() => { if (last === at && G() === g && st.screen === 'game' && !st.sheet && !g.mode && !g.port && !g.veil && !g.air && !g.rolling && !unread() && !V?.held?.() && !off.signal.aborted) safely(() => { Fields.open(c); draw(); }); }, 340); } }      // one of my fields: what it gave me so far (fieldinfo.js), once it is sure that no second tap or drag follows
       draw();
     }
     const lord = p => G().names.findIndex((_, t) => M.harbours(G().map, t).includes(p));      // whose harbour it is, -1: nobody's yet; then its two corners are ringed
@@ -701,6 +701,7 @@
     Object.assign(SHEETS, Trade.sheets, Tales.sheets, Stats.sheets, Costs.sheets, Extras.sheets, Report.sheets, Lesson.sheets); Object.assign(DO, Trade.actions, Tales.actions, Costs.actions, Extras.actions, Hints.actions, Report.actions, Lesson.actions);
     const safely = (fn, or) => { try { fn(); } catch (e) { log?.report('app', e); el.dataset.error = e.message; or?.(); } };
     const gone = { signal: off.signal };
+    const Fields = root.OstojaFieldInfo?.(ctx); Object.assign(SHEETS, Fields?.sheets);
     const clack = (a, was) => { if (denied) return Snd?.fx('no'); if (a === 'none' || a === 'roll') return; const now = st.sheet; Snd?.fx(a === 'cant' || a === 'aim' && !G()?.mode || now === 'fault' ? 'no' : a === 'openhand' || now && now !== was ? 'open' : was && !now && a !== 'aim' ? 'close' : 'tap'); };      // what a button sounds like: what it did
     for (const k of ['pointerup', 'touchend', 'click', 'keydown']) el.addEventListener(k, () => Snd?.touch(), { ...gone, capture: true, passive: true });      // sound may only begin with a touch
     el.addEventListener('pointerdown', press, gone); el.addEventListener('touchstart', press, { ...gone, passive: true });
