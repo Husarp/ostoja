@@ -5,7 +5,7 @@
 (root => {
   const LOOK = { tilt: .12, bend: 0, roll: 0, high: 1.20, road: 'barwa', beach: 2, sand: 'jasna', plain: true }, SKY = { moon: 'a', stars: 'milky', glow: 'gold', clouds: 'lofty' };      // the picked look; a map may say otherwise (map.sky for the sky)
   const tone = L => OstojaScene.tone(L);
-  const dusk = hour => { const L = OstojaScene.light(hour); return { tint: `rgb(${tone(L)})`, lamps: L.night * .8 + L.glow * .25 }; };      // the same as css, and how bright the windows are
+  const dusk = hour => { const L = OstojaScene.light(hour); return { tint: `rgb(${tone(L)})`, lamps: OstojaScene.lamps(L) }; };      // the same as css, and how bright the windows are
   // the sky's own size (it is stretched to the screen): all of it, so that it reaches past the screen wherever the island is moved to, and the middle part one sees with the whole island; the height of its hills, of the water under them. A sharp piece in canvas pixels a side (drawn here: small, so one piece never holds a finger up for long; by the Worker), how many pixels of them are kept, and how many at most the pieces of the double tap have, which stay for the whole island
   const SW = 1400, CORE = 800, HZ = 260, SHORE = CORE + 28, DEEP = 240, TILE = 512, SHEET = 512, KEPT = 14e6, FLOOR = 8.5e6, RIM = .3, FADE = 220, BIG = {};
   const zero = (...list) => { for (const c of list) c.width = c.height = 0; };      // a canvas that is done gives its memory back at once
@@ -259,7 +259,7 @@
     let shone = null, lit0 = null, told = 0;      // the hour and the picture that have their light already: most calls change nothing; lit0: the light that lies on the island, that of the last call
     V.time = h => {
       if (shone && shone[0] === h && shone[1] === air && shone[2] === bright) return; const jump = !lit0 || lit0.bright !== bright || Math.abs(h - hour) > .25;
-      if (h < hour - 12) date++; else if (h > hour + 12) date--; const same = h === hour, gap = Math.min(1500, performance.now() - told); told = performance.now(); hour = h; if (!same && (jump || !simple())) glide(jump ? 0 : gap); const l = OstojaScene.light(h), t = tone(l), lamps = l.night * .8 + l.glow * .25, now = [...t, ...l.low.map(v => v / 3), lamps * 100, OstojaSea.glint(l) * 100];
+      if (h < hour - 12) date++; else if (h > hour + 12) date--; const same = h === hour, gap = Math.min(1500, performance.now() - told); told = performance.now(); hour = h; if (!same && (jump || !simple())) glide(jump ? 0 : gap); const l = OstojaScene.light(h), t = tone(l), lamps = OstojaScene.lamps(l), now = [...t, ...l.low.map(v => v / 3), lamps * 100, OstojaSea.glint(l) * 100];
       if (jump || now.some((v, i) => Math.abs(v - lit0.on[i]) >= 5) || now.every((v, i) => v === lit0.last[i]) && now.some((v, i) => v !== lit0.on[i])) {      // a day passes by: a change too small to be seen waits until it is worth a drawing, or the light stands still
         const c = l.low.map(Math.round); tint.style.backgroundColor = `rgb(${t})`; tint.style.visibility = t.every(v => v > 254) ? 'hidden' : ''; lights.style.opacity = lamps; lights.style.visibility = lamps ? '' : 'hidden'; haze.style.background = `linear-gradient(rgba(${c},.08),rgba(${c},.18) 14%,rgba(${c},0))`; if (bright) bright.style.opacity = OstojaSea.glint(l); lit0 = { bright, on: now, last: now };
       } else lit0.last = now;

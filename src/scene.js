@@ -5,6 +5,7 @@
   const KEYS = [[0, [5, 9, 30], [14, 28, 60], 0, 1], [4.3, [8, 14, 40], [30, 42, 78], 0, 1], [6, [70, 86, 140], [246, 160, 112], .85, .25], [8, [84, 160, 226], [196, 226, 240], 0, 0], [16.5, [78, 154, 224], [204, 228, 236], 0, 0], [19, [74, 66, 128], [252, 138, 78], 1, .05], [20.4, [26, 28, 74], [120, 74, 104], .5, .6], [22, [5, 9, 30], [14, 28, 60], 0, 1], [24, [5, 9, 30], [14, 28, 60], 0, 1]];
   function light(h) { h = ((h % 24) + 24) % 24; const i = KEYS.findIndex((k, n) => n && h <= k[0]), a = KEYS[i - 1], b = KEYS[i], f = (h - a[0]) / (b[0] - a[0]), k = f * f * (3 - 2 * f); return { top: mix(a[1], b[1], k), low: mix(a[2], b[2], k), glow: lerp(a[3], b[3], k), night: lerp(a[4], b[4], k) }; }
   const tone = L => mix(mix([255, 255, 255], [226, 172, 178], L.glow), [112, 128, 178], L.night).map(Math.round);      // the light of an hour on land and water
+  const lamps = L => L.night * .95 + L.glow * .5;      // how much of the lights of the villages (src/glow.js) shows: a little in the evening, nearly all at night
   const arc = (h, up, down) => { const len = (down - up + 24) % 24, f = ((h - up + 24) % 24) / len; return f <= 1 ? { x: .06 + .88 * f, y: Math.sin(Math.PI * f) } : null; };
   // Sun and moon fade in and out near the horizon, so nothing appears or vanishes in one step.
   const soft = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -56,5 +57,5 @@
     S.still = () => { frame(0); dead = true; for (const c of [sea, ...glints ? [glints] : [], ...isle]) { G.globalAlpha = c.style.opacity === '' ? 1 : +c.style.opacity; G.drawImage(c, 0, 0, w, h); c.remove(); c.width = c.height = 0; } G.globalAlpha = 1; for (const n in S.isle) S.isle[n].width = 0; S.isle = water = null; };
     return S;
   }
-  root.OstojaScene = { mount, light, tone, bodies, arc };
+  root.OstojaScene = { mount, light, tone, lamps, bodies, arc };
 })(globalThis);
