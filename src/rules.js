@@ -3,11 +3,11 @@
 (root => {
   const M = root.OstojaMoves, STEP = root.OstojaMap.STEP, GOODS = M.GOODS, HAND = 7, OFFERS = 10, TWICE = 2, FLOOD = 30, ANY = 7, WAYS = 3, SWAPS = 1, WISHES = 5, CLOCKS = [0, 45, 60, 90, 120], STANDSTILL = 30;      // goods a seven lets a player keep whole; offers one player may make in one turn (only the newest stays open, and beside it the question "what are you looking for?"), see limit(), and how often the same one, see again(); the most in "for so many of anything"; how many ways to pay one offer may name; goods one may swap on the market day; wishes one player may say in one turn; seconds a turn may last, 0 = no clock; rounds without any point before the game is called off
   // Points to win, [players 2, 3, 4, 5, 6]; the same with and without tale cards and awards. Measured with tools/simulate.mjs. null = too crowded, not allowed.
-  const TARGETS = { srednia: [9, 8, 7, 7, 7], duza: [10, 9, 8, 8, 8], ogromna: [12, 10, 9, 9, 9] };
+  const TARGETS = { srednia: [9, 8, 7, 7, 7], duza: [10, 9, 8, 8, 8], ogromna: [11, 10, 9, 9, 9] };
   // more: the slider of a new game, -10 to 10, 0 = as measured. To the right up to twice as many: with up to 2.4 times as many the bots still got there in every one of 1200 games, without cards and awards too, in about half as many rounds again (tools/simulate.mjs --target); to the left down to six tenths.
   // set: { scoring, values, tales, awards } of the game. With own values the number grows or shrinks as much as what a winner usually has at the end, so that a game stays about as long.
-  // haul: those points. Measured, large map, 4 players: the more a town gives beside a village, the more of about five houses become towns; and how often the winner has an award, and how many Kroniki.
-  const haul = (w, { tales, awards }) => { const step = w.miasto - w.wies, x = step / w.wies; return w.wies * (5.3 - .45 * Math.min(x, 2)) + step * Math.min(1.65 * x, 3.6) + (awards === false ? 0 : .7 * w.droga + .1 * w.porty) + (tales === false ? 0 : .3 * w.kronika); };
+  // haul: those points. Measured, large map, 4 players: the more a town gives beside a village, the more of about five houses become towns; an award takes goods from the houses, so its points hardly change anything; the dearer the Kronika, the more of them are bought.
+  const haul = (w, { tales, awards }) => { const step = w.miasto - w.wies, x = step / w.wies; return w.wies * (5.3 - .45 * Math.min(x, 2)) + step * Math.min(1.65 * x, 3.6) + (awards === false ? 0 : .9 * w.wies + .2 * w.droga + .1 * w.porty) + (tales === false ? 0 : .6 * w.kronika); };
   function target(size, players, more = 0, set = {}) {
     const n = TARGETS[size]?.[players - 2]; if (!n) return null; const w = worths(set.scoring ?? 'zwykle', set.values) || WORTH;
     return Math.max(2 * w.wies + 1, Math.round(n * (haul(w, set) / haul(WORTH, set)) * (1 + more * (more > 0 ? .1 : .04))));      // two villages stand before the first turn

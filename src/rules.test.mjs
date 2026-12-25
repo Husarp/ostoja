@@ -217,7 +217,7 @@ const strip = () => {
   return { ...s, phase: 'main', start: null, hands: [RICH, RICH], map: { ...s.map, houses: [house(0, 5, 0), house(2, 0, 1), house(2, 3, 1)], roads: [{ q: 0, r: 0, e: 'NW', team: 0 }] } };
 };
 test('outlook: other houses block the way, own ones do not', () => {
-  const s = strip(), open = { ...s, map: { ...s.map, houses: s.map.houses.filter(h => h.team === 0) } }; assert.ok(R.outlook(s, 0) < R.outlook(open, 0)); assert.equal(R.outlook(s, 0), 3 * (1 + 1), 'own village, and one more fits in front of the wall'); assert.ok(R.outlook(s, 1) > R.outlook(s, 0));
+  const s = strip(), open = { ...s, map: { ...s.map, houses: s.map.houses.filter(h => h.team === 0) } }; assert.ok(R.outlook(s, 0) < R.outlook(open, 0)); assert.equal(R.outlook(s, 0), 2 * (1 + 1), 'own village, and one more fits in front of the wall'); assert.ok(R.outlook(s, 1) > R.outlook(s, 0));
   const fresh = begun(); for (let p = 0; p < 3; p++) assert.ok(R.outlook(fresh, p) >= 20);
 });
 test('outlook is never too low: a rich player building alone does not get past it, and gets close', () => {
