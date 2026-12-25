@@ -284,4 +284,4 @@
 /* the crib: what things cost, over the window it was opened from (crib.js) */
 .ost .cribb{flex:none}.ost :is(.hd2,.who1) .cribb{--h:36px;font-size:19px}.ost .stall~.cribb{position:absolute;right:60px;top:12px;z-index:4}.ost .who1 .cribb{margin-left:auto}.ost .stall .fair{top:auto;bottom:calc(100% + 7px);max-width:192px;text-wrap:balance}.ost.stalled .stall .fair{max-width:136px}
 .ost .crib{--tx:var(--ts,1);position:absolute;left:10px;right:10px;top:50%;transform:translateY(-50%);z-index:7;max-width:340px;margin:0 auto;padding:22px 20px;display:grid;gap:8px;color:#3b2217}.ost .fr>.veil_{border-radius:0;background:rgba(5,10,14,.45)}.ost.clocked .fr>.veil_{top:-27px}.ost .crib .tl{margin:0}
-.ost .prc .li{gap:5px}.ost .cl2.prc .li p.dev{font-size:calc(15.5px*var(--tx,1))}.ost .prc .can{width:16px;flex:none;color:#4c7a2a}.ost .prc .can .ic{width:16px;height:16px}
+.ost .prc .li{gap:5px}.ost .cl2.prc .li p.dev{font-size:calc(15.5px*min(var(--tx,1),1.06))}.ost .prc .can{width:16px;flex:none;color:#4c7a2a}.ost .prc .can .ic{width:16px;height:16px}
