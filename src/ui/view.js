@@ -218,7 +218,7 @@
       }
     }
     V.back = () => { if (trip) travel(trip.home, true); }; Object.defineProperty(V, 'visiting', { get: () => !!trip });
-    let least = ''; const sizes = () => { const step = at.size > 1 || goal ? 1.16 : 1.05, n = 20 * (spec?.nums || 1) / 17 / V.z, now = L && n < V.W * .33 / 17 * (spec.nums || 1) * L.small(-1e9) ** .8 ? 0 : step ** Math.ceil(Math.log(n) / Math.log(step)); if (now !== least) top.style.setProperty?.('--nf', least = now); for (const e of top.children) if (!e.classList.contains('num')) e.style.setProperty('--iz', 1 / V.z); };      // signs that keep their size; the numbers grow with the island, and there are many of them; seen from far they stop shrinking at 20 points across (--nf), in steps of a twentieth (while the view moves larger ones), and from nearer it is 0: a new one makes the browser work out and paint every number again
+    let least = ''; const sizes = () => { const step = at.size > 1 || goal ? 1.16 : 1.05, k = V.W * V.z, n = (spec?.steady === false ? 20 : Math.max(20, Math.min(28, .7 * k))) / 17 / V.z, now = L && n < V.W * .33 / 17 * L.small(-1e9) ** .8 ? 0 : step ** Math.ceil(Math.log(n) / Math.log(step)); if (now !== least) top.style.setProperty?.('--nf', least = now); for (const e of top.children) if (!e.classList.contains('num')) e.style.setProperty('--iz', 1 / V.z); };      // signs that keep their size; the numbers grow with the island, and there are many of them; seen from far they stop shrinking at 28 points across (as far as the fields leave them room; switched off in the settings: at 20) (--nf), in steps of a twentieth (while the view moves larger ones), and from nearer it is 0: a new one makes the browser work out and paint every number again
     const apply = () => {      // island, water, hills, sky: one picture, they move and grow together
       if (!F) return; const [bw, bh] = size(), k = V.W * V.z, B = F.box, t = `translate(${V.x}px,${V.y}px) scale(${V.z})`;
       world.style.transform = top.style.transform = lights.style.transform = lit.style.transform = t; sizes(); box.style.backgroundSize = `${1000 * V.z}px auto`; box.style.backgroundPosition = `${V.x}px ${V.y}px`; box.classList.toggle('far', k < 74); box.classList.toggle('tiny', k < 58);
@@ -268,7 +268,7 @@
     };
     V.set = (next, speed) => {      // a changed map keeps the place we look at; speed(team): how fast a new piece of this player arrives, 0 or nothing: it simply stands there
       const old = map, was = spec; map = next; V.W = fieldOf(map.cells.length);
-      box.style.setProperty('--ns', V.W * .33 / 17 * (map.nums || 1)); spec = { ...LOOK, ...map, simple: simple() }; F = OstojaBoard.frame(spec, V.W); spec.half = F.half; L = OstojaBoard.lens(spec, V.W, F.ox, F.oy, F.w, F.h, map.cells);
+      box.style.setProperty('--ns', V.W * .33 / 17); spec = { ...LOOK, ...map, simple: simple() }; F = OstojaBoard.frame(spec, V.W); spec.half = F.half; L = OstojaBoard.lens(spec, V.W, F.ox, F.oy, F.w, F.h, map.cells);
       const fresh = !old || (old.cells !== map.cells && JSON.stringify(old.cells) !== JSON.stringify(map.cells));
       if (!fresh && !changed(was, spec).length && rest(was) === rest(spec)) spec = was;      // nothing new: what is being drawn goes on
       if (fresh) {      // another island: the old one goes at once, calm sea under the sky until the new one is complete

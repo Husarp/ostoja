@@ -18,6 +18,9 @@ shutil.rmtree(P + 'big', ignore_errors=True); shutil.copytree(PARTS + 'big', P +
 village = {}      # the picked village (round 39), in place of the first one: on grass, on a mountain, in the forest
 for f in sorted(os.listdir(f'{D}round39/parts')): village[f[:-5]] = Image.open(f'{D}round39/parts/{f}').size; shutil.copy(f'{D}round39/parts/{f}', P + 'parts'); shutil.copy(f'{D}round39/big/{f}', P + 'big')
 shutil.rmtree(P + 'far', ignore_errors=True); far = far_parts.build(P + 'parts', P + 'far')      # the plain ones for the island seen from far
+# a field that has no simple picture of its own yet borrows one of its kind: take it out of this list as soon as tools/simple_parts.py draws it
+BORROWED = {'owce1': 'owce2', **{f'owce{i}': 'owce2' if i % 2 else 'owce0' for i in range(3, 10)}, 'glina1': 'glina0', 'glina2': 'glina0', 'gory2': 'gory0', 'gory3': 'gory1', 'gory4': 'gory1'}
+own = simple_parts.picture; simple_parts.picture = lambda name, high: own(BORROWED.get(name, name), high)
 shutil.rmtree(P + 'simple', ignore_errors=True); simple = simple_parts.build(P + 'parts', P + 'simple')      # and simple fields for the picture quality of that name, at every zoom
 open(P + 'parts.js', 'a').write(f'\nObject.assign(OSTOJA_PARTS,{json.dumps({**sky, **beach, **village})});globalThis.OSTOJA_BIG={json.dumps(sorted(f[:-5] for f in os.listdir(P + "big")))};globalThis.OSTOJA_FAR={json.dumps(far)};globalThis.OSTOJA_SIMPLE={json.dumps(simple)};globalThis.OSTOJA_SND=null;\n')
 import numpy as np

@@ -79,8 +79,8 @@ test('112: in a room the same, although the others answer later and one of them 
 test('107: every player once, a person as the house and a bot as its chair on the plate in their colour; the ring and the words say who is on move, also while building', () => {
   for (const seats of [2, 4, 6]) {
     const p = table({ seats, hands: [RICH] }), g = p.st.game, each = () => [...p.row.innerHTML.matchAll(/data-a="who:(\d)".*?<\/button>/g)].map(m => m[0]); assert.equal(each().length, seats); assert.equal(new Set(each().map(b => /--c:(#\w+)/.exec(b)[1])).size, seats);
-    each().forEach((b, i) => { assert.equal(/p-dom-/.test(b), i === 0); assert.equal(/p-bs-/.test(b), i > 0); assert.equal(/class="ring"/.test(b), i === 0); }); assert.match(p.row.innerHTML, /class="now">Twoja tura</); assert.doesNotMatch(p.row.innerHTML, /class="tape/);
-    g.s = { ...g.s, turn: 1 }; p.draw(); assert.deepEqual(each().map(b => /class="ring"/.test(b)), each().map((_, i) => i === 1)); assert.match(p.row.innerHTML, /class="now">Gra Jagna</); g.s = { ...g.s, turn: 0 }; p.draw(); p.tap('sheet:build'); assert.ok(!p.row.hidden); p.tap('aim:droga'); assert.ok(!p.row.hidden); ok(p);
+    each().forEach((b, i) => { assert.equal(/p-dom-/.test(b), i === 0); assert.equal(/p-bs-/.test(b), i > 0); assert.equal(/class="ring"/.test(b), i === 0); }); assert.match(p.row.innerHTML, /class="now[^"]*"[^>]*>[^]*?Twoja tura/); assert.doesNotMatch(p.row.innerHTML, /class="tape/);
+    g.s = { ...g.s, turn: 1 }; p.draw(); assert.deepEqual(each().map(b => /class="ring"/.test(b)), each().map((_, i) => i === 1)); assert.match(p.row.innerHTML, /class="now[^"]*"[^>]*>[^]*?Jagna/); g.s = { ...g.s, turn: 0 }; p.draw(); p.tap('sheet:build'); assert.ok(!p.row.hidden); p.tap('aim:droga'); assert.ok(!p.row.hidden); ok(p);
   }
 });
 test('107: the awards and a lost connection stand on the plate, and are read aloud with it', () => {
