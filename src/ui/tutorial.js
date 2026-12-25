@@ -17,9 +17,10 @@
     // Three of the sentences call the player by name (*.you), when there is one.
     const read = () => G().lesson.read, line = (key, lit = [], more) => ({ say: st.name && c.words.has(`lesson.${key}.you`) ? W(`lesson.${key}.you`, { ...more, name: c.esc(st.name) }) : W(`lesson.${key}`, more), lit }), word = (key, more = () => {}) => ({ view: () => { const { say, ...rest } = more() || {}; return { ...line(key, [], say), ...rest, next: true }; }, done: (s, i) => read() === i });
     const house = n => s => s.map.houses.filter(h => h.team === 0).length >= n, roads = n => s => s.map.roads.filter(r => r.team === 0).length >= n;
-    const put = (key, signs) => () => G().mode?.at ? line('put', ['put']) : { ...line(key), signs }, build = (kind, key, signs) => () => G().mode ? put(`${key}.where`, signs)() : st.sheet === 'build' ? line(`${key}.pick`, [kind === 'karta' ? 'buy' : `aim:${kind}`]) : line(key, ['sheet:build']);
+    // A place is tapped, then Build; that button has a sentence of its own only the first time. A thing from the list: hammer and row under one sentence, but for the first thing built (pick).
+    const put = (key, signs, first) => () => G().mode?.at ? line(first ? 'put' : key, ['put']) : { ...line(key), signs }, build = (kind, key, { signs, pick = key } = {}) => () => G().mode ? put(`${key}.where`, signs)() : st.sheet === 'build' ? line(pick, [kind === 'karta' ? 'buy' : `aim:${kind}`]) : line(key, ['sheet:build']);
     // ---- what a step shows on the island: { fields: fields that shine, goods: with the picture of what they give, n: how many of it, home: a corner, ringed unless there is n, that the pictures keep clear of, near: crosses where no village may stand }
-    const touching = id => ISLE.filter(f => [0, 1, 2, 3, 4, 5].some(i => M.cornerId(f, i) === id)), kinds = (...l) => ISLE.filter(f => l.includes(f.t)), victory = () => ({ n: R.points(G().s, 0), v: M.POINTS.wies });
+    const touching = id => ISLE.filter(f => [0, 1, 2, 3, 4, 5].some(i => M.cornerId(f, i) === id)), victory = () => ({ n: R.points(G().s, 0), v: M.POINTS.wies });
     // How many of the 36 pairs of two dice give each sum: the wooden bars of the statistics.
     const odds = () => { const l = Array.from({ length: 11 }, (_, i) => i + 2), ways = v => 6 - Math.abs(7 - v); return `<div class="lodds" aria-hidden="true"><div class="chart">${l.map((v, i) => `<div class="col"><i class="bar" style="height:${ways(v) / 6 * 100}%;--at:${i * 37}px"></i></div>`).join('')}</div><div class="nums">${l.map(v => `<div><b class="${v === 6 || v === 8 ? 'hot' : ''}">${v}</b></div>`).join('')}</div></div>`; };
     const tale = l => `<ul class="lways lcards">${l.map(k => `<li><div class="tc mini"><i class="p-tk-lupek-${k}"></i></div><p><b>${W(`card.${k}`)}</b>${W(`card.${k}.text`)}</p></li>`).join('')}</ul>`;
@@ -38,27 +39,25 @@
     }
     function swap() {
       const t = st.trade || {}, own = GOODS.filter(k => my()[k]).map(k => `give:${k}`), other = GOODS.filter(k => k !== t.give).map(k => `get:${k}`);
-      return { ...!t.give ? line('swap', own) : !t.get ? line('swap.get', other) : line('swap.go', ['fair']), ok: [...own, ...other, 'skip'] };
+      return { ...line('swap', !t.give ? own : !t.get ? other : ['fair']), ok: [...own, ...other, 'skip'] };
     }
-    // The book of costs: opened, read, closed.
-    const book = () => { const l = G().lesson, open = st.sheet === 'prices'; if (open) l.book = true; return !!l.book && !open; };
+    // What things cost: the hammer opened, read, closed.
+    const costs = () => { const l = G().lesson, open = st.sheet === 'build'; if (open) l.costs = true; return !!l.costs && !open; };
     // A few turns later: my turn again, with enough for a town and a card (the same time of day).
     const later = () => { const g = G(), hands = g.s.hands.map((h, i) => i ? h : { ...LATER }); g.s = { ...g.s, turn: 0, phase: 'main', round: g.s.round + 4, fair: false, offers: [], undo: null, last: [], hands, known: hands }; };
     const STEPS = [
       word('goal'),
-      word('fields', () => ({ signs: { fields: kinds('las', 'gory', 'glina'), goods: true } })),
-      word('fields.more', () => ({ signs: { fields: kinds('zboze', 'owce', 'pust'), goods: true } })),
+      word('fields', () => ({ signs: { fields: ISLE, goods: true } })),
       word('corner', () => ({ signs: { fields: touching(OWN), goods: true, home: OWN } })),
-      { place: SECOND, hint: 'place', done: house(2), view: put('village', { near: true }), after() { const g = G(), more = h => Object.fromEntries(GOODS.flatMap(k => (h[k] || 0) + (EXTRA[k] || 0) ? [[k, (h[k] || 0) + (EXTRA[k] || 0)]] : [])); g.s = { ...g.s, hands: g.s.hands.map((h, i) => i ? h : more(h)) }; } },
+      { place: SECOND, hint: 'place', done: house(2), view: put('village', { near: true }, true), after() { const g = G(), more = h => Object.fromEntries(GOODS.flatMap(k => (h[k] || 0) + (EXTRA[k] || 0) ? [[k, (h[k] || 0) + (EXTRA[k] || 0)]] : [])); g.s = { ...g.s, hands: g.s.hands.map((h, i) => i ? h : more(h)) }; } },
       { place: edge(3, 2, 'NE'), done: roads(2), view: put('road') },
       { hint: 'roll', done: s => s.phase === 'main', view: () => line('roll', ['roll']) },
-      word('goods', () => ({ signs: { fields: ISLE.filter(f => f.n === 8), goods: true } })),
-      word('odds', () => ({ more: odds() })),
-      word('best', () => ({ signs: { fields: ISLE.filter(f => f.n === 6 || f.n === 8) } })),
-      { place: edge(3, 2, 'E'), hint: 'build', done: roads(3), view: build('droga', 'build') },
-      { done: book, view: () => st.sheet === 'prices' ? line('book.in', ['close']) : line('book', ['sheet:prices']) },
+      word('goods', () => ({ signs: { fields: ISLE.filter(f => f.n === 8), goods: true }, ...st.play.bar === 'zbiory' && { more: `<p>${W('lesson.harvest')}</p>`, glow: ['sheet:harvest'] } })),      // the third button may be another one by the settings
+      word('odds', () => ({ more: odds(), signs: { fields: ISLE.filter(f => f.n === 6 || f.n === 8) } })),
+      { place: edge(3, 2, 'E'), hint: 'build', done: roads(3), view: build('droga', 'build', { pick: 'build.pick' }) },
+      { done: costs, view: () => st.sheet === 'build' ? line('costs.in', ['close']) : line('costs', ['sheet:build']) },
       { hint: 'trade', done: s => !!s.hands[0].glina, view: trade, after() { st.sheet = null; st.trade = undefined; } },
-      { place: corner(3, 2, 2), done: house(3), view: build('wies', 'second', { near: true }) },
+      { place: corner(3, 2, 2), done: house(3), view: build('wies', 'second', { signs: { near: true } }) },
       { hint: 'end', done: s => s.turn !== 0, view: () => line('end', ['end'], victory()) },
       { done: s => s.phase === 'market' && s.pending.join() === '0', view: () => line('others', [], { who: G().names[G().turn] }) },
       word('seven', () => ({ say: { n: R.HAND } })),
@@ -99,7 +98,7 @@
 
     // ---- what is on the screen: the plate with the sentence, over a window too; and the light around what is meant
     const skip = () => btn('unlearn', W('lesson.skip'), 'lskip');
-    const plate = over => { if (!on() || aside() || over !== ['trade', 'market', 'prices'].includes(st.sheet)) return ''; const v = view(); return `<div class="lesson${['trade', 'prices'].includes(st.sheet) ? ' high' : ''} pn pn-maly" role="status"><p>${v.say}</p>${v.more || ''}<div class="lgo">${skip()}${v.next ? B('off', 'learn', W('next')) : ''}</div></div>`; };
+    const plate = over => { if (!on() || aside() || over !== ['trade', 'market'].includes(st.sheet)) return ''; const v = view(); return `<div class="lesson${st.sheet === 'trade' ? ' high' : ''} pn pn-maly" role="status"><p>${v.say}</p>${v.more || ''}<div class="lgo">${skip()}${v.next ? B('off', 'learn', W('next')) : ''}</div></div>`; };
     function light(layers) {
       const lit = on() && !aside() && !G().air && !G().rolling ? [...view().lit, ...view().glow || []] : [];
       for (const l of layers) for (const e of l.querySelectorAll?.('[data-a]') || []) e.classList.toggle('here_', lit.includes(e.dataset.a));
