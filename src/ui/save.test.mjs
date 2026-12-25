@@ -1,5 +1,5 @@
 // Round 21, last part of the app: the game that saves itself, the errors that go to the server, the market day switch, and coming back to a room. Played through the app, with an empty screen instead of a browser.
-import test from 'node:test'; import assert from 'node:assert/strict'; import './in-polish.mjs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../errors.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { letIn, addBots } from './let-in.mjs'; import './in-polish.mjs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../errors.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, home: (cells, h) => ({ name: h.kind === 'wies' ? 'wies1' : 'miasto0', x: h.at[0], y: h.at[1], ax: .5, ay: .5 }), dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
 globalThis.OstojaView = { create: () => ({ W: 125, x: 0, y: 0, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: (x, y) => `left:${x}px;top:${y}px` }) };
@@ -157,14 +157,14 @@ function phones() {
   return { relay, phone: (name, store = memory({ 'ostoja.name': name })) => mount({ store, connect: connect(store) }), room: () => [...relay.rooms.values()][0].room };
 }
 test('28 online: the host sets it, the waiting room names it, the host changes it there', async () => {
-  const { relay, phone, room } = phones(), a = phone('Ola'), b = phone('Kuba'); a.tap('go:online'); a.tap('newroom'); a.st.set.seats = [{ me: 1 }, { open: 1 }]; a.tap('set:set.market=false'); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room opens');
-  assert.equal(room().data.set.market, false); assert.match(a.html(), /bez targu/); const code = /<b>(\w{6})<\/b>/.exec(a.html())[1]; b.tap('go:online'); b.tap('tojoin'); b.st.code = code; b.tap('enter'); await until(() => b.st.screen === 'lobby', 'the guest is in'); assert.match(b.html(), /bez targu/);
+  const { relay, phone, room } = phones(), a = phone('Ola'), b = phone('Kuba'); a.tap('go:online'); a.tap('newroom'); a.tap('set:set.market=false'); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room opens');
+  assert.equal(room().data.set.market, false); assert.match(a.html(), /bez targu/); const code = /<b>(\w{6})<\/b>/.exec(a.html())[1]; b.tap('go:online'); b.tap('tojoin'); b.st.code = code; b.tap('enter'); await letIn(a); await until(() => b.st.screen === 'lobby', 'the guest is in'); assert.match(b.html(), /bez targu/);
   a.tap('roomset'); assert.match(a.html(), /aria-label="Dzień targowy po siódemce" aria-pressed="false"/); a.tap('set:set.market=true'); a.tap('setroom'); await until(() => room().data.set.market === true && /dzień targowy/.test(b.html()), 'changed for both');
   a.tap('launch'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the game starts'); assert.equal(R.on(b.st.game.s, 'market'), true); assert.deepEqual([...a.faults, ...b.faults], []); a.end(); b.end(); relay.end();
 });
 test('30 online: host and guest close the app in the middle of a game and both come back to their seats', async () => {
-  const { relay, phone, room } = phones(); let a = phone('Ola'), b = phone('Kuba'); a.tap('go:online'); a.tap('newroom'); a.st.set.seats = [{ me: 1 }, { open: 1 }]; a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room opens');
-  const code = /<b>(\w{6})<\/b>/.exec(a.html())[1]; b.tap('go:online'); b.tap('tojoin'); b.st.code = code; b.tap('enter'); await until(() => /Kuba/.test(a.html()), 'the guest is in'); a.tap('launch'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the game starts');
+  const { relay, phone, room } = phones(); let a = phone('Ola'), b = phone('Kuba'); a.tap('go:online'); a.tap('newroom'); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room opens');
+  const code = /<b>(\w{6})<\/b>/.exec(a.html())[1]; b.tap('go:online'); b.tap('tojoin'); b.st.code = code; b.tap('enter'); await letIn(a); await until(() => /Kuba/.test(a.html()), 'the guest is in'); a.tap('launch'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the game starts');
   assert.equal(a.store.getItem(Save.KEY), null, 'an online game is the server\'s'); const host = room().data.host;
   for (const who of ['host', 'guest', 'both']) {
     const stores = [a.store, b.store], closed = who === 'host' ? [0] : who === 'guest' ? [1] : [0, 1], seats = [a.st.game.s.me, b.st.game.s.me];
@@ -176,7 +176,7 @@ test('30 online: host and guest close the app in the middle of a game and both c
 });
 test('30 online: a game on the phone waits behind the online one and is still there afterwards', async () => {
   const { relay, phone } = phones(); const solo = table({ store: memory({ 'ostoja.name': 'Ola' }) }); solo.play({ type: 'end', player: 0 }); const kept = solo.store.getItem(Save.KEY); solo.end();
-  const a = phone('Ola', solo.store); a.tap('go:online'); a.tap('newroom'); a.st.set.seats = [{ me: 1 }, { bot: 1 }]; a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room'); a.tap('launch'); await until(() => a.st.screen === 'game', 'the game');
+  const a = phone('Ola', solo.store); a.tap('go:online'); a.tap('newroom'); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room'); await addBots(a, 1); a.tap('launch'); await until(() => a.st.screen === 'game', 'the game');
   a.a.end(); const q = phone('', solo.store); let html = q.html(); assert.match(html, /Wróć do pokoju/); assert.match(html, WAITS); q.tap('resume'); await until(() => q.st.screen === 'game', 'back'); assert.equal(q.st.kept.s.players, 3); assert.equal(q.store.getItem(Save.KEY), kept);
   q.tap('sheet:pause'); q.tap('sheet:quit'); q.tap('quit'); html = q.html(); assert.match(html, WAITS); assert.doesNotMatch(html, /Wróć do pokoju/); on(q); assert.equal(q.st.game.s.players, 3); assert.deepEqual(q.faults, []); q.end(); relay.end();
 });

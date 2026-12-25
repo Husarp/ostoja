@@ -1,0 +1,47 @@
+// PLAN 282 to 285 and 288 on the screens: a room is set up without players, people ask to come in, the setups are remembered, the colour has a button with words.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { letIn, addBots } from './let-in.mjs'; import './in-polish.mjs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
+const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 700, offsetWidth: 340 });
+globalThis.OstojaView = { create: () => ({ W: 125, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: () => '' }) };
+await import('./save.js'); await import('./app.js'); const art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
+const until = async (f, why) => { for (const end = Date.now() + 8000; !f();) { assert.ok(Date.now() < end, `never: ${why}`); await sleep(2); } };
+const FAST = { ping: 5000, silent: 20_000, answer: 3000, wake: 500, grace: 300, retry: [5, 10] };
+const relay = OstojaRelay.create({ delay: 0, times: { pause: 1, show: 1, again: 60_000 } }), all = [];
+function mount(store = memory({ 'ostoja.name': 'Ola' })) {
+  const el = node(), kids = [node(), node(), node(), node()], faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect: onchange => OstojaOnline.create({ url: 'http://page', store, onchange, Socket: relay.Socket, fetch: relay.fetch, times: FAST }), log: { report: (k, e) => faults.push(e), step() {} } });
+  const p = { ...a, store, faults, page: kids[3], html: () => kids[3].innerHTML, tap(x) { const [k, ...v] = x.split(':'); assert.ok(kids[3].innerHTML.includes(`data-a="${x}"`), `no button ${x}`); a.DO[k](v.join(':')); a.draw(); } }; all.push(p); return p;
+}
+const host = async p => { p.tap('go:online'); p.tap('newroom'); p.tap('host'); await until(() => p.st.screen === 'lobby', 'the room'); return /<b>(\w{6})<\/b>/.exec(p.html())[1]; }, guest = name => mount(memory({ 'ostoja.name': name })), knock = (p, code) => { p.DO.go('join'); p.st.code = code; p.draw(); p.tap('enter'); };
+test.after(() => { all.forEach(p => p.end()); relay.end(); assert.deepEqual(all.flatMap(p => p.faults), []); });
+
+test('282: a new room asks for the rules only; how many points it takes is a span', () => {
+  const p = mount(); p.tap('go:online'); p.tap('newroom'); const h = p.html(); assert.doesNotMatch(h, /data-a="(level|more|less|hues|nameseat)/); assert.match(h, /gra do <b>12–15<\/b> punktów, zależnie od liczby graczy/); assert.match(h, /bez limitu/); p.tap('size:srednia'); assert.match(p.html(), /<b class="sv">10–13<\/b>/);
+  p.DO.go('menu'); p.draw(); p.tap('go:setup'); assert.match(p.html(), /data-a="level:1".*data-a="more"/s); assert.equal(p.st.set.size, 'duza', 'the other setup is as it was');
+});
+test('282, 288: the waiting room shows every seat, bots come and go, the points follow who is there, my colour has a button with words', async () => {
+  const p = mount(), code = await host(p); assert.match(p.html(), /5 wolnych miejsc/); assert.equal(p.html().match(/data-a="addbot:/g).length, 5); assert.match(p.html(), /do 15 punktów przy 2 graczach/); await addBots(p, 1, 2, 3); assert.match(p.html(), /2 wolne miejsca/); assert.match(p.html(), /do 12 punktów przy 4 graczach/); assert.equal(relay.rooms.get(code).room.data.seats.length, 6);
+  assert.match(p.html(), /data-a="hues:0"[^>]*><i class="ic i-pedzel"><\/i>Zmień kolor/); p.tap('hues:0'); p.tap('dye:4'); await until(() => relay.rooms.get(code).room.data.seats[0].hue === 4, 'the colour'); const q = mount(); q.tap('go:setup'); assert.match(q.html(), /data-a="hues:0"[^>]*><i class="ic i-pedzel"><\/i><span>Zmień kolor/);
+});
+test('283: the host is asked over whatever lies open, one after the other; a tap that comes too early decides nothing', async () => {
+  const a = mount(), code = await host(a), b = guest('<b>Kuba'), c = guest('Zosia'); a.tap('rename'); a.st.nick = 'Olga'; knock(b, code); await until(() => /letin:/.test(a.html()), 'the question'); knock(c, code); await until(() => /Czeka jeszcze: 1/.test(a.html()), 'both'); assert.match(a.html(), /class="nick"/, 'the name is still being typed'); assert.match(a.html(), /&#60;b&#62;?Kuba|b Kuba/);
+  assert.match(b.html(), /Czekasz, aż Ola cię wpuści/); const id = /letin:(\d+)/.exec(a.html())[1]; a.tap(`letin:${id}`); await sleep(20); assert.equal(b.st.screen, 'join', 'too early'); await letIn(a, false); await until(() => /nie wpuścił cię/.test(b.html()), 'refused'); assert.equal(b.st.screen, 'join');
+  assert.match(a.html(), /Zosia/); a.tap(/data-a="(letin:\d+)"/.exec(a.html())[1]); assert.equal(c.st.screen, 'join', 'a second tap does not let the next one in'); await letIn(a); await until(() => c.st.screen === 'lobby', 'in'); assert.doesNotMatch(a.html(), /letin:/); assert.equal(a.st.sheet, 'name'); a.tap('named');
+  b.tap('close'); b.tap('enter'); await until(() => /Niedawno była odmowa/.test(b.html()), 'a little later'); b.tap('close');
+  // removed with the tick: banned, also for the next question
+  a.tap('pick:1'); a.tap('set:ban=true'); a.tap('free:1'); await until(() => /zablokował/.test(c.html()), 'banned'); c.tap('close'); knock(c, code); await until(() => c.st.sheet === 'fault', 'the window'); assert.match(c.html(), /zablokował/); assert.equal(a.st.ban, false, 'the tick is off again');
+});
+test('283: whoever waits can give up, and hears when the host is not there', async () => {
+  const a = mount(), code = await host(a), b = guest('Kuba'); knock(b, code); await until(() => /letin:/.test(a.html()), 'the question'); b.tap('unask'); await until(() => !/letin:/.test(a.html()), 'gone'); assert.match(b.html(), /data-a="enter"/); assert.equal(b.st.sheet, null);
+  b.tap('enter'); await until(() => /letin:/.test(a.html()), 'again'); a.end(); await until(() => /Ola: brak połączenia/.test(b.html()), 'the host is away'); const again = mount(a.store); again.tap('resume'); await until(() => /letin:/.test(again.html()), 'asked when back'); await letIn(again); await until(() => b.st.screen === 'lobby', 'in');
+});
+test('285: both setups come back as they were left, each its own; the island is a new one, broken values are ignored', async () => {
+  const store = memory({ 'ostoja.name': 'Ola' }), p = mount(store); p.tap('go:setup'); for (const x of ['size:ogromna', 'set:set.deal=losowy', 'set:set.tales=false', 'set:set.clock=60']) { p.DO[x.split(':')[0]](x.slice(x.indexOf(':') + 1)); p.draw(); } p.tap('level:1'); p.tap('seat:1=4'); const seed = p.st.set.seed;
+  p.DO.go('online'); p.draw(); p.tap('newroom'); assert.deepEqual([p.st.set.size, p.st.set.deal, p.st.set.tales, p.st.set.clock], ['duza', 'rowny', true, 0]); p.DO.size('srednia'); p.DO.set('set.trade=wszyscy'); p.draw(); assert.doesNotMatch(store.getItem('ostoja.setup.online'), /seats|seed/); assert.doesNotMatch(store.getItem('ostoja.setup'), /seed/);
+  const q = mount(store); q.tap('go:setup'); assert.deepEqual([q.st.set.size, q.st.set.deal, q.st.set.tales, q.st.set.clock, q.st.set.trade, q.st.set.seats[1].bot], ['ogromna', 'rowny', false, 60, 'tura', 4], 'all but random numbers, which nobody gets without asking (208)'); assert.ok(Number.isInteger(q.st.set.seed) && Number.isInteger(seed)); q.DO.go('online'); q.draw(); q.tap('newroom'); assert.deepEqual([q.st.set.size, q.st.set.trade, q.st.set.clock], ['srednia', 'wszyscy', 0]);
+  const x = mount(memory({ 'ostoja.name': 'Ola', 'ostoja.setup.online': '{"size":"mini","clock":7,"costs":"wlasne","own":{"x":1},"awards":false}' })); x.tap('go:online'); x.tap('newroom'); assert.deepEqual([x.st.set.size, x.st.set.clock, x.st.set.costs, x.st.set.awards], ['duza', 0, 'klasyczne', false]);
+});
+test('the next game in a room begins at once while everybody is there, and opens the room when somebody has left', async () => {
+  const a = mount(), code = await host(a), b = guest('Kuba'); knock(b, code); await letIn(a); await until(() => b.st.screen === 'lobby', 'in'); const room = relay.rooms.get(code).room, over = () => { room.data.phase = 'over'; room.data.state = { ...room.data.state, over: { reason: 'cel', winner: 0, best: [0], points: [1, 1] } }; relay.cut(); };
+  a.tap('launch'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the game'); over(); await until(() => a.st.screen === 'result' && room.here().length === 2, 'the end'); a.DO.again(); await until(() => room.data.phase === 'game' && a.st.screen === 'game', 'the next one');
+  over(); await until(() => a.st.screen === 'result' && room.here().length === 2, 'the end'); b.end(); await until(() => room.here().length === 1, 'gone'); a.DO.again(); await until(() => a.st.screen === 'lobby', 'the room'); assert.equal(room.data.seats.length, 6);
+});
