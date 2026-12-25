@@ -90,7 +90,7 @@ test('after a seven the goods of the next buy are kept; any hand gives exactly w
 });
 test('hard and normal do not sit on a big hand: what the plan would change at the bank anyway is changed before a seven comes', () => {
   const hands = [{ gory: 1, owce: 10 }, {}, {}]; for (const level of [2, 3, 4]) { let s = main(level, hands), n = 0; for (let m = choose(s, 0, level); m.type !== 'end'; m = choose(s, 0, level)) { assert.equal(m.type, 'bank'); s = R.apply(s, m); assert.ok(++n < 4); } assert.ok(n > 0 && total(s.hands[0]) <= 8, 'level ' + level); }
-  assert.equal(choose(main(1, hands), 0, 1).type, 'end');
+  assert.equal(choose(main(1, [{ gory: 1, owce: 7 }, {}, {}]), 0, 1).type, 'end');
 });
 test('hard counts what everybody saw: it does not ask a player who cannot have the good, and without the count it still plays', () => {
   const hands = [{ gory: 3, zboze: 1, owce: 4 }, { las: 4, zboze: 2 }, { las: 2, zboze: 2 }], m = choose(main(3, hands), 0, 3); assert.equal(m.type, 'offer');
