@@ -447,7 +447,7 @@
         const h = OstojaBoard.home(g.map.cells, { kind, v: 0, at: [p.x, p.y] }), n = `${h.name}-${hue(me)}`; return `<img class="ghost at" src="parts/${n}.webp" alt="" style="${V.pos(h.x, h.y)};width:${art[n].width * V.W / 320}px;--at:translate(${-h.ax * 100}%,${-h.ay * 100}%)">`; };
       if (g.mode?.kind === 'zlodziej' || g.mode?.kind === 'dozynki') { const { at: p, places } = g.mode; for (const q of places) out.push(`<i class="hexa${q === p ? ' on' : ''}" style="${V.pos(q.x, q.y)};width:${V.W}px;height:${V.W * .72}px"></i>`); }
       else if (g.mode) { const { kind, at: p, places } = g.mode; if (st.play.spots || g.lesson) for (const q of places) if (q !== p) out.push(kind === 'droga' ? lane(q) : `<i class="hole ${kind === 'zaciag' ? 'rycerz' : kind}" style="${V.pos(...around(kind === 'zaciag' ? 'rycerz' : kind, q))}"><i></i></i>`); if (p) out.push(ghost(kind, p)); }      // a road: a long shape lying along it; a house: a circle; all stay while one is chosen; switched off (settings) only the chosen place shows
-      V.signs(out.join(''));
+      if (g.lesson) out.push(Lesson.signs(V)); V.signs(out.join(''));
     }
 
     // ---- game screen: the island gets the room; nobody's points are shown before the end
