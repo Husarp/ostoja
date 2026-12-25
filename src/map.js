@@ -4,7 +4,7 @@
   const STEP = { NE: [1, -1], E: [2, 0], SE: [1, 1], SW: [-1, 1], W: [-2, 0], NW: [-1, -1] }, DIRS = Object.keys(STEP), key = (q, r) => `${q},${r}`;
   const SIZES = { srednia: { fields: 37, players: 4 }, duza: { fields: 61, players: 6 }, ogromna: { fields: 91, players: 6 } };
   const forPlayers = n => n <= 3 ? 'srednia' : n <= 5 ? 'duza' : 'ogromna';      // the suggested size
-  const SHAPES = ['losowa', 'wyspa', 'zatoka', 'laguna', 'dluga'], LOOKS = { las: 4, gory: 2, glina: 1, zboze: 2, owce: 3, pust: 4 };      // pictures per kind of field
+  const SHAPES = ['losowa', 'wyspa', 'zatoka', 'laguna', 'dluga'], LOOKS = { las: 4, gory: 5, glina: 3, zboze: 2, owce: 10, pust: 4 };      // pictures per kind of field. owce: the even ones are one meadow with its sheep in other places, the odd ones are glades
   const FIELDS = { las: 4, zboze: 4, owce: 4, gory: 3, glina: 3, pust: 1 }, NUMBERS = { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 };
   const pips = n => n ? 6 - Math.abs(7 - n) : 0;
   // The even deal lays its numbers in this order, round and round: strong ones stand well apart in it, and so do equal ones.
@@ -31,7 +31,8 @@
     // Even deal: swap pairs while it gets better. Random deal: one shuffle, nothing corrected, like shuffled tiles on a table.
     const settle = (list, prop, cost, tries) => { let now = cost(); for (let i = 0; i < tries && now > 0 && list.length > 1; i++) { const a = list[Math.floor(R() * list.length)], b = list[Math.floor(R() * list.length)]; if (a[prop] === b[prop]) continue; [a[prop], b[prop]] = [b[prop], a[prop]]; const next = cost(); if (next <= now) now = next; else [a[prop], b[prop]] = [b[prop], a[prop]]; } };
     const most = t => t === 'pust' ? 1 : (['glina', 'gory'].includes(t) ? 2 : 3) + (count > 75 ? 1 : 0);      // fields of one kind side by side
-    const groups = () => { const seen = new Set(); let bad = 0; for (const c of cells) { if (seen.has(c)) continue; const q = [c]; seen.add(c); for (const x of q) for (const o of by.get(x)) if (o.t === c.t && !seen.has(o)) { seen.add(o); q.push(o); } bad += Math.max(0, q.length - most(c.t)); } return bad; };
+    const kin = (c, seen = new Set()) => { const q = [c]; seen.add(c); for (const x of q) for (const o of by.get(x)) if (o.t === c.t && !seen.has(o)) { seen.add(o); q.push(o); } return q; };      // a field and all of its kind that hang together with it
+    const groups = () => { const seen = new Set(); let bad = 0; for (const c of cells) { if (seen.has(c)) continue; const q = kin(c, seen); bad += Math.max(0, q.length - most(c.t)); } return bad; };
     mix(share(FIELDS, count)).forEach((t, i) => { cells[i].t = t; }); if (deal === 'rowny') settle(cells, 't', groups, 4000);
     const paid = (deal === 'rowny' ? spiral() : cells).filter(c => c.t !== 'pust'), kinds = Object.keys(FIELDS).filter(t => t !== 'pust'), from = deal === 'rowny' ? Math.floor(R() * ORDER.length) : 0, numbers = deal === 'rowny' ? paid.map((_, i) => ORDER[(from + i) % ORDER.length]) : mix(share(NUMBERS, paid.length)); for (const c of cells) c.n = 0; numbers.forEach((n, i) => { paid[i].n = +n; });
     // Along the shore from field to field, then the next ring inwards, until every field has had its turn. The hand on the shore side leads; at a dead end it goes on at the nearest field of the same ring.
@@ -58,7 +59,12 @@
     }
     // The goods get about the same share of good numbers: the average of a kind stays close to that of the island.
     function uneven() { const average = paid.reduce((s, c) => s + pips(c.n), 0) / paid.length; let bad = 0; for (const t of kinds) { const l = paid.filter(c => c.t === t); bad += Math.max(0, Math.abs(l.reduce((s, c) => s + pips(c.n), 0) / l.length - average) - .35) * 8; } return bad; }
-    const used = {}; for (const c of cells) c.v = (used[c.t] = (used[c.t] ?? Math.floor(R() * 4)) + 1) % LOOKS[c.t];
+    // The pictures of a kind take turns from a drawn one on; never the same beside itself where it can be helped, nor the same meadow
+    const start = {}, uses = {}; for (const c of cells) if (!(c.t in start)) { start[c.t] = Math.floor(R() * LOOKS[c.t]); uses[c.t] = Array(LOOKS[c.t]).fill(0); }
+    for (const first of cells) if (first.v === undefined) for (const c of kin(first)) {      // group by group, from each field to those beside it
+      const n = uses[c.t], beside = by.get(c).filter(o => o.t === c.t && o.v !== undefined), worse = v => n[v] * 10 + beside.reduce((s, o) => s + (o.v === v ? 1000 : c.t === 'owce' && o.v % 2 === 0 && v % 2 === 0 ? 5 : 0), 0);
+      c.v = n.map((_, i) => (start[c.t] + i) % n.length).reduce((a, b) => worse(b) < worse(a) ? b : a); n[c.v]++;
+    }
     // Harbours: few, on open sea only and never in a narrow bay, well apart; no good comes twice before all five have had one, about half are 3 for 1
     const spot = o => [o.q / 2 + STEP[o.e][0] * .25, o.r * .54 + STEP[o.e][1] * .27], open = (c, e) => [1, 2, 3].every(n => !at.has(key(c.q + n * STEP[e][0], c.r + n * STEP[e][1]))) && [1, 5].every(n => { const s = STEP[DIRS[(DIRS.indexOf(e) + n) % 6]]; return !at.has(key(c.q + STEP[e][0] + s[0], c.r + STEP[e][1] + s[1])); }), shore = cells.flatMap(c => DIRS.filter(e => !at.has(key(c.q + STEP[e][0], c.r + STEP[e][1]))).map(e => ({ q: c.q, r: c.r, e }))), ports = [], want = Math.max(5, Math.round(count / 9));
     for (const gap of [3, 2.5, 2, 1.5, 1.2]) for (const o of mix(shore)) { if (ports.length >= want) break; if (!open(o, o.e)) continue; const p = spot(o); if (ports.every(x => { const y = spot(x); return Math.hypot(p[0] - y[0], (p[1] - y[1]) * 1.4) > gap; })) ports.push(o); }
