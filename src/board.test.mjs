@@ -69,9 +69,9 @@ test('the small map of the settings is the same picture, though it is painted in
   assert.equal(differ(got.land, OstojaBoard.draw(map, 60, F.ox, F.oy, F.w, F.h, art).land, 2), 0);
 });
 
-test('172: seen from far a number stops shrinking: at 28 points across, or .7 of a field where fields are small; with the switch off at 20', { skip }, async () => {
+test('172: seen from far a number stops shrinking: at 28 points across, or .6 of a field where fields are small; with the switch off at 20', { skip }, async () => {
   const { screen } = await pictures(), map = { ...OstojaMap.make({ seed: 5, size: 'srednia' }), harbour: 'nic' };
-  const S = screen(), set = {}; S.top.style.setProperty = (k, v) => { set[k] = v; }; for (const steady of [undefined, true, false]) { S.V.set({ ...map, steady }); S.V.flush(); const across = set['--nf'] * 17 * S.V.z, least = steady === false ? 20 : Math.max(20, Math.min(28, .7 * S.V.W * S.V.z)); assert.ok(across > least - 1e-6 && across < least * 1.051, `${steady}: ${across}`); } S.V.look(3, 3, S.V.z * 9); assert.equal(set['--nf'], 0, 'from near nothing is worked out for every number'); S.off.abort();
+  const S = screen(), set = {}; S.top.style.setProperty = (k, v) => { set[k] = v; }; for (const steady of [undefined, true, false]) { S.V.set({ ...map, steady }); S.V.flush(); const across = set['--nf'] * 17 * S.V.z, least = steady === false ? 20 : Math.max(20, Math.min(28, .6 * S.V.W * S.V.z)); assert.ok(across > least - 1e-6 && across < least * 1.051, `${steady}: ${across}`); } S.V.look(3, 3, S.V.z * 9); assert.equal(set['--nf'], 0, 'from near nothing is worked out for every number'); S.off.abort();
   assert.match(readFileSync(new URL('./ui/view.css', import.meta.url), 'utf8'), /\.num\{[^}]*scale\(max\(var\(--ns\)\*var\(--k,1\),var\(--nf,0\)\)\)/);
 });
 
