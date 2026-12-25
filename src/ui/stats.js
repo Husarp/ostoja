@@ -15,9 +15,9 @@
     const table = (points, names, hues) => points ? `<h5>${say('stats.points')}</h5><ol class="tally${names.length > 3 ? ' two' : ''}">${names.map((n, p) => ({ n, p, x: points[p] })).sort((a, b) => b.x - a.x).map(o => `<li>${cot(hues[o.p] ?? o.p)}<span>${o.n}</span><b>${o.x}</b></li>`).join('')}</ol>` : '';
     // Where the points of a player come from: [picture, name, points] for villages, towns, cards and awards; nothing when they do not add up to the points.
     function sources(s, p) {
-      const n = kind => s.map.houses.filter(h => h.team === p && h.kind === kind).length * M.POINTS[kind], l = [
-        [`<img src="parts/wies1-${hue(p)}.webp" alt="">`, 'sum.wies', n('wies')], [pic(`miasto-${T[p]}`), 'sum.miasto', n('miasto')], [pic('tk-lupek-kronika'), 'card.kronika', s.over.kronika?.[p] || 0],
-        ...Object.entries(s.awards || {}).map(([k, who]) => [pic(`aw-a-${k}`), `award.${k}`, who === p ? R.AWARDS[k].points : 0])].filter(x => x[2]);
+      const n = kind => s.map.houses.filter(h => h.team === p && h.kind === kind).length * R.worth(s)[kind], l = [
+        [`<img src="parts/wies1-${hue(p)}.webp" alt="">`, 'sum.wies', n('wies')], [pic(`miasto-${T[p]}`), 'sum.miasto', n('miasto')], [pic('tk-lupek-kronika'), 'card.kronika', (s.over.kronika?.[p] || 0) * R.worth(s).kronika],
+        ...Object.entries(s.awards || {}).map(([k, who]) => [pic(`aw-a-${k}`), `award.${k}`, who === p ? R.worth(s)[k] : 0])].filter(x => x[2]);
       return l.reduce((a, x) => a + x[2], 0) === final()[p] ? l : [];
     }
     const nick = n => `<p${wide(n) ? ' class="long"' : ''}>${n}</p>`, time = ms => { const m = Math.max(1, Math.round(ms / 60_000)), h = Math.floor(m / 60); return h ? say('sum.hours', { h, m: m % 60 }) : say('sum.minutes', { n: m }); };

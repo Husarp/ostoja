@@ -3,9 +3,15 @@
 (root => {
   const M = root.OstojaMoves, STEP = root.OstojaMap.STEP, GOODS = M.GOODS, HAND = 7, OFFERS = 10, TWICE = 2, FLOOD = 30, ANY = 7, WAYS = 3, SWAPS = 1, WISHES = 5, CLOCKS = [0, 45, 60, 90, 120], STANDSTILL = 30;      // goods a seven lets a player keep whole; offers one player may make in one turn (only the newest stays open, and beside it the question "what are you looking for?"), see limit(), and how often the same one, see again(); the most in "for so many of anything"; how many ways to pay one offer may name; goods one may swap on the market day; wishes one player may say in one turn; seconds a turn may last, 0 = no clock; rounds without any point before the game is called off
   // Points to win, [players 2, 3, 4, 5, 6]; the same with and without tale cards and awards. Measured with tools/simulate.mjs. null = too crowded, not allowed.
-  const TARGETS = { srednia: [13, 11, 10, 10, 10], duza: [15, 13, 12, 12, 12], ogromna: [17, 15, 14, 14, 14] };
+  const TARGETS = { srednia: [9, 8, 7, 7, 7], duza: [10, 9, 8, 8, 8], ogromna: [12, 10, 9, 9, 9] };
   // more: the slider of a new game, -10 to 10, 0 = as measured. To the right up to twice as many: with up to 2.4 times as many the bots still got there in every one of 1200 games, without cards and awards too, in about half as many rounds again (tools/simulate.mjs --target); to the left down to six tenths.
-  const target = (size, players, more = 0) => { const n = TARGETS[size]?.[players - 2]; return n ? Math.round(n * (1 + more * (more > 0 ? .1 : .04))) : null; };
+  // set: { scoring, values, tales, awards } of the game. With own values the number grows or shrinks as much as what a winner usually has at the end, so that a game stays about as long.
+  // haul: those points. Measured, large map, 4 players: the more a town gives beside a village, the more of about five houses become towns; and how often the winner has an award, and how many Kroniki.
+  const haul = (w, { tales, awards }) => { const step = w.miasto - w.wies, x = step / w.wies; return w.wies * (5.3 - .45 * Math.min(x, 2)) + step * Math.min(1.65 * x, 3.6) + (awards === false ? 0 : .7 * w.droga + .1 * w.porty) + (tales === false ? 0 : .3 * w.kronika); };
+  function target(size, players, more = 0, set = {}) {
+    const n = TARGETS[size]?.[players - 2]; if (!n) return null; const w = worths(set.scoring ?? 'zwykle', set.values) || WORTH;
+    return Math.max(2 * w.wies + 1, Math.round(n * (haul(w, set) / haul(WORTH, set)) * (1 + more * (more > 0 ? .1 : .04))));      // two villages stand before the first turn
+  }
   // Tale cards: how many of each kind are in the deck, [players 2, 3, 4, 5, 6].
   const TALES = {
     danina: { deck: [2, 3, 3, 4, 4] },
@@ -16,7 +22,7 @@
     dozynki: { deck: [3, 3, 4, 5, 6] },
     kronika: { deck: [2, 3, 3, 4, 4] },
   };
-  const AWARDS = { droga: { least: 5, points: 2 }, rycerze: { least: 3, points: 2 }, porty: { least: 2, points: 2 } };
+  const AWARDS = { droga: { least: 5 }, rycerze: { least: 3 }, porty: { least: 2 } };
   const must = (ok, why) => { if (!ok) throw new Error('Illegal move: ' + why); }, cellKey = c => `${c.q},${c.r}`, sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0), clean = o => Object.fromEntries(Object.entries(o).filter(x => x[1]));
   const on = (s, k) => s.on?.[k] ?? true;      // is this part of the game played? `on` holds the switches of a game (thief, knights, market); a game from before them has everything
   const daytime = round => ['dzien', 'dzien', 'zachod', 'noc'][(round - 1) % 4];
@@ -24,6 +30,10 @@
   // What things cost in this game; a game from before the choice has the old costs. prices: the table for a set of costs by its name, or for own ones (1 to 7 goods a thing), null when they are not right.
   const cost = s => s.cost || M.COST, PRICED = ['droga', 'wies', 'miasto', 'karta'];
   const prices = (name, own) => name === 'wlasne' ? own && typeof own === 'object' && Object.keys(own).length === PRICED.length && PRICED.every(k => Object.hasOwn(own, k) && bundle(own[k]) && sum(own[k]) <= 7) ? { ...M.COST, ...Object.fromEntries(PRICED.map(k => [k, { ...own[k] }])) } : null : Object.hasOwn(M.COSTS, name) ? M.COSTS[name] : null;
+  // How many points each thing gives in this game: the two buildings, the three awards, the Kronika card. A game from before the choice (0.5.0 and older) keeps its town of 3 points.
+  // worths: the table for the usual values by their name, or for own ones, null when they are not right: whole numbers up to MOST, a village at least 1, a town no less than a village.
+  const WORTH = { ...M.POINTS, droga: 2, rycerze: 2, porty: 2, kronika: 1 }, BEFORE = { ...WORTH, miasto: 3 }, MOST = 5, worth = s => s.worth || BEFORE, VALUED = ['wies', 'miasto', 'droga', 'porty', 'kronika'];
+  const worths = (name, own) => name === 'zwykle' ? WORTH : name === 'wlasne' && own && typeof own === 'object' && Object.keys(own).length === VALUED.length && VALUED.every(k => Object.hasOwn(own, k) && Number.isInteger(own[k]) && own[k] >= 0 && own[k] <= MOST) && own.wies >= 1 && own.miasto >= own.wies ? { ...WORTH, ...own } : null;
   const count = (s, p) => s.hands[p] ? sum(s.hands[p]) : s.counts[p];      // works on a state and on a view
   function draw(s) { const r = s.rng + 0x6D2B79F5 | 0; let t = Math.imul(r ^ r >>> 15, 1 | r); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; s.rng = r; return ((t ^ t >>> 14) >>> 0) / 4294967296; }      // only on a fresh copy
   const pick = (s, list) => list[Math.floor(draw(s) * list.length)];
@@ -60,14 +70,14 @@
     const pair = new Map(), even = [...free].filter(k => b.g.corners.get(k).c % 2 === 0);
     const join = (k, tried) => { for (const { to } of b.next.get(k)) { if (!free.has(to) || tried.has(to)) continue; tried.add(to); if (!pair.has(to) || join(pair.get(to), tried)) { pair.set(to, k); return true; } } return false; };
     let joined = 0; for (const k of even) if (join(k, new Set())) joined++;
-    return M.POINTS.miasto * (own + free.size - joined);
+    return worth(s).miasto * (own + free.size - joined);
   }
 
   // --- Tale cards and awards. A state has `deck` and `tales` only with the first option, `awards` only with the second.
   const left = s => typeof s.deck === 'number' ? s.deck : s.deck.length, cards = (s, p) => s.tales[p] ? sum(s.tales[p]) : s.cards[p];      // work on a state and on a view
   const ready = (s, p, kind) => kind !== 'kronika' && s.turn === p && !s.played && (s.tales[p]?.[kind] || 0) > (s.bought?.[kind] || 0);      // may this card be played now?
-  const awardPoints = (s, p) => s.awards ? Object.keys(AWARDS).reduce((n, k) => n + (s.awards[k] === p ? AWARDS[k].points : 0), 0) : 0;
-  const points = (s, p) => M.points(s.map, p) + awardPoints(s, p) + (s.tales?.[p]?.kronika || 0);      // on a view the others' Kronika is not in it
+  const awardPoints = (s, p) => s.awards ? Object.keys(AWARDS).reduce((n, k) => n + (s.awards[k] === p ? worth(s)[k] : 0), 0) : 0;
+  const points = (s, p) => M.points(s.map, p, worth(s)) + awardPoints(s, p) + (s.tales?.[p]?.kronika || 0) * worth(s).kronika;      // on a view the others' Kronika is not in it
   const rate = (s, p, good) => { const r = M.rate(s.map, p, good); return s.played === 'jarmark' && s.turn === p ? Math.min(2, r) : r; };
   const plenty = s => { const b = board(s.map); return [...b.cell].filter(([k, c]) => c.t !== 'pust' && k !== s.thief && b.around.get(k).some(x => b.house.get(x)?.team === s.turn)).map(([k]) => k); };      // fields for Dożynki
 
@@ -102,15 +112,15 @@
     s.awards = next;
   }
   // The most points anybody may still hope for; Kronika counts for whoever has unplayed cards, so ending or not ending a game gives nothing away.
-  const hope = (s, p) => outlook(s, p) + (s.awards ? Object.entries(AWARDS).reduce((n, [k, a]) => n + (k === 'rycerze' && !on(s, 'knights') ? 0 : a.points), 0) : 0) + (s.tales ? Math.min(TALES.kronika.deck[s.players - 2], cards(s, p) + left(s)) : 0);
+  const hope = (s, p) => outlook(s, p) + (s.awards ? Object.keys(AWARDS).reduce((n, k) => n + (k === 'rycerze' && !on(s, 'knights') ? 0 : worth(s)[k]), 0) : 0) + (s.tales ? worth(s).kronika * Math.min(TALES.kronika.deck[s.players - 2], cards(s, p) + left(s)) : 0);
   const hopeless = s => !Array.from({ length: s.players }, (_, i) => i).some(i => hope(s, i) >= s.target);
 
-  function create({ map, players, target: goal, tradeRule = 'tura', seed = 1, first = 0, tales = false, awards = false, thief = false, knights = false, market: fair = true, early = false, costs = 'klasyczne', own = null, clock = 0, loose = false }) {      // first: who starts; the first seat wins a little more often, so the app draws it. thief, knights: paused parts of the game, off unless asked for; market: the market day after a seven; early: cards, trade and building before the roll too; costs: a set of M.COSTS, or 'wlasne' with the table in `own`; clock: one of CLOCKS. The rules know no time: whoever runs the game (src/room.js, the app) keeps it; loose: only one person plays, the others are bots, so offers are not counted
+  function create({ map, players, target: goal, tradeRule = 'tura', seed = 1, first = 0, tales = false, awards = false, thief = false, knights = false, market: fair = true, early = false, costs = 'klasyczne', own = null, scoring = 'zwykle', values = null, clock = 0, loose = false }) {      // first: who starts; the first seat wins a little more often, so the app draws it. thief, knights: paused parts of the game, off unless asked for; market: the market day after a seven; early: cards, trade and building before the roll too; costs: a set of M.COSTS, or 'wlasne' with the table in `own`; scoring: 'zwykle' or 'wlasne' with the points of each thing in `values`; clock: one of CLOCKS. The rules know no time: whoever runs the game (src/room.js, the app) keeps it; loose: only one person plays, the others are bots, so offers are not counted
     if (!(players >= 2 && players <= 6)) throw new Error('2 to 6 players');
     if (!['tura', 'wszyscy'].includes(tradeRule)) throw new Error('Unknown trade rule');
-    if (!CLOCKS.includes(clock)) throw new Error('Unknown clock'); const table = prices(costs, own); if (!table) throw new Error('Unknown costs');
-    const points = goal ?? target(map.size, players); if (!(points > 0)) throw new Error('No target for this map and number of players');
-    const s = { v: 1, map: { ...map, roads: [], houses: [] }, players, target: points, tradeRule, rng: Math.imul(seed, 7919) + 101 | 0, on: { thief: !!thief, knights: !!knights, market: !!fair }, early: !!early, clock, loose: !!loose, costs, cost: table, phase: 'start', start: { step: 0, from: null }, first, turn: first, round: 1, dice: null, rolls: [], hands: Array.from({ length: players }, () => ({})), known: Array.from({ length: players }, () => ({})), knights: [], thief: null, offers: [], made: Array(players).fill(0), nextOffer: 1, stir: 0, wishes: Array(players).fill(null), wished: Array(players).fill(0), fair: false, undo: null, pending: [], gained: 1, over: null, last: [] };
+    if (!CLOCKS.includes(clock)) throw new Error('Unknown clock'); const table = prices(costs, own); if (!table) throw new Error('Unknown costs'); const gives = worths(scoring, values); if (!gives) throw new Error('Unknown points');
+    const points = goal ?? target(map.size, players, 0, { scoring, values, tales, awards }); if (!(points > 0)) throw new Error('No target for this map and number of players');
+    const s = { v: 1, map: { ...map, roads: [], houses: [] }, players, target: points, tradeRule, rng: Math.imul(seed, 7919) + 101 | 0, on: { thief: !!thief, knights: !!knights, market: !!fair }, early: !!early, clock, loose: !!loose, costs, cost: table, scoring, worth: gives, phase: 'start', start: { step: 0, from: null }, first, turn: first, round: 1, dice: null, rolls: [], hands: Array.from({ length: players }, () => ({})), known: Array.from({ length: players }, () => ({})), knights: [], thief: null, offers: [], made: Array(players).fill(0), nextOffer: 1, stir: 0, wishes: Array(players).fill(null), wished: Array(players).fill(0), fair: false, undo: null, pending: [], gained: 1, over: null, last: [] };
     const bare = map.cells.filter(c => c.t === 'pust'), den = cellKey(pick(s, bare.length ? bare : map.cells)); if (thief) s.thief = den;      // drawn in any case, so the same seed gives the same dice with and without the thief
     if (tales) { s.deck = Object.entries(TALES).flatMap(([k, t]) => k === 'zaciag' && !knights ? [] : Array(t.deck[players - 2]).fill(k)); for (let i = s.deck.length - 1; i > 0; i--) { const j = Math.floor(draw(s) * (i + 1)); [s.deck[i], s.deck[j]] = [s.deck[j], s.deck[i]]; } s.tales = Array.from({ length: players }, () => ({})); s.bought = {}; s.played = null; s.free = 0; }      // bought: this turn, not playable yet; free: paths of Drogowcy still to build
     if (awards) s.awards = { droga: null, rycerze: null, porty: null };
@@ -304,5 +314,5 @@
     return { ...open, map: views.get(s.map) || (views.set(s.map, map), map), me: player, counts: s.hands.map(sum), hands: s.hands.map((h, i) => i === player ? h : null), last: s.last.map(e => e.type === 'thief' && e.player !== player && e.from !== player ? { ...e, good: null } : e.type === 'buy' && e.player !== player ? { ...e, kind: null } : e.type === 'discard' && e.player !== player ? { ...e, give: null } : e) };
   }
   const views = new WeakMap();
-  root.OstojaRules = { create, legal, apply, view, on, acting, cost, prices, asks, able, open, ways, named, silent, answered, limit, again, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
+  root.OstojaRules = { create, legal, apply, view, on, acting, cost, prices, worth, worths, asks, able, open, ways, named, silent, answered, limit, again, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, WORTH, MOST, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
 })(globalThis);

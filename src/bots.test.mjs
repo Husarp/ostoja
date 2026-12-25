@@ -42,9 +42,9 @@ test('whole games: every move is legal, made from the view alone, the same view 
 test('first village: normal and hard take a corner with good odds and different goods', () => {
   for (const level of [2, 3, 4]) for (let seed = 1; seed < 9; seed++) { const s = R.create({ map: OstojaMap.make({ seed }), players: 4, target: 20, seed }), b = R.board(s.map), sum = c => c.cells.reduce((a, f) => a + OstojaMap.pips(f.n), 0), all = [...b.g.corners.values()].map(sum).sort((x, y) => y - x), c = b.g.corners.get(B.choose(R.view(s, 0), level).place); assert.ok(sum(c) >= all[Math.floor(all.length * .2)], `level ${level}, map ${seed}: ${sum(c)}`); assert.ok(new Set(c.cells.map(f => f.t)).size >= 2); }
 });
-test('they win when they can', () => { for (const level of [2, 3, 4]) { const s = main(level, [{ gory: 3, zboze: 2 }, {}, {}], { target: 4 }), m = B.choose(R.view(s, 0), level); assert.equal(m.kind, 'miasto'); assert.equal(R.apply(s, m).over.winner, 0); } });
+test('they win when they can', () => { for (const level of [2, 3, 4]) { const s = main(level, [{ gory: 3, zboze: 2 }, {}, {}], { target: 3 }), m = B.choose(R.view(s, 0), level); assert.equal(m.kind, 'miasto'); assert.equal(R.apply(s, m).over.winner, 0); } });
 test('they swap with the bank only when it buys something', () => {
-  for (const level of [2, 3, 4]) { const s = main(level, [{ gory: 3, zboze: 1, las: 4 }, {}, {}], { target: 4 }), bare = { ...s, map: { ...s.map, ports: [] } }, m = B.choose(R.view(bare, 0), level); assert.deepEqual([m.type, m.give, m.get], ['bank', 'las', 'zboze']); const poor = { ...bare, hands: [{ las: 4 }, {}, {}] }; assert.notEqual(B.choose(R.view(poor, 0), level).type, 'bank'); }
+  for (const level of [2, 3, 4]) { const s = main(level, [{ gory: 3, zboze: 1, las: 4 }, {}, {}], { target: 3 }), bare = { ...s, map: { ...s.map, ports: [] } }, m = B.choose(R.view(bare, 0), level); assert.deepEqual([m.type, m.give, m.get], ['bank', 'las', 'zboze']); const poor = { ...bare, hands: [{ las: 4 }, {}, {}] }; assert.notEqual(B.choose(R.view(poor, 0), level).type, 'bank'); }
 });
 test('normal and hard ask the others before they pay the bank four for one; easy goes to the bank', () => {
   const hands = [{ gory: 3, zboze: 1, owce: 4 }, { las: 4, zboze: 2 }, { las: 2, zboze: 2 }];
@@ -52,7 +52,7 @@ test('normal and hard ask the others before they pay the bank four for one; easy
   assert.equal(choose(main(1, hands), 0, 1).type, 'bank');
 });
 test('normal and hard do not trade with a player close to winning', () => {
-  for (const level of [2, 3, 4]) { let s = main(level, [{ las: 3, owce: 3 }, { las: 2, glina: 1, zboze: 1, gory: 2 }, {}], { target: 4 }); s = R.apply(s, { type: 'offer', player: 0, to: [1], give: { las: 3 }, get: { gory: 1 } }); assert.equal(B.choose(R.view(s, 1), level).type, 'refuse'); const own = main(level, [{ gory: 3, zboze: 1, owce: 4 }, { zboze: 2 }, { zboze: 2 }], { target: 4 }), m = choose(own, 0, level); assert.notEqual(m.type, 'offer', 'and do not ask them either'); }
+  for (const level of [2, 3, 4]) { let s = main(level, [{ las: 3, owce: 3 }, { las: 2, glina: 1, zboze: 1, gory: 2 }, {}], { target: 3 }); s = R.apply(s, { type: 'offer', player: 0, to: [1], give: { las: 3 }, get: { gory: 1 } }); assert.equal(B.choose(R.view(s, 1), level).type, 'refuse'); const own = main(level, [{ gory: 3, zboze: 1, owce: 4 }, { zboze: 2 }, { zboze: 2 }], { target: 3 }), m = choose(own, 0, level); assert.notEqual(m.type, 'offer', 'and do not ask them either'); }
 });
 test('a good offer is taken, a bad one refused', () => {
   for (const level of [0, 1, 2, 3, 4]) { const s = main(level, [{ zboze: 1 }, { gory: 3, zboze: 1, las: 1 }, {}]); const good = R.apply(s, { type: 'offer', player: 0, to: [1], give: { zboze: 1 }, get: { las: 1 } }), m = B.choose(R.view(good, 1), level); if (level > 1) assert.equal(m.type, 'accept', 'level ' + level); const t = main(level, [{ las: 1 }, { gory: 3, zboze: 1 }, {}]), bad = R.apply(t, { type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { gory: 2 } }); assert.equal(R.apply(bad, B.choose(R.view(bad, 1), level)).hands[1].gory, 3); }

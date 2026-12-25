@@ -104,7 +104,7 @@
     // ---- what everything costs in this game, with what I am short of
     function prices() {
       const s = G().s, p = R.cost(s), face = { droga: '<i class="nar p-o-droga"></i>', wies: dom(me()), miasto: `<i class="nar p-miasto-${c.T[me()]}"></i>`, rycerz: '<img src="ui/rycerz.webp" alt="">', karta: '<i class="nar p-tb-lupek"></i>' };
-      return win(W('prices'), `<div class="cl2 prc">${['droga', 'wies', 'miasto', ...R.on(s, 'knights') ? ['rycerz'] : [], ...s.tales ? ['karta'] : []].map(k => `<div class="li">${face[k]}<p${k === 'karta' ? ' class="dev"' : ''}>${W(`thing.${k}`)}${M.POINTS[k] ? `<small>${c.pts(M.POINTS[k])}</small>` : ''}</p>${cost(p[k], G().veil ? null : my())}</div>`).join('')}</div>${G().veil ? '' : `<p class="note">${W('prices.red')}</p>`}`);
+      return win(W('prices'), `<div class="cl2 prc">${['droga', 'wies', 'miasto', ...R.on(s, 'knights') ? ['rycerz'] : [], ...s.tales ? ['karta'] : []].map(k => `<div class="li">${face[k]}<p${k === 'karta' ? ' class="dev"' : ''}>${W(`thing.${k}`)}${M.POINTS[k] ? `<small>${c.pts(R.worth(s)[k])}</small>` : ''}</p>${cost(p[k], G().veil ? null : my())}</div>`).join('')}</div>${G().veil ? '' : `<p class="note">${W('prices.red')}</p>`}`);
     }
 
     // ---- the screen stays on while a game is on it (Screen Wake Lock; without it, or refused, the phone does as it always does)

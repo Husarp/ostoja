@@ -48,7 +48,7 @@ test('two days, a sunset and a night; at night the thief moves one field by itse
 });
 test('building: costs, places, only on your own turn', () => {
   const s = main({}, [RICH, RICH, { las: 1 }]), road = R.places(s, 0, 'droga')[0]; illegal(s, 'build', 1, { kind: 'droga', place: R.places(s, 1, 'droga')[0].id }); illegal(s, 'build', 0, { kind: 'wies', place: corner(s) }); illegal(s, 'build', 0, { kind: 'zamek', place: corner(s) }); illegal({ ...s, turn: 2 }, 'build', 2, { kind: 'droga', place: R.places(s, 2, 'droga')[0].id }, /not enough/);
-  let n = act(s, 'build', 0, { kind: 'droga', place: road.id }); assert.deepEqual(n.hands[0], { ...RICH, las: 8, glina: 8 }); n = act(n, 'build', 0, { kind: 'miasto', place: corner(n) }); assert.equal(M.points(n.map, 0), 4); assert.deepEqual([n.hands[0].gory, n.hands[0].zboze], [6, 7]);
+  let n = act(s, 'build', 0, { kind: 'droga', place: road.id }); assert.deepEqual(n.hands[0], { ...RICH, las: 8, glina: 8 }); n = act(n, 'build', 0, { kind: 'miasto', place: corner(n) }); assert.equal(M.points(n.map, 0), 3); assert.deepEqual([n.hands[0].gory, n.hands[0].zboze], [6, 7]);
   assert.equal(n.map.houses.length, 6); assert.equal(s.map.houses.filter(h => h.kind === 'miasto').length, 0, 'the old state stays');
 });
 test('bank 4 for 1, harbours 3 for 1 and 2 for 1', () => {
@@ -186,12 +186,12 @@ test('before the roll nothing is allowed; with the option `early` cards, trade a
   for (const [type, more] of [['build', road], ['buy', {}], ['bank', { give: 'las', get: 'owce' }], ['offer', { to: [1], ...GIVE }], ['play', { kind: 'wozy', get: { las: 2 } }]]) { illegal(own(late), type, 0, more, /not now/); assert.equal(act(own(soon), type, 0, more).phase, 'roll'); }
   illegal(soon, 'end', 0, {}, /not now/); illegal(soon, 'build', 1, road); illegal({ ...soon, phase: 'market', pending: [1] }, 'build', 0, road);
   const o = act(soon, 'offer', 0, { to: [1], ...GIVE }), n = act(act(o, 'accept', 1, { offer: 1 }), 'take', 0, { offer: 1, from: 1 }); assert.deepEqual(n.hands[1], { las: 1 }); assert.equal(act(o, 'roll', 0).offers.length, 0, 'the roll ends what was on offer'); assert.equal(act(act(soon, 'offer', 1, { to: [0], give: { owce: 1 }, get: { las: 1 } }), 'accept', 0, { offer: 1 }).offers[0].answers[0].yes, true);
-  assert.equal(act({ ...own(soon), target: 4 }, 'build', 0, { kind: 'miasto', place: corner(soon) }).over.winner, 0, 'and a game can be won there'); const played = act(own(soon), 'play', 0, { kind: 'wozy', get: { las: 2 } }); illegal({ ...played, phase: 'main', tales: [{ wozy: 1 }, {}, {}] }, 'play', 0, { kind: 'wozy', get: { las: 2 } }, /one card a turn/);
+  assert.equal(act({ ...own(soon), target: 3 }, 'build', 0, { kind: 'miasto', place: corner(soon) }).over.winner, 0, 'and a game can be won there'); const played = act(own(soon), 'play', 0, { kind: 'wozy', get: { las: 2 } }); illegal({ ...played, phase: 'main', tales: [{ wozy: 1 }, {}, {}] }, 'play', 0, { kind: 'wozy', get: { las: 2 } }, /one card a turn/);
 });
 test('a view hides other hands, the dice to come and the seed, and is enough for legal()', () => {
   const s = main({}, hands), v = R.view(s, 1), text = JSON.stringify(v); assert.deepEqual(v.hands, [null, hands[1], null]); assert.deepEqual(v.counts, [2, 3, 3]); assert.ok(!('rng' in v) && !text.includes('"seed"')); assert.deepEqual(R.legal(v, 1), R.legal(s, 1)); assert.deepEqual(R.legal(R.view(s, 0), 0), R.legal(s, 0));
 });
-test('the first to reach the target on their own turn wins at once', () => { const s = main({ target: 4 }, [RICH, {}, {}]), n = act(s, 'build', 0, { kind: 'miasto', place: corner(s) }); assert.equal(n.over.winner, 0); assert.equal(n.over.reason, 'cel'); assert.equal(n.over.draw, false); assert.deepEqual(R.legal(n, 0), []); illegal(n, 'end', 0); });
+test('the first to reach the target on their own turn wins at once', () => { const s = main({ target: 3 }, [RICH, {}, {}]), n = act(s, 'build', 0, { kind: 'miasto', place: corner(s) }); assert.equal(n.over.winner, 0); assert.equal(n.over.reason, 'cel'); assert.equal(n.over.draw, false); assert.deepEqual(R.legal(n, 0), []); illegal(n, 'end', 0); });
 
 // Roads at one crossing. K has three edges; player 0 has two of them.
 const crossing = () => {
@@ -224,14 +224,30 @@ test('outlook is never too low: a rich player building alone does not get past i
   for (let seed = 1; seed < 6; seed++) { let s = { ...begun({ target: 500, map: OstojaMap.make({ seed, shape: OstojaMap.SHAPES[seed % 4] }) }), phase: 'main' }; const top = R.outlook(s, 0); for (;;) { s = { ...s, hands: [RICH, {}, {}], over: null }; const kind = ['miasto', 'wies', 'droga'].find(k => R.places(s, 0, k).length); if (!kind) break; s = act(s, 'build', 0, { kind, place: R.places(s, 0, kind)[0].id }); } const got = M.points(s.map, 0); assert.ok(got <= top && got > top * .6, `${got} of ${top}`); }
 });
 test('a stuck player is passed over; the others play on', () => {
-  let s = { ...strip(), target: 12 }; s = { ...s, map: { ...s.map, houses: [...s.map.houses.slice(1), { ...s.map.houses[0], kind: 'miasto' }], roads: [{ q: 0, r: 0, e: 'NW', team: 1 }, { q: 0, r: 0, e: 'W', team: 1 }] } }; assert.equal(R.outlook(s, 0), 3); assert.ok(R.legal(s, 0).every(m => m.type !== 'build' || m.kind === 'rycerz')); assert.ok(R.legal(s, 0).some(m => m.type === 'end')); const n = act(s, 'end', 0); assert.equal(n.over, null); assert.equal(n.turn, 1);
+  let s = { ...strip(), target: 12 }; s = { ...s, map: { ...s.map, houses: [...s.map.houses.slice(1), { ...s.map.houses[0], kind: 'miasto' }], roads: [{ q: 0, r: 0, e: 'NW', team: 1 }, { q: 0, r: 0, e: 'W', team: 1 }] } }; assert.equal(R.outlook(s, 0), 2); assert.ok(R.legal(s, 0).every(m => m.type !== 'build' || m.kind === 'rycerz')); assert.ok(R.legal(s, 0).some(m => m.type === 'end')); const n = act(s, 'end', 0); assert.equal(n.over, null); assert.equal(n.turn, 1);
 });
 test('nobody can reach the target any more: most points win, equal points are a draw', () => {
   const s = strip(), road = { kind: 'droga', place: R.places(s, 0, 'droga')[0].id }, n = act(s, 'build', 0, road); assert.equal(n.over.reason, 'zasieg'); assert.equal(n.over.winner, 1); assert.deepEqual(n.over.points, [1, 2]);
   const even = { ...s, map: { ...s.map, houses: s.map.houses.slice(0, 2) } }, d = act(even, 'build', 0, road); assert.equal(d.over.draw, true); assert.equal(d.over.winner, null); assert.deepEqual(d.over.best, [0, 1]);
 });
+test('points of each thing: the usual ones, own ones, and those of a game from before the choice', () => {
+  const values = { wies: 2, miasto: 5, droga: 0, porty: 4, kronika: 3 }, o = { tales: true, awards: true }, a = main(o), b = main({ ...o, scoring: 'wlasne', values }), town = s => act({ ...s, hands: [RICH, {}, {}] }, 'build', 0, { kind: 'miasto', place: corner(s) });
+  assert.deepEqual(a.worth, { wies: 1, miasto: 2, droga: 2, rycerze: 2, porty: 2, kronika: 1 }); assert.equal(R.points(a, 0), 2); assert.equal(R.points(town(a), 0), 3); assert.equal(R.points(b, 0), 4); assert.equal(R.points(town(b), 0), 7);
+  const full = s => ({ ...s, awards: { droga: 0, rycerze: null, porty: 0 }, tales: [{ kronika: 2 }, {}, {}] }); assert.equal(R.points(full(a), 0), 8); assert.equal(R.points(full(b), 0), 14); assert.equal(R.points(R.view(full(b), 1), 0), 8, 'the Kronika of the others stays hidden');
+  const old = { ...a }; delete old.worth; delete old.scoring; assert.equal(R.points(town(old), 0), 4, 'a town was 3 points'); assert.equal(R.outlook(old, 0) / 3, R.outlook(a, 0) / 2);
+  values.wies = 3; assert.equal(b.worth.wies, 2, 'its own copy'); assert.deepEqual(R.view(b, 1).worth, b.worth);
+});
+test('own points: 0 to 5, a village at least 1 and never more than a town', () => {
+  const ok = { wies: 1, miasto: 2, droga: 0, porty: 5, kronika: 0 }, bad = [null, undefined, 5, 'x', {}, [], { ...ok, wies: 0 }, { ...ok, wies: 3 }, { ...ok, miasto: 6 }, { ...ok, droga: -1 }, { ...ok, droga: 1.5 }, { ...ok, porty: '2' }, { ...ok, rycerze: 2 }, { wies: 1, miasto: 2 }];
+  assert.ok(R.worths('wlasne', ok)); for (const o of bad) { assert.equal(R.worths('wlasne', o), null, JSON.stringify(o)); assert.throws(() => create({ scoring: 'wlasne', values: o }), /Unknown points/); } for (const n of ['inna', '', null, '__proto__']) assert.equal(R.worths(n, ok), null);
+});
+test('points to win follow own points, and only those of things the game has', () => {
+  const t = (values, o) => R.target('duza', 4, 0, { scoring: 'wlasne', values, ...o }), usual = { wies: 1, miasto: 2, droga: 2, porty: 2, kronika: 1 }, n = R.target('duza', 4); assert.equal(t(usual), n); assert.equal(t({ wies: 2, miasto: 4, droga: 4, porty: 4, kronika: 2 }), 2 * n); assert.ok(t({ ...usual, miasto: 3 }) > n && t({ ...usual, miasto: 1 }) < n);
+  assert.ok(t({ ...usual, droga: 5 }) > n); assert.equal(t({ ...usual, droga: 5, porty: 0 }, { awards: false }), n); assert.equal(t({ ...usual, kronika: 5 }, { tales: false }), n);
+  for (const size of ['srednia', 'duza', 'ogromna']) for (let p = 2; p <= 6; p++) for (const more of [-10, 0]) for (let wies = 1; wies <= 5; wies++) for (let miasto = wies; miasto <= 5; miasto++) assert.ok(R.target(size, p, more, { scoring: 'wlasne', values: { wies, miasto, droga: 0, porty: 0, kronika: 0 } }) > 2 * wies);
+});
 test('last resort: too many rounds without a point end the game', () => { const s = main(), on = { ...s, turn: 2, round: R.STANDSTILL, gained: 1 }; assert.equal(act(on, 'end', 2).over, null); const n = act({ ...on, round: R.STANDSTILL + 1 }, 'end', 2); assert.equal(n.over.reason, 'zastoj'); assert.equal(n.over.draw, true); });
-test('points to win: not more with more players, more on a bigger map; the same with and without cards', () => { const sizes = ['srednia', 'duza', 'ogromna']; assert.deepEqual([2, 3, 4, 5, 6].map(n => R.target('srednia', n)), [13, 11, 10, 10, 10]); assert.equal(R.create({ map: OstojaMap.make({ seed: 1, size: 'srednia' }), players: 4, tales: true, awards: true }).target, 10); for (let n = 2; n <= 6; n++) sizes.forEach((z, i) => { const t = R.target(z, n); if (n > 2) assert.ok(t <= R.target(z, n - 1)); if (i) assert.ok(t > R.target(sizes[i - 1], n)); }); assert.equal(R.target('srednia', 7), null); assert.throws(() => create({ players: 7 })); });
+test('points to win: not more with more players, more on a bigger map; the same with and without cards', () => { const sizes = ['srednia', 'duza', 'ogromna']; assert.deepEqual([2, 3, 4, 5, 6].map(n => R.target('srednia', n)), [9, 8, 7, 7, 7]); assert.equal(R.create({ map: OstojaMap.make({ seed: 1, size: 'srednia' }), players: 4, tales: true, awards: true }).target, 7); for (let n = 2; n <= 6; n++) sizes.forEach((z, i) => { const t = R.target(z, n); if (n > 2) assert.ok(t <= R.target(z, n - 1)); if (i) assert.ok(t > R.target(sizes[i - 1], n)); }); assert.equal(R.target('srednia', 7), null); assert.throws(() => create({ players: 7 })); });
 
 test('300 random games: always an end, never an illegal state, the old state never changes', () => {
   const ends = {}, seen = {}; let r = 1; const rnd = n => { r = Math.imul(r, 1103515245) + 12345 | 0; return (r >>> 8) % n; };

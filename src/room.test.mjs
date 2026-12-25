@@ -50,7 +50,7 @@ test('lobby: seats, names, bots and settings; only the host decides', () => {
   for (const [t, more] of [['seats', { count: 3 }], ['seat', { seat: 2, bot: 1 }], ['set', { set: { size: 'duza' } }], ['start', {}], ['again', {}]]) assert.equal(h.say(b, t, more).why, 'host', t);
   assert.equal(h.say(b, 'sit', { seat: 0 }).why, 'taken'); assert.equal(h.say(b, 'sit', { seat: 9 }).why, 'bad'); assert.equal(h.say(b, 'sit', { seat: 3 }).t, 'ok'); assert.deepEqual(h.last(1, 'room').seats.map(s => s.who || 0), [1, 0, 0, b]);
   assert.equal(h.say(1, 'seat', { seat: 1, bot: 2 }).t, 'ok'); assert.equal(h.last(b, 'room').seats[1].bot, 2); assert.equal(h.say(b, 'sit', { seat: 1 }).why, 'taken'); assert.equal(h.say(1, 'seats', { count: 2 }).why, 'taken');
-  for (const set of [{ size: 5000 }, { size: 'constructor' }, { shape: 'x' }, { seed: 1.5 }, { target: 1 }, { __proto__x: 1 }, { trade: ['tura'] }, null, [1]]) assert.equal(h.say(1, 'set', { set }).why, 'bad'); assert.equal(h.room.data.set.size, 'duza');
+  for (const set of [{ size: 5000 }, { size: 'constructor' }, { shape: 'x' }, { seed: 1.5 }, { target: 1 }, { __proto__x: 1 }, { trade: ['tura'] }, { scoring: 'x' }, { scoring: 'wlasne' }, { values: { wies: 0 } }, null, [1]]) assert.equal(h.say(1, 'set', { set }).why, 'bad'); assert.equal(h.room.data.set.size, 'duza');
   assert.equal(h.say(b, 'stand').t, 'ok'); assert.equal(h.say(b, 'name', { name: 'Kuba' }).t, 'ok'); assert.equal(h.last(1, 'room').people[1].name, 'Kuba');
   assert.equal(h.say(1, 'start').t, 'ok', 'one person and a bot are enough'); assert.deepEqual(h.byes, [[b, 'started']]); assert.equal(h.last(1, 'room').seats.length, 2); assert.equal(h.hello('late').bye, 'started'); assert.deepEqual(h.faults, []);
 });
@@ -82,7 +82,7 @@ for (const [people, bots, trade, extras] of [[2, 2, 'tura', false], [3, 3, 'wszy
         for (const e of v.last) if (e.type === 'thief' && e.player !== seat && e.from !== seat) assert.equal(e.good, null);
         if (extras) {
           assert.equal(typeof v.deck, 'number'); v.tales.forEach((x, i) => i === seat ? assert.ok(x) : assert.equal(x, null)); if (v.turn !== seat) assert.equal(v.bought, null); assert.ok(v.awards);
-          for (const e of v.last) { if (e.type === 'buy' && e.player !== seat) { assert.equal(e.kind, null); hidden++; } if (e.type !== 'over') assert.equal(e.kronika, undefined); } if (!v.over) assert.ok(!text.includes('"kronika"') || v.tales[seat].kronika > 0, 'nobody hears about a Kronika of others');
+          for (const e of v.last) { if (e.type === 'buy' && e.player !== seat) { assert.equal(e.kind, null); hidden++; } if (e.type !== 'over') assert.equal(e.kronika, undefined); } if (!v.over) assert.ok(!text.replace(/"worth":\{[^}]*\}/, '').includes('"kronika"') || v.tales[seat].kronika > 0, 'nobody hears about a Kronika of others');
         }
       }
       const v = all.findLast(m => m.t === 'view'); if (v && v.n === h.room.data.n) { const { map, ...rest } = R.view(h.room.data.state, seat); const { map: _, ...got } = v.view; assert.deepEqual(got, JSON.parse(JSON.stringify(rest))); }
@@ -333,6 +333,10 @@ test('151: with a clock nobody can hold up the turn of a bot by offering again a
   const from = h.t, mine = () => { const s = h.room.data.state; return s.turn === turn && s.phase === 'main'; }; let n = 0; h.say(1, 'hold', { on: true }); h.room.data.clock = { ...h.room.data.clock, from, left: 2000 };
   for (; mine() && n < 200; n++) { h.t += 200; send(h, 1, { type: 'offer', to: [turn], give: { las: 1 + n % 2 }, get: { gory: 1 } }); for (let i = 0; i < 50 && mine() && h.room.next() <= h.t; i++) h.room.tick(); }
   assert.ok(!mine(), 'the turn is over'); assert.ok(h.t - from <= 3000, `after ${h.t - from} ms`); assert.deepEqual(h.faults, []);
+});
+test('280: a room can have its own points for things; the game is played with them, to a number that fits', () => {
+  const h = table(), b = h.join('Kuba'), values = { wies: 1, miasto: 4, droga: 0, porty: 3, kronika: 2 }; assert.equal(h.say(1, 'set', { set: { scoring: 'wlasne', values } }).t, 'ok'); assert.equal(h.say(1, 'set', { set: { values: null } }).why, 'bad'); assert.deepEqual(h.last(b, 'room').set.values, values);
+  assert.equal(h.say(1, 'start').t, 'ok'); const v = h.last(b, 'view').view; assert.deepEqual(v.worth, { ...values, rycerze: 2 }); assert.equal(v.target, R.target('duza', v.players, 0, { scoring: 'wlasne', values })); assert.deepEqual(h.faults, []);
 });
 test('197, 199: a room has its own number of points, only sensible ones, and everybody sees the same shore', () => {
   const h = table(), b = h.join('Kuba'); for (const more of [11, -11, 1.5, '3', null]) assert.equal(h.say(1, 'set', { set: { more } }).why, 'bad'); assert.equal(h.say(b, 'set', { set: { more: 5 } }).why, 'host'); assert.equal(h.say(1, 'set', { set: { size: 'duza', more: 10 } }).t, 'ok'); assert.equal(h.say(1, 'start').t, 'ok');

@@ -3,13 +3,14 @@
 (root => {
   root.OstojaTales = c => {
     const { st, G, my, me, R, M, NAMES, TEAM, B, sq, btn, ic, pic, card, cost, act, aim, field, picker, things, she } = c, GOODS = M.GOODS, say = c.words.say;
-    const tc = (k, cls = '') => `<div class="tc ${cls}" data-tale="${k}"><i class="p-tk-lupek-${k}"></i>${cls === 'mini' ? '' : `<div class="tx"><b>${say(`card.${k}`)}</b><small>${say(`card.${k}.text`)}</small></div>`}</div>`;      // the small ones behind the hand are the picture alone
+    const chronicle = () => R.worth(G().s).kronika;      // the points a Kronika gives in this game
+    const tc = (k, cls = '') => `<div class="tc ${cls}" data-tale="${k}"><i class="p-tk-lupek-${k}"></i>${cls === 'mini' ? '' : `<div class="tx"><b>${say(`card.${k}`)}</b><small>${k === 'kronika' && chronicle() !== 1 ? say('card.kronika.n', { n: chronicle() }) : say(`card.${k}.text`)}</small></div>`}</div>`;      // the small ones behind the hand are the picture alone
     const held = () => Object.entries(G().s.tales?.[me()] || {}).filter(x => x[1]);      // my cards: [kind, how many]
     const total = p => { const s = G().s; return s.tales?.[p] ? Object.values(s.tales[p]).reduce((a, b) => a + b, 0) : s.cards?.[p] || 0; };
     const deck = () => { const d = G().s.deck; return typeof d === 'number' ? d : d?.length || 0; };
     const moves = k => R.legal(G().s, me()).filter(m => m.type === 'play' && m.kind === k);
     // Why a card cannot be played now; '' when it can.
-    const why = k => { const s = G().s; if (k === 'kronika') return say('tale.why.kronika'); if (s.turn !== me()) return say('tale.why.turn'); if (!R.acting(s)) return say('tale.why.roll'); if (s.played) return say('tale.why.one'); if (!R.ready(s, me(), k)) return say('tale.why.next'); return moves(k).length ? '' : say('tale.why.no'); };
+    const why = k => { const s = G().s; if (k === 'kronika') return chronicle() === 1 ? say('tale.why.kronika') : say('tale.why.kronika.n', { n: chronicle() }); if (s.turn !== me()) return say('tale.why.turn'); if (!R.acting(s)) return say('tale.why.roll'); if (s.played) return say('tale.why.one'); if (!R.ready(s, me(), k)) return say('tale.why.next'); return moves(k).length ? '' : say('tale.why.no'); };
 
     function tales() {
       const l = held();
