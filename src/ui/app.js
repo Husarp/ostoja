@@ -108,7 +108,7 @@
     function begin(place = true) {
       const seats = st.set.seats, n = seats.length, people = seats.flatMap((p, i) => here(p) ? [i] : []), random = () => 1 + Math.floor(Math.random() * 1e6);
       me = people[0] ?? 0; const g = st.game = table({ key: Save.KEYS.find(k => box0(() => keep.getItem(k)) === null), s: R.create({ map: { ...island(), back: OstojaMap.backs[Math.floor(Math.random() * OstojaMap.backs.length)] }, players: n, target: goal(n), tradeRule: st.set.trade, tales: st.set.tales, awards: st.set.awards, market: st.set.market, costs: st.set.costs, own: st.set.own, early: st.set.early, clock: limit(), loose: people.length < 2, seed: random(), first: Math.floor(Math.random() * n) }), levels: seats.map(p => p.bot ?? 2), names: seats.map((p, i) => here(p) ? person(p, i, people.length > 1) : bot(i)), people, hues: st.set.hues.slice(0, n), spent: 0, veil: people.length > 1, setup: JSON.parse(JSON.stringify(st.set)) });
-      if (!place) { while (g.s.phase === 'start') g.s = R.apply(g.s, OstojaBots.choose(R.view(g.s, g.s.turn), 2)); g.s = { ...g.s, turn: me, first: me }; g.veil = false; } else setTimeout(run);
+      if (!place) { while (g.s.phase === 'start') g.s = R.apply(g.s, OstojaBots.choose(R.view(g.s, g.s.turn), 2, true)); g.s = { ...g.s, turn: me, first: me }; g.veil = false; } else setTimeout(run);
       st.screen = 'game'; st.sheet = null; st.trade = st.reply = undefined; st.picks = {}; pictures(); persist(); if (place) box0(() => keep.setItem(LAST, JSON.stringify({ ...st.set, lv: Save.LEVELS })));
     }
     // ---- live saving (save.js): every game on this phone is written down after every move, each in its own place (g.key); a finished one is forgotten
