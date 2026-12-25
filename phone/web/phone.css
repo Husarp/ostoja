@@ -7,5 +7,9 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 /* the page is zoomed by --u, so its own lengths are divided by it */
 #app>.page{top:calc(var(--st)/var(--u,1)*-1);right:calc(var(--sr)/var(--u,1)*-1);bottom:calc(var(--sb)/var(--u,1)*-1);left:calc(var(--sl)/var(--u,1)*-1)}
 #app>.page>.fr{top:calc(var(--st)/var(--u,1));right:calc(var(--sr)/var(--u,1));bottom:calc(var(--sb)/var(--u,1));left:calc(var(--sl)/var(--u,1))}
-.stop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#0c2530;color:#f7ecd2;font:18px/1.45 Georgia,serif;text-align:center}
+/* what lies straight on the page, not in its free part: the doors reach under the camera hole, their button and the plates over a window do not */
+#app>.page>:is(.lesson,.nope),#app>.page .cover>.gear{margin-top:calc(var(--st)/var(--u,1))}#app>.page .cover>.gear{margin-right:calc(var(--sr)/var(--u,1))}
+/* the update windows lie on the whole screen */
+.ost.ota-dialog{box-sizing:border-box;padding:var(--st) var(--sr) var(--sb) var(--sl)!important}
+.stop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(24px + var(--st)) 24px calc(24px + var(--sb));background:#0c2530;color:#f7ecd2;font:18px/1.45 Georgia,serif;text-align:center}
 .stop b{font-size:24px;margin-bottom:12px}.stop button{margin-top:24px;min-height:48px;padding:0 24px;border:0;border-radius:10px;background:#a85a24;color:#fff;font:inherit}
