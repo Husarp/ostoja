@@ -69,7 +69,7 @@ test('30: a whole game, closed and opened again every few moves, ends; a finishe
       if (moves % 7 === 0 && !p.st.game.s.over) { p = reopen(p); opened++; }
     }
     assert.ok(opened > 12, `opened ${opened} times`); for (const k of ['roll', 'main', 'discard', 'market', 'main+answers']) assert.ok(seen.has(k), `never seen: ${k} (${[...seen]})`);
-    assert.equal(p.store.getItem(Save.KEY), null); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game, null); assert.doesNotMatch(q.html(), WAITS); q.end();
+    p.tap('home'); assert.equal(p.store.getItem(Save.KEY), null); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game, null); assert.doesNotMatch(q.html(), WAITS); q.end();
   } finally { Math.random = real_; }
 });
 test('30: a game given up is not offered again; a new game lies beside the saved one; "Wyjdź" keeps it', () => {

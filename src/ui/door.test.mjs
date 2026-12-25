@@ -15,11 +15,11 @@ const host = async p => { p.tap('go:online'); p.tap('newroom'); p.tap('host'); a
 test.after(() => { all.forEach(p => p.end()); relay.end(); assert.deepEqual(all.flatMap(p => p.faults), []); });
 
 test('282: a new room asks for the rules only; how many points it takes is a span', () => {
-  const p = mount(); p.tap('go:online'); p.tap('newroom'); const h = p.html(); assert.doesNotMatch(h, /data-a="(level|more|less|hues|nameseat)/); assert.match(h, /gra do <b>12–15<\/b> punktów, zależnie od liczby graczy/); assert.match(h, /bez limitu/); p.tap('size:srednia'); assert.match(p.html(), /<b class="sv">10–13<\/b>/);
+  const p = mount(); p.tap('go:online'); p.tap('newroom'); const h = p.html(); assert.doesNotMatch(h, /data-a="(level|more|less|hues|nameseat)/); assert.match(h, /gra do <b>8–10<\/b> punktów, zależnie od liczby graczy/); assert.match(h, /bez limitu/); p.tap('size:srednia'); assert.match(p.html(), /<b class="sv">7–9<\/b>/);
   p.DO.go('menu'); p.draw(); p.tap('go:setup'); assert.match(p.html(), /data-a="level:1".*data-a="more"/s); assert.equal(p.st.set.size, 'duza', 'the other setup is as it was');
 });
 test('282, 288: the waiting room shows every seat, bots come and go, the points follow who is there, my colour has a button with words', async () => {
-  const p = mount(), code = await host(p); assert.match(p.html(), /5 wolnych miejsc/); assert.equal(p.html().match(/data-a="addbot:/g).length, 5); assert.match(p.html(), /do 15 punktów przy 2 graczach/); await addBots(p, 1, 2, 3); assert.match(p.html(), /2 wolne miejsca/); assert.match(p.html(), /do 12 punktów przy 4 graczach/); assert.equal(relay.rooms.get(code).room.data.seats.length, 6);
+  const p = mount(), code = await host(p); assert.match(p.html(), /5 wolnych miejsc/); assert.equal(p.html().match(/data-a="addbot:/g).length, 5); assert.match(p.html(), /do 10 punktów przy 2 graczach/); await addBots(p, 1, 2, 3); assert.match(p.html(), /2 wolne miejsca/); assert.match(p.html(), /do 8 punktów przy 4 graczach/); assert.equal(relay.rooms.get(code).room.data.seats.length, 6);
   assert.match(p.html(), /data-a="hues:0"[^>]*><i class="ic i-pedzel"><\/i>Zmień kolor/); p.tap('hues:0'); p.tap('dye:4'); await until(() => relay.rooms.get(code).room.data.seats[0].hue === 4, 'the colour'); const q = mount(); q.tap('go:setup'); assert.match(q.html(), /data-a="hues:0"[^>]*><i class="ic i-pedzel"><\/i><span>Zmień kolor/);
 });
 test('283: the host is asked over whatever lies open, one after the other; a tap that comes too early decides nothing', async () => {

@@ -33,7 +33,7 @@ test('158: the summary: everybody in order, and what gave the points adds up to 
   assert.ok(GAMES.some(s => s.over.kronika.some(Boolean))); assert.ok(GAMES.some(s => s.awards.droga !== null || s.awards.porty !== null));
 });
 test('158: the same points are the same place, on the end screen and in the summary', () => {
-  const s = GAMES[1], p = at({ ...s, over: { ...s.over, winner: 0, best: [0], points: [12, 7, 11, 11] } }); assert.deepEqual([...p.html().matchAll(/<p><s>(\d)\.<\/s>/g)].map(m => +m[1]), [2, 2, 4]); p.tap('sheet:stats'); assert.deepEqual(rows(p.html()).map(x => x.place), [1, 2, 2, 4]); p.end();
+  const s = GAMES[1], p = at({ ...s, over: { ...s.over, winner: 0, best: [0], points: [12, 7, 11, 11], places: undefined } }); assert.deepEqual([...p.html().matchAll(/<p><s>(\d)\.<\/s>/g)].map(m => +m[1]), [2, 2, 4]); p.tap('sheet:stats'); assert.deepEqual(rows(p.html()).map(x => x.place), [1, 2, 2, 4]); p.end();
 });
 test('158: every ending on this phone: somebody else, a draw, a standstill, nothing left to win, giving up, several people', () => {
   const s = GAMES[1], over = o => ({ ...s, over: { ...s.over, ...o } });
@@ -41,8 +41,8 @@ test('158: every ending on this phone: somebody else, a draw, a standstill, noth
   const p = at(s, { end: 'lose' }), l = three(p, p.st.game.s); assert.notEqual(l[0].name, 'Ty'); assert.ok(l.every(x => x.from.reduce((a, f) => a + f[1], 0) === x.points), 'the cards too'); p.tap('sheet:stats'); assert.match(p.html(), /Gra poddana/); p.tap('close'); p.a.DO.back(); assert.equal(p.html().includes('Remis'), false); assert.deepEqual(p.faults, []); p.end();
 });
 test('158: after a restart the last result opens from the menu, whole; the game that waits stays as it was; the way back is the menu', () => {
-  const s = GAMES[2], store = memory(), p = at(s, { store }), first = p.html().replace(/<button[^>]*data-a="again".*?<\/button>/, ''); p.tap('home'); p.begin(false); const waits = p.st.game.s.map.cells.length, key = p.st.game.key; p.end();
-  const q = mount({ store }), under = q.st.game; assert.equal(under.key, key); q.tap('sheet:mgear'); q.tap('past'); assert.equal(q.html(), first, 'the same end screen'); assert.doesNotMatch(q.html(), /data-a="again"/); three(q, s);
+  const s = GAMES[2], store = memory(), p = at(s, { store }), first = p.html().replace(/<button[^>]*data-a="(?:again|goon)".*?<\/button>/g, ''); p.tap('home'); p.begin(false); const waits = p.st.game.s.map.cells.length, key = p.st.game.key; p.end();
+  const q = mount({ store }), under = q.st.game; assert.equal(under.key, key); q.tap('sheet:mgear'); q.tap('past'); assert.equal(q.html(), first, 'the same end screen'); assert.doesNotMatch(q.html(), /data-a="(again|goon)"/); three(q, s);
   q.tap('home'); assert.equal(q.st.screen, 'menu'); assert.equal(q.st.game, under); assert.equal(q.st.game.s.map.cells.length, waits); q.tap('go:saves'); q.tap(`load:${key}`); assert.equal(q.st.screen, 'game'); assert.equal(q.st.game.s.over, null); assert.deepEqual([...p.faults, ...q.faults], []); q.end();
 });
 test('158: the last result keeps no cards, speaks the language of now, and a later game that is not over does not push it out', () => {
