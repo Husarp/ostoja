@@ -12,7 +12,7 @@ def hook(event, args):
     if path.startswith(ROOT) and '__pycache__' not in path: seen.add(path[len(ROOT):])
     elif path.startswith(os.path.expanduser('~/code/')): outside.add(path)
 with tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(sys.stderr):
-    os.environ.update(OUT=out, APP_ONLY='1'); sys.dont_write_bytecode = True; script = ROOT + 'tools/build-round10-app.py'; sys.argv = [script]; sys.addaudithook(hook)
+    os.environ.update(OUT=out, APP_ONLY='1'); sys.dont_write_bytecode = True; sys.path.insert(0, ROOT + 'tools'); script = ROOT + 'tools/build-round10-app.py'; sys.argv = [script]; sys.addaudithook(hook)
     try: runpy.run_path(script, run_name='__main__')
     except SystemExit as e:
         if e.code: raise
