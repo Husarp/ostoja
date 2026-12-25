@@ -12,7 +12,7 @@
     const icon = name => `<i class="ic i-${name}${name.startsWith('k-') ? ' i-k' : ''}"></i>`;
     // What is new in both languages, { pl: [...], en: [...] }, or one list for all. The template keeps the list it is given, so the lines in it are changed.
     const lines = [], tell = () => { spoken = lang(); lines.splice(0, lines.length, ...Array.isArray(news) ? news : news[spoken] || news.pl || []); }; let spoken; tell();
-    let banner = null, standing = false, panel = null, more = false, scroll = 0, offline = 0, wish = null, updates = null;
+    let banner = null, standing = false, panel = null, more = false, scroll = 0, wish = null, updates = null;
 
     // ---- buttons and windows: the template's elements get the app's classes; safe to repeat
     function buttons(box) {
@@ -51,9 +51,9 @@
     const field = (key, html) => { const row = panel.querySelector(`[data-ota-field=${key}]`); row.append(make(html)); return row.lastChild; };
     const pick = (select, i) => { select.selectedIndex = i; select.dispatchEvent(new root.Event('change', { bubbles: true })); };
     function arrange() {
-      const find = s => panel.querySelector(s), all = s => [...panel.querySelectorAll(s)], check = find('.ota-check'), rest = make('<div class="ota-more"></div>');
+      const find = s => panel.querySelector(s), all = s => [...panel.querySelectorAll(s)], rest = make('<div class="ota-more"></div>');
       rest.append(...all('.ota-settings>.ota-row,.ota-group,.ota-versions,.ota-links'));
-      check.querySelector('strong').before(make(`<strong data-own-loading hidden>${say('own.loading')}</strong>`)); find('[data-ota-feedback]').after(make('<p class="ota-muted" data-own-offline role="status"></p>'), find('[data-ota-action=check]'));      // what is new comes before another check
+      find('[data-ota-feedback]').after(find('[data-ota-action=check]'));      // what is new comes before another check
       panel.append(make(`<label class="ota-row"><span><b>${say('own.auto')}</b></span><input type="checkbox" role="switch" data-own-auto></label>`), make('<button type="button" class="rw ota-open"><span></span></button>'), rest);
       for (const select of all('select')) {      // the choice itself stays the template's, hidden; the app's arrows or slider turn it
         const key = select.dataset.otaSelect, turn = by => { if (!select.disabled) pick(select, (select.selectedIndex + by + select.length) % select.length); };
@@ -73,7 +73,6 @@
       Object.defineProperty(button, 'disabled', { configurable: true, get() { return own.get.call(this); }, set(v) { own.set.call(this, v); root.queueMicrotask(paint); } });
       find('[data-own-auto]').onchange = e => auto(e.target.checked);
       find('.ota-open').onclick = () => { more = !more; paint(); };
-      button.addEventListener('click', () => { offline = root.navigator.onLine === false ? Date.now() : 0; paint(); });
       paint();
     }
     // Off: nothing downloads by itself. On: what the first question recommends; big versions keep asking.
@@ -90,17 +89,14 @@
         else if (!range.held) { range.max = select.length - 1; range.value = i; range.show(i); }
         for (const x of row.querySelectorAll('input,button')) x.disabled = select.disabled;
       }
-      const loading = !find('.ota-progress').hidden;      // the shell has no offer while it downloads, so the state would say that this is the newest version
-      find('[data-own-loading]').hidden = !loading; for (const s of ['[data-ota-check]', '[data-ota-check-time]', '.ota-check .ota-symbol']) find(s).hidden = loading;
       const parts = root.OtaLogic.switches.automatic.map(k => find(`[data-ota-switch=${k}]`)), now = parts.some(x => x.checked), main = find('[data-own-auto]');
       if (wish && (wish.on === now || Date.now() > wish.until)) wish = null;
       main.checked = wish ? wish.on : now; main.disabled = !!wish || parts[0].disabled;
       text(find('.ota-open span'), say(more ? 'own.less' : 'own.more')); find('.ota-open').setAttribute('aria-expanded', more); find('.ota-more').hidden = !more;
-      if (offline && Date.now() - offline > 8000) offline = 0; text(find('[data-own-offline]'), offline ? say('own.offline') : '');
     }
     function place() {
       const slot = page.querySelector('.ota-slot');
-      if (!slot && panel) { panel = null; offline = 0; updates.settingsClosed(); }
+      if (!slot && panel) { panel = null; updates.settingsClosed(); }
       else if (slot && slot !== panel) { const again = !!panel; panel = slot; updates.renderSettings(slot); arrange(); buttons(slot); const list = slot.closest('.pg'); if (list && again) list.scrollTop = scroll; }
       else if (slot && !slot.querySelector('.ota-more')) arrange();      // drawn anew by the template, in another language
       if (panel) buttons(panel);

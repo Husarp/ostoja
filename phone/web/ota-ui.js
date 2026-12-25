@@ -7,7 +7,8 @@
 //   language()      'en', 'pl', ...; a language without texts gets the first one
 //   texts           { en: { key: 'text' } }: the app's own wording (optional)
 //   theme()         { theme: 'dark' | 'light', accent: '#RRGGBB' } for the native notices and screens (optional)
-//   canInterrupt()  false while a restart would hurt (a running game, an unsaved form)
+//   canInterrupt()  false while a restart would hurt (a running game, an unsaved form). Meanwhile nothing is asked by a timer either,
+//                   so tell updates.changed() when it changes
 //   screenReady     promise: the first screen is drawn and its data loaded. Only then the bundle counts as working
 //   showSettings()  opens the screen that holds the panel
 //   onWhatsNew()    the app's own "what's new" screen (optional; without it a small window opens)
@@ -69,6 +70,7 @@
     let updated, updatedTimer, rollback, shellUpgrade, storedNotes, firstSnapshot = true;
     let saving, saveError = false, policyRevision = 0, setup, setupChosen = false, configuring = false, openPanel = false;
     let themeSent, safeSent, safeTask;
+    let timer, every = 0;
     let panel, banner, bannerKey, shown;
     let resolveSetup;
     const setupDone = new Promise(resolve => { resolveSetup = resolve; });
@@ -147,7 +149,8 @@
       retry = null;
       if (!checkClaimed) claimAttempted = false;
       paint();
-      try { await call('check'); requestedAt = Date.now(); } catch (e) { say('actionFailed'); }
+      // The native part keeps a missing connection to itself, so whoever asked by hand hears it here.
+      try { await call('check'); requestedAt = Date.now(); if (window.navigator.onLine === false) say('offline'); } catch (e) { say('actionFailed'); }
       checkBusy = false;
       refresh();
     }
@@ -473,12 +476,14 @@
       const needsShell = state && currentOffers().some(offer => offer.needsShell);
       setText(find('[data-ota-offer-note]'), needsShell ? t('needsApp') : item ? apkNote(item) : '');
       const status = state && L.checkStatus(state, requestedAt);
-      const kind = unavailable ? 'unavailable' : checkBusy ? 'checking' : status ? status.kind : '';
-      const symbols = { upToDate: 'ready', checking: 'installing', available: 'download', neverChecked: '', '': '' };
+      // While it downloads, the native part has no offer: the check alone would say that this is the newest version.
+      const loading = !!flow && flow.phase === 'downloading';
+      const kind = unavailable ? 'unavailable' : loading ? 'downloading' : checkBusy ? 'checking' : status ? status.kind : '';
+      const symbols = { upToDate: 'ready', checking: 'installing', available: 'download', downloading: 'download', neverChecked: '', '': '' };
       setMarkup(find('.ota-symbol'), icon(kind in symbols ? symbols[kind] : 'warning'));
       find('.ota-check').dataset.check = kind;
       setText(find('[data-ota-check]'), !kind ? '' : kind === 'unavailable' ? t('unavailable') : t('check.' + kind, { v: status && status.item ? updateName(status.item) : '' }));
-      setText(find('[data-ota-check-time]'), status && status.last ? t(status.previousSuccess ? 'lastSuccess' : 'checkedAt', { d: dateTime(status.last) }) : '');
+      setText(find('[data-ota-check-time]'), !loading && status && status.last ? t(status.previousSuccess ? 'lastSuccess' : 'checkedAt', { d: dateTime(status.last) }) : '');
       setText(find('[data-ota-feedback]'), saveError ? t('saveFailed') : message ? t(message)
         : flow && flow.phase === 'installing' ? t('installing', { v: updateName(flow) }) : state && L.failureStatus(state) ? t('actionFailed') : '');
       paintProgress(panel, flow);
@@ -541,6 +546,22 @@
       paint();
     }
 
+    // The native part reports every change itself. The timer only catches what got lost: every second while something is under way
+    // (and in a game only when somebody looks at it), otherwise once a minute, and never during a game or in the background.
+    function schedule() {
+      const seen = (panel && panel.isConnected) || (shown && banner && banner.isConnected);
+      const active = checkBusy || !!request || !!flow && ['downloading', 'installing'].includes(flow.phase)
+        || !!state && L.checkStatus(state, requestedAt).kind === 'checking';
+      const free = canInterrupt();
+      const next = !launch || doc.hidden ? 0 : active && (free || seen) ? 1000 : free ? 60000 : 0;
+      if (next === every) return;
+      const waking = !every && !!state;
+      window.clearInterval(timer);
+      every = next;
+      if (next) timer = window.setInterval(refresh, next);
+      if (next && waking) refresh();
+    }
+
     function paint() {
       if (state) {
         flow = L.selectFlow(state, request, flow, VERSION);
@@ -550,6 +571,7 @@
       paintBanner();
       paintSetup();
       claimStaleNotice();
+      schedule();
       syncSafety().catch(() => {});
     }
 
@@ -564,9 +586,9 @@
       if (!ready || !ready.accepted) throw new Error('OTA readiness was not accepted');
       launch = info;
       syncTheme();
-      doc.addEventListener('visibilitychange', () => { if (!doc.hidden) refresh(); });
+      doc.addEventListener('visibilitychange', () => { schedule(); if (!doc.hidden) refresh(); });
+      schedule();
       refresh();
-      window.setInterval(() => { if (!doc.hidden) refresh(); }, 1000);
     }
     initialize().catch(error => { console.error(error); unavailable = true; resolveSetup(); paintPanel(); });
 
