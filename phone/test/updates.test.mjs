@@ -18,7 +18,7 @@ async function phone(state = {}, { settings = {}, keep = {}, st = {}, fail = {} 
   const shell = { webVersion: V, shellVersion: '0.1.0', runningShellVersionCode: 1, shellApi: 1, token: 't', busy: false, status: 'Ready', shellStatus: 'Ready', updateChecks: { web: checks, shell: checks }, ...state,
     updateSettings: { smallFixes: true, majorUpdates: false, shellUpdates: true, wifiLimitMb: 20, mobileLimitMb: 5, checkFrequency: 'open', checkFrequencies: ['open', '1h', '6h', '24h'], waitForUpdates: true, updateNotifications: true, setupAnswered: true, ...settings } };
   const answers = { getState: () => structuredClone(shell), info: () => structuredClone(shell), appReady: () => ({ accepted: true }), setUpdateSettings: a => { Object.assign(shell.updateSettings, a); return structuredClone(shell.updateSettings); }, claimCheckNotice: a => a.stale ? { staleSince: shell.updateChecks.staleSince } : { code: 'SERVER', message: 'x' } };
-  const Ota = new Proxy({}, { get: (_, n) => n === 'addListener' ? async (e, f) => { heard.push(f); return {}; } : async a => { if (n !== 'getState') calls.push(a === undefined ? n : [n, structuredClone(a)]); if (fail[n]) throw new Error('refused'); return answers[n]?.(a); } });
+  const Ota = new Proxy({}, { get: (_, n) => n === 'addListener' ? async (e, f) => { heard.push(f); return {}; } : async a => { if (n === 'getState') shell.asked = (shell.asked || 0) + 1; else calls.push(a === undefined ? n : [n, structuredClone(a)]); if (fail[n]) throw new Error('refused'); return answers[n]?.(a); } });
   w.Capacitor = { getPlatform: () => 'android', Plugins: { Ota } }; for (const f of FILES) w.eval(read(f));
   const page = doc.querySelector('.page'), app = { st: { screen: 'menu', sheet: null, ...st }, beeps: 0, beep() { this.beeps++; }, draw() { const { screen, sheet, tab } = app.st; page.innerHTML = (screen === 'menu' ? '<div class="fr home"><div class="stk"><button>Nowa gra</button></div></div>' : '') + (sheet === 'settings' ? `<section class="pg">${tab === 'app' ? '<div class="ota-slot"></div>' : ''}</section>` : ''); page.dataset.is = `${screen}/${sheet || ''}`; } };
   app.draw(); const updates = w.OstojaUpdates.create({ app, el: doc.getElementById('app'), page, version: V, news: ['Nowe wyspy'] }); await wait(90);
@@ -54,7 +54,7 @@ test('the shell hears that this start works and that the notices are ours, and g
 });
 test('download, progress, install', async () => {
   const p = await phone({ available: NEW }); await p.tap('.ota-banner [data-ota-action=offer]'); assert.deepEqual(p.named('download'), [{ downloadOnly: true }]); assert.match(p.notice, /^Pobieram/); assert.equal(p.app.beeps, 1);
-  await p.see({ available: null, busy: true, webDownloadVersion: '0.2.0', webTransfer: { done: 1_200_000, total: 3_440_000, speed: 900_000 } }); await p.settings(); assert.equal(p.text('.ota-slot [data-own-loading]'), 'Pobieram nową wersję'); assert.ok(!p.find('.ota-slot [data-own-loading]').hidden); assert.ok(p.find('.ota-slot [data-ota-check]').hidden, 'not "the newest version" while a newer one downloads'); assert.equal(p.text('.ota-slot [data-ota-transfer]'), '34% · 1,2 / 3,4 MB · 900 kB/s');
+  await p.see({ available: null, busy: true, webDownloadVersion: '0.2.0', webTransfer: { done: 1_200_000, total: 3_440_000, speed: 900_000 } }); await p.settings(); assert.equal(p.text('.ota-slot [data-ota-check]'), 'Pobieram nową wersję', 'not "the newest version" while a newer one downloads'); assert.equal(p.text('.ota-slot [data-ota-transfer]'), '34% · 1,2 / 3,4 MB · 900 kB/s');
   await p.see({ busy: false, webDownloadVersion: null, webTransfer: null, staged: { version: '0.2.0' } }); assert.equal(p.text('.ota-slot [data-ota-action=offer]'), 'Zainstaluj'); assert.ok(p.find('.ota-slot .i-k-instaluj')); await p.tap('.ota-slot [data-ota-action=offer]'); assert.equal(p.named('restart').length, 1);
 });
 test('the whole app and both at once go to Android\'s installer', async () => {
@@ -73,6 +73,12 @@ test('nothing over a game, a window or another screen; the shell knows about the
   p.app.st.sheet = 'name'; p.app.draw(); await wait(5); assert.equal(p.find('.ota-banner'), null); p.app.st.sheet = null; p.app.st.screen = 'game'; p.app.draw(); await wait(30); assert.equal(p.find('.ota-banner'), null); assert.deepEqual(p.named('setSafeToInterrupt').at(-1), { safe: false });
   await p.settings(); await p.tap('.ota-slot [data-ota-action=offer]'); assert.equal(p.text('.ota-slot [data-ota-feedback]'), 'Najpierw wyjdź z gry.'); assert.equal(p.named('restart').length, 0);
   p.app.st.sheet = null; p.app.st.screen = 'menu'; p.app.draw(); await wait(30); assert.deepEqual(p.named('setSafeToInterrupt').at(-1), { safe: true }); assert.ok(p.notice);
+});
+test('the shell is asked by a timer every second only while a download is on its way, and never during a game', async () => {
+  const p = await phone(), asked = async () => { const n = p.shell.asked; await wait(2300); return p.shell.asked - n; }; assert.equal(await asked(), 0, 'nothing to wait for');
+  await p.see({ busy: true, webDownloadVersion: '0.2.0', webTransfer: { done: 1, total: 9 } }); assert.ok(await asked() >= 2, 'a download in the menu');
+  p.app.st.screen = 'game'; p.app.draw(); await wait(30); assert.equal(await asked(), 0, 'the same download during a game'); await p.settings(); assert.ok(await asked() >= 2, 'unless its progress is being looked at');
+  p.app.st.sheet = null; p.app.draw(); await wait(30); const n = p.shell.asked; p.shell.busy = false; p.shell.webDownloadVersion = null; p.shell.staged = { version: '0.2.0' }; p.app.st.screen = 'menu'; p.app.draw(); await wait(60); assert.ok(p.shell.asked > n, 'back in the menu it asks at once'); assert.match(p.notice, /^Pobrane/);
 });
 test('the first start asks; "Dobrze" saves the recommended settings', async () => {
   const p = await phone({}, { settings: { setupAnswered: false } }); assert.match(p.text('dialog.ota-setup'), /Aktualizacje.*małe poprawki.*Dobrze.*Zmień/); assert.ok(p.find('dialog.ost.skin-9>section.pn-okno')); assert.equal(p.named('setUpdateSettings').length, 0);
@@ -104,7 +110,7 @@ test('the one switch turns everything automatic off and on; big versions keep as
 test('a check by hand: failed, and without internet', async () => {
   const p = await phone(); await p.settings(); await p.tap('.ota-slot [data-ota-action=check]'); assert.equal(p.named('check').length, 1); await p.see({ updateChecks: { noticePending: true, web: { code: 'SERVER', error: 'x', lastAttemptAt: Date.now() }, shell: {} } }); assert.equal(p.text('.ota-slot [data-ota-check]'), 'Nie udało się sprawdzić');
   p.app.st.sheet = null; p.app.draw(); await wait(5); assert.equal(p.notice, 'Nie udało się sprawdzić | Ponów');
-  const q = await phone(); Object.defineProperty(q.w.navigator, 'onLine', { value: false }); await q.settings(); await q.tap('.ota-slot [data-ota-action=check]'); assert.equal(q.text('.ota-slot [data-own-offline]'), 'Brak internetu. Sprawdź połączenie.');
+  const q = await phone(); Object.defineProperty(q.w.navigator, 'onLine', { value: false }); await q.settings(); await q.tap('.ota-slot [data-ota-action=check]'); assert.equal(q.text('.ota-slot [data-ota-feedback]'), 'Brak internetu. Sprawdź połączenie.');
 });
 test('another language redraws the panel with everything in its place', async () => {
   const p = await phone(); await p.settings(); p.app.st.lang = 'en'; p.updates.changed(); await wait(10); assert.equal(p.text('.ota-slot [data-ota-check]'), 'You’re up to date'); assert.equal(p.text('.ota-open'), 'More'); assert.equal(p.doc.querySelectorAll('.ota-more').length, 1);

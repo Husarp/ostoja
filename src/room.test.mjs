@@ -347,3 +347,9 @@ test('the room counts the time of whoever is on turn: not while they are away, o
   if (d.state.phase === 'main') { h.t += T.show + 2000; h.say(id(), 'move', { move: { type: 'end' } }); assert.equal(rows()[1][p], before + 5000, 'the dice do not count'); } assert.deepEqual(h.faults, []);
   const old = JSON.parse(JSON.stringify(d)); delete old.took; const r = Room.open(old, { send() {}, now: () => h.t }); r.lost(a); assert.deepEqual(old.took.rows, [], 'a room from before goes on');
 });
+test('341: the host chooses the pace of the bots; what gives people their time stays as it is', () => {
+  const pauses = pace => { const h = table(); assert.equal(h.room.data.set.pace, 'spokojne'); if (pace) assert.equal(h.say(1, 'set', { set: { pace } }).t, 'ok'); const ids = h.game(1, 1, { clock: 0 }), at = (phase, mine) => { playOn(h, ids, { until: s => s.phase === phase && (s.turn === seatOf(h, 1)) === mine && s.last[0]?.type === (phase === 'main' ? 'roll' : 'end') }); return h.room.data.pause; }, l = [at('main', true), at('roll', false), at('main', false)]; assert.deepEqual(h.faults, []); return l; };      // after a person's roll, before a bot's, after a bot's
+  assert.deepEqual([undefined, 'szybkie', 'bardzo'].map(pauses), [[T.show, T.pause, T.show], [T.show, 630, 1600], [T.show, 315, 800]]);
+  const h = table(), b = h.join('B'); assert.equal(h.say(1, 'set', { set: { pace: 'zaraz' } }).why, 'bad'); assert.equal(h.say(b, 'set', { set: { pace: 'bardzo' } }).why, 'host'); assert.equal(h.say(1, 'set', { set: { pace: 'bardzo' } }).t, 'ok'); assert.equal(h.last(b, 'room').set.pace, 'bardzo');
+  const o = { id: 7 }; assert.ok(Room.muse(o, 1, false, T, .35) <= T.glance[1] * .35); assert.equal(Room.muse(o, 1, true, T, .35), Room.muse(o, 1, true));
+});
