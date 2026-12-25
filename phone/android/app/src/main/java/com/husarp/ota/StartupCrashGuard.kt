@@ -12,6 +12,8 @@ internal class StartupCrashGuard(context: Context) {
     private val preferences = context.getSharedPreferences("startup-crash", Context.MODE_PRIVATE)
     private val report = File(context.noBackupFilesDir, "startup-crash.txt")
     private var pending = false
+    /** The start before this one never got to the menu: the page starts light (simple fields, nothing got ready ahead). */
+    @Volatile var light = false
 
     private fun unfinishedStarts(): Int =
         if (preferences.getInt("versionCode", -1) == BuildConfig.VERSION_CODE) preferences.getInt("unfinishedStarts", 0)
@@ -35,11 +37,13 @@ internal class StartupCrashGuard(context: Context) {
                 .putInt("unfinishedStarts", nextCount).remove("startupCrashRecorded").commit()) {
             Log.w("OstojaStartup", "Could not save unfinished startup")
         }
+        light = unfinished > 0
         pending = true
         return true
     }
 
     @Synchronized fun ready() {
+        light = false
         if (!pending) return
         if (!preferences.edit().remove("unfinishedStarts").remove("startupCrashRecorded").commit()) {
             Log.w("OstojaStartup", "Could not clear unfinished startup")
@@ -47,6 +51,17 @@ internal class StartupCrashGuard(context: Context) {
         }
         pending = false
     }
+
+    /** The page was lost again and again: the next activity shows the safe mode screen, not a page that dies once more. */
+    @Synchronized fun stop() {
+        preferences.edit().putInt("versionCode", BuildConfig.VERSION_CODE).putInt("unfinishedStarts", 2).commit()
+        pending = false
+    }
+
+    // What went wrong last, kept until something else does: for the logs and, through the page, for the error reports.
+    var lastLoss: Pair<Long, String>?
+        get() = preferences.getString("loss", null)?.let { preferences.getLong("lossAt", 0) to it }
+        set(value) { value?.let { (at, text) -> preferences.edit().putLong("lossAt", at).putString("loss", text).apply() } }
 
     fun reportText(): String = runCatching { report.readText() }.getOrDefault("")
 

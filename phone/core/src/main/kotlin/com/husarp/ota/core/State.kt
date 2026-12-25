@@ -47,13 +47,25 @@ class Engine(val root: File, val embedded: Manifest, private val shellApi: Int, 
     }
     private var token = ""
     private var loaded = embedded.version
+        set(value) { field = value; served = Served(value, manifest(value).files.mapTo(HashSet()) { it.path }) }
+    // What the running page may ask for. Read once per start: the page asks for hundreds of files at once, on several threads,
+    // and must get its answers without waiting for the lock, also after a reset or a rollback has deleted the bundle.
+    private class Served(val version: String, val paths: Set<String>)
+    @Volatile private var served = Served(embedded.version, embedded.files.mapTo(HashSet()) { it.path })
+    private class Read(val version: String, val size: Long, val changed: Long, val manifest: Manifest)
+    @Volatile private var lastRead: Read? = null
     init { root.mkdirs(); bundles.mkdirs() }
     private fun save() = atomicWrite(stateFile, json.toJson(state).toByteArray())
     @Synchronized fun stateJson(): String = json.toJson(state)
     @Synchronized fun snapshot(): State = json.fromJson(json.toJson(state), State::class.java)
     fun manifest(version: String): Manifest = if (version == embedded.version) embedded else {
         versionParts(version)
-        json.fromJson(File(bundles, "$version/bundle.json").readText(), Manifest::class.java).also { validateManifest(it); require(it.version == version) }
+        val file = File(bundles, "$version/bundle.json"); val size = file.length(); val changed = file.lastModified()
+        lastRead?.takeIf { it.version == version && it.size == size && it.changed == changed && file.isFile }?.manifest
+            ?: json.fromJson(file.readText(), Manifest::class.java).also {
+                validateManifest(it); require(it.version == version)
+                lastRead = Read(version, size, changed, it)
+            }
     }
     @Synchronized fun currentManifest(): Manifest = manifest(state.current)
     @Synchronized fun isCurrentBlocked() = state.current in state.blocked
@@ -98,6 +110,7 @@ class Engine(val root: File, val embedded: Manifest, private val shellApi: Int, 
     }
     @Synchronized fun coldStart(
         deferPending: Boolean = false,
+        diedStarting: Boolean = false, // the start before this one ended in a crash for certain: one is enough to leave a trial
         onProgress: (UpdateActivation.Progress) -> Unit = {},
         onApplying: (String) -> Unit = {}
     ): Launch {
@@ -106,7 +119,7 @@ class Engine(val root: File, val embedded: Manifest, private val shellApi: Int, 
         reconcileShell()
         if (runCatching { manifest(state.current) }.isFailure) notice = rollback(false)
         if (state.current in state.blocked && state.current != embedded.version) notice = rollback(true)
-        if (state.trial && state.trialStarts >= 2) notice = rollback(false)
+        if (state.trial && (state.trialStarts >= 2 || diedStarting && state.trialStarts >= 1)) notice = rollback(false)
         state.pending?.takeIf { !deferPending && state.pendingShellCode == null }?.let { next ->
             val pending = if (next in state.failed || next in state.blocked) null else runCatching { manifest(next) }.getOrNull()
             if (pending == null || (!state.trial && !checkPendingFiles(pending, onProgress))) {
@@ -248,11 +261,11 @@ class Engine(val root: File, val embedded: Manifest, private val shellApi: Int, 
     @Synchronized fun currentOverlayFile(path: String): File? =
         if (safePath(path) && state.current != embedded.version && manifest(state.current).files.any { it.path == path })
             File(bundles, "${state.current}/files/$path").takeIf { it.isFile } else null
-    @Synchronized fun overlayFile(path: String): File? {
-        if (!safePath(path) || loaded == embedded.version) return null
+    fun overlayFile(path: String): File? {
+        val page = served
         // Only paths present in the signed inventory may be served.
-        if (manifest(loaded).files.none { it.path == path }) return null
-        return File(bundles, "$loaded/files/$path").takeIf { it.isFile }
+        if (page.version == embedded.version || path !in page.paths) return null
+        return File(bundles, "${page.version}/files/$path").takeIf { it.isFile }
     }
-    @Synchronized fun hasPath(path: String): Boolean = safePath(path) && manifest(loaded).files.any { it.path == path }
+    fun hasPath(path: String): Boolean = path in served.paths
 }

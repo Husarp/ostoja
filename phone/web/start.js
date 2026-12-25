@@ -23,14 +23,18 @@
   // With the simple fields the screen may take it easy (only a shell that knows how: the ones up to 0.3.0 do not).
   const calm = plugin('Calm'); if (calm) window.OstojaCalm = on => { calm.set({ on }).catch(() => {}); };
 
+  // "?light" comes from the shell when the last start died: simple fields and nothing got ready ahead, for this once.
   const load = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok([n, i]); i.onerror = () => no(new Error(`picture missing: ${n}`)); i.src = `parts/${n}.webp`; });
   const el = document.getElementById('app');
 
+  // The page cannot see its own end; the shell can, and says it at the next start. Once into the error reports.
+  const lost = l => { if (!l?.at || store.getItem('ostoja.lost') === String(l.at)) return; store.setItem('ostoja.lost', String(l.at)); log.report('lost', l.text); };
+
   async function start() {
     const art = Object.fromEntries(await Promise.all(Object.keys(OSTOJA_PARTS).filter(n => !/duze|portret|mewa/.test(n)).map(load)));
-    app = window.app = OstojaApp.mount(el, art, { store, log, report: true, camera: !android, greet: true, connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
+    app = window.app = OstojaApp.mount(el, art, { store, log, report: true, camera: !android, greet: true, easy: /[?&]light\b/.test(location.search), connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
     app.st.version = version; app.st.releases = releases;
-    if (ota) ota.info().then(i => { if (i.camera === true && OstojaScan.can()) { app.st.camera = true; app.draw(); } }).catch(() => {});      // only a shell that has the permission says so; 0.2.0 and older do not, and there the button stays away
+    if (ota) ota.info().then(i => { lost(i.lastLoss); if (i.camera === true && OstojaScan.can()) { app.st.camera = true; app.draw(); } }).catch(() => {});      // only a shell that has the permission says so; 0.2.0 and older do not, and there the button stays away
     if (el.dataset.error) throw new Error(el.dataset.error);
     const page = el.querySelector('.page');
     window.OstojaBack = () => { try { return OstojaPhoneBack.press(app, page); } catch (e) { log.report('back', e); return true; } };

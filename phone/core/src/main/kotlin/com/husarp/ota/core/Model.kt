@@ -21,8 +21,14 @@ data class Manifest(
     val blocked: List<String> = emptyList(), val files: List<BundleFile>, val publishedAt: Long? = null
 )
 
+// Made once: on Android every Regex holds a few KB outside the Java heap, and a list of 1200 files asked for 4700 of them each time it was read.
+private val VERSION = Regex("(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})")
+private val PATH_PART = Regex("[A-Za-z0-9_][A-Za-z0-9_.@-]*")
+private val SHA256 = Regex("[0-9a-f]{64}")
+private val ASSET = Regex("[A-Za-z0-9][A-Za-z0-9._-]*")
+
 fun versionParts(version: String): List<Long> {
-    require(Regex("(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})").matches(version)) { "Invalid version: $version" }
+    require(VERSION.matches(version)) { "Invalid version: $version" }
     return version.split('.').map { it.toLong() }
 }
 fun compareVersions(a: String, b: String): Int {
@@ -31,7 +37,7 @@ fun compareVersions(a: String, b: String): Int {
     return 0
 }
 fun safePath(path: String): Boolean = path.length in 1..200 && path.split('/').all {
-    it.isNotEmpty() && it != "." && it != ".." && Regex("[A-Za-z0-9_][A-Za-z0-9_.@-]*").matches(it)
+    it.isNotEmpty() && it != "." && it != ".." && PATH_PART.matches(it)
 }
 fun hash(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 fun hash(file: File): String {
@@ -86,8 +92,8 @@ fun validateManifest(m: Manifest) {
     require(m.message.length <= 10000 && m.blocked.size <= 1000) { "Metadata too large" }
     require(m.files.size in 1..10000 && m.files.map { it.path }.distinct().size == m.files.size) { "Invalid file list" }
     m.files.forEach {
-        require(safePath(it.path) && Regex("[0-9a-f]{64}").matches(it.sha256) && it.size in 0..MAX_FILE) { "Invalid file entry" }
-        require(Regex("[A-Za-z0-9][A-Za-z0-9._-]*").matches(it.asset)) { "Unsafe asset name" }
+        require(safePath(it.path) && SHA256.matches(it.sha256) && it.size in 0..MAX_FILE) { "Invalid file entry" }
+        require(ASSET.matches(it.asset)) { "Unsafe asset name" }
     }
     require(m.files.sumOf { it.size } <= 1024L * 1024 * 1024) { "Bundle too large" }
     require(m.files.any { it.path == "index.html" }) { "Missing index.html" }

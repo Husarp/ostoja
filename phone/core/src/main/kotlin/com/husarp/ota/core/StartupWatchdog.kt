@@ -8,7 +8,8 @@ class StartupWatchdog {
     private var active = false
     private var elapsed = 0L
     private var waited = false
-    private var ready = false
+    @get:Synchronized var ready = false
+        private set
     private var simulated = false
     private var failure: String? = null
 

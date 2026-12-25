@@ -70,12 +70,13 @@ class Updater(private val context: Context, val engine: Engine, private val veri
     private var updated: JSObject? = null
     private var rolledBack: JSObject? = null
     val watchdog = StartupWatchdog()
+    val pageLosses = PageLosses()
     internal val activation = UpdateActivation()
     private val completingPairedLaunch = engine.snapshot().pendingShellCode?.let { it <= BuildConfig.VERSION_CODE } == true
 
     fun simulateBrokenStart() = prefs.edit().putBoolean("simulateBrokenStart", true).commit()
 
-    private fun selectLaunch(recovery: Boolean = false, manual: Boolean = false) {
+    private fun selectLaunch(recovery: Boolean = false, manual: Boolean = false, diedStarting: Boolean = false) {
         val state = engine.snapshot()
         val deferYoung = pendingManifest(state)?.let {
             !webAllowed(it, manual = manual && it == manuallyCheckedWeb, staged = true)
@@ -87,7 +88,7 @@ class Updater(private val context: Context, val engine: Engine, private val veri
                 .getOrDefault(false))
         if (!deferPending && state.pendingShellCode == null) state.pending?.let(activation::begin)
         if (activation.current != null) changed()
-        val next = engine.coldStart(deferPending = deferPending, onProgress = { progress ->
+        val next = engine.coldStart(deferPending = deferPending, diedStarting = diedStarting, onProgress = { progress ->
             if (activation.count(progress)) changed()
         }) { version ->
             if (activation.advance(version)) changed()
@@ -249,6 +250,8 @@ class Updater(private val context: Context, val engine: Engine, private val veri
         changed()
     }
     // Only an activity initiates coldStart. Keep its UI free to draw progress (owner, 2026-11-26).
+    /** The next activity goes through a whole start again, with the version chosen anew. */
+    fun forgetLaunch() { prepared = false; launching = true }
     fun prepareLaunch(startingBuiltIn: Boolean = false, recovery: Boolean = false, complete: () -> Unit) {
         if (prepared) { complete(); return }
         launchCallbacks.add(complete)
@@ -259,6 +262,7 @@ class Updater(private val context: Context, val engine: Engine, private val veri
 
     private fun prepareColdLaunch(startingBuiltIn: Boolean, recovery: Boolean) {
         val start = SystemClock.elapsedRealtime()
+        val died = (context.applicationContext as? OtaApplication)?.takeDiedStarting() == true
         engine.log.add("Quick apply start: launch held at most ${QUICK_APPLY_MS} ms")
         runCatching { engine.reconcileShell() }.onFailure { engine.log.add("Shell reconciliation failed: ${it.message}") }
         val pending = engine.snapshot().pending != null
@@ -269,7 +273,7 @@ class Updater(private val context: Context, val engine: Engine, private val veri
                 engine.log.add("Quick apply $result; timeout/error keeps current and lets background work continue",SystemClock.elapsedRealtime()-start)
             }
         }
-        selectLaunch(recovery); launching = false
+        selectLaunch(recovery, diedStarting = died); launching = false
         if(launch.notice!=null) status="Ready · Ostoja ${launch.version}"
         engine.log.add("Quick apply finished: ${launch.version}; existing staged=$pending", SystemClock.elapsedRealtime()-start)
         main.post {
@@ -303,6 +307,9 @@ class Updater(private val context: Context, val engine: Engine, private val veri
         put("shellTimestamps", JSObject(json.toJson(shellDates)))
         put("webReleasedAt", webDates.publishedAt); put("webInstalledAt", webDates.installedAt)
         put("shellReleasedAt", shellDates.publishedAt); put("shellInstalledAt", shellDates.installedAt)
+        (context.applicationContext as? OtaApplication)?.startupCrashGuard?.lastLoss?.let { (at, text) ->
+            put("lastLoss", JSObject().put("at", at).put("text", text)) // the page adds it to its error reports, once
+        }
         put("token", launch.token); put("status", status); put("automatic", automatic)
         put("canDownload", !busy.get() && availableOffer() != null)
         put("needsShell", visibleOffer(includeManual)?.decision?.action == Action.FULL_APP)

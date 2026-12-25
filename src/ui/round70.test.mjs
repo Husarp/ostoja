@@ -5,8 +5,8 @@ const shown = []; globalThis.OstojaView = { create: (el, map) => { shown.push(ma
 await import('./save.js'); await import('./app.js');
 const R = OstojaRules, Save = OstojaSave, art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), real = setTimeout, wait = (ms = 0) => new Promise(ok => real(ok, ms)), css = String(readFileSync(new URL('./app.css', import.meta.url)));
 const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
-function mount({ store = memory(), connect, camera } = {}) {
-  const el = node(), kids = Array.from({ length: 5 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect, camera, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } });
+function mount({ store = memory(), connect, camera, easy } = {}) {
+  const el = node(), kids = Array.from({ length: 5 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect, camera, easy, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } });
   return { ...a, store, faults, row: kids[1], page: kids[3], html() { a.draw(); return kids[3].innerHTML; }, see() { a.draw(); return kids[1].innerHTML + kids[2].innerHTML + kids[3].innerHTML; }, type: (cls, value) => el.on.input({ target: { dataset: {}, value, classList: { contains: c => c === cls } } }), tap(x) { const [k, ...v] = x.split(':'); assert.ok(this.see().includes(`data-a="${x}"`), `no button ${x}`); a.DO[k](v.join(':')); a.draw(); } };
 }
 const start = (p, seats, more = {}) => { Object.assign(p.st.set, { size: 'srednia', ...more }); if (seats) p.st.set.seats = seats; p.begin(false); p.st.game.s = { ...p.st.game.s, phase: 'main', dice: [3, 5] }; p.draw(); return p.st.game; };
@@ -86,3 +86,4 @@ test('250: "see-through dice may lag" stands there only when such dice are chose
   const p = mount();
   dice(() => { p.DO.sheet('settings'); p.DO.set('tab=kosci'); p.st.look.dice = 'drewno'; assert.doesNotMatch(p.html(), /class="hvy"/); p.st.look.dice = 'krysztal'; assert.match(p.html(), /class="hvy" role="status"/); clean(p); });
 });
+test('274: after a start that died the app begins light for this once: simple fields, nothing got ready ahead, the choice stays', () => { const store = memory({ 'ostoja.light': '0', 'ostoja.settings': '{"look.quality":"ladna"}' }); return graded(store, async (asked) => { let warmed = 0; OstojaView.warm = () => { warmed++; }; try { const p = mount({ store, easy: true }); assert.equal(asked.at(-1), 'lekka 0'); await wait(1300); assert.equal(warmed, 0); assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.quality'], 'ladna'); p.DO.set('look.quality=ladna'); assert.equal(asked.at(-1), 'ladna 0', 'the player may still choose'); p.end(); const q = mount({ store }); assert.equal(asked.at(-1), 'ladna 0'); await wait(1300); assert.equal(warmed, 1); q.end(); } finally { delete OstojaView.warm; } }); });

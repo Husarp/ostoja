@@ -9,6 +9,7 @@ import android.view.DisplayCutout
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
 import android.webkit.ServiceWorkerWebSettings
@@ -129,6 +130,41 @@ class MainActivityStartupTest {
             overlay.draw(Canvas())
             main.idleFor(Duration.ofSeconds(1))
             assertEquals(View.GONE, overlay.visibility)
+        }
+    }
+
+    // Saying "false" to a lost page makes Android close the whole app: 0.5.0 did that on the second loss.
+    @Test fun aPageLostAgainAndAgainWhileStartingEndsInSafeModeAndNeverClosesTheApp() {
+        ShadowWebView.setCurrentWebViewPackage(PackageInfo().apply {
+            packageName = "com.google.android.webview"
+            versionName = "130.0.0.0"
+        })
+        val app = RuntimeEnvironment.getApplication() as OtaApplication
+        app.startingBuiltIn = true
+        val main = shadowOf(Looper.getMainLooper())
+        val gone = object : RenderProcessGoneDetail() {
+            override fun didCrash() = false
+            override fun rendererPriorityAtExit() = 0
+        }
+        fun waitFor(done: () -> Boolean) {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (!done() && System.nanoTime() < deadline) { main.idle(); Thread.sleep(10) }
+            assertTrue(done())
+        }
+        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+            controller.create().start().resume().visible()
+            fun web() = controller.get().bridge.webView
+            waitFor { shadowOf(web()).lastLoadedUrl == "https://localhost/" }
+            val first = web()
+            assertTrue(first.webViewClient.onRenderProcessGone(first, gone))
+            assertTrue(app.startupCrashGuard.lastLoss!!.second.contains("while starting: ended by Android"))
+            assertFalse(StartupCrashGuard(app).safeMode)
+            waitFor { web() !== first && shadowOf(web()).lastLoadedUrl == "https://localhost/?light" } // simple fields, nothing got ready ahead
+            val second = web()
+            assertTrue(second.webViewClient.onRenderProcessGone(second, gone))
+            waitFor { controller.get().bridge == null } // the safe mode screen, no page
+            assertTrue(app.startupCrashGuard.safeMode)
+            assertTrue(app.updater.launching) // "Try again" chooses the version anew
         }
     }
 }
