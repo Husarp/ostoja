@@ -32,9 +32,9 @@
   class Refused extends Error { constructor(why, text = '') { super(text || why); this.why = why; } }
   const need = (ok, why, text) => { if (!ok) throw new Refused(why, text); };
 
-  // The colour of a seat (hue): 0 to 5, as the app has them. Only a taken seat has one, and no two the same. dye gives seat i the colour it wants: a bot makes room for a person, a person never has to;
+  // The colour of a seat (hue): its place in the list of src/map.js. Only a taken seat has one, and no two the same. dye gives seat i the colour it wants: a bot makes room for a person, a person never has to;
   // without a wish, or when a person has that one, the seat keeps its own or gets the first that is free.
-  const HUES = 6, isHue = h => Number.isInteger(h) && h >= 0 && h < HUES;
+  const HUES = root.OstojaMap.COLOURS.length, isHue = h => Number.isInteger(h) && h >= 0 && h < HUES;
   function dye(seats, i, want) {
     const holds = h => seats.findIndex((s, j) => j !== i && s.hue === h), own = seats[i].hue ?? Array.from({ length: HUES }, (_, h) => h).find(h => holds(h) < 0), j = isHue(want) ? holds(want) : -1, ok = isHue(want) && (j < 0 || seats[j].bot !== undefined);
     return seats.map((s, k) => k === i ? { ...s, hue: ok ? want : own } : ok && k === j ? { ...s, hue: own } : s);

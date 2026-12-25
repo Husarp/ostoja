@@ -1,5 +1,21 @@
 // Makes a map: its outline, the fields, the numbers and the harbours. Pure data, no drawing; the same seed gives the same map everywhere.
 (root => {
+  // The colours a player can choose, the only list of them: whoever needs one asks here (the board, the paths, the app, the room, tools/seat_dyes.py, tools/more_colours.py). The place in the list is what a saved game and a room write down, so a new one goes to the end.
+  // mark: its letter in the names of the pictures; dye: cloth and frames; roof: the roofs; path, paint, lift, ink, deep, pale: a painted road, its rim and its light. The last six were picked so that no two are closer than blue and purple are, for weak colour sight as well.
+  const COLOURS = [
+    { mark: 'r', dye: '#d8463c', roof: '#ce423a', path: '#d8261c', paint: '#e02d20', lift: .06, ink: '#d3261b', deep: '#5c0d08', pale: '#ff8d7c' },      // red
+    { mark: 'b', dye: '#3e7cce', roof: '#3e7cce', path: '#0f62e6', paint: '#1f6ce8', lift: .06, ink: '#1c62dc', deep: '#0a2560', pale: '#8ab8ff' },      // blue
+    { mark: 'y', dye: '#eeb230', roof: '#eeb230', path: '#ffc814', paint: '#ffca1a', lift: .34, ink: '#f7bd12', deep: '#6e4a02', pale: '#ffe884' },      // yellow
+    { mark: 'w', dye: '#f0f0ea', roof: '#f4f4ee', path: '#ffffff', paint: '#fffdf4', lift: .2, ink: '#fbf8ee', deep: '#2f2a22', pale: '#ffffff' },      // white
+    { mark: 'v', dye: '#925cbe', roof: '#925cbe', path: '#9a3fe0', paint: '#a54cea', lift: .08, ink: '#9540e0', deep: '#3c1263', pale: '#d2a2ff' },      // purple
+    { mark: 'k', dye: '#50525f', roof: '#3a3c48', path: '#23242c', paint: '#30323f', lift: 0, ink: '#2b2d38', deep: '#07080c', pale: '#7d8194' },      // black
+    { mark: 'o', dye: '#f0781a', roof: '#f07a1e', path: '#ff6a00', paint: '#ff7410', lift: .1, ink: '#f56a08', deep: '#5e2604', pale: '#ffc48e' },      // orange
+    { mark: 'g', dye: '#1f8030', roof: '#1f8030', path: '#0a7a1e', paint: '#0f8a28', lift: .04, ink: '#0e7c22', deep: '#04280c', pale: '#86dc92' },      // green
+    { mark: 'p', dye: '#f787b5', roof: '#f889b7', path: '#ff7fb6', paint: '#ff8cbe', lift: .22, ink: '#fa82b4', deep: '#6b1c42', pale: '#ffd6e8' },      // pink
+    { mark: 't', dye: '#1cbedb', roof: '#1ec0dc', path: '#06c2dc', paint: '#14c8e0', lift: .16, ink: '#0cbcd6', deep: '#063c48', pale: '#a8f0f8' },      // light blue
+    { mark: 'l', dye: '#abee22', roof: '#adf026', path: '#b0f814', paint: '#b4fa1e', lift: .26, ink: '#aaf212', deep: '#365004', pale: '#e8ffa4' },      // lime
+    { mark: 'n', dye: '#741440', roof: '#741440', path: '#6e0c34', paint: '#84143f', lift: .04, ink: '#7a0f38', deep: '#22030e', pale: '#d88aa4' },      // burgundy
+  ];
   const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const STEP = { NE: [1, -1], E: [2, 0], SE: [1, 1], SW: [-1, 1], W: [-2, 0], NW: [-1, -1] }, DIRS = Object.keys(STEP), key = (q, r) => `${q},${r}`;
   const SIZES = { srednia: { fields: 37, players: 4 }, duza: { fields: 61, players: 6 }, ogromna: { fields: 91, players: 6 } };
@@ -80,5 +96,5 @@
   const backs = ['', 'fjord', 'autumn', 'peaks', 'south', 'heath'];
   // An island drawn by an older version may name pictures that are gone (until 0.3.0 there were five mountains): it gets one of today's.
   const fresh = map => { for (const c of map.cells) if (c.v >= LOOKS[c.t]) c.v %= LOOKS[c.t]; return map; };
-  root.OstojaMap = { make, fresh, backs, forPlayers, SIZES, SHAPES, STEP, pips };
+  root.OstojaMap = { COLOURS, make, fresh, backs, forPlayers, SIZES, SHAPES, STEP, pips };
 })(globalThis);

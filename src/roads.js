@@ -10,7 +10,7 @@
 
   // Painted roads. A road is a thing with a body, not a line: it lies on a strip of grass between two fields, and what the owner built there carries his colour.
   // Pieces: design/round13/parts/droga-*.webp, made by tools/gen-round13-roads.py. droga-X holds the natural colours, droga-X-m the painted parts in grey, dyed here for each player.
-  const TILT = .6235, DYE = ['#e02d20', '#1f6ce8', '#ffca1a', '#fffdf4', '#a54cea', '#30323f'], LIFT = [.06, .06, .34, .20, .08, 0];      // ground is this much flattened; paint of each team; how much its shadows are lightened
+  const TILT = .6235, { COLOURS } = root.OstojaMap, DYE = COLOURS.map(c => c.paint), LIFT = COLOURS.map(c => c.lift);      // ground is this much flattened; paint of each team; how much its shadows are lightened
   const spot = p => `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`, rng = s => root.OstojaBoard.rng(s), box = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
   const cache = new WeakMap(), kept = (api, id, f) => { const { art, W } = api; if (!cache.has(art)) cache.set(art, new Map()); const all = cache.get(art); if (!all.has(W)) { all.set(W, {}); if (all.size > 3) all.delete(all.keys().next().value); } return all.get(W)[id] ??= f(); };      // made once for a board, for the last three scales: the whole island, its sharp pieces and one more
   const fill = (g, mode, style) => { g.globalCompositeOperation = mode; g.fillStyle = style; g.fillRect(0, 0, g.canvas.width, g.canvas.height); };
@@ -70,7 +70,7 @@
   const platki = built('platki', .045, .03), petals = platki.things; platki.things = api => [...petals(api), ...joints(api, 'platki')];
   // A path with an edge of its own along both sides, in the owner's colour. No pieces: it is painted along the road, so at a crossing the edges open up and the paths run into each other.
   // half: half the width of the path in fields; rim: width of the edge (both grow on a small board, the edge more, so the colour is seen from afar); edge: how it is built; tint: how much of the colour lies on the path itself
-  const INK = ['#d3261b', '#1c62dc', '#f7bd12', '#fbf8ee', '#9540e0', '#2b2d38'], DEEP = ['#5c0d08', '#0a2560', '#6e4a02', '#2f2a22', '#3c1263', '#07080c'], PALE = ['#ff8d7c', '#8ab8ff', '#ffe884', '#ffffff', '#d2a2ff', '#7d8194'];
+  const INK = COLOURS.map(c => c.ink), DEEP = COLOURS.map(c => c.deep), PALE = COLOURS.map(c => c.pale);
   const blend = (a, b, k) => { const x = rgbOf(a), y = rgbOf(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k))})`; };
   const path = ({ half, rim, edge = 'farba', tint = 0, verge: wide = .02 }) => ({
     *cover(api) { const all = lie(api); for (let i = 0; i < all.length; i += 4) { verge(api, half + rim + wide, all.slice(i, i + 4)); yield api.g.canvas; } yield* this.lay(api); },

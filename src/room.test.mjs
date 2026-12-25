@@ -31,7 +31,7 @@ function playOn(h, ids, { until = () => false, each = () => {} } = {}) {
 
 test('153: everybody has a colour of their own; a taken one stays closed, a bot makes room, one that is given up is free again', () => {
   const h = table(), b = h.join('Kuba'), hues = () => h.last(1, 'room').seats.map(s => s.hue ?? null); assert.deepEqual(hues(), [0, 1, null, null]); const at = id => h.last(1, 'room').seats.find(s => s.who === id).hue;
-  assert.equal(h.say(b, 'hue', { hue: 0 }).why, 'hue', 'the host has it'); for (const hue of [6, -1, 1.5, '2', null, undefined]) assert.equal(h.say(b, 'hue', { hue }).why, 'bad');
+  assert.equal(h.say(b, 'hue', { hue: 0 }).why, 'hue', 'the host has it'); for (const hue of [Room.HUES, -1, 1.5, '2', null, undefined]) assert.equal(h.say(b, 'hue', { hue }).why, 'bad');
   assert.equal(h.say(1, 'hue', { hue: 4 }).t, 'ok'); assert.equal(h.say(b, 'hue', { hue: 0 }).t, 'ok', 'given up by the host'); assert.deepEqual(hues(), [4, 0, null, null]);
   assert.equal(h.say(1, 'hue', { hue: 2 }).t, 'ok'); assert.equal(h.say(b, 'hue', { hue: 2 }).why, 'hue', 'the second of two is told'); assert.deepEqual(hues(), [2, 0, null, null]);
   assert.equal(h.say(1, 'seat', { seat: 2, bot: 1 }).t, 'ok'); assert.deepEqual(hues(), [2, 0, 1, null]); assert.equal(h.say(b, 'hue', { hue: 1 }).t, 'ok', 'a bot makes room'); assert.deepEqual(hues(), [2, 1, 0, null]); assert.equal(h.say(1, 'seat', { seat: 2, bot: 3 }).t, 'ok'); assert.equal(hues()[2], 0, 'another level, the same colour');
