@@ -12,16 +12,18 @@
     return { land: d.land, dark, bright, lamps: d.lights };
   }
   // Sharp pieces for a closer zoom: list [{ S canvas pixels per picture pixel, x, y, t side in picture pixels }]. Each reaches 8 pixels under its neighbour, or a hairline of water would show between two of them
-  function* pieces(want, W, F, art, list) {
+  // cut [how many of the list make the first block, the second, ...]: each block is drawn by itself, one after the other; each(i, canvas, last): a finished piece goes on at once and is not in the answer; last: its block is complete
+  function* pieces(want, W, F, art, list, cut, each) {
+    if (cut) { const out = []; let i = 0; for (const n of cut) { const from = i, made = yield* pieces(want, W, F, art, list.slice(i, i += n), null, each && ((k, c, last) => each(from + k, c, last))); out.push(...made); } return out; }
     const out = [], x0 = Math.min(...list.map(k => k.x)), y0 = Math.min(...list.map(k => k.y)), { S, t } = list[0], cols = Math.round((Math.max(...list.map(k => k.x)) - x0) / t) + 1, rows = Math.round((Math.max(...list.map(k => k.y)) - y0) / t) + 1, side = Math.round(t * S);
     const draw = function* (x, y, w, h) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s: S, x, y, w: w + 8 / S, h: h + 8 / S, dark: true, bands: ROWS }); zero(d.lights, d.coast, d.mirror, d.shoal); return d.land; };
     const sheet = list.length > 1 && cols * rows === list.length ? yield* draw(x0, y0, cols * t, rows * t) : null;      // neighbours are drawn as one picture and cut: half the work of one after the other
     for (const { x, y } of list) {
       let c; if (sheet) { c = document.createElement('canvas'); c.width = c.height = side + 8; c.getContext('2d').drawImage(sheet, Math.round((x0 - x) * S), Math.round((y0 - y) * S)); } else c = yield* draw(x, y, t, t);
       const g = c.getContext('2d'); g.globalCompositeOperation = 'destination-in'; for (let k = 0; k < 4; k++) { const e = side + (k > 1); for (const [i, j, w, h] of [[e, 0, c.width - e, c.height], [0, e, e, c.height - e]]) { g.save(); g.beginPath(); g.rect(i, j, w, h); g.clip(); g.drawImage(c, i, j, w, h, i, j, w, h); g.restore(); } } g.globalCompositeOperation = 'source-over'; yield c;      // but nothing half-clear there: the shallows would lie on the neighbour's a second time (the first of the 8 pixels keeps a part, for the soft edge of the neighbour)
-      out.push(c);
+      if (each) each(out.length, c, out.length === list.length - 1); out.push(each ? null : c);
     }
-    if (sheet) zero(sheet); return out;
+    if (sheet) zero(sheet); return each ? [] : out;
   }
   // parts of the whole island, drawn anew because somebody has built there: rects [[x, y, w, h] in canvas pixels, s of them for one picture pixel] -> ground and lights of each, one after the other
   function* patches(want, W, F, art, s, rects) { const out = {}; for (const [i, [x, y, w, h]] of rects.entries()) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s, x: x / s, y: y / s, w: w / s, h: h / s, half: true, bands: ROWS }); zero(d.coast, d.mirror, d.shoal); out[`${i}a`] = d.land; out[`${i}b`] = d.lights; } return out; }
@@ -35,7 +37,7 @@
     const [cells, at] = near(1.4), [, shore] = near(2); return { ...want, cells, ports: (want.ports || []).filter(p => shore.has(id(p))), houses: want.houses.filter(h => at.has(id(h))), all: want.houses };      // a harbour reaches farther than a field
   };
   const large = part => { const need = needs(part), docks = new Set(part.ports.flatMap(p => { const own = OstojaBoard.holder({ houses: part.all }, p), d = OstojaBoard.dock(p, own?.team, own?.kind === 'miasto'); return [d.name, `${d.name}-l`, `${d.base}-n`, `${d.base}-n-l`, `${d.base}-l`, `${d.base.slice(0, 5)}-n`]; })), homes = new Set(part.houses.map(h => `${h.kind}${h.team}`)); return n => { const m = /^(wies|miasto)\d-(\d)/.exec(n); return m ? homes.has(m[1] + m[2]) : n.startsWith('port') ? docks.has(n) : need(n); }; };
-  const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), patches: (o, art) => patches(o.want, o.W, o.F, art, o.s, o.rects), pieces: (o, art) => pieces(o.want, o.W, o.F, art, o.list) };
+  const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), patches: (o, art) => patches(o.want, o.W, o.F, art, o.s, o.rects), pieces: (o, art, each) => pieces(o.want, o.W, o.F, art, o.list, o.cut, each) };
 
   // ---- in a Worker. Two of them run this file: one paints the island, one (named sky) what stands behind it
   let breath, flush; if (inside) {
@@ -78,8 +80,8 @@
     const free = () => { for (const p of loaded.big.values()) p.then(b => b.close(), () => {}); loaded.big.clear(); pictures.big = {}; pictures.near = null; pictures.nearS = null; };      // the large pictures are given back when nobody has looked closely for a while
     async function next() { while (!running.length && jobs.length) await run(jobs.shift()); }
     async function run(o) {      // o.first: somebody is looking at that place now, so it is done before what is just being drawn
-      running.push(o); try {
-        if (o.big) { clearTimeout(tidy); tidy = setTimeout(free, QUIET); } const steps = KINDS[o.kind](o, await gather(o.want, o.big && [o.W, o.F, o.list ? o.list.map(k => [k.x, k.y, k.t, k.t]) : o.rects.map(r => r.map(v => v / o.s))], o.want.plain && !o.fine)); let r = null;
+      running.push(o); let some = []; try {
+        if (o.big) { clearTimeout(tidy); tidy = setTimeout(free, QUIET); } const steps = KINDS[o.kind](o, await gather(o.want, o.big && [o.W, o.F, o.list ? o.list.map(k => [k.x, k.y, k.t, k.t]) : o.rects.map(r => r.map(v => v / o.s))], o.want.plain && !o.fine), o.cut && ((i, c, last) => { if (o.off) return zero(c); some.push([i, c.transferToImageBitmap()]); zero(c); if (last) { postMessage({ id: o.id, some }, some.map(x => x[1])); some = []; } })); let r = null;      // a job of many pieces hands each block on as soon as it is there
         while (!o.off) { const t = performance.now(); do r = steps.next(); while (!r.done && performance.now() - t < 12); if (r.done) break; await flush(r.value); await breath(); const i = o.first ? -1 : jobs.findIndex(j => j.first); if (i >= 0) await run(jobs.splice(i, 1)[0]); }
         if (o.off) steps.return(); else { const out = Object.entries(r.value).map(([k, c]) => [k, c.transferToImageBitmap()]); zero(...Object.values(r.value)); postMessage({ id: o.id, out }, out.map(x => x[1])); if (o.kind === 'whole') gather(o.want).catch(() => {}); }      // the detailed pictures of this island are fetched and decoded before somebody looks closely
       } catch (e) { postMessage({ id: o.id, error: String(e?.message || e) }); }
@@ -105,11 +107,11 @@
     try { if (!root.Worker || !root.OffscreenCanvas || !root.createImageBitmap) throw new Error('no Worker'); w = new Worker('easel.js', { name: root.OstojaView?.simple ? 'simple' : '' }); } catch (e) { die(e.message); return desk; }
     w.onerror = e => { e.preventDefault?.(); die(e.message || 'the Worker did not start'); }; w.onmessage = ({ data: o }) => {
       if (o.ready) { clearTimeout(limit); desk.ready = true; return told(); } if (!o.id) return die(o.error); const j = waiting.get(o.id); waiting.delete(o.id);
-      if (o.error) { if (j) waiting.set(o.id, j); return die(o.error); } if (!j) { o.out.forEach(([, b]) => b.close()); return; }
+      if (o.error) { if (j) waiting.set(o.id, j); return die(o.error); } if (o.some) { if (j) waiting.set(o.id, j); for (const [n, [i, b]] of o.some.entries()) if (j?.each) j.each(i, card(b), n === o.some.length - 1); else b.close(); return; } if (!j) { o.out.forEach(([, b]) => b.close()); return; }      // some: pieces of a job that is still going on
       const out = Object.fromEntries(o.out.map(([k, b]) => [k, card(b)])); j.out = j.kind === 'pieces' ? Object.values(out) : out; j.done?.(j.out);
     };
     function ask(kind, { want, ...rest }) {
-      const { cells, ...more } = want, id = ++count, j = { kind, out: null, done: null, fail: null, then(done, fail) { j.done = done; j.fail = fail; if (j.out) Promise.resolve().then(() => j.done?.(j.out)); }, stop() { j.done = j.fail = null; if (waiting.delete(id)) w.postMessage({ stop: id }); else if (j.out) { zero(...Object.values(j.out)); j.out = null; } } };
+      const { cells, ...more } = want, id = ++count, j = { kind, out: null, done: null, fail: null, each: null, then(done, fail) { j.done = done; j.fail = fail; if (j.out) Promise.resolve().then(() => j.done?.(j.out)); }, stop() { j.done = j.fail = j.each = null; if (waiting.delete(id)) w.postMessage({ stop: id }); else if (j.out) { zero(...Object.values(j.out)); j.out = null; } } };
       let isle = isles.get(cells); if (!isle) isles.set(cells, isle = ++count); const fresh = !known.includes(isle); if (fresh) { known.push(isle); if (known.length > 3) known.shift(); }      // the fields go over once: what is worked out for them there is kept
       waiting.set(id, j); w.postMessage({ id, kind, isle, ...fresh ? { cells } : {}, want: { ...more, cells: null }, ...rest }); return j;
     }
