@@ -57,6 +57,10 @@ test('155: no room in the storage: it is said, the game goes on, and what was sa
   const store = memory(), p = mount({ store }), a = start(p); end(p); p.DO.leave(); const was = store.getItem(a.key), set = store.setItem; store.setItem = (k, v) => { if (k.startsWith(Save.KEY)) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); set(k, v); };
   start(p, [{ me: 1 }, { bot: 1 }]); end(p); assert.match(p.html(), /w telefonie brakuje miejsca/); assert.equal(p.st.screen, 'game'); p.tap('close'); p.play({ type: 'roll', player: p.st.game.s.turn }); assert.equal(p.st.sheet, null, 'said once'); p.tap('sheet:pause'); assert.match(p.html(), /Tej gry nie udaje się zapisać/); assert.equal(store.getItem(a.key), was); p.end();
 });
+test('155: a game that could not be saved is written down as soon as another was deleted, and a new game does not take its place', () => {
+  const store = memory(), p = mount({ store }), a = start(p); end(p); p.DO.leave(); const set = store.setItem; store.setItem = (k, v) => { if (k.startsWith(Save.KEY)) throw new Error('full'); set(k, v); }; const b = start(p, [{ me: 1 }, { bot: 1 }]); end(p); p.tap('close'); p.DO.leave(); assert.equal(store.getItem(b.key), null); p.tap('go:saves'); assert.ok(p.html().includes(`load:${b.key}`), 'in the list all the same');
+  store.setItem = set; p.tap(`unsave:${a.key}`); p.tap('unsaved'); assert.ok(store.getItem(b.key)); p.tap('go:setup'); p.tap('start'); assert.notEqual(p.st.game.key, b.key); assert.ok(store.getItem(b.key)); assert.equal(Save.KEYS.filter(k => store.getItem(k)).length, 2); p.end();
+});
 test('155: the room I am still in has its own button in the menu, beside my games', async () => {
   const c = fake(); c.room = 'ACDEFG'; const p = mount({ connect: c.connect }); for (let i = 0; i < 2; i++) { start(p); p.DO.leave(); } assert.match(p.html(), /Wróć do pokoju[^]*data-a="go:saves"/); p.tap('resume'); await wait(5); assert.ok(c.calls.some(x => x[0] === 'resume')); clean(p);
 });

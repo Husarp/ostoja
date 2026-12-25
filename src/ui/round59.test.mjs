@@ -36,6 +36,10 @@ test('140: after a roll the list says who got what, me first, only what the fiel
   assert.equal(p.seen().match(/class="dl.*?<\/small>/s)[0].match(/<s>\+\d/g).length, got.flatMap(x => Object.keys(x || {})).length); assert.doesNotMatch(plain(l.map(x => x[2]).join()), /[79]/, 'nothing about what they hold'); assert.match(p.seen(), /data-a="next" aria-label="Jagna: wypadło \d+\. Ty: /);
   const was = g.s; await sleep(60); await settle(); assert.equal(g.s, was, 'the game waits'); read(p); assert.doesNotMatch(p.seen(), /data-a="next"/); await settle(() => g.s !== was, 400); assert.notEqual(g.s, was, 'and goes on after the tap'); ok(p);
 }));
+test('161: a list that goes by itself does so, too, while something else lies on the table', async () => {
+  const p = table(); p.DO.set('play.list=krotko'); const g = p.st.game; roll(p); g.cards = []; const real_ = globalThis.setTimeout; let due; globalThis.setTimeout = (f, ms) => { if (ms === 1500) due = f; return real_(() => {}, 0); }; try { roll(p); } finally { globalThis.setTimeout = real_; }
+  assert.equal(g.cards.length, 1); p.st.game = null; due(); assert.equal(g.cards.length, 0); p.st.game = g; ok(p);
+});
 test('139: a tap on a button takes the description away and does what the button does; so does a tap on the island; a tap in the same moment does not', () => {
   const p = table({ hands: [RICH] }); roll(p); assert.match(p.seen(), /data-a="next"/); p.click('next'); assert.match(p.seen(), /data-a="next"/, 'it has only just come'); p.st.game.cards[0].at = 0; p.tap('sheet:build'); assert.equal(p.st.sheet, 'build'); assert.equal(p.st.game.cards.length, 0); p.tap('close');
   roll(p); p.st.game.cards[0].at = 0; p.a.tap(0, 0, 90); assert.equal(p.st.game.cards.length, 0); assert.doesNotMatch(p.seen(), /data-a="next"/);

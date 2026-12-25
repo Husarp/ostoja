@@ -171,7 +171,7 @@
       const g = G(); if (g.lesson) return; const one = { ...x, ms: x.ms ?? (st.play.wait ? 0 : 2800), key: ++shows }; g.cards = [...alone() ? (g.cards || []).filter(y => st.play.wait || y.list) : [], one]; if (g.cards[0] === one) lies(g, one);
     }
     function lies(g, one) {      // it is on the screen from now on; ms: how long, 0 = until a tap
-      one.at = Date.now(); if (!one.ms) return; const t = setTimeout(() => { if (G() !== g || off.signal.aborted || g.cards[0] !== one) return; past(g); draw(); run(); }, one.ms); t.unref?.();
+      one.at = Date.now(); if (!one.ms) return; const t = setTimeout(() => { if (off.signal.aborted || g.cards[0] !== one) return; past(g); if (G() === g) { draw(); run(); } }, one.ms); t.unref?.();
     }
     function past(g) { const [one, next] = g.cards; g.cards = g.cards.slice(1); if (next) lies(g, next); one.gone?.(); }
     let shows = 0, popped = 0; const message = () => !st.sheet && G()?.cards?.[0];
@@ -647,7 +647,7 @@
       },
       // the games that wait
       load(key) { const x = games().find(x => x.key === key); if (!x) return; if (String(G()?.key) !== key) { clearTimeout(G()?.timer); persist(); lay(x); } DO.back(); }, unsave(key) { st.pick = key; st.sheet = 'unsave'; },
-      unsaved() { box0(() => keep.removeItem(st.pick)); stock = null; if (G() && String(G().key) === st.pick) { clearTimeout(G().timer); st.game = null; recall(); } st.sheet = null; if (st.screen === 'saves' && !games().length) st.screen = 'menu'; },
+      unsaved() { box0(() => keep.removeItem(st.pick)); stock = null; if (G() && String(G().key) === st.pick) { clearTimeout(G().timer); st.game = null; recall(); } persist(); st.sheet = null; if (st.screen === 'saves' && !games().length) st.screen = 'menu'; },
       // the camera reads the code of a room: OSTOJA:ABCDEF, as qr() writes it
       scan() {
         st.cam = null; st.sheet = 'scan'; const s = cam = OstojaScan.scan({ state: w => safely(() => { if (cam !== s) return; st.cam = w; draw(); }), found: text => {
@@ -661,7 +661,7 @@
       roomset() { Object.assign(st.set, chosen(client.state.room.set)); if (st.set.clock === TURN) st.set.clock = null; st.host = 'set'; st.screen = 'setup'; }, setroom() { st.host = false; st.screen = 'lobby'; ask(client.set(chosen(st.set))); },
       copycode() { copyFor(client.state.code, 'copy'); },
       sharecode() { const code = client.state.code, text = W.say('room.invite', { code }), nav = root.navigator; if (!nav?.share) return void copyFor(text, 'share'); nav.share({ title: 'Ostoja', text }).catch(e => { if (e?.name !== 'AbortError') copyFor(text, 'share'); }); },
-      start() { if (games().length >= Save.KEYS.length) st.screen = 'saves'; else { hush(); begin(true); } },      // the game on the table waits with the others; no place for one more: one has to go first
+      start() { if (games().length >= Save.KEYS.length) st.screen = 'saves'; else { hush(); persist(); begin(true); } },      // the game on the table waits with the others; no place for one more: one has to go first
       openhand() {      // the phone is in the right hands: the doors swing open, the cards turn their faces up
         const g = G(), p = g.cover, sign = doorSign(p); me = p; g.veil = false; st.sheet = null; st.trade = undefined; st.picks = {}; Fx?.doors(fx, sign); setTimeout(() => Fx?.flip(hud.querySelectorAll?.('.hand .stack') || [])); run();
       }, newroom() { if (!st.name) { st.after = 'newroom'; return DO.rename(); } st.host = true; st.set.seats = [{ me: 1 }, { open: 1 }, { open: 1 }, { bot: 2 }]; DO.fits(); st.screen = 'setup'; },
