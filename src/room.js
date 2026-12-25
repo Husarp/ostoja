@@ -247,7 +247,7 @@
       if (asked !== undefined) return s.offers.flatMap(o => o.to.filter(i => botAt(i) && !o.answers[i]).map(i => ({ at: Math.min(pondered(o, i), clock.ends(data.clock)), seat: i }))).reduce((a, x) => x.at < a.at ? x : a);      // every bot thinks for a time of its own, all at once
       const read = main && s.offers.find(o => o.from !== s.turn && botAt(o.from) && o.to.every(p => o.answers[p]));      // every answer is in: the bot takes one or gives its offer up
       if (read) return { at: soon, seat: read.from, read: read.id };
-      if (s.phase === 'main' && R.everyone(s) && data.talked !== turnNow() && seats.some(i => i !== s.turn && botAt(i))) return { at: soon, talk: seats.filter(i => i !== s.turn && botAt(i)) };
+      if (s.phase === 'main' && (R.everyone(s) || !botAt(s.turn)) && data.talked !== turnNow() && seats.some(i => i !== s.turn && botAt(i))) return { at: soon, talk: seats.filter(i => i !== s.turn && botAt(i)) };
       if (!main || !botAt(s.turn)) return null;
       // A bot's turn waits a while for a person who has an offer to answer, or an answer to their own offer to take.
       const open = s.offers.some(o => o.id > data.waited && (o.to.some(p => !o.answers[p] && !botAt(p)) || o.from !== s.turn && here.has(data.seats[o.from].who) && Object.values(o.answers).some(a => a !== 'nie'))); return { at: Math.max(soon, Math.min(clock.ends(data.clock), Math.max(open ? data.at + T.offer : soon, heldTill()))), seat: s.turn, waited: open };

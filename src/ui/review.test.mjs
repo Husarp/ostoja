@@ -81,7 +81,8 @@ test('7: each with each, offline: on my turn the bots propose too, once, after t
   try {
     const p = table({ set: { trade: 'wszyscy' }, hands: [{ las: 3 }, { owce: 3 }, { owce: 3 }] }), g = p.st.game; OstojaBots.choose = bot({ owce: 1 }, { las: 1 }); p.run(); await settle(() => g.s.offers.length === 2); assert.deepEqual(g.s.offers.map(o => [o.from, o.to]), [[1, [0]], [2, [0]]]); assert.equal(p.st.sheet, 'offer');
     for (const id of g.s.offers.map(o => o.id)) p.DO.refuse(id); await settle(); p.run(); await settle(); assert.equal(g.s.made[1] + g.s.made[2], 2, 'not again this turn'); assert.deepEqual(p.faults, []); p.end();
-    OstojaBots.choose = choose; const q = table({ hands: [{ las: 3 }, { owce: 3 }, { owce: 3 }] }); OstojaBots.choose = bot({ owce: 1 }, { las: 1 }); q.run(); await settle(); assert.equal(q.st.game.s.offers.length, 0, 'with "only the player on turn" the bots wait'); q.end();
+    OstojaBots.choose = choose; const q = table({ hands: [{ las: 3 }, { owce: 3 }, { owce: 3 }] }); OstojaBots.choose = bot({ owce: 1 }, { las: 1 }); q.run(); await settle(() => q.st.game.s.offers.length === 2); assert.deepEqual(q.st.game.s.offers.map(o => o.to), [[0], [0]], 'where only the player on turn trades, that player is asked too'); q.end();
+    OstojaBots.choose = choose; const n = table({ hands: [{ las: 3 }, { owce: 3 }, { owce: 3 }] }); n.DO.set('play.asks=false'); OstojaBots.choose = bot({ owce: 1 }, { las: 1 }); n.run(); await settle(); assert.equal(n.st.game.s.offers.length, 0, 'unless offers on my turn are switched off'); n.end();
   } finally { OstojaBots.choose = choose; }
 }));
 

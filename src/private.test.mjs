@@ -24,3 +24,8 @@ test('300: online: the host sets the switch, everybody is told, and the game has
   const { data, ticket } = OstojaRoom.make({ code: 'ACDEFG', name: 'Ola' }), out = []; const room = OstojaRoom.open(data, { send: (id, m) => out.push(m) }), { id } = room.hello({ t: 'hello', v: OstojaRoom.VERSION, ticket }); room.arrive(id); let n = 0; const tell = (t, more) => room.receive(id, JSON.stringify({ t, id: ++n, ...more }));
   assert.equal(data.set.visible, false); tell('set', { set: { visible: 'yes' } }); assert.equal(out.at(-1).why, 'bad'); tell('set', { set: { visible: true } }); assert.equal(out.filter(m => m.t === 'room').at(-1).set.visible, true); tell('seat', { seat: 1, bot: 2 }); tell('start'); assert.equal(data.state.visible, true);
 });
+test('9: a bot moves the same whatever two others have swapped: it is handed nothing it could tell them apart by', () => {
+  const hands = [{ las: 3, zboze: 1 }, { owce: 2, glina: 2 }, { gory: 2, zboze: 3, las: 1 }], swapped = [{ owce: 1 }, { glina: 1 }].map(get => { let s = game(hands); s = R.apply(s, { type: 'offer', player: 0, to: [1], give: { las: 1 }, get }); s = R.apply(s, { type: 'accept', player: 1, offer: 1 }); s = R.apply(s, { type: 'take', player: 0, offer: 1, from: 1 }); return { ...s, turn: 2 }; });
+  const seen = swapped.map(s => R.view(s, 2)); assert.equal(JSON.stringify(seen[0]), JSON.stringify(seen[1]));
+  for (const level of [2, 3, 4]) assert.deepEqual(...seen.map(v => OstojaBots.choose(v, level)));
+});
