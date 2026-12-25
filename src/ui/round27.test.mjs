@@ -30,7 +30,7 @@ const ROOM = { phase: 'lobby', host: 1, set: { size: 'duza', shape: 'losowa', de
 test('the settings are still there after the app was closed; a damaged or foreign value is left out', () => {
   const p = mount(), q0 = p.store; for (const x of ['look.text=10', 'look.mark=glaz', 'look.line=mocne', 'look.time=noc', 'look.speed=szybko', 'look.ports=zawsze', 'sound.all=false', 'play.confirm=false', 'play.pace=bardzo', 'play.turns=false', 'play.spots=false']) p.DO.set(x);
   p.el.on.input({ target: { dataset: { range: 'sound.music' }, value: '9', classList: { contains: () => false }, parentNode: { style: { setProperty() {} } } } }); p.end();
-  const q = mount({ store: q0 }); assert.deepEqual([q.st.look.text, q.st.look.mark, q.st.look.line, q.st.look.time, q.st.look.speed, q.st.look.ports], [10, 'glaz', 'mocne', 'noc', 'szybko', 'zawsze']); assert.deepEqual(q.st.sound, { all: false, music: 9, fx: 7, tick: true }); assert.deepEqual(q.st.play, { confirm: false, turns: false, spots: false, pace: 'bardzo', hints: true, wait: true }); q.end();q.end();
+  const q = mount({ store: q0 }); assert.deepEqual([q.st.look.text, q.st.look.mark, q.st.look.line, q.st.look.time, q.st.look.speed, q.st.look.ports], [10, 'glaz', 'mocne', 'noc', 'szybko', 'zawsze']); assert.deepEqual(q.st.sound, { all: false, music: 9, fx: 7, tick: true }); assert.deepEqual(q.st.play, { confirm: false, turns: false, spots: false, pace: 'bardzo', hints: true, wait: true, list: 'srednio' }); q.end();q.end();
   const w = mount({ store: memory({ 'ostoja.settings': '{"look.text":"ogromny","sound.music":99,"play.pace":"tak","look.mark":"plyta"}' }) }); assert.deepEqual([w.st.look.text, w.st.sound.music, w.st.play.pace, w.st.look.mark], [5, 4, 'spokojne', 'plyta']); assert.deepEqual(w.faults, []); w.end();
   const b = mount({ store: memory({ 'ostoja.settings': '{{' }) }); assert.equal(b.st.look.text, 5); b.end(); assert.equal(mount({ store: q0, look: { text: 'duzy' } }).st.look.text, 7, 'what the page asks for goes first');
 });
@@ -42,7 +42,7 @@ test('the new-game screen starts with what was played last', () => {
 });
 
 test('a new game over an unfinished one asks nothing: both wait in the menu', () => {
-  const p = table(), old = p.st.game; p.DO.leave(); p.tap('go:setup'); p.tap('start'); assert.notEqual(p.st.game, old); assert.equal(p.st.screen, 'game'); assert.equal(p.st.sheet, null); assert.deepEqual(OstojaSave.KEYS.map(k => !!p.store.getItem(k)), [true, true, false, false, false, false]); assert.deepEqual(p.faults, []); p.end();
+  const p = table(), old = p.st.game; p.DO.leave(); p.tap('go:saves'); p.tap('go:setup'); p.tap('start'); assert.notEqual(p.st.game, old); assert.equal(p.st.screen, 'game'); assert.equal(p.st.sheet, null); assert.deepEqual(OstojaSave.KEYS.map(k => !!p.store.getItem(k)), [true, true, false, false, false, false]); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('what a roll gave me keeps its own line while the bots go on', async () => {

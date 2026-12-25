@@ -43,7 +43,7 @@ test('158: every ending on this phone: somebody else, a draw, a standstill, noth
 test('158: after a restart the last result opens from the menu, whole; the game that waits stays as it was; the way back is the menu', () => {
   const s = GAMES[2], store = memory(), p = at(s, { store }), first = p.html().replace(/<button[^>]*data-a="again".*?<\/button>/, ''); p.tap('home'); p.begin(false); const waits = p.st.game.s.map.cells.length, key = p.st.game.key; p.end();
   const q = mount({ store }), under = q.st.game; assert.equal(under.key, key); q.tap('sheet:mgear'); q.tap('past'); assert.equal(q.html(), first, 'the same end screen'); assert.doesNotMatch(q.html(), /data-a="again"/); three(q, s);
-  q.tap('home'); assert.equal(q.st.screen, 'menu'); assert.equal(q.st.game, under); assert.equal(q.st.game.s.map.cells.length, waits); q.tap('back'); assert.equal(q.st.screen, 'game'); assert.equal(q.st.game.s.over, null); assert.deepEqual([...p.faults, ...q.faults], []); q.end();
+  q.tap('home'); assert.equal(q.st.screen, 'menu'); assert.equal(q.st.game, under); assert.equal(q.st.game.s.map.cells.length, waits); q.tap('go:saves'); q.tap(`load:${key}`); assert.equal(q.st.screen, 'game'); assert.equal(q.st.game.s.over, null); assert.deepEqual([...p.faults, ...q.faults], []); q.end();
 });
 test('158: the last result keeps no cards, speaks the language of now, and a later game that is not over does not push it out', () => {
   const store = memory(), p = at(GAMES[1], { store }), kept = store.getItem('ostoja.result'); assert.doesNotMatch(kept, /"(hands|tales|deck|known|rng)"/); assert.ok(kept.length < 20_000, String(kept.length)); p.tap('home'); p.begin(false); p.st.game.s = { ...p.st.game.s, phase: 'main', rolls: [35] }; p.end();

@@ -71,14 +71,12 @@ test('118: closed before the answer, it asks again; who plays or has chosen is n
   const web = hello({}, false); assert.equal(web.a.st.sheet, null); web.a.end();
 });
 
-// ---- 121: the size of the numbers on the fields
-test('121: a slider in the look settings, normal in the middle; the island gets the size and it is kept', () => {
-  const real = OstojaView.create, got = []; OstojaView.create = () => ({ ...real(), set: m => got.push(m.nums) });
+// ---- 172: numbers that stay large
+test('172: a switch in the look settings instead of a slider: on from the start, the island hears of it and it is kept', () => {
+  const real = OstojaView.create, got = []; OstojaView.create = () => ({ ...real(), set: m => got.push(m.steady) });
   try {
-    const store = memory(), p = table(3, { store }); assert.equal(got.at(-1), 1); p.st.sheet = 'settings'; p.st.tab = 'wyglad'; assert.match(p.html(), /<b class="sv">Zwykły<\/b><span class="sld mid" style="--v:5">[^]*?data-range="look\.nums"/);
-    const sv = { textContent: '' }, bar = { style: { setProperty() {} }, parentNode: { querySelector: () => sv } }; p.el.on.input({ target: { dataset: { range: 'look.nums' }, value: '10', parentNode: bar, classList: { contains: () => false } } });
-    assert.equal(sv.textContent, '150%'); assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.nums'], 10);
-    const q = table(3, { store }); assert.equal(got.at(-1), 1.5); assert.deepEqual([...p.faults, ...q.faults], []); p.end(); q.end();
+    const store = memory({ 'ostoja.settings': '{"look.nums":10}' }), p = table(3, { store }); assert.equal(got.at(-1), true); p.st.sheet = 'settings'; p.st.tab = 'wyglad'; assert.doesNotMatch(p.html(), /look\.nums/); assert.match(p.html(), /look\.steady[^]*?Duże także z daleka|Duże także z daleka[^]*?look\.steady/);
+    p.DO.set('look.steady=false'); assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.steady'], false); const q = table(3, { store }); assert.equal(got.at(-1), false); assert.deepEqual([...p.faults, ...q.faults], []); p.end(); q.end();
   } finally { OstojaView.create = real; }
 });
 

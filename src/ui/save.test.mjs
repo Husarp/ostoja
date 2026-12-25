@@ -21,35 +21,36 @@ function table({ seats = 3, hands = [], more = {}, set = {}, people = 0, store }
   const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people ? { open: 1, local: 1 } : { bot: 1, name: ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'][i - 1] }), ...set }); p.begin(false);
   const g = p.st.game; g.s = { ...g.s, phase: 'main', dice: [3, 5], rolls: [35], hands: g.s.hands.map((h, i) => hand(hands[i])), ...more }; return p;
 }
+const WAITS = /data-a="go:saves"/, on = p => { if (p.st.screen !== 'saves') p.tap('go:saves'); p.tap(`load:${p.st.game.key}`); };      // the menu leads to the games that wait; the one on the table goes on
 // The app is closed and opened again with what stayed on the phone.
 function reopen(p) {
   const g = p.st.game, was = { s: same(g.s), names: g.names, levels: g.levels, people: g.people }; p.end(); const q = mount({ store: p.store }); assert.ok(q.st.game, `the game is back (${q.faults})`);
-  assert.deepEqual(same(q.st.game.s), was.s); assert.deepEqual([q.st.game.names, q.st.game.levels, q.st.game.people], [was.names, was.levels, was.people]); assert.equal(q.st.screen, 'menu'); assert.match(q.html(), /data-a="back"[^>]*>(<i[^>]*><\/i>)?Wróć do gry/); assert.deepEqual(q.faults, []); return q;
+  assert.deepEqual(same(q.st.game.s), was.s); assert.deepEqual([q.st.game.names, q.st.game.levels, q.st.game.people], [was.names, was.levels, was.people]); assert.equal(q.st.screen, 'menu'); assert.match(q.html(), WAITS); q.tap('go:saves'); assert.match(q.html(), new RegExp(`data-a="load:${q.st.game.key}"[^>]*>(<i[^>]*></i>)?Wznów`)); assert.deepEqual(q.faults, []); return q;
 }
 
 test('30: saved after every move: the opening, between a village and its road', () => {
   const p = table(), g = p.st.game; g.s = { ...g.s, phase: 'start', start: { step: 0, from: null }, turn: 0, first: 0, dice: null, map: { ...g.s.map, houses: [], roads: [] } };
-  p.play({ type: 'build', player: 0, kind: 'wies', place: R.places(g.s, 0, 'wies')[0].id }); const q = reopen(p); q.tap('back'); assert.equal(q.st.game.mode.kind, 'droga'); assert.match(q.see(), /Teraz droga od tej wioski/); q.end();
+  p.play({ type: 'build', player: 0, kind: 'wies', place: R.places(g.s, 0, 'wies')[0].id }); const q = reopen(p); on(q); assert.equal(q.st.game.mode.kind, 'droga'); assert.match(q.see(), /Teraz droga od tej wioski/); q.end();
 });
 test('30: saved in a turn: before the dice, and the bots go on after coming back', async () => quick(async () => {
-  const p = table({ seats: 2, hands: [{ las: 1 }] }); p.play({ type: 'end', player: 0 }); assert.equal(p.st.game.s.phase, 'roll'); const q = reopen(p), rolls = q.st.game.s.rolls.length; q.tap('back');
+  const p = table({ seats: 2, hands: [{ las: 1 }] }); p.play({ type: 'end', player: 0 }); assert.equal(p.st.game.s.phase, 'roll'); const q = reopen(p), rolls = q.st.game.s.rolls.length; on(q);
   for (let i = 0; i < 200 && q.st.game.s.rolls.length === rolls; i++) await wait(); assert.equal(q.st.game.s.rolls.length, rolls + 1, 'the bot rolled'); assert.deepEqual(q.faults, []); q.end();
 }));
 test('30: saved with offers and their answers', () => {
   const p = table({ hands: [{ las: 3, gory: 2 }, { zboze: 2 }, { owce: 2 }] }), g = p.st.game; p.play({ type: 'offer', player: 0, to: [1, 2], give: { las: 1 }, get: { zboze: 1 } }); const id = g.s.offers[0].id;
-  p.play({ type: 'counter', player: 1, offer: id, give: { zboze: 1 }, get: { las: 2 } }); p.play({ type: 'refuse', player: 2, offer: id }); const q = reopen(p); q.tap('back'); assert.match(q.see(), /class="badge[^"]*"><s>1<\/s>/, 'one answer to take');
+  p.play({ type: 'counter', player: 1, offer: id, give: { zboze: 1 }, get: { las: 2 } }); p.play({ type: 'refuse', player: 2, offer: id }); const q = reopen(p); on(q); assert.match(q.see(), /class="badge[^"]*"><s>1<\/s>/, 'one answer to take');
   q.tap('sheet:trade'); q.tap('tab:gracze'); q.tap(`take:${id}:1`); assert.equal(q.st.game.s.hands[0].zboze, 1); assert.deepEqual(q.faults, []); q.end();
 });
 test('30: saved while goods are given away, and on the market day', () => {
   const p = table({ hands: [{ las: 10 }, { gory: 12 }], more: { phase: 'discard', turn: 1, dice: [3, 4], pending: [0, 1] } }); p.play({ type: 'discard', player: 1, give: { gory: 3 } });
-  const q = reopen(p); q.tap('back'); assert.equal(q.st.sheet, 'discard'); assert.match(q.html(), /Oddaj <b>2<\/b>/); q.tap('mark:drop:las'); q.tap('mark:drop:las'); q.tap('discard'); assert.equal(q.st.game.s.phase, 'market'); q.end();
+  const q = reopen(p); on(q); assert.equal(q.st.sheet, 'discard'); assert.match(q.html(), /Oddaj <b>2<\/b>/); q.tap('mark:drop:las'); q.tap('mark:drop:las'); q.tap('discard'); assert.equal(q.st.game.s.phase, 'market'); q.end();
   const r = table({ hands: [{ las: 2 }, { gory: 2 }], more: { phase: 'market', turn: 1, dice: [3, 4], pending: [1, 0] } }); r.play({ type: 'market', player: 1, give: null, get: null });
-  const s = reopen(r); s.tap('back'); assert.equal(s.st.sheet, 'market'); s.DO.skip(); s.draw(); assert.equal(s.st.game.s.phase, 'main'); s.end();
+  const s = reopen(r); on(s); assert.equal(s.st.sheet, 'market'); s.DO.skip(); s.draw(); assert.equal(s.st.game.s.phase, 'main'); s.end();
 });
 test('30: saved in the middle of a tale card: Drogowcy with one road still to build', async () => quick(async () => {
   const p = table({ hands: [{ las: 1 }] }), g = p.st.game; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { drogowcy: 1 }), bought: {}, played: null };
   p.play({ type: 'play', player: 0, kind: 'drogowcy' }); p.play({ type: 'build', player: 0, kind: 'droga', place: R.places(g.s, 0, 'droga')[0].id }); assert.equal(g.s.free, 1);
-  const q = reopen(p); q.tap('back'); await wait(); assert.equal(q.st.game.mode?.kind, 'droga'); assert.match(q.see(), /Drogowcy: droga 2 z 2/); q.st.game.mode.at = q.st.game.mode.places[0]; q.DO.put(); assert.equal(q.st.game.s.free, 0); assert.deepEqual(q.faults, []); q.end();
+  const q = reopen(p); on(q); await wait(); assert.equal(q.st.game.mode?.kind, 'droga'); assert.match(q.see(), /Drogowcy: droga 2 z 2/); q.st.game.mode.at = q.st.game.mode.places[0]; q.DO.put(); assert.equal(q.st.game.s.free, 0); assert.deepEqual(q.faults, []); q.end();
 }));
 test('30: several people on one phone come back behind the doors, no card in sight', async () => quick(async () => {
   for (const turn of [0, 1, 2]) {      // two people and a bot; whoever is on turn, also the bot
@@ -68,14 +69,14 @@ test('30: a whole game, closed and opened again every few moves, ends; a finishe
       if (moves % 7 === 0 && !p.st.game.s.over) { p = reopen(p); opened++; }
     }
     assert.ok(opened > 20, `opened ${opened} times`); for (const k of ['roll', 'main', 'discard', 'market', 'main+answers']) assert.ok(seen.has(k), `never seen: ${k} (${[...seen]})`);
-    assert.equal(p.store.getItem(Save.KEY), null); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game, null); assert.doesNotMatch(q.html(), /Wróć do gry/); q.end();
+    assert.equal(p.store.getItem(Save.KEY), null); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game, null); assert.doesNotMatch(q.html(), WAITS); q.end();
   } finally { Math.random = real_; }
 });
 test('30: a game given up is not offered again; a new game lies beside the saved one; "Wyjdź" keeps it', () => {
   const store = memory(), p = table({ store }); p.play({ type: 'end', player: 0 }); const first = store.getItem(Save.KEY); assert.ok(first);
-  p.tap('sheet:pause'); assert.match(p.html(), /Wyjdź<\/button><p class="note kept">Gra sama się zapisuje<\/p>/); assert.doesNotMatch(p.html(), /Zapisz i wyjdź/); p.tap('leave'); assert.match(p.html(), /Wróć do gry/); assert.equal(store.getItem(Save.KEY), first);
-  p.tap('go:setup'); p.st.set.seats = [{ me: 1 }, { bot: 0 }]; p.tap('start'); assert.equal(store.getItem(Save.KEY), first); assert.ok(store.getItem(Save.KEYS[1])); const q = reopen(p); assert.equal(q.st.game.s.players, 2); assert.equal(q.st.set.seats.length, 2);
-  q.tap('back'); q.tap('sheet:pause'); q.tap('sheet:giveup'); q.tap('lose'); assert.equal(store.getItem(Save.KEYS[1]), null); assert.equal(store.getItem(Save.KEY), first); q.tap('home'); assert.match(q.html(), /Wróć do gry/); q.end();
+  p.tap('sheet:pause'); assert.match(p.html(), /Wyjdź<\/button><p class="note kept">Gra sama się zapisuje<\/p>/); assert.doesNotMatch(p.html(), /Zapisz i wyjdź/); p.tap('leave'); assert.match(p.html(), WAITS); assert.equal(store.getItem(Save.KEY), first);
+  p.tap('go:saves'); p.tap('go:setup'); p.st.set.seats = [{ me: 1 }, { bot: 0 }]; p.tap('start'); assert.equal(store.getItem(Save.KEY), first); assert.ok(store.getItem(Save.KEYS[1])); const q = reopen(p); assert.equal(q.st.game.s.players, 2); assert.equal(q.st.set.seats.length, 2);
+  on(q); q.tap('sheet:pause'); q.tap('sheet:giveup'); q.tap('lose'); assert.equal(store.getItem(Save.KEYS[1]), null); assert.equal(store.getItem(Save.KEY), first); q.tap('home'); assert.match(q.html(), WAITS); q.end();
   const r = mount({ store }); assert.equal(r.st.game.s.players, JSON.parse(first).s.players); r.end();
 });
 test('30: a damaged, older or impossible save is dropped quietly and reported once, without anything from inside it', () => {
@@ -172,8 +173,8 @@ test('30 online: host and guest close the app in the middle of a game and both c
 test('30 online: a game on the phone waits behind the online one and is still there afterwards', async () => {
   const { relay, phone } = phones(); const solo = table({ store: memory({ 'ostoja.name': 'Ola' }) }); solo.play({ type: 'end', player: 0 }); const kept = solo.store.getItem(Save.KEY); solo.end();
   const a = phone('Ola', solo.store); a.tap('go:online'); a.tap('newroom'); a.st.set.seats = [{ me: 1 }, { bot: 1 }]; a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room'); a.tap('launch'); await until(() => a.st.screen === 'game', 'the game');
-  a.a.end(); const q = phone('', solo.store); let html = q.html(); assert.match(html, /Wróć do pokoju/); assert.match(html, /Wróć do gry/); q.tap('resume'); await until(() => q.st.screen === 'game', 'back'); assert.equal(q.st.kept.s.players, 3); assert.equal(q.store.getItem(Save.KEY), kept);
-  q.tap('sheet:pause'); q.tap('sheet:quit'); q.tap('quit'); html = q.html(); assert.match(html, /Wróć do gry/); assert.doesNotMatch(html, /Wróć do pokoju/); q.tap('back'); assert.equal(q.st.game.s.players, 3); assert.deepEqual(q.faults, []); q.end(); relay.end();
+  a.a.end(); const q = phone('', solo.store); let html = q.html(); assert.match(html, /Wróć do pokoju/); assert.match(html, WAITS); q.tap('resume'); await until(() => q.st.screen === 'game', 'back'); assert.equal(q.st.kept.s.players, 3); assert.equal(q.store.getItem(Save.KEY), kept);
+  q.tap('sheet:pause'); q.tap('sheet:quit'); q.tap('quit'); html = q.html(); assert.match(html, WAITS); assert.doesNotMatch(html, /Wróć do pokoju/); on(q); assert.equal(q.st.game.s.players, 3); assert.deepEqual(q.faults, []); q.end(); relay.end();
 });
 test('16: a long name in the offers table stays on one line, cut with a dot', () => {
   const p = table({ seats: 2, hands: [{ las: 2 }] }), g = p.st.game; g.names = ['Ty', 'Aleksandrowiczka']; p.play({ type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { zboze: 1 } }); p.tap('sheet:trade'); p.tap('tab:gracze'); assert.match(p.html(), /<b class="[^"]*">Aleksandrowicz.*?<\/b>/); g.names = ['Ty', '&#60;b&#62;Ola']; assert.match(p.html(), /<b class="[^"]*">&#60;b&#62;Ola<\/b>/); p.end();

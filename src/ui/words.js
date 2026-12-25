@@ -22,7 +22,7 @@
     'card.kronika': ['Kronika', 'Chronicle'], 'card.kronika.text': ['Jeden punkt. Zostaje tajemnicą do końca gry.', 'One point. It stays secret until the game ends.'],
     'award.droga': ['Najdłuższa droga', 'Longest road'], 'award.rycerze': ['Najwięcej rycerzy', 'Most knights'], 'award.porty': ['Najwięcej portów', 'Most harbors'],
     // ---- words on many buttons
-    'close': ['Zamknij', 'Close'], 'back': ['Wróć', 'Back'], 'back.screen': ['Wstecz', 'Back'], 'no': ['Nie', 'No'], 'ok': ['Dobrze', 'OK'], 'play': ['Graj', 'Play'], 'stop': ['Przerwij', 'Cancel'], 'next': ['Dalej', 'Next'], 'step.before': ['Poprzednie', 'Previous'], 'step.after': ['Następne', 'Next'], 'off': ['wył.', 'off'], 'free': ['za darmo', 'free'],
+    'close': ['Zamknij', 'Close'], 'back': ['Wróć', 'Back'], 'back.screen': ['Wstecz', 'Back'], 'no': ['Nie', 'No'], 'ok': ['Dobrze', 'OK'], 'play': ['Zagraj', 'Play'], 'stop': ['Przerwij', 'Cancel'], 'next': ['Dalej', 'Next'], 'step.before': ['Poprzednie', 'Previous'], 'step.after': ['Następne', 'Next'], 'off': ['wył.', 'off'], 'free': ['za darmo', 'free'],
     // ---- a roll
     'roll.me': ['Wypadło {n}', 'You rolled {n}'], 'roll': [['{who} wyrzucił {n}', '{who} wyrzuciła {n}', '{who}: wypadło {n}'], '{who} rolled {n}'], 'roll.nobody': ['Nikt nic nie dostał', 'Nobody got anything'], 'harvest.me': ['Zbierasz: {goods}', 'You collect {goods}'],
     // ---- building; built: my own piece
@@ -123,7 +123,7 @@
     'dice.heavy': ['Przezroczyste kości mogą zacinać się na słabszym telefonie.', 'See-through dice can stutter on a weaker phone.'],
     'dice.plain': ['Zwykłe', 'Plain'], 'dice.malachite': ['Malachit', 'Malachite'], 'dice.crystal': ['Kryształ', 'Crystal'], 'dice.sea': ['Morskie szkło', 'Sea glass'], 'dice.enamel': ['Nocna emalia', 'Night enamel'], 'dice.ember': ['Żar', 'Ember'], 'dice.porcelain': ['Porcelana', 'Porcelain'], 'dice.lantern': ['Latarnia', 'Lantern'],
     // ---- the main menu and a new game
-    'menu': ['Menu', 'Menu'], 'menu.room': ['Wróć do pokoju', 'Back to the room'], 'menu.new': ['Nowa gra', 'New game'], 'menu.online': ['Gra online', 'Play online'],
+    'menu': ['Menu', 'Menu'], 'menu.play': ['Graj', 'Play'], 'menu.room': ['Wróć do pokoju', 'Back to the room'], 'menu.new': ['Nowa gra', 'New game'], 'menu.online': ['Gra online', 'Play online'],
     'setup.island': ['Wyspa', 'Island'], 'setup.room': ['Nowy pokój', 'New room'], 'setup.other': ['Losuj inną wyspę', 'Draw another island'], 'size.srednia': ['Średnia', 'Medium'], 'size.duza': ['Duża', 'Large'], 'size.ogromna': ['Ogromna', 'Huge'],
     'setup.fact': ['około <b>{fields}</b> pól, gra do <b>{goal}</b> punktów', 'about <b>{fields}</b> tiles, first to <b>{goal}</b> points'], 'setup.fact.room': ['około <b>{fields}</b> pól, gra do <b>{goal}</b> punktów przy {n} graczach', 'about <b>{fields}</b> tiles, first to <b>{goal}</b> points with {n} players'],
     'setup.more': ['Dodaj gracza', 'Add player'], 'setup.less': ['Usuń gracza', 'Remove player'], 'setup.less.label': ['Usuń ostatniego gracza', 'Remove the last player'], 'setup.rename': ['Zmień imię i kolor', 'Change name and color'], 'setup.free': ['Wolne', 'Free'], 'bot': ['Bot', 'Bot'],

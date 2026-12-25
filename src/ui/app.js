@@ -110,7 +110,8 @@
       catch (e) { if (!unsaved) log?.report('save', new Error(`the game was not saved: ${e?.name}`)); unsaved = g.lost = true; if (!g.warned && !st.sheet && st.screen === 'game') { g.warned = true; fault('space'); } }      // the storage is full or closed: the game goes on, what was written before stays, and it is said once
     }
     // All games that wait, the last played first: [{ key, d }]. One that cannot be read is dropped here.
-    const games = () => stock ??= Save.KEYS.flatMap(key => {
+    const games = () => { const g = G(), l = stored(); return !g || g.online || g.past || g.s.over || l.some(x => x.key === g.key) ? l : [{ key: String(g.key), d: Save.unpack(Save.pack(g, me)) }, ...l]; };      // the one on the table that could not be written down, too
+    const stored = () => stock ??= Save.KEYS.flatMap(key => {
       const text = box0(() => keep.getItem(key)); if (!text) return [];
       try { return [{ key, d: Save.unpack(text) }]; } catch (e) { box0(() => keep.removeItem(key)); log?.report('save', new Error(`a saved game was dropped: ${e.message}`)); return []; }
     }).sort((a, b) => b.d.at - a.d.at);
@@ -497,7 +498,7 @@
     const head = (title, back) => `<div class="hd">${sq(back, 'wstecz', W.say('back.screen'))}<h4>${title}</h4></div>`, fr = (html, c = '') => `<div class="fr ${c}">${html}</div>`;
     function menu() {      // one button to play: to the games that wait, or straight to a new one where none does
       const back = saved(), bg = `bg-${st.art}`;
-      return [bg, fr(`${sq(Stats.read() || Stats.last() ? 'sheet:mgear' : 'sheet:settings', 'zebatka', W.say('settings'), 'gear')}<h4 class="ttl">Ostoja</h4><div class="stk${back ? ' four' : ''}">${back ? B('1', seeking() ? 'none' : 'resume', seeking() ? W.say('net.wait') : `${ic('k-dom')}${W.say('menu.room')}`, seeking() ? 'off' : '') : ''}${B(back ? '2' : '1', games().length ? 'go:saves' : 'go:setup', `${ic('k-graj')}${W.say('play')}`)}${B('2', 'go:online', `${ic('k-online')}${W.say('menu.online')}`)}${B('2', 'go:rules', `${ic('k-zasady')}${W.say('rules')}`)}</div>`, 'home')];
+      return [bg, fr(`${sq(Stats.read() || Stats.last() ? 'sheet:mgear' : 'sheet:settings', 'zebatka', W.say('settings'), 'gear')}<h4 class="ttl">Ostoja</h4><div class="stk${back ? ' four' : ''}">${back ? B('1', seeking() ? 'none' : 'resume', seeking() ? W.say('net.wait') : `${ic('k-dom')}${W.say('menu.room')}`, seeking() ? 'off' : '') : ''}${B(back ? '2' : '1', games().length ? 'go:saves' : 'go:setup', `${ic('k-graj')}${W.say('menu.play')}`)}${B('2', 'go:online', `${ic('k-online')}${W.say('menu.online')}`)}${B('2', 'go:rules', `${ic('k-zasady')}${W.say('rules')}`)}</div>`, 'home')];
     }
     // My games: every one that waits is a card with everybody at its table, the last played first; a new one below. Points are not said here, as nowhere before the end.
     function saves() {
@@ -580,7 +581,7 @@
       if (!write(row, `<div class="all">${g.names.map((name, i) => btn(`who:${i}`, `${face(i)}<b>${name}</b><span class="aw_">${tail(i)}</span><span class="aws">${Tales.medals(i)}</span>${i === g.turn ? '<svg class="ring" aria-hidden="true"><rect class="way_" x="3" y="3" rx="6.5"/><rect class="left_" x="3" y="3" rx="6.5" pathLength="100"/></svg>' : ''}`, `s${i === g.turn ? ' cur' : ''}${gone_(g.seats?.[i]) ? ' gone' : ''}`, `${name}, ${Tales.about(i)}${gone_(g.seats?.[i]) ? `, ${W.say('away')}` : ''}${i === g.turn ? `, ${W.say('turn.now')}` : ''}`, ` style="--c:${TEAM[i]}"`)).join('')}</div><p class="now" style="--c:${TEAM[g.turn]}">${mine ? W.say('turn.me') : W.say('turn.who', { who: g.names[g.turn] })}<b class="sec"></b></p>`)) return; roomy(was);
     }
     let near_ = -1; function roomy(was = 0) {      // the row stays where the finger left it; somebody else's turn: they come to the middle
-      const all = row.querySelector('.all'), cur = all?.querySelector?.('.cur'); if (!cur || !all.scrollTo) return; all.classList.toggle('more', all.scrollWidth > all.clientWidth + 1); all.scrollLeft = was;
+      const all = row.querySelector('.all'), cur = all?.querySelector?.('.cur'); if (!cur || !all.scrollTo) return; all.classList.remove('close', 'more'); for (const c of ['close', 'more']) if (all.scrollWidth > all.clientWidth + 1) all.classList.add(c); all.scrollLeft = was;
       const t = G()?.turn; if (near_ !== t || !was) all.scrollTo({ left: cur.offsetLeft - (all.clientWidth - cur.offsetWidth) / 2, behavior: near_ < 0 || quiet() ? 'auto' : 'smooth' }); near_ = t;
     }
     // A window, the hand or the bar is written only when its markup changes, and not while a finger is down on it: a button or a slider under it would be torn away.
@@ -643,8 +644,8 @@
         const i = st.sheet === 'name' ? st.seatName : st.pick; swapHue(i, h); if (st.set.seats[i].me) likes(h); if (st.sheet === 'hue') st.sheet = null;
       },
       // the games that wait
-      load(key) { const x = games().find(x => x.key === key); if (!x) return; if (G()?.key !== key) { clearTimeout(G()?.timer); persist(); lay(x); } DO.back(); }, unsave(key) { st.pick = key; st.sheet = 'unsave'; },
-      unsaved() { box0(() => keep.removeItem(st.pick)); stock = null; if (G()?.key === st.pick) { clearTimeout(G().timer); st.game = null; recall(); } st.sheet = null; if (st.screen === 'saves' && !games().length) st.screen = 'menu'; },
+      load(key) { const x = games().find(x => x.key === key); if (!x) return; if (String(G()?.key) !== key) { clearTimeout(G()?.timer); persist(); lay(x); } DO.back(); }, unsave(key) { st.pick = key; st.sheet = 'unsave'; },
+      unsaved() { box0(() => keep.removeItem(st.pick)); stock = null; if (G() && String(G().key) === st.pick) { clearTimeout(G().timer); st.game = null; recall(); } st.sheet = null; if (st.screen === 'saves' && !games().length) st.screen = 'menu'; },
       // the camera reads the code of a room: OSTOJA:ABCDEF, as qr() writes it
       scan() {
         st.cam = null; st.sheet = 'scan'; const s = cam = OstojaScan.scan({ state: w => safely(() => { if (cam !== s) return; st.cam = w; draw(); }), found: text => {

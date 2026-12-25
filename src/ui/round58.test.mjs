@@ -48,9 +48,9 @@ test('126: two fingers come as close on every size of island: a field takes abou
   for (const size of ['srednia', 'duza', 'ogromna']) { const s = screen(), { V } = s; V.set(isle(9, size)); V.flush(); V.zoom(99); const px = V.z * V.W; assert.ok(px > 288 && px < 320, `${size}: ${px}`); assert.ok(px > 1.7 * V.W - 1e-6, 'never less than before'); V.zoom(1e-9); assert.ok(V.z * V.W < 60); s.off.abort(); }
 });
 
-test('134: two fingers that make the island small paint its numbers anew only a few times, never smaller than 20 points, and at the end in the exact size', () => {
+test('134: two fingers that make the island small paint its numbers anew only a few times, never smaller than what can be read from afar, and at the end in the exact size', () => {
   const s = screen(), { V } = s, set = []; s.top.style.setProperty = (k, v) => { if (k === '--nf') set.push([v, V.z]); }; V.set(isle(9, 'duza')); V.flush(); V.zoom(4); set.length = 0; s.finger('pointerdown', 1, 100, 400); s.finger('pointerdown', 2, 312, 400); for (let i = 0; i <= 60; i++) s.finger('pointermove', 2, 312 - 3 * i, 400);
-  assert.ok(V.z * V.W < 60, `${V.z * V.W}`); const seen = set.filter(([v]) => v); assert.ok(seen.length > 1 && seen.length < 7, `${seen.length} sizes`); for (const [v, z] of seen) assert.ok(v * 17 * z > 20 - 1e-6 && v * 17 * z < 23.3); s.finger('pointerup', 2, 132, 400); const now = set.at(-1)[0] * 17 * V.z; assert.ok(now > 20 - 1e-6 && now < 21.01, `${now}`); s.off.abort();
+  assert.ok(V.z * V.W < 60, `${V.z * V.W}`); const seen = set.filter(([v]) => v); assert.ok(seen.length > 1 && seen.length < 9, `${seen.length} sizes`); const least = z => Math.max(20, Math.min(28, .7 * V.W * z)); for (const [v, z] of seen) assert.ok(v * 17 * z > least(z) - 1e-6 && v * 17 * z < least(z) * 1.165); s.finger('pointerup', 2, 132, 400); const now = set.at(-1)[0] * 17 * V.z; assert.ok(now > least(V.z) - 1e-6 && now < least(V.z) * 1.051, `${now}`); s.off.abort();
 });
 
 test('137: a town that is placed: the map glides there, a little closer, the town begins once it is there, and the map glides back to the very same place', async () => {

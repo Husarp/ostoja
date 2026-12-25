@@ -23,7 +23,7 @@ test('153: offline: a colour somebody has changes places with mine; several peop
 });
 test('153: a game of 0.2.0 opens with the colours of then, whatever is chosen now', () => {
   const p = mount(); start(p, [{ me: 1 }, { bot: 1 }, { bot: 1 }]); end(p); const old = JSON.parse(p.store.getItem(Save.KEY)); p.end(); delete old.hues; delete old.at; delete old.setup.hues;
-  const q = mount({ store: memory({ [Save.KEY]: JSON.stringify(old), 'ostoja.hue': '5' }) }); assert.ok(q.st.game, 'it is there'); q.tap('back'); assert.ok(shown.at(-1).houses.every(h => h.team < 3)); assert.ok(shown.at(-1).houses.some(h => h.team === 0)); assert.equal(q.st.set.hues[0], 5, 'the next game has the chosen one'); clean(q);
+  const q = mount({ store: memory({ [Save.KEY]: JSON.stringify(old), 'ostoja.hue': '5' }) }); assert.ok(q.st.game, 'it is there'); q.tap('go:saves'); q.tap(`load:${q.st.game.key}`); assert.ok(shown.at(-1).houses.every(h => h.team < 3)); assert.ok(shown.at(-1).houses.some(h => h.team === 0)); assert.equal(q.st.set.hues[0], 5, 'the next game has the chosen one'); clean(q);
 });
 // ---- a pretended connection
 function fake(answers = {}) {
@@ -39,25 +39,26 @@ test('153: in a room: what people have is in sight but closed, a bot\'s is free;
   p.tap('dye:1'); await wait(5); assert.deepEqual(c.calls.at(-1), ['hue', 1]); assert.equal(p.store.getItem('ostoja.hue'), '1'); clean(p);
   const d = fake({ hue: { ok: false, why: 'hue' } }), q = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: d.connect }); q.tap('go:online'); d.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, seat: 0, host: true, room: lobby() }); q.tap('hues:0'); q.tap('dye:2'); await wait(5); assert.match(q.html(), /Ten kolor ma już ktoś inny/); assert.equal(q.store.getItem('ostoja.hue'), null, 'not mine, not remembered'); clean(q);
 });
-test('155: several games wait: the newest is "Wróć do gry", all are in the list; each can be opened or, asked once, deleted', async () => {
-  const p = mount(); const first = start(p, [{ me: 1 }, { bot: 1, name: 'Iga' }]); end(p); p.DO.leave(); assert.doesNotMatch(p.html(), /Zapisane gry/, 'one game: no list'); await wait(3);
-  const second = start(p, [{ me: 1 }, { bot: 1 }, { bot: 1 }]); end(p); p.DO.leave(); assert.match(p.html(), /Wróć do gry/); p.tap('sheet:saves'); assert.match(p.html(), /Zapisane gry/); const order = [...p.html().matchAll(/data-a="load:([^"]*)"/g)].map(x => x[1]); assert.deepEqual(order, [second.key, first.key], 'the last played first'); assert.match(p.html(), /runda \d+ · dziś, \d/); for (const n of first.names.slice(1)) assert.ok(p.html().includes(n));
-  p.tap(`load:${first.key}`); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.s.players, 2); await wait(3); p.play({ type: 'roll', player: p.st.game.s.turn }); p.DO.leave(); p.tap('sheet:saves'); assert.equal(/data-a="load:([^"]*)"/.exec(p.html())[1], first.key, 'played now, first now');
-  p.tap(`unsave:${second.key}`); assert.ok(p.store.getItem(second.key), 'asked first'); assert.match(p.html(), /Usunąć tę grę\?/); p.DO.close(); p.draw(); assert.equal(p.st.sheet, 'saves'); p.tap(`unsave:${second.key}`); p.tap('unsaved'); assert.equal(p.store.getItem(second.key), null); assert.ok(p.store.getItem(first.key)); assert.match((p.st.sheet = null, p.html()), /Wróć do gry/); clean(p);
+test('155, 169: my games: a card for each with everybody at its table, the last played first; each goes on or, asked once, is deleted; without any "Graj" begins a new one', async () => {
+  const p = mount(), menu = () => { p.DO.go('menu'); p.draw(); return p.html(); }, order = () => [...p.html().matchAll(/data-a="load:([^"]*)"/g)].map(x => x[1]); assert.match(menu(), /data-a="go:setup"[^]*?Graj/); assert.doesNotMatch(p.html(), /go:saves|Wróć do gry/);
+  const first = start(p, [{ me: 1 }, { bot: 1, name: 'Iga' }]); end(p); p.DO.leave(); await wait(3); const second = start(p, [{ me: 1 }, { bot: 1 }, { bot: 1 }]); end(p); p.DO.leave(); assert.match(p.html(), /data-a="go:saves"[^]*?Graj/); assert.doesNotMatch(p.html(), /Wróć do gry/); p.tap('go:saves'); assert.match(p.html(), /Twoje gry/);
+  assert.deepEqual(order(), [second.key, first.key], 'the last played first'); assert.equal(p.html().match(/class="who_"/g).length, 5); assert.match(p.html(), /runda \d+ · dziś, \d/); for (const n of first.names.slice(1)) assert.ok(p.html().includes(n)); assert.doesNotMatch(p.html(), /punkt/i, 'nobody\'s points before the end');
+  p.tap(`load:${first.key}`); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.s.players, 2); await wait(3); p.play({ type: 'roll', player: p.st.game.s.turn }); p.DO.leave(); p.tap('go:saves'); assert.equal(order()[0], first.key, 'played now, first now');
+  p.tap(`unsave:${second.key}`); assert.ok(p.store.getItem(second.key), 'asked first'); assert.match(p.html(), /Usunąć tę grę\?/); p.DO.close(); p.draw(); assert.equal(p.st.screen, 'saves'); p.tap(`unsave:${second.key}`); p.tap('unsaved'); assert.equal(p.store.getItem(second.key), null); assert.deepEqual(order(), [first.key]); p.tap('go:setup'); p.tap('go:saves'); p.tap('go:menu'); clean(p);
 });
 test('155: a finished game leaves the list, the others stay; after a restart the newest lies on the table', () => {
   const p = mount(); const a = start(p); end(p); p.DO.leave(); const b = start(p, [{ me: 1 }, { bot: 0 }]); end(p); p.DO.lose(); assert.equal(p.store.getItem(b.key), null); assert.ok(p.store.getItem(a.key)); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game.key, a.key); clean(q);
 });
 test('155: six games wait: the seventh begins only when one was deleted', () => {
   const p = mount(); for (let i = 0; i < 6; i++) { start(p, [{ me: 1 }, { bot: 1 }]); p.DO.leave(); } assert.deepEqual(Save.KEYS.map(k => !!p.store.getItem(k)), Array(6).fill(true)); const was = Save.KEYS.map(k => p.store.getItem(k));
-  p.tap('go:setup'); p.tap('start'); assert.equal(p.st.screen, 'setup'); assert.match(p.html(), /Czeka już 6 gier\. Usuń jedną/); assert.deepEqual(Save.KEYS.map(k => p.store.getItem(k)), was, 'nothing is lost'); p.tap(`unsave:${Save.KEYS[2]}`); p.tap('unsaved'); assert.equal(p.st.screen, 'setup'); p.tap('start'); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.key, Save.KEYS[2]); clean(p);
+  p.tap('go:saves'); assert.match(p.html(), /Czeka już 6 gier\. Usuń jedną/); assert.doesNotMatch(p.html(), /data-a="go:setup"/); assert.deepEqual(Save.KEYS.map(k => p.store.getItem(k)), was, 'nothing is lost'); p.tap(`unsave:${Save.KEYS[2]}`); p.tap('unsaved'); assert.equal(p.st.screen, 'saves'); p.tap('go:setup'); p.tap('start'); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.key, Save.KEYS[2]); clean(p);
 });
 test('155: no room in the storage: it is said, the game goes on, and what was saved before stays', () => {
   const store = memory(), p = mount({ store }), a = start(p); end(p); p.DO.leave(); const was = store.getItem(a.key), set = store.setItem; store.setItem = (k, v) => { if (k.startsWith(Save.KEY)) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); set(k, v); };
   start(p, [{ me: 1 }, { bot: 1 }]); end(p); assert.match(p.html(), /w telefonie brakuje miejsca/); assert.equal(p.st.screen, 'game'); p.tap('close'); p.play({ type: 'roll', player: p.st.game.s.turn }); assert.equal(p.st.sheet, null, 'said once'); p.tap('sheet:pause'); assert.match(p.html(), /Tej gry nie udaje się zapisać/); assert.equal(store.getItem(a.key), was); p.end();
 });
-test('155: the room I am still in is in the list, too', async () => {
-  const c = fake(); c.room = 'ACDEFG'; const p = mount({ connect: c.connect }); for (let i = 0; i < 2; i++) { start(p); p.DO.leave(); } p.tap('sheet:saves'); assert.match(p.html(), /Pokój online[^]*Kod: ACDEFG/); p.DO.resume(); await wait(5); assert.ok(c.calls.some(x => x[0] === 'resume')); clean(p);
+test('155: the room I am still in has its own button in the menu, beside my games', async () => {
+  const c = fake(); c.room = 'ACDEFG'; const p = mount({ connect: c.connect }); for (let i = 0; i < 2; i++) { start(p); p.DO.leave(); } assert.match(p.html(), /Wróć do pokoju[^]*data-a="go:saves"/); p.tap('resume'); await wait(5); assert.ok(c.calls.some(x => x[0] === 'resume')); clean(p);
 });
 test('156: a name has room for the tails of j g y ą and the marks over Ż Ś, in the field and wherever a line is cut off', () => {
   // Measured in the browser: the lowest tail of the fonts for names goes .25 of the size under the line, the highest mark .27 over a capital; a line is as high as a capital (.72), so what clips needs 1.26 and more.

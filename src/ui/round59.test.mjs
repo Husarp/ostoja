@@ -15,7 +15,7 @@ function mount({ store = memory({ 'ostoja.settings': '{"play.hints":false}' }), 
 const quick = async f => { const keep = globalThis.setTimeout; globalThis.setTimeout = (g, ms) => real(g, ms > 3000 ? ms : 0); try { return await f(); } finally { globalThis.setTimeout = keep; } };
 const hand = (o = {}) => ({ las: 0, gory: 0, glina: 0, zboze: 0, owce: 0, ...o }), RICH = hand({ las: 5, gory: 5, glina: 5, zboze: 5, owce: 5 });
 function table({ seats = 3, hands = [], more = {}, set = {}, people = 0, store } = {}) {
-  const p = mount({ store }); Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people ? { open: 1, local: 1, name: ['Ola', 'Kuba'][i - 1] } : { bot: 1, name: ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'][i - 1] }), ...set }); p.begin(false);
+  const p = mount({ store }); p.st.play.list = 'stuk'; Object.assign(p.st.set, { size: 'srednia', seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people ? { open: 1, local: 1, name: ['Ola', 'Kuba'][i - 1] } : { bot: 1, name: ['Jagna', 'Borys', 'Halka', 'Mirek', 'Wit'][i - 1] }), ...set }); p.begin(false);
   const g = p.st.game; g.s = { ...g.s, phase: 'main', undo: null, dice: [3, 5], rolls: [35], hands: g.s.hands.map((h, i) => hand(hands[i])), ...more }; p.draw(); return p;
 }
 const ok = p => { assert.deepEqual(p.faults, []); p.end(); };
@@ -47,7 +47,7 @@ test('139: a clock, a shared phone and a room do not wait for the tap: the game 
   s = R.apply(n, { type: 'end', player: 1 }); s = { ...s, turn: 0, phase: 'main' }; view(s); assert.equal(p.st.game.s.turn, 0); p.st.game.cards[0].at = 0; p.tap('sheet:trade'); assert.equal(p.st.sheet, 'trade'); assert.equal(p.st.game.cards.length, 0); ok(p);
 }));
 test('140: with the setting off everything goes by itself and nobody waits', async () => {
-  const p = table(); p.DO.set('play.wait=false'); assert.match(p.store.getItem('ostoja.settings'), /"play.wait":false/); const g = p.st.game; await quick(async () => { roll(p, 1); assert.match(p.seen(), /class="dl/); assert.doesNotMatch(p.seen(), /Stuknij, żeby grać dalej</); const was = g.s; p.run(); await settle(() => g.s !== was && !g.cards.length, 600); assert.notEqual(g.s, was); assert.equal(g.cards.length, 0); }); ok(p);
+  const p = table(); p.DO.set('play.wait=false'); p.DO.set('play.list=krotko'); assert.match(p.store.getItem('ostoja.settings'), /"play.wait":false/); const g = p.st.game; await quick(async () => { roll(p, 1); assert.match(p.seen(), /class="dl/); assert.doesNotMatch(p.seen(), /Stuknij, żeby grać dalej</); const was = g.s; p.run(); await settle(() => g.s !== was && !g.cards.length, 600); assert.notEqual(g.s, was); assert.equal(g.cards.length, 0); }); ok(p);
 });
 test('139: the market day is announced until the tap, then its window opens; a game that is opened again in the middle of one goes straight to the window', async () => quick(async () => {
   const p = table({ hands: [{ las: 1 }, { las: 1 }, { las: 1 }] }), g = p.st.game; for (let rng = 1; rng < 5000 || assert.fail('no such throw'); rng++) { const s = { ...g.s, phase: 'roll', dice: null, rng }; if (R.apply(s, { type: 'roll', player: 0 }).phase === 'market') { g.s = s; break; } }
