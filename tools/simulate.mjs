@@ -5,16 +5,16 @@
 import { fork } from 'node:child_process'; import os from 'node:os'; import '../src/map.js'; import '../src/ui/moves.js'; import '../src/rules.js'; import '../src/bots.js';
 const R = OstojaRules, B = OstojaBots;
 
-export function play({ size = 'srednia', shape = 'wyspa', deal, levels, target, tradeRule = 'tura', seed = 1, extras = false, each = null, more = {} }) {      // more: further options of the game, e.g. { thief: true, knights: true }
+export function play({ size = 'srednia', shape = 'wyspa', deal, levels, target, tradeRule = 'tura', seed = 1, extras = false, each = null, more = {}, think = B.choose }) {      // more: further options of the game, e.g. { thief: true, knights: true }; think(view, level): who plays, bots unless somebody else is given (tools/strength.mjs)
   let s = R.create({ map: OstojaMap.make({ seed, size, shape, deal }), players: levels.length, target, tradeRule, seed: seed + 5000, ...(extras ? { tales: true, awards: true } : {}), ...more }), moves = 0, slowest = 0, spent = 0, gap = 0; const asked = new Set(), made = {}, played = {};
-  const act = p => { const v = R.view(s, p), t = performance.now(), m = B.choose(v, levels[p]), d = performance.now() - t; spent += d; if (moves > 200) slowest = Math.max(slowest, d); if (m) { each?.(s, m, v); s = R.apply(s, m); moves++; made[m.type] = (made[m.type] || 0) + 1; if (m.type === 'play') played[m.kind] = (played[m.kind] || 0) + 1; for (const e of s.last) { const k = e.type === 'award' ? 'award ' + e.award : e.type === 'bank' ? 'bank ' + e.rate : e.type === 'market' && e.give ? 'swapped' : null; if (k) made[k] = (made[k] || 0) + (k === 'swapped' ? Object.values(e.give).reduce((a, b) => a + b) : 1); } gap = Math.max(gap, s.round - s.gained); } return m; };
+  const act = p => { const v = R.view(s, p), t = performance.now(), m = think(v, levels[p]), d = performance.now() - t; spent += d; if (moves > 200) slowest = Math.max(slowest, d); if (m) { each?.(s, m, v); s = R.apply(s, m); moves++; made[m.type] = (made[m.type] || 0) + 1; if (m.type === 'play') played[m.kind] = (played[m.kind] || 0) + 1; for (const e of s.last) { const k = e.type === 'award' ? 'award ' + e.award : e.type === 'bank' ? 'bank ' + e.rate : e.type === 'market' && e.give ? 'swapped' : null; if (k) made[k] = (made[k] || 0) + (k === 'swapped' ? Object.values(e.give).reduce((a, b) => a + b) : 1); } gap = Math.max(gap, s.round - s.gained); } return m; };
   // The order of a room (src/room.js): whoever is asked answers first; then an offer of somebody not on turn that everybody has answered is taken or given up by its owner;
   // with trade between everybody the others get a word in once per turn; then the player on turn moves.
   while (!s.over) {
     if (moves > 100000) throw new Error(`Game never ends: ${JSON.stringify({ size, shape, levels, target, seed })}`);
     const [p] = R.waiting(s), main = s.phase === 'main', must = q => { if (!act(q)) throw new Error(`Bot ${q} does not move in phase ${s.phase}`); };
     if (!main || p !== s.turn) { must(p); continue; }
-    const read = s.offers.find(o => o.from !== s.turn && o.to.every(q => o.answers[q])); if (read) { const m = B.choose(R.view(s, read.from), levels[read.from]); if (m?.type === 'take') must(read.from); else { s = R.apply(s, { type: 'cancel', player: read.from, offer: read.id }); moves++; } continue; }
+    const read = s.offers.find(o => o.from !== s.turn && o.to.every(q => o.answers[q])); if (read) { const m = think(R.view(s, read.from), levels[read.from]); if (m?.type === 'take') must(read.from); else { s = R.apply(s, { type: 'cancel', player: read.from, offer: read.id }); moves++; } continue; }
     const turn = `${s.round},${s.turn}`; if (R.everyone(s) && !asked.has(turn)) { asked.add(turn); for (let q = 0; q < s.players; q++) if (q !== s.turn && s.phase === 'main' && !s.over) act(q); continue; }
     must(p);
   }

@@ -1,9 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { play } from '../tools/simulate.mjs';
 const R = OstojaRules, B = OstojaBots, M = OstojaMoves, GOODS = M.GOODS, total = o => Object.values(o || {}).reduce((a, b) => a + b, 0), LIMIT = [0, 1, 2, 2, 3], sorted = o => o && Object.entries(o).sort();
-const begun = (level, o = {}) => { let s = R.create({ map: OstojaMap.make({ seed: 7 }), players: 3, target: 20, seed: 3, ...o }); while (s.phase === 'start') s = R.apply(s, B.choose(R.view(s, s.turn), level)); return s; };
+const begun = (level, o = {}) => { let s = R.create({ map: OstojaMap.make({ seed: 7 }), players: 3, target: 20, seed: 3, ...o }); while (s.phase === 'start') s = R.apply(s, B.choose(R.view(s, s.turn), level, true)); return s; };
 // A game in the middle of a turn of player 0 with these hands; everybody saw every good, so a level that counts knows them.
 const main = (level, hands, o, more = {}) => ({ ...begun(level, o), phase: 'main', hands, known: hands.map(h => ({ ...h })), ...more });
-const choose = (s, p, level) => { const m = B.choose(R.view(s, p), level); if (m) R.apply(s, m); return m; };
+// What a level knows, without the slips it makes in a game (choose(..., true)).
+const choose = (s, p, level) => { const m = B.choose(R.view(s, p), level, true); if (m) R.apply(s, m); return m; };
 
 // Looks on at the trading of one game: no more offers a turn than the level may make, never the same again after it came to nothing,
 // and nobody is asked for goods they cannot have.
@@ -37,14 +38,14 @@ test('whole games: every move is legal, made from the view alone, the same view 
     } }); assert.ok(o.winner !== null || o.draw);
   }
   console.log('offers, trades, open questions, offers with a choice, yeses and answers with other goods by level:', JSON.stringify(seen), 'other hands tried:', unseen); assert.ok(unseen > 20);
-  for (const level of [1, 2, 3, 4]) assert.ok(seen.offer[level] > 10 && seen.trade[level] > 3, `level ${level} trades`); assert.equal(seen.offer[0], 0); assert.ok(seen.yes[0] > 3, 'the weakest never asks, but it does agree'); assert.ok(seen.counter[2] + seen.counter[3] + seen.counter[4] > 5); assert.equal(seen.open[0] + seen.open[1], 0); assert.ok(seen.open[2] + seen.open[3] > 3); assert.ok(seen.choice[2] + seen.choice[3] + seen.choice[4] > 5, 'offers with a choice');
+  for (const level of [1, 2, 3, 4]) assert.ok(seen.offer[level] > (level > 1 ? 10 : 4) && seen.trade[level] > (level > 1 ? 3 : 0), `level ${level} trades`); assert.equal(seen.offer[0], 0); assert.ok(seen.yes[0] > 3, 'the weakest never asks, but it does agree'); assert.ok(seen.counter[2] + seen.counter[3] + seen.counter[4] > 5); assert.equal(seen.open[0] + seen.open[1], 0); assert.ok(seen.open[2] + seen.open[3] > 3); assert.ok(seen.choice[2] + seen.choice[3] + seen.choice[4] > 5, 'offers with a choice');
 });
 test('first village: normal and hard take a corner with good odds and different goods', () => {
-  for (const level of [2, 3, 4]) for (let seed = 1; seed < 9; seed++) { const s = R.create({ map: OstojaMap.make({ seed }), players: 4, target: 20, seed }), b = R.board(s.map), sum = c => c.cells.reduce((a, f) => a + OstojaMap.pips(f.n), 0), all = [...b.g.corners.values()].map(sum).sort((x, y) => y - x), c = b.g.corners.get(B.choose(R.view(s, 0), level).place); assert.ok(sum(c) >= all[Math.floor(all.length * .2)], `level ${level}, map ${seed}: ${sum(c)}`); assert.ok(new Set(c.cells.map(f => f.t)).size >= 2); }
+  for (const level of [2, 3, 4]) for (let seed = 1; seed < 9; seed++) { const s = R.create({ map: OstojaMap.make({ seed }), players: 4, target: 20, seed }), b = R.board(s.map), sum = c => c.cells.reduce((a, f) => a + OstojaMap.pips(f.n), 0), all = [...b.g.corners.values()].map(sum).sort((x, y) => y - x), c = b.g.corners.get(B.choose(R.view(s, 0), level, true).place); assert.ok(sum(c) >= all[Math.floor(all.length * .2)], `level ${level}, map ${seed}: ${sum(c)}`); assert.ok(new Set(c.cells.map(f => f.t)).size >= 2); }
 });
 test('they win when they can', () => { for (const level of [2, 3, 4]) { const s = main(level, [{ gory: 3, zboze: 2 }, {}, {}], { target: 3 }), m = B.choose(R.view(s, 0), level); assert.equal(m.kind, 'miasto'); assert.equal(R.apply(s, m).over.winner, 0); } });
 test('they swap with the bank only when it buys something', () => {
-  for (const level of [2, 3, 4]) { const s = main(level, [{ gory: 3, zboze: 1, las: 4 }, {}, {}], { target: 3 }), bare = { ...s, map: { ...s.map, ports: [] } }, m = B.choose(R.view(bare, 0), level); assert.deepEqual([m.type, m.give, m.get], ['bank', 'las', 'zboze']); const poor = { ...bare, hands: [{ las: 4 }, {}, {}] }; assert.notEqual(B.choose(R.view(poor, 0), level).type, 'bank'); }
+  for (const level of [2, 3, 4]) { const s = main(level, [{ gory: 3, zboze: 1, las: 4 }, {}, {}], { target: 3 }), bare = { ...s, map: { ...s.map, ports: [] } }, m = choose(bare, 0, level); assert.deepEqual([m.type, m.give, m.get], ['bank', 'las', 'zboze']); const poor = { ...bare, hands: [{ las: 4 }, {}, {}] }; assert.notEqual(choose(poor, 0, level).type, 'bank'); }
 });
 test('normal and hard ask the others before they pay the bank four for one; easy goes to the bank', () => {
   const hands = [{ gory: 3, zboze: 1, owce: 4 }, { las: 4, zboze: 2 }, { las: 2, zboze: 2 }];
@@ -125,4 +126,10 @@ test('152: "I want this, what do you want for it?": a price worth it, more goods
     const poor = ask(level, { owce: 2 }, town, { zboze: 1 }); assert.ok(poor.type === 'refuse' || total(poor.get) <= 2, 'nobody is asked for more than they hold'); const cheap = ask(level, { gory: 2, zboze: 2 }, { gory: 2, zboze: 2, owce: 4 }, { owce: 2 }); assert.equal(cheap.type, 'counter', 'level ' + level); assert.deepEqual(cheap.give, { owce: 2 });
   }
   console.log('goods asked for a grain of the next town, by level:', JSON.stringify(paid)); assert.ok(Object.keys(paid).length > 0, 'somebody names a price above two');
+});
+test('329: the lower levels slip like people do: a turn without building, a middling first place; the master never, and nobody misses a win', () => {
+  const ends = [0, 1, 2, 3, 4].map(level => { let n = 0; for (let round = 1; round <= 60; round++) if (B.choose(R.view({ ...main(2, [{ gory: 3, zboze: 2 }, {}, {}]), round }, 0), level).type === 'end') n++; return n / 60; }); console.log('turns gone by with a town in the hand, by level:', ends.map(x => x.toFixed(2)).join(' '));
+  assert.ok(ends[0] > .3 && ends[1] > .2 && ends[2] > .08 && ends[0] < .6, ends.join(' ')); assert.ok(ends[2] > ends[4]); assert.equal(ends[4], 0);
+  for (const level of [0, 1, 2, 3, 4]) for (let round = 1; round < 20; round++) { const s = { ...main(2, [{ gory: 3, zboze: 2 }, {}, {}], { target: 4 }), round }; assert.equal(R.apply(s, B.choose(R.view(s, 0), level)).over?.winner, 0, 'level ' + level); }
+  const dots = [0, 1, 2, 3, 4].map(level => { let n = 0; for (let seed = 1; seed <= 40; seed++) { const s = R.create({ map: OstojaMap.make({ seed }), players: 4, target: 20, seed }), c = R.board(s.map).g.corners.get(B.choose(R.view(s, 0), level).place); n += c.cells.reduce((a, f) => a + OstojaMap.pips(f.n), 0); } return n / 40; }); console.log('dots of the first village, by level:', dots.map(x => x.toFixed(1)).join(' ')); assert.ok(dots[0] < dots[2] && dots[2] < dots[4] && dots[0] > 5);
 });

@@ -120,6 +120,7 @@ function step(p, met, random) {
   if (st.sheet === 'offer') { const o = s.offers.find(o => o.to.includes(who) && !o.answers[who]); if (!o) return false; met.add('offer'); const html = p.html(); assert.match(html, /proponuje wymianę/);
     if (!R.asks(o) && M.canPay(g.hands[who], o.get) && random() < .5) { p.tap(`accept:${o.id}`); met.add('accept'); } else if (!R.asks(o) && random() < .3) { p.tap(`reply:${o.id}`); const k = M.GOODS.find(x => g.hands[who][x]); if (k) { p.DO.unreply(); p.DO.reply(o.id); if (p.html().includes(`data-a="counter:${o.id}"`)) { p.tap(`counter:${o.id}`); met.add('counter'); return true; } } p.DO.unreply(); p.tap(`refuse:${o.id}`); } else p.tap(`refuse:${o.id}`); return true; }
   if (s.phase === 'discard') { if (!s.pending.includes(who) || st.sheet !== 'discard') return false; met.add('discard'); let n = R.due(s, who); for (const k of M.GOODS) for (let i = 0; i < g.hands[who][k] && n; i++, n--) p.tap(`mark:drop:${k}`); p.tap('discard'); return true; }
+  if (s.phase === 'market' && st.sheet === 'trade') { p.tap('close'); return true; }      // the trade window was still open when a bot threw a seven
   if (s.phase === 'market') { if (st.sheet !== 'market') return false; met.add('market'); const m = OstojaBots.choose(R.view(s, who), 2); if (m.give) { DO.give(Object.keys(m.give)[0]); DO.get(Object.keys(m.get)[0]); DO.fair(); } else DO.skip(); p.draw(); return true; }
   if (s.turn !== who) { if (st.sheet === 'trade') { p.tap('close'); return true; } return false; }
   if (s.phase === 'roll') { p.tap('roll'); return true; }
