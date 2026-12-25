@@ -64,6 +64,19 @@
     },
   };
 
+  // ---- How long everybody takes, with or without a clock (PLAN 322); for a room and for the app alike. { rows: [round][seat] = ms, in the first row the placing before round 1; at: [row, seat] the time runs for; from: since when,
+  // null while it stands still, or a moment to come while the dice roll }, a new one after every change. The time so far goes to whoever it ran for, so it is called right after a move, too.
+  const took = {
+    step(k, s, t, on, air = 0) {
+      const rows = [...k?.rows || []];
+      if (k && k.from !== null && t > k.from) { const [r, p] = k.at; while (rows.length <= r) rows.push(Array(s.players).fill(0)); rows[r] = rows[r].map((x, i) => i === p ? x + t - k.from : x); }
+      return { rows, at: [s.phase === 'start' ? 0 : s.round, s.turn], from: on ? Math.max(t + air, k?.from ?? 0) : null };
+    },
+    // Is it really the one on turn who is waited for? Not after a seven and on the market day, and not while a bot only waits for the answers to its offer.
+    counts: (s, bot) => !s.over && !sided(s) && !(bot && s.offers.some(o => o.from === s.turn && o.to.some(p => !o.answers[p]))),
+    read: (x, n) => Array.isArray(x) && x.every(r => Array.isArray(r) && r.length === n && r.every(v => Number.isFinite(v) && v >= 0)) ? x : [],
+  };
+
   function make({ code, name, now = Date.now() }) {      // a new room; its maker is the host and sits on the first seat
     const ticket = newTicket();
     return { ticket, data: { v: VERSION, code, host: 1, nextId: 2, people: [{ id: 1, name: cleanName(name), ticket, done: 0, gone: now }], seats: [{ who: 1, hue: 0 }, {}, {}, {}], set: { ...SET, seed: 1 + number() % 1e6 }, phase: 'lobby', n: 0, state: null, at: now, pause: 0, waited: 0, talked: '', seen: now, day: now, changes: 0 } };
@@ -87,7 +100,7 @@
     function tellGame(id, whole, mapNew) {      // the fields and harbours never change, so they go out only once per connection
       const seat = seatOf(id); if (!data.state || seat < 0) return;
       const { map, ...rest } = R.view(data.state, seat);
-      send(id, { t: 'view', n: data.n, clock: time(seat), view: whole ? { ...rest, map } : mapNew ? { ...rest, map: { roads: map.roads, houses: map.houses } } : rest });
+      send(id, { t: 'view', n: data.n, clock: time(seat), took: data.took?.rows, view: whole ? { ...rest, map } : mapNew ? { ...rest, map: { roads: map.roads, houses: map.houses } } : rest });
     }
 
     // ---- coming and going
@@ -105,14 +118,15 @@
     function arrive(id) {      // the connection of this person is up
       const p = person(id), t = now(); if (!p) return;
       if (!here.size) { for (const o of data.people) if (o !== p) o.gone = t; data.at = t; if (data.clock) data.clock = clock.go(data.clock, t); }      // everybody was away: the others get their full time to come back, too
-      here.add(id); p.gone = null; const s = data.seats[seatOf(id)]; if (s) delete s.missed; touch();
+      here.add(id); p.gone = null; pass(); const s = data.seats[seatOf(id)]; if (s) delete s.missed; touch();
       send(id, { t: 'welcome', v: VERSION, code: data.code, me: id, n: data.n, done: p.done }); tellRoom(); tellGame(id, true);
     }
-    function lost(id) { const p = person(id); if (!here.delete(id) || !p) return; p.gone = now(); empty(); touch(); tellRoom(); }
+    function lost(id) { const p = person(id); if (!here.delete(id) || !p) return; p.gone = now(); empty(); pass(); touch(); tellRoom(); }
     function empty() { if (!here.size && data.clock) data.clock = clock.stop(data.clock, now()); }      // nobody looks on: time stands still
     function remove(id) {      // for good; in a running game a bot keeps the seat
       const i = seatOf(id), p = person(id); here.delete(id); empty(); frames.delete(id); data.people = data.people.filter(x => x !== p);
       if (i >= 0) { data.seats[i] = data.phase === 'lobby' ? {} : { bot: 2, name: p.name, hue: data.seats[i].hue, left: true }; if (data.state) data.state = { ...data.state, loose: alone(data.seats) }; }
+      pass();
       if (!data.people.length) { room.closed = true; return; }
       if (data.host === id) data.host = (data.people.find(x => here.has(x.id)) || data.people[0]).id;
     }
@@ -163,15 +177,15 @@
         inLobby(); hostOnly(id); need(seatOf(id) >= 0, 'seat'); const seats = data.seats.filter(s => s.who || s.bot !== undefined), { trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, more, ...land } = data.set; need(seats.length >= 2, 'players'); need(R.target(land.size, seats.length), 'crowded');
         const state = R.create({ map: { ...Map_.make(land), back: Map_.backs[random() % Map_.backs.length] }, players: seats.length, target: R.target(land.size, seats.length, more), tradeRule: trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, loose: alone(seats), seed: random(), first: random() % seats.length });
         for (const p of [...data.people]) if (!seats.some(s => s.who === p.id)) { drop(p.id, 'started'); remove(p.id); }
-        Object.assign(data, { seats, state, phase: 'game', n: data.n + 1, at: now(), pause: T.show, waited: 0, talked: '', held: null, clock: clock.follow(null, state, now(), T.show) }); tellRoom(); for (const x of here) tellGame(x, true);
+        Object.assign(data, { seats, state, phase: 'game', n: data.n + 1, at: now(), pause: T.show, waited: 0, talked: '', held: null, clock: clock.follow(null, state, now(), T.show), took: null }); pass(T.show); tellRoom(); for (const x of here) tellGame(x, true);
       },
       move(id, m) { need(playing(), 'phase'); const seat = seatOf(id); need(m.move && typeof m.move === 'object' && !Array.isArray(m.move), 'bad'); play(seat, m.move); },
       // Somebody is putting an offer together during a bot's turn: the bot waits, once a turn for everybody and T.offer at most. on: false = done, it may go on. With a clock the turn ends in any case when its time is over.
       hold(id, m) {
         need(playing(), 'phase'); need(typeof m.on === 'boolean', 'bad'); const seat = seatOf(id), turn = turnNow(), held = data.held?.turn === turn ? data.held.seats : {};
-        if (m.on ? !botAt(data.state.turn) || seat in held : !(held[seat] > now())) return false; data.held = { turn, seats: { ...held, [seat]: m.on ? now() + T.offer : 0 } };
+        if (m.on ? !botAt(data.state.turn) || seat in held : !(held[seat] > now())) return false; data.held = { turn, seats: { ...held, [seat]: m.on ? now() + T.offer : 0 } }; pass();
       },
-      again(id, m) { hostOnly(id); need(data.phase === 'over', 'phase'); tongue(m); data.phase = 'lobby'; data.state = data.clock = null; for (const s of data.seats) delete s.missed; data.seats = data.seats.map(s => s.left ? {} : s); for (const s of data.seats) if (s.bot !== undefined) delete s.name; data.seats = data.seats.map(s => s.bot === undefined ? s : { ...drawn(), bot: s.bot, hue: s.hue }); tellRoom(); },      // a new game, new bots
+      again(id, m) { hostOnly(id); need(data.phase === 'over', 'phase'); tongue(m); data.phase = 'lobby'; data.state = data.clock = data.took = null; for (const s of data.seats) delete s.missed; data.seats = data.seats.map(s => s.left ? {} : s); for (const s of data.seats) if (s.bot !== undefined) delete s.name; data.seats = data.seats.map(s => s.bot === undefined ? s : { ...drawn(), bot: s.bot, hue: s.hue }); tellRoom(); },      // a new game, new bots
       leave(id) { drop(id, 'left'); remove(id); tellRoom(); },
     };
 
@@ -179,13 +193,15 @@
     const turnNow = () => `${data.state.round},${data.state.turn}`;
     const pondered = (o, seat) => (data.asked?.[o.id] ?? data.at) + muse(o, seat, o.to.some(p => !botAt(p)), T);
     const heldTill = () => data.held?.turn === turnNow() ? Math.max(0, ...Object.entries(data.held.seats).map(([i, t]) => here.has(data.seats[i].who) ? t : 0)) : 0;
+    // How long everybody takes is counted here, not on the phones: a phone in a pocket sees nothing of the others' turns. It runs while the one on turn is there (and somebody looks on), not while a bot waits for an offer a person puts together.
+    function pass(air = 0) { const s = data.state; if (!s) return; const bot = botAt(s.turn); data.took = took.step(data.took, s, now(), playing() && here.size > 0 && (bot ? heldTill() <= now() : here.has(data.seats[s.turn].who)) && took.counts(s, bot), air); }
     function play(seat, move) {      // throws when the rules forbid it, and then nothing has changed
       const old = data.state;
       // New chance for every move: the engine's own numbers follow from 32 bits, which a patient player could work out from the dice seen so far.
       const s = R.apply({ ...old, rng: random() | 0 }, { ...move, player: seat });
       data.state = s; data.n++; data.changes++; if (move.type !== 'wish') { data.at = now(); data.pause = ['roll', 'thief', 'take'].includes(move.type) ? T.show : T.pause; } data.asked = Object.fromEntries(s.offers.map(o => [o.id, data.asked?.[o.id] ?? now()])); room.dirty = true;      // asked: since when each offer lies there. A wish is only words: the bots do not wait because of it
       if (!s.over) data.clock = clock.follow(data.clock, s, now(), move.type === 'roll' ? T.show : 0);
-      if (s.over) data.phase = 'over'; for (const id of here) tellGame(id, false, s.map !== old.map); if (s.over) tellRoom();
+      if (s.over) data.phase = 'over'; pass(move.type === 'roll' ? T.show : 0); for (const id of here) tellGame(id, false, s.map !== old.map); if (s.over) tellRoom();
     }
     function think(seat, sure = true) {      // a bot's move; if the bot fails, any simple legal move keeps the game going
       let m = null; const v = R.view(data.state, seat); try { m = B.choose(v, data.seats[seat].bot ?? 2); if (m || !sure) return m; } catch (e) { fault('bot', e); if (!sure) return null; }
@@ -247,5 +263,5 @@
     }
     return room;
   }
-  root.OstojaRoom = { muse, simple, clock, BOTS, botNames, VERSION, HUES, isHue, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, open, read, cleanName, newCode };
+  root.OstojaRoom = { muse, simple, clock, took, BOTS, botNames, VERSION, HUES, isHue, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, open, read, cleanName, newCode };
 })(globalThis);

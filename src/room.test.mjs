@@ -338,3 +338,12 @@ test('197, 199: a room has its own number of points, only sensible ones, and eve
   const h = table(), b = h.join('Kuba'); for (const more of [11, -11, 1.5, '3', null]) assert.equal(h.say(1, 'set', { set: { more } }).why, 'bad'); assert.equal(h.say(b, 'set', { set: { more: 5 } }).why, 'host'); assert.equal(h.say(1, 'set', { set: { size: 'duza', more: 10 } }).t, 'ok'); assert.equal(h.say(1, 'start').t, 'ok');
   const [x, y] = [1, b].map(id => h.last(id, 'view').view); assert.equal(x.target, 2 * R.target('duza', x.players)); assert.ok(OstojaMap.backs.includes(x.map.back)); assert.equal(x.map.back, y.map.back); assert.deepEqual(h.faults, []);
 });
+// ---- how long everybody takes (PLAN 322)
+test('the room counts the time of whoever is on turn: not while they are away, others must act or the dice roll; every phone gets it', () => {
+  const h = table(), [a, b] = h.game(2, 0, { clock: 0, market: false }); const d = h.room.data, seat = () => d.state.turn, id = () => d.seats[seat()].who, rows = () => h.last(a, 'view').took;
+  const first = seat(); h.t += T.show + 7000; assert.equal(h.say(id(), 'move', { move: person(h, id()) }).t, 'ok'); assert.equal(rows()[0][first], 7000); assert.deepEqual(h.last(b, 'view').took, rows());
+  h.room.lost(id()); h.t += 5000; h.room.arrive(id()); h.t += 1000; assert.equal(h.say(id(), 'move', { move: person(h, id()) }).t, 'ok'); assert.equal(rows()[0][first], 8000, 'the time away does not count');
+  while (d.state.phase === 'start') assert.equal(h.say(id(), 'move', { move: person(h, id()) }).t, 'ok'); const p = seat(), before = rows()[1]?.[p] ?? 0; h.t += 3000; h.say(id(), 'move', { move: { type: 'roll' } }); assert.equal(rows()[1][p], before + 3000);
+  if (d.state.phase === 'main') { h.t += T.show + 2000; h.say(id(), 'move', { move: { type: 'end' } }); assert.equal(rows()[1][p], before + 5000, 'the dice do not count'); } assert.deepEqual(h.faults, []);
+  const old = JSON.parse(JSON.stringify(d)); delete old.took; const r = Room.open(old, { send() {}, now: () => h.t }); r.lost(a); assert.deepEqual(old.took.rows, [], 'a room from before goes on');
+});

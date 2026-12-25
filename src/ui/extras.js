@@ -51,6 +51,7 @@
     // ---- the last moves: what everybody at the table has seen, never more. Kept with the game, the newest first on the screen.
     const log = e => { const l = G().log ??= []; l.push(e); if (l.length > KEEP) l.splice(0, l.length - KEEP); };
     function keep(ev) {
+      c.gains(ev);
       const got = ev.find(e => e.type === 'harvest')?.got.map(x => Object.fromEntries(Object.entries(x || {}).filter(y => y[1])));
       for (const { type, player, ...e } of ev) {
         const more = { roll: () => ({ dice: e.dice, got }), build: () => ({ kind: e.kind, ...got ? { got } : {} }), undo: () => ({ kind: e.kind }), bank: () => ({ give: e.give, get: e.get, rate: e.rate }), market: () => e.give && { give: e.give, get: e.get }, take: () => ({ from: e.from, give: e.give, get: e.get }), discard: () => ({ n: e.n }), buy: () => ({}), play: () => ({ kind: e.kind, good: e.good, get: e.get }), award: () => ({ award: e.award }), thief: () => ({}) }[type]?.();
@@ -99,7 +100,7 @@
       const gain = (Array.isArray(e.got) ? e.got : []).map((x, p) => bag(x) ? `<span class="one_">${who(p)}${bunch(x, '+')}</span>` : '').join('');
       return `<li><div class="ev" role="img" aria-label="${sentence(e)}">${scene(e, true)}</div>${gain ? `<div class="gain" aria-hidden="true">${gain}</div>` : ''}</li>`;
     }
-    const moves = () => { const l = [...G().log || []].reverse(); return `<section class="pn sts pn-okno"><div class="hd2"><h4>${W('moves')}</h4>${sq('close', 'krzyzyk', W('close'))}</div>${l.length ? `<ul class="hist roll mvs">${l.map(e => { try { return line(e); } catch { return ''; } }).join('')}</ul>` : `<p class="note">${W('moves.none')}</p>`}</section>`; };
+    const moves = () => { const l = [...G().log || []].reverse(); return `<section class="pn sts pn-okno">${c.head('moves')}${l.length ? `<ul class="hist roll mvs">${l.map(e => { try { return line(e); } catch { return ''; } }).join('')}</ul>` : `<p class="note">${W('moves.none')}</p>`}</section>`; };
 
     // ---- what everything costs in this game, with what I am short of
     function prices() {

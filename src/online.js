@@ -3,6 +3,7 @@
 //   const o = OstojaOnline.create({ url: 'https://...', store: localStorage, onchange: (state, what) => draw(state) });
 // lang: () => 'pl' or 'en', the language of this phone: the bots of a room get names in the language of its host.
 //   await o.host('Ola')  /  await o.join('ACDEFG', 'Ola')  /  await o.resume()      -> { ok: true } or { ok: false, why }; the words for why are in ui/words.js
+// state.n: the number of the move the view shows; state.took: how long everybody took so far (room.js), undefined from a server that does not count it
 //   o.state = { status, code, me, seat, host, room, view, clock, error }      status: off, connecting, waiting (in the room), playing, lost (coming back by itself)
 // onchange's `what` is 'status', 'room', 'view' or 'clock'. 'view' comes once per move, so view.last can be shown move by move; 'clock' once, when the last ten seconds begin.
 // state.clock = { ends, of, seats }: the moment (by this phone's own Date.now(), however wrong it is) at which the game goes on without these seats, of how many ms; null = it waits as long as it takes.
@@ -59,7 +60,7 @@
         settle({ ok: true, code: m.code }); pump();
       },
       room(m) { told = m; state.room = calm(m); state.host = m.host === state.me; state.seat = m.seats.findIndex(s => s.who === state.me); if (m.phase !== 'game') state.clock = null; if (m.phase === 'lobby') state.view = null; timed(m); show('room'); },
-      view(m) { const old = state.view, map = m.view.map ? { ...old?.map, ...m.view.map } : old?.map; if (!map?.cells) return failed(); n = m.n; state.view = { ...m.view, map }; timed(m); show('view'); },      // the fields stay the same object: the rules keep their tables by it
+      view(m) { const old = state.view, map = m.view.map ? { ...old?.map, ...m.view.map } : old?.map; if (!map?.cells) return failed(); n = state.n = m.n; state.took = m.took; state.view = { ...m.view, map }; timed(m); show('view'); },      // the fields stay the same object: the rules keep their tables by it
       ok(m) { answer(m.id, { ok: true }); }, no(m) { answer(m.id, { ok: false, why: m.why, text: m.text }); },
       bye(m) { if (m.why === 'busy' && (met || !key.join)) return failed(30_000); if (['gone', 'left', 'removed', 'started'].includes(m.why)) keep(null); finish(m.why); },
     };
