@@ -4,6 +4,7 @@
 // Very easy often puts its plan off and spends the goods on whatever it can build at once; easy takes a roughly good plan, normal the best next plan, hard plays the rest of the game through in its head for each plan and takes the one that wins soonest.
 // Master looks at the whole table after each thing it could buy, swap or give away, guesses everybody's chance to win from it, and does what helps itself most, which can be holding somebody else up.
 // Measured, two against two, 400 games a line, cards and awards on, large / medium map: easy beats very easy 67 / 69 %, normal beats easy 82 / 80 %, hard beats normal 67 / 63 %, master beats hard 58 / 64 % (tools/simulate.mjs levels).
+// Again with a town at 2 points and so shorter ways to win, 900 games a line over all three maps: normal beats easy 74 %, hard beats normal 58 % (65 before), master beats hard 68 % (60 before).
 // Trading: a swap is worth the time it saves. Very easy never asks, and says yes to a fair swap it needs. Easy asks for what it lacks and takes what looks about fair. Normal weighs every swap against its plan and keeps away from whoever is about to win.
 // Hard and master also work out what the others are after and what they hold from the goods everybody saw (`known` in the view, never a hidden hand), and swap only where they gain more than they give.
 (root => {
