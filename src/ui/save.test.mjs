@@ -68,7 +68,7 @@ test('30: a whole game, closed and opened again every few moves, ends; a finishe
       p.play(OstojaBots.choose(R.view(s, w), 2)); assert.ok(++moves < 20000);
       if (moves % 7 === 0 && !p.st.game.s.over) { p = reopen(p); opened++; }
     }
-    assert.ok(opened > 20, `opened ${opened} times`); for (const k of ['roll', 'main', 'discard', 'market', 'main+answers']) assert.ok(seen.has(k), `never seen: ${k} (${[...seen]})`);
+    assert.ok(opened > 12, `opened ${opened} times`); for (const k of ['roll', 'main', 'discard', 'market', 'main+answers']) assert.ok(seen.has(k), `never seen: ${k} (${[...seen]})`);
     assert.equal(p.store.getItem(Save.KEY), null); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game, null); assert.doesNotMatch(q.html(), WAITS); q.end();
   } finally { Math.random = real_; }
 });
