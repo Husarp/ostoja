@@ -75,7 +75,7 @@
 
     // ---- an offer somebody made to me: a small window, the island stays in sight
     // An offer with a choice: I tap the way I want; until then the first one I can pay. st.way holds it for one offer.
-    const way = (o, name) => { const l = ways(o[name]), i = st.way?.id === o.id ? st.way[name] : undefined; return l[i ?? Math.max(0, name === 'get' ? l.findIndex(x => M.canPay(my(), x)) : 0)]; };
+    const way = (o, name) => { const l = ways(o[name]), i = st.way?.id === o.id ? st.way[name] : undefined; return l[i ?? Math.max(0, name === 'get' ? l.findIndex(x => !x || M.canPay(my(), x)) : 0)]; };
     const choose = (o, name) => { const l = ways(o[name]), mine = name === 'get'; return l.length < 2 ? list(o[name], mine) : `<span class="ways">${l.map((x, i) => btn(`way:${o.id}:${name}:${i}`, list(x, mine), x === way(o, name) ? 'on' : '', words(x), ` aria-pressed="${x === way(o, name)}"`)).join(`<em class="or">${say('or')}</em>`)}</span>`; };
     const panel = (html, cls = '') => `<section class="pn ofw pn-okno ${cls}">${html}</section>`;
     function offer() {

@@ -157,7 +157,7 @@
       c.style.animation = soft ? `${on ? 'v-in' : 'v-out'} ${FADE}ms linear both` : 'none'; if (soft) { clearTimeout(fading); fading = setTimeout(cover, FADE + 20); fading.unref?.(); }
     }
     function cover() {      // The pieces of the double tap lie under all others as soon as they fill the screen, so nothing gets soft when the island is moved or made smaller. Of the other sharpnesses at hand the one that fills most of the screen is shown, and only what lies on the screen; under a full set of its pieces the soft picture would only shine out around their edges
-      if (!land) return; if (handing === land) handed(); const S = level(), on = new Set(); let best = 0, full = false; shown = 0;
+      if (!land || !box.offsetWidth) return; if (handing === land) handed(); const S = level(), on = new Set(); let best = 0, full = false; shown = 0;
       if (S) { const S0 = base(), low = seen(S0); full = low.every(k => tiles.has(k.id)); if (!full || S !== S0) for (const s of new Set([S, ...[...tiles.values()].map(c => c.S)])) { if (full && s === S0) continue; const l = seen(s), have = l.filter(k => tiles.has(k.id)), n = have.length / l.length; if (n > best) { best = n; shown = s; on.clear(); for (const k of have) on.add(k.id); } } if (full && best < 1) { shown ||= S0; for (const k of low) on.add(k.id); } }
       const turn = !shown !== !showed; showed = shown; for (const [id, c] of tiles) { put(c, on.has(id), turn || on.has(id) && c.fresh); c.fresh = false; } const v = (full || best === 1) && [...on].every(id => firm(tiles.get(id))) ? 'hidden' : ''; if (land.style.visibility !== v) land.style.visibility = v; if (!v) land.unknown = false; hole();
     }
@@ -194,7 +194,7 @@
     function move(change) { if (!F) return; const e = beyond(); change(); [V.x, V.y] = bound(V, e); renew(); }
     // to another place at once, or gliding there (after a tap); a finger on the screen ends the glide
     let ticking = false; const watch = () => { if (ticking || quality !== 'auto' || tired > 1 || !root.requestAnimationFrame) return; ticking = true; let last = 0; const go = t => { if (last && painted) beat(t - last); last = t; if ((at.size || goal || P?.busy) && !signal?.aborted) root.requestAnimationFrame(go); else ticking = false; }; root.requestAnimationFrame(go); };      // counts the frames while something moves
-    const lighter = () => { if (!F) return; if (!!spec.simple !== simple()) V.set(map); cover(); later(0); }; views.add(lighter); signal?.addEventListener('abort', () => views.delete(lighter));
+    const lighter = () => { if (!F) return; if (!!spec.simple !== simple()) V.set(map); cover(); later(0); }; views.add(lighter); signal?.addEventListener('abort', () => views.delete(lighter)); V.shown = () => { if (F) lighter(); };      // the island is on the screen again: while it was hidden nothing was measured or drawn
     let goal = null, flight = 0; const halt = () => { if (goal) root.cancelAnimationFrame?.(flight); goal = null; };
     function travel(to, glide, trek) {      // glide: true, or how many milliseconds; trek: this is the visit of a town (below), then what comes after; every other way there ends the visit
       halt(); if (!trek) trip = null; const there = () => { renew(); trek?.(); }; if (!glide || !root.requestAnimationFrame || root.document.hidden || root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { Object.assign(V, to); return there(); }

@@ -187,7 +187,7 @@
   const undoable = (s, p) => !s.over && s.undo?.player === p;
   function settled(s, type, p) { const u = s.undo, quiet = ['wish', 'refuse', 'cancel']; if (u && type !== 'undo' && !(p === u.player ? quiet : p === s.turn ? [] : [...quiet, 'offer', 'accept', 'counter']).includes(type)) s.undo = null; }
   const seats = s => Array.from({ length: s.players }, (_, i) => (s.turn + i) % s.players);      // from the one whose turn it is
-  const bundle = b => b && typeof b === 'object' && Object.keys(b).length > 0 && Object.entries(b).every(([k, n]) => GOODS.includes(k) && Number.isInteger(n) && n > 0);
+  const bundle = b => b && typeof b === 'object' && Object.keys(b).length > 0 && Object.entries(b).every(([k, n]) => GOODS.includes(k) && Number.isInteger(n) && n > 0 && n < 1000);
   function finish(s, reason, winner = null) { const all = Array.from({ length: s.players }, (_, p) => points(s, p)), top = Math.max(...all), best = all.flatMap((x, p) => x === top ? [p] : []); s.over = { reason, points: all, winner: winner ?? (best.length === 1 ? best[0] : null), draw: winner === null && best.length > 1, best: winner === null ? best : [winner], ...(s.tales ? { kronika: s.tales.map(t => t.kronika || 0) } : {}) }; s.offers = []; s.undo = null; s.last.push({ type: 'over', reason }); }
   // Which field gave which good to which house, for the cards that fly over the screen; only in games with a new option, so old games keep their events.
   const flights = (s, cell, only = null) => { const b = board(s.map), c = b.cell.get(cell); return b.around.get(cell).flatMap(k => { const h = b.house.get(k); return h && (only === null || h.team === only) ? [{ cell, place: k, player: h.team, good: c.t, n: h.kind === 'miasto' ? 2 : 1 }] : []; }); };

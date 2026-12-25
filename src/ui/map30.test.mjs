@@ -118,6 +118,12 @@ test('49c: nothing gets soft when the island is made a little smaller or moved: 
   const z = V.z; let soft = 0; await two(380, 270, 24, () => { if (land.style.visibility !== 'hidden') soft++; }); assert.ok(V.z < z / 1.3); assert.equal(soft, 0, 'the soft picture never shows on the way'); s.off.abort();
 }));
 
+test('the island is still there after the game was left while its sharp pieces were being drawn', () => withWorker(async () => {
+  const s = screen(), { V } = s; V.set(isle(9, 'duza')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); await tick(); const land = s.world.children[2]; V.look(6, 6, 126 / V.W); let i = 1; for (let k = 0; k < 40 && !w.jobs[i]; k++) await tick(12);
+  s.box.offsetWidth = s.box.offsetHeight = 0; for (let idle = 0; idle < 14; ) { if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) w.answer(o); } else idle++; await tick(12); } assert.notEqual(land.style.visibility, 'hidden', 'a box without a size is not a full screen');
+  s.box.offsetWidth = 412; s.box.offsetHeight = 892; V.shown(); for (let idle = 0; idle < 14; ) { if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) w.answer(o); } else idle++; await tick(20); } assert.ok(s.sharp().some(c => c.on), 'and the sharp pieces come when it is seen again'); s.off.abort();
+}));
+
 test('134: what was drawn out of sight is handed to the screen in quiet moments, one a frame and too faint to be seen; then it lies as it was drawn, and nothing waits any more when a pinch needs it', () => withWorker(async () => {
   let frames = []; const real_ = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = f => frames.push(f); try {
     const s = screen(), { V } = s, map = isle(9, 'duza'); V.set(map); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); let i = 1; const faint = () => [...s.sharp(), s.world.children[2]].filter(c => c.style.opacity === '.004'), all = async each => { for (let idle = 0; idle < 14; ) { const l = frames; frames = []; l.forEach(f => f(0)); each?.(); if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) w.answer(o); } else idle += l.length ? 0 : 1; await tick(12); } }; await all(); V.look(6, 6, 126 / V.W); let one = 0;
