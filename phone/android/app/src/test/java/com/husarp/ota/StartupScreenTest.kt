@@ -46,7 +46,7 @@ class StartupScreenTest {
     @Test fun packagedArtworkFontAndDrawablesLoad() {
         val bitmap = requireNotNull(BitmapFactory.decodeResource(app.resources, R.drawable.startup))
         assertTrue(bitmap.height > bitmap.width)
-        assertNotNull(app.resources.getFont(R.font.cinzel))
+        assertNotNull(app.resources.getFont(R.font.caslon))
         assertNotNull(app.getDrawable(R.drawable.startup_progress))
         val icon = requireNotNull(app.getDrawable(R.drawable.ic_stat_update))
         val pixels = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)

@@ -65,7 +65,7 @@ internal object NativeLook {
 
     fun context(localized: Context) = ContextThemeWrapper(localized, theme(localized))
 
-    fun heading(context: Context) = context.resources.getFont(R.font.cinzel)
+    fun heading(context: Context) = context.resources.getFont(R.font.caslon)
 
     fun dialog(context: Context, title: CharSequence? = null): AlertDialog.Builder =
         AlertDialog.Builder(context, theme(context)).apply {

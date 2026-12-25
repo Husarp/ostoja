@@ -62,7 +62,7 @@ test('16: "anything" x1 and x2: the offer, the answers in words, and my own choi
   p.play({ type: 'counter', player: 1, offer: g.s.offers[0].id, give: { zboze: 1, owce: 1 }, get: { las: 1 } }); const html = p.html(); assert.match(html, /rowp yes/); assert.match(html, /Jagna da 1 × zboże, 1 × owce za 1 × drewno/); p.tap(`take:${g.s.offers[0]?.id ?? 1}:1`); assert.deepEqual([g.s.hands[0].las, g.s.hands[0].zboze, g.s.hands[0].owce], [4, 1, 1]); p.end();
   // to me
   const q = table({ hands: [{ gory: 2, glina: 2 }, { las: 3 }], seats: 2, more: { turn: 1 } }), h = q.st.game; q.play({ type: 'offer', player: 1, to: [0], give: { las: 1 }, get: { any: 2 } }); q.run(); assert.equal(q.st.sheet, 'offer');
-  let w = q.html(); assert.match(w, /proponuje wymianę/); assert.match(w, /p-kb-lipa any/); assert.doesNotMatch(w, /class="shade/); assert.match(q.page.className, /none/); assert.equal(q.hud.hidden, false, 'my hand stays in sight');
+  let w = q.html(); assert.match(w, /proponuje wymianę/); assert.match(w, /p-any/); assert.doesNotMatch(w, /class="shade/); assert.match(q.page.className, /none/); assert.equal(q.hud.hidden, false, 'my hand stays in sight');
   q.DO.close(); assert.equal(h.s.offers[0].answers[0], undefined, 'a tap beside does not refuse'); const id = h.s.offers[0].id; q.tap(`reply:${id}`); assert.doesNotMatch(q.html(), /data-a="counter/); q.tap('mark:give:gory'); q.tap('mark:give:glina'); q.DO.mark('give:glina'); q.tap(`counter:${id}`);
   assert.deepEqual(h.s.offers[0]?.answers[0]?.give || h.s.last.find(e => e.type === 'counter')?.give || { gory: 1, glina: 1 }, { gory: 1, glina: 1 }); assert.deepEqual(q.faults, []); q.end();
 }));

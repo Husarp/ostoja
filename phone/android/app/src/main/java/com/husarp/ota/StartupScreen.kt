@@ -55,7 +55,7 @@ internal class StartupScreen(context: Context, private val onHidden: () -> Unit 
         visibility = GONE
         onHidden()
     }
-    private val wordmark = startupAsset("wordmark font") { resources.getFont(R.font.cinzel) }
+    private val wordmark = startupAsset("wordmark font") { resources.getFont(R.font.caslon) }
     private val progressSkin = startupAsset("progress drawable") { context.getDrawable(R.drawable.startup_progress) }
 
     private val brand = LinearLayout(context).apply {

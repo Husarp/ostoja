@@ -10,7 +10,7 @@
     // Goods as small pictures. mine: they would come out of my hand, so what I do not have is red.
     // A side with a choice ("one sheep or one clay") is a list of ways, the word between them.
     const lacks = (o, k, n) => k !== 'any' && (my()[k] || 0) < n;
-    const bag = (o, mine) => Object.entries(o || { any: '?' }).map(([k, n]) => `<span${mine && lacks(o, k, n) ? ' class="lack"' : ''}>${n === '?' ? '' : `<s>${n}</s>`}${k === 'any' ? '<i class="p-kb-lipa any"></i>' : pic(`g-${k}`)}</span>`).join(''), list = (o, mine = false) => `<span class="gs">${ways(o).map(x => bag(x, mine)).join(`<em class="or">${say('or')}</em>`)}</span>`;
+    const bag = (o, mine) => Object.entries(o || { any: '?' }).map(([k, n]) => `<span${mine && lacks(o, k, n) ? ' class="lack"' : ''}>${n === '?' ? '' : `<s>${n}</s>`}${k === 'any' ? '<i class="p-any"></i>' : pic(`g-${k}`)}</span>`).join(''), list = (o, mine = false) => `<span class="gs">${ways(o).map(x => bag(x, mine)).join(`<em class="or">${say('or')}</em>`)}</span>`;
     const words = o => !o ? say('any') : Array.isArray(o) ? o.map(words).join(` ${say('or')} `) : Object.entries(o).map(([k, n]) => k === 'any' ? say('any.n', { n }) : say('amount', { n, good: NAMES[k] })).join(', '), missing = o => o && !o.any ? words(Object.fromEntries(M.missing(my(), o))) : '';
     const plate = p => `<span class="wh" style="--c:${TEAM[p]}">${c.face(p)}</span>`;      // who: a person's house or a bot's chair on their colour, as in the row of players
     const own = quiet => G().s.offers.find(o => o.from === me() && R.silent(o) === quiet), mine = () => own(false), question = () => own(true), asked = () => G().s.offers.filter(o => o.to.includes(me()) && !o.answers[me()]);
@@ -20,7 +20,7 @@
 
     // The cards for choosing goods: a tap adds, the plate under a card takes away. The number at the top is what I hold, the large one what is chosen; nothing grows or moves.
     const cards = ({ name, chosen, held = k => my()[k], none = () => false, under = () => '', add = 'mark', less = 'unmark', any }) => `<div class="gds pick${any ? ' six' : ''}">${[...GOODS, ...any ? ['any'] : []].map(k => {
-      const n = chosen[k] || 0, word = k === 'any' ? say('any') : NAMES[k], face = k === 'any' ? '<i class="kd"><i class="pc p-kb-lipa any"></i></i>' : card(k, held(k));
+      const n = chosen[k] || 0, word = k === 'any' ? say('any') : NAMES[k], face = k === 'any' ? '<i class="kd"><i class="pc p-any"></i></i>' : card(k, held(k));
       return `<div class="pk">${btn(`${add}:${name}:${k}`, `${face}${n ? `<b class="sel p-n-kolo-lipa"><s>${n}</s></b>` : ''}`, `gd${n ? ' on' : ''}${none(k) ? ' none' : ''}`, say('add', { good: word }))}${n ? B('on', `${less}:${name}:${k}`, '−', 'less', say('less', { good: word })) : `<span class="less">${under(k)}</span>`}</div>`;
     }).join('')}</div>`;
     const picker = (name, shown, none) => cards({ name, chosen: picks(name), held: k => shown(k, picks(name)[k] || 0), none });

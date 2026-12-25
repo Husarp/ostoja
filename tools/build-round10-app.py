@@ -30,14 +30,17 @@ for b in ('fjord', 'autumn', 'peaks', 'south', 'heath'):      # the other shores
     B = f'{D}round66/bg/{b}/'; shutil.copy(f'{B}parts/dal-g.webp', f'{P}parts/dal-g-{b}.webp'); [shutil.copy(f'{B}ui/{n}.webp', f'{P}ui/{n}-{b}.webp') for n in ('dal-d', 'morze')]
 # ---- the picked look (design/round14): only the pictures the app uses, and the CSS that stretches them
 L = f'{D}round14/look/'; meta = json.load(open(f'{D}round14/parts.json')); shutil.rmtree(P + 'a', ignore_errors=True); os.makedirs(P + 'a'); css = ''
-FONTS = {'cinzel': ('Cinzel', 800), 'brygada-1918': ('Brygada 1918', 600, 700), 'yeseva-one': ('Yeseva One', 400), 'almendra': ('Almendra', 700), 'berkshire-swash': ('Berkshire Swash', 400), 'fondamento': ('Fondamento', 400)}
-CAP = {'cinzel': .716, 'brygada-1918': .672, 'yeseva-one': .703, 'almendra': .672, 'fondamento': .703}      # a line of text is as high as its capital letters and stands on the baseline: so a capital is in the middle of its line and with it of every button (the fonts' own ascent and descent put Cinzel 5 % of its size too high; a hair more than its real .703, as a browser rounds upwards). Checked by src/ui/centre.test.mjs
+FONTS = {'libre-caslon-text': ('Caslon', 700), 'yeseva-one': ('Yeseva One', 400), 'almendra': ('Almendra', 700), 'berkshire-swash': ('Berkshire Swash', 400), 'fondamento': ('Fondamento', 400)}
+CAP = {'libre-caslon-text': .77, 'yeseva-one': .703, 'almendra': .672, 'fondamento': .703}      # a line of text is as high as its capital letters and stands on the baseline: so a capital is in the middle of its line and with it of every button (the fonts' own ascent and descent put them too high or too low). Checked by src/ui/centre.test.mjs
 RANGE = {'latin': 'U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212', 'latin-ext': 'U+0100-02BA,U+1E00-1E9F'}
 for f, (name, *weights) in FONTS.items():
     mid = f';ascent-override:{CAP[f]:.1%};descent-override:0%;line-gap-override:0%' if f in CAP else ''
     for w in weights:
         for r in RANGE: n = f'{f}-{r}-{w}-normal.woff2'; shutil.copy(f'{L}f/{n}', f'{P}a/{n}'); css += f"@font-face{{font-family:'{name}';src:url(a/{n}) format('woff2');font-weight:{w};font-display:swap;unicode-range:{RANGE[r]}{mid}}}\n"
     if f in ('almendra', 'berkshire-swash', 'fondamento'): css += f"@font-face{{font-family:'{name}';src:url(a/yeseva-one-latin-400-normal.woff2) format('woff2');font-weight:{weights[0]};unicode-range:U+30-39}}\n"      # their own digits are uneven
+# the same Caslon for the texts (round 73, 2C): a little smaller, its letters are large; its regular weight stands where the app asks for 600
+for w, own in ((600, 400), (700, 700)):
+    for r in RANGE: n = f'libre-caslon-text-{r}-{own}-normal.woff2'; shutil.copy(f'{L}f/{n}', f'{P}a/{n}'); css += f"@font-face{{font-family:'Caslon Text';src:url(a/{n}) format('woff2');font-weight:{w};font-display:swap;unicode-range:{RANGE[r]};size-adjust:91%;ascent-override:{CAP['libre-caslon-text']:.1%};descent-override:0%;line-gap-override:0%}}\n"
 def take(n): shutil.copy(f'{L}a/{n}.webp', P + 'a'); return meta[n]
 data = lambda f, kind: f'url(data:image/{kind};base64,{base64.b64encode(open(f, "rb").read()).decode()})'      # a mask from another file is refused on the sandboxed review page
 for n in sorted(f[2:-4] for f in os.listdir(f'{D}round21/look/a') if f.startswith('i-') and f.endswith('.svg')): css += f'.ost .i-{n}{{--i:{data(f"{D}round21/look/a/i-{n}.svg", "svg+xml")}}}\n'      # the icons of round 21
@@ -52,6 +55,8 @@ for k, high in (('bt', 200), ('bs', 96)):      # and the same seats with the clo
 for n in [f'tk-lupek-{k}' for k in ('danina', 'zaciag', 'drogowcy', 'wozy', 'jarmark', 'dozynki', 'kronika')] + ['tb-lupek', 'aw-a-droga', 'aw-a-porty', 'aw-a-rycerze', 'kb-lipa']:
     shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
 shutil.copy(f'{D}round16/look/a/drzwi.webp', P + 'a')
+for n, f in (('koniec', 'kostka'), ('any', 'any-znak-worek-maly')):      # the end of the turn (round 70, 1F) and the card "any good" (2A, the sack a little smaller)
+    shutil.copy(f'{D}round70/page/look/{f}.webp', f'{P}a/{n}.webp'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
 for n in ('g-stoisko', 'szyldy-port', 'szyldy-gracze', 'szyldy-targ'): shutil.copy(f'{D}round34/look/trade/{n}.webp', P + 'a')      # the market stall and its hanging signs (round 34, 8B)
 for n in ('start-mgla', 'start-port', 'start-las', 'start-zima', 'start-fjord', 'start-south', 'start-latarnia', 'start-wiosna'): shutil.copy(f'{D}{"round66/start" if os.path.exists(f"{D}round66/start/{n}.webp") else "round21/look/a"}/{n}.webp', P + 'a'); css += f'.ost .bg-{n}{{background-image:url(a/{n}.webp)}}\n'
 shutil.rmtree(P + 'skins', ignore_errors=True)      # other button sets (look.skin); today's stone needs none

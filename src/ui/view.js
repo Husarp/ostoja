@@ -55,7 +55,7 @@
     const near = (c, d) => map.cells.filter(o => Math.abs(o.q - c.q) <= d * 2 + 1 && Math.abs(o.r - c.r) <= d + 1), worth = c => { const l = near(c, 1); return l.length * 3 + new Set(l.map(o => o.t)).size * 2 + (c.n ? 1 : 0) + 2 * map.houses.filter(o => Math.abs(o.q - c.q) < 3 && Math.abs(o.r - c.r) < 2).length; };
     const c = map.cells.reduce((a, b) => worth(b) > worth(a) ? b : a), cells = near(c, 2), at = new Set(cells.map(o => `${o.q},${o.r}`)), on = o => at.has(`${o.q},${o.r}`), [x, y] = OstojaBoard.centre(c);
     const spec = { road: LOOK.road, beach: LOOK.beach, sand: LOOK.sand, ...map, cells, ports: [], houses: map.houses.filter(on), roads: map.roads.filter(on) }, now = { land: sized(w, h), lights: sized(w, h) }, last = preview, lay = (to, from) => { const g = to.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(from, 0, 0); g.globalCompositeOperation = 'source-over'; };
-    if (last) { lay(now.land, last.land); lay(now.lights, last.lights); zero(last.land, last.lights); }      // the piece that was there until the new one is ready
+    if (last?.land.width) { lay(now.land, last.land); lay(now.lights, last.lights); zero(last.land, last.lights); }      // the piece that was there until the new one is ready
     preview = now; const F = { ox: w / 2 - x * W, oy: h / 2 - y * W, w, h }; flat(spec, W, F, art, d => { lay(now.land, d.land); lay(now.lights, d.lights); zero(d.land, d.lights); });
     return now;
   }

@@ -9,7 +9,7 @@ function capOf(file) {
 }
 test('46: a capital letter stands in the middle of its line in every font of the buttons', () => {
   const CAP = Object.fromEntries([...build.match(/^CAP = \{([^}]*)\}/m)[1].matchAll(/'([\w-]+)': ([\d.]+)/g)].map(x => [x[1], +x[2]])), files = readdirSync(new URL('design/round14/look/f/', ROOT));
-  for (const f of ['cinzel', 'brygada-1918', 'yeseva-one', 'fondamento']) for (const file of files.filter(x => x.startsWith(`${f}-latin-`))) {
+  for (const f of ['libre-caslon-text', 'yeseva-one', 'fondamento']) for (const file of files.filter(x => x.startsWith(`${f}-latin-`))) {
     const off = Math.abs(CAP[f] - capOf(`design/round14/look/f/${file}`)) / 2; assert.ok(off * 26 < .25, `${file}: ${(off * 26).toFixed(2)} px off at 26 px`);      // 26 px: the largest word on a button
   }
   assert.match(build, /ascent-override:\{CAP\[f\]:\.1%\};descent-override:0%/);
