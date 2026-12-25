@@ -193,9 +193,14 @@
     // the piece has arrived: into the picture of the island, and into its sharp pieces if there are any
     function settle(o) {
       list.splice(list.indexOf(o), 1); const n = env.now(), { s0, land, lights, tiles } = n, at = snap(o.box, s0), same0 = o.d && Math.abs(o.view.s - s0) < 1e-9, d = same0 ? o.d : o.got?.whole || crop(undo(n.spec, list), at, n.art), [x, y, w, h] = [at.x, at.y, at.w, at.h].map(v => Math.round(v * s0)), l = lights.getContext('2d');
-      edit(land, g => { g.clearRect(x, y, w, h); g.drawImage(d.land, x, y); }); l.clearRect(x / 2, y / 2, w / 2, h / 2); l.drawImage(d.lights, x / 2, y / 2, w / 2, h / 2); const b = o.view ?? at;
+      edit(land, g => { g.clearRect(x, y, w, h); g.drawImage(d.land, x, y); }); l.clearRect(x / 2, y / 2, w / 2, h / 2); l.drawImage(d.lights, x / 2, y / 2, w / 2, h / 2); if (o.one.kind && !o.old) spill(o, n, [x, y, w, h].map(v => v / 2)); const b = o.view ?? at;
       for (const [k, c] of [...tiles]) { if (!meet(b, { x: c.at[0], y: c.at[1], w: c.width / c.S, h: c.height / c.S })) continue; if (!o.d || same0 || c.S !== b.s) { env.drop(k); continue; } const u = Math.round((b.x - c.at[0]) * b.s), v = Math.round((b.y - c.at[1]) * b.s); edit(c, q => { q.clearRect(u, v, o.d.land.width, o.d.land.height); q.drawImage(o.d.land, u, v); }); }
       if (d !== o.d) zero(d.land, d.lights); clean(o); env.over?.(o);
+    }
+    // The light of a new village reaches a little farther than its box: there it is added to what lies there already
+    function spill({ one }, { spec, F, L, W, s0, land, lights }, box) {
+      if (!root.OstojaGlow || !lights.width) return; const l = lights.getContext('2d'); l.save(); l.beginPath(); l.rect(0, 0, lights.width, lights.height); l.rect(...box); l.clip('evenodd');
+      B.run(root.OstojaGlow.lay(lights, { land, H: .5, W: W * s0, seat: (x, y) => { const [a, b] = L.to(F.ox + x * W, F.oy + y * W); return [a * s0, b * s0, L.small(F.oy + y * W) ** .8]; }, houses: [corner(one)], roads: root.OstojaRoadLine({ spec, houses: [], roads: spec.roads.map(r => { const [a, b] = B.ENDS[r.e].map(i => B.corner(r, i)); return { ...r, a, b }; }) }), bare: true })); l.restore();
     }
     function clean(o) { o.asked?.stop?.(); o.canvas?.remove(); for (const d of o.got || []) zero(d.land, d.lights); zero(o.canvas, o.solid, o.d?.land, o.d?.lights, o.bare, o.mask, o.rest, o.lamps?.was, o.lamps?.sheet); }
     function* guarded(o) { try { yield* begin(o); } catch (e) { setTimeout(() => { throw e; }); if (list.includes(o)) settle(o); } }
