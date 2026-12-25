@@ -110,7 +110,7 @@
       catch (e) { if (!unsaved) log?.report('save', new Error(`the game was not saved: ${e?.name}`)); unsaved = g.lost = true; if (!g.warned && !st.sheet && st.screen === 'game') { g.warned = true; fault('space'); } }      // the storage is full or closed: the game goes on, what was written before stays, and it is said once
     }
     // All games that wait, the last played first: [{ key, d }]. One that cannot be read is dropped here.
-    const games = () => { const g = G(), l = stored(); return !g || g.online || g.past || g.s.over || l.some(x => x.key === g.key) ? l : [{ key: String(g.key), d: Save.unpack(Save.pack(g, me)) }, ...l]; };      // the one on the table that could not be written down, too
+    const games = () => { const g = G(), l = stored(); return !g || g.online || g.past || g.lesson || g.s.over || l.some(x => x.key === g.key) ? l : [{ key: String(g.key), d: Save.unpack(Save.pack(g, me)) }, ...l]; };      // the one on the table that could not be written down, too
     const stored = () => stock ??= Save.KEYS.flatMap(key => {
       const text = box0(() => keep.getItem(key)); if (!text) return [];
       try { return [{ key, d: Save.unpack(text) }]; } catch (e) { box0(() => keep.removeItem(key)); log?.report('save', new Error(`a saved game was dropped: ${e.message}`)); return []; }
