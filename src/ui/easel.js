@@ -6,7 +6,9 @@
   function* whole(want, W, F, art, s) {
     const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s, x: 0, y: 0, w: F.w, h: F.h, whole: true, half: true, bands: ROWS });
     if (want.simple) {      // the water around the drawn shore (src/beach.js): soft and quiet, so half as large is enough
-      const k = s / 2, L = OstojaBoard.lens(want, W, F.ox, F.oy, F.w, F.h, want.cells), [dark, bright] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = Math.ceil(d.land.width / 2); c.height = Math.ceil(d.land.height / 2); return c; }); OstojaBeach.water(want, W * k, (x, y) => L.to(F.ox + x * W, F.oy + y * W).map(v => v * k), dark, bright); yield dark; yield bright; zero(d.coast, d.mirror, d.shoal); return { land: d.land, dark, bright, lamps: d.lights };
+      const k = s / 2, L = OstojaBoard.lens(want, W, F.ox, F.oy, F.w, F.h, want.cells), [dark, bright] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = Math.ceil(d.land.width / 2); c.height = Math.ceil(d.land.height / 2); return c; }); OstojaBeach.water(want, W * k, (x, y) => L.to(F.ox + x * W, F.oy + y * W).map(v => v * k), dark, bright); yield dark; yield bright;
+      const both = document.createElement('canvas'), g = both.getContext('2d'); both.width = dark.width; both.height = dark.height; for (const [c, a] of [[dark, .62], [bright, .8]]) { g.globalAlpha = a; g.drawImage(c, 0, 0); } zero(dark, bright); bright.width = bright.height = 1; yield both;      // one layer on the screen instead of two: a phone has less to put together while the island moves
+      zero(d.coast, d.mirror, d.shoal); return { land: d.land, dark: both, bright, lamps: d.lights };
     }
     const { dark, bright } = yield* OstojaSea.nearing(d, W * s / 2 / 230, d.coast.width, d.coast.height, ROWS); zero(d.coast, d.mirror, d.shoal);      // shallows and dark reflections under the cliffs, as in the big scene (src/sea.js)
     return { land: d.land, dark, bright, lamps: d.lights };

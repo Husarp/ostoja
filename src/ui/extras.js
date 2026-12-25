@@ -76,10 +76,10 @@
     }
     // ---- what stands over the island until a tap (present in app.js): { pic: a picture over the plate, html: what is on the plate, label: the same in words }
     const message = (x, tap) => c.btn('next', `${x.pic || ''}<span class="pn pn-maly">${x.html}${tap ? `<small class="on_">${W('tap.on')}</small>` : ''}</span>`, 'msg', `${x.label}. ${W('tap.on')}`);
-    // After a roll: who got what, me first and always, the others only when they got something. No more than what everybody has just seen flying from the fields.
+    // After a roll: who got what, me first; whoever got nothing is not in the list. No more than what everybody has just seen flying from the fields.
     function dealt(ev) {
-      const e = ev.find(x => x.type === 'roll'), { got } = ev.find(x => x.type === 'harvest'), n = got.length, own = !c.hot(), l = got.map((_, i) => own ? (me() + i) % n : i).filter(i => own && i === me() || bag(got[i]));
-      return { html: `<div class="ev">${scene(e)}</div><div class="deals">${l.map(i => `<div class="dl${own && i === me() ? ' mine' : ''}${Object.values(got[i] || {}).filter(Boolean).length > 3 ? ' lots' : ''}">${who(i, true)}<span class="gd_">${bunch(got[i], '+') || '<s>0</s>'}</span></div>`).join('')}</div>`, label: `${sentence({ ...e, got })}` };
+      const e = ev.find(x => x.type === 'roll'), { got } = ev.find(x => x.type === 'harvest'), n = got.length, own = !c.hot(), l = got.map((_, i) => own ? (me() + i) % n : i).filter(i => bag(got[i]));
+      return { html: `<div class="ev">${scene(e)}</div><div class="deals">${l.map(i => `<div class="dl${own && i === me() ? ' mine' : ''}${Object.values(got[i] || {}).filter(Boolean).length > 3 ? ' lots' : ''}">${who(i, true)}<span class="gd_">${bunch(got[i], '+')}</span></div>`).join('')}</div>`, label: `${sentence({ ...e, got })}` };
     }
     const prize = e => ({ pic: `<i class="p-aw-a-${e.award} md_"></i>`, html: `<b>${W(`award.${e.award}`)}</b><div class="ev">${who(e.player, true)}</div>`, label: sentence(e) });
     // One event as rows for the screen: { html, label, mine }; none for what needs words, for what I have just done myself and see anyway, and for what is nobody's business.

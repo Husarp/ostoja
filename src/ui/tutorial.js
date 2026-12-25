@@ -13,7 +13,8 @@
     const FRIEND = 1, MINE = [3, 5], SEVEN = [3, 4];      // the bot that agrees to the trade and has the next turn; what I roll, what that bot rolls
 
     // ---- the steps. place: the only place to build on; hint: the hint of the first game (hints.js) that is learnt with it; done: is it over; view: { say, lit: the buttons that are meant (and nothing else answers), ok: more that may be tapped, next: only read, with a button to go on }
-    const read = () => G().lesson.read, line = (key, lit = [], more) => ({ say: W(`lesson.${key}`, more), lit }), word = key => ({ view: () => ({ ...line(key), next: true }), done: (s, i) => read() === i });
+    // Three of the sentences call the player by name (*.you), when there is one.
+    const read = () => G().lesson.read, line = (key, lit = [], more) => ({ say: st.name && c.words.has(`lesson.${key}.you`) ? W(`lesson.${key}.you`, { name: c.esc(st.name) }) : W(`lesson.${key}`, more), lit }), word = key => ({ view: () => ({ ...line(key), next: true }), done: (s, i) => read() === i });
     const house = n => s => s.map.houses.filter(h => h.team === 0).length >= n, roads = n => s => s.map.roads.filter(r => r.team === 0).length >= n;
     const put = key => () => G().mode?.at ? line('put', ['put']) : line(key), build = (kind, key) => () => G().mode ? put(`${key}.where`)() : st.sheet === 'build' ? line(`${key}.pick`, [`aim:${kind}`]) : line(key, ['sheet:build']);
     const offer = () => G().s.offers.find(o => o.from === 0);
@@ -52,7 +53,7 @@
     const only = l => { const p = on() && step()?.place; return p ? l.filter(x => x.id === p) : on() ? [] : l; };
 
     // ---- taps. lets: is this button meant now; back: it is not, so the plate is pointed at
-    const OWN = ['learn', 'unlearn', 'relearn', 'learnt', 'page'], lets = a => { if (OWN.includes(a.split(':')[0])) return true; if (aside()) return a === 'close' && st.sheet === 'unlearn'; const v = view(); return v.lit.includes(a) || !!v.ok?.includes(a); };
+    const OWN = ['learn', 'unlearn', 'relearn', 'learnt', 'page'], lets = a => { if (OWN.includes(a.split(':')[0]) || a === 'sheet:settings' || st.sheet === 'settings') return true; if (aside()) return a === 'close' && st.sheet === 'unlearn'; const v = view(); return v.lit.includes(a) || !!v.ok?.includes(a); };
     const back = () => { if (G().mode) c.view()?.whole(true); c.nudge('.lesson'); };      // the place may have been moved off the screen
     function tap(x, y, reach) {      // on the island, in field widths
       const g = G(), p = !aside() && g.mode?.places[0]; if (!p || Math.hypot(p.x - x, p.y - y) > reach) return back(); g.mode.at = p; if (!st.play.confirm && !g.opening) c.put();

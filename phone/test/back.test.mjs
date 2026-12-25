@@ -12,6 +12,7 @@ test('the menu lets the app go to the background, but closes the news first; the
   let closed = 0; const dialog = setup => ({ classList: { contains: () => setup }, close: () => closed++ });
   assert.equal(press({}, null, dialog(false)), true); assert.equal(closed, 1); assert.equal(press({}, null, dialog(true)), true); assert.equal(closed, 1);
 });
+test('the first start: from the name back to the language, from the language out of the app', () => { assert.deepEqual(run({ screen: 'menu', sheet: 'hello' }), [false]); assert.deepEqual(run({ screen: 'menu', sheet: 'hello', greeted: true }), [true, 'ungreet', 'draw']); });
 test('windows close first', () => {
   assert.deepEqual(run({ screen: 'menu', sheet: 'settings' }), [true, 'close', 'draw']);
   for (const sheet of ['build', 'trade', 'tales', 'victim', 'pause', 'fault']) assert.deepEqual(run({ screen: 'game', sheet, game: {} }), [true, 'close', 'draw']);

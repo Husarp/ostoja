@@ -85,3 +85,12 @@ for (const [who, lost, other, name] of [['a guest', 1, 0, 'Kuba'], ['the host', 
     relay.down = false; await until(() => shown() === true && !/Wracam do gry/.test(p.page.innerHTML), 'back'); assert.match(said(), new RegExp(`${name} wraca do gry`)); both.forEach(x => x.end()); relay.end(); assert.deepEqual([...p.faults, ...q.faults], []);
   });
 }
+// PLAN 203: with "decline impossible offers" the phone answers by itself, and only where the goods are missing.
+for (const [has, name] of [[false, 'is declined by the phone'], [true, 'waits for an answer']]) test(`an offer in a room I ${has ? 'can' : 'cannot'} pay for ${name}`, async () => {
+  const relay = OstojaRelay.create({ delay: 0, times: { pause: 1, show: 1, offer: 60_000, frames: 1e9 } }), [a, b] = await pair(relay, 'wszyscy'), met = new Set(); try { b.DO.set('play.pass=true');
+  for (const t = Date.now(); a.st.game.s.phase !== 'main' || a.st.game.s.turn !== 0;) { assert.ok(Date.now() - t < 8000, 'my turn never comes'); for (const p of [a, b]) turn(p, met); await sleep(1); }
+  const d = [...relay.rooms.values()][0].room.data, put = o => { for (const k in o) if (o[k]?.hands) o[k] = { ...o[k], hands: [{ las: 2 }, has ? { glina: 1 } : { owce: 1 }, {}], offers: [], made: o[k].made.map(() => 0) }; }; put(d); relay.cut(); await until(() => a.st.game.s.hands[0]?.las === 2 && b.st.game.s.hands[1]?.las === undefined && !a.st.game.slow, 'the cards are dealt anew'); b.st.sheet = null; b.st.game.cards = [];
+  a.st.sheet = null; a.DO.sheet('trade'); a.draw(); a.DO.tab('gracze'); a.DO.plus('gracze:give:las'); a.DO.plus('gracze:get:glina'); a.DO.swap(); await until(() => b.st.game.s.offers.length || a.st.game.s.offers[0]?.answers[1], 'the offer is made');
+  if (has) { await until(() => b.st.sheet === 'offer', 'the window').catch(e => { const g = b.st.game; e.message += JSON.stringify([b.st.sheet, b.st.screen, g.mode, g.cards, g.air, g.veil, g.opening, g.s.phase, g.s.offers, g.out, g.day, g.back]).slice(0, 900); throw e; }); await sleep(40); assert.equal(b.st.game.s.offers[0].answers[1], undefined); } else { await until(() => !b.st.game.s.offers.length || b.st.game.s.offers[0].answers[1] === 'nie', 'the answer'); assert.notEqual(b.st.sheet, 'offer'); }
+  assert.deepEqual([...a.faults, ...b.faults], []); } finally { a.end(); b.end(); relay.end(); }
+});

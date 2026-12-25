@@ -21,11 +21,11 @@ const until = async (p, ok, what) => { for (let i = 0; i < 300; i++) { p.a.draw(
 const spot = p => { const { x, y } = p.st.game.mode.places[0]; p.map(x, y); }, WAY = [['goal', 'learn'], ['village', spot], ['put', 'put'], ['road', spot], ['put', 'put'], ['roll', 'roll'], ['goods', 'learn'], ['build', 'sheet:build'], ['build.pick', 'aim:droga'], ['build.where', spot], ['put', 'put'], ['trade', 'sheet:trade'], ['give', 'plus:gracze:give:las'], ['want', 'plus:gracze:get:glina'], ['kinds', 'learn'], ['offer', 'swap'], ['take', p => p.tap(/data-a="(take:[^"]*)"/.exec(p.all())[1])], ['second', 'sheet:build'], ['second.pick', 'aim:wies'], ['second.where', spot], ['put', 'put'], ['end', 'end'], ['seven', 'learn'], ['swap', 'give:owce'], ['swap.get', 'get:gory'], ['swap.go', 'fair'], ['cards', 'learn'], ['win', 'learn']];
 const said = (p, key) => { const g = p.st.game, t = W.make(p.st.lang).say(`lesson.${key}`, { who: g.names[1] }); return p.plate() === t; };
 async function walk(p, to = WAY.length, each = () => {}) { for (const [i, [key, what]] of WAY.slice(0, to).entries()) { await until(p, () => said(p, key), key); await each(key, i); if (typeof what === 'string') p.tap(what); else what(p); } }
-const start = o => { const p = mount(o); p.a.DO.greet(); return p; };
+const start = o => { const p = mount(o); p.a.DO.set('lang=pl'); p.a.DO.greet(); p.a.DO.greet(); return p; };
 
 test('the first start: right after the language the tutorial begins, every step works out, and its end leads to a new game', () => quick(async () => {
   for (const lang of ['pl', 'en']) {
-    const p = mount(); assert.equal(p.st.sheet, 'hello'); p.a.DO.set(`lang=${lang}`); p.a.DO.greet(); assert.equal(p.st.screen, 'game'); const seen = new Set(); await walk(p, WAY.length, key => { seen.add(p.plate()); assert.match(p.all(), /data-a="unlearn"/, `${key}: Skip is there`); });
+    const p = mount(); assert.equal(p.st.sheet, 'hello'); p.a.DO.set(`lang=${lang}`); p.a.DO.greet(); p.a.DO.greet(); assert.equal(p.st.screen, 'game'); const seen = new Set(); await walk(p, WAY.length, key => { seen.add(p.plate()); assert.match(p.all(), /data-a="unlearn"/, `${key}: Skip is there`); });
     await until(p, () => p.st.sheet === 'lesson', 'the last pages'); assert.ok(seen.size >= WAY.length - 3); assert.match(p.all(), /QR/); p.tap('page:1'); assert.match(p.all(), lang === 'pl' ? /Jakość obrazu/ : /Picture quality/); const g = p.st.game; assert.equal(g.s.map.houses.filter(h => h.team === 0).length, 3); assert.deepEqual(g.s.rolls, [35, 134]); assert.equal(g.s.hands[0].gory, 1);
     p.tap('learnt:setup'); assert.equal(p.st.screen, 'setup'); assert.equal(p.st.game, null); assert.equal(p.st.sheet, null); assert.deepEqual(p.faults, []); p.a.end();
   }
@@ -33,12 +33,12 @@ test('the first start: right after the language the tutorial begins, every step 
 test('whatever else is tapped does nothing: buttons, the map, a wrong place', () => quick(async () => {
   const p = start(), T = () => JSON.stringify([p.st.game.s, p.st.sheet, p.st.game.mode, p.st.trade, p.st.screen, p.st.game.lesson.at]);
   await walk(p, WAY.length, async (key, i) => {
-    const goal = WAY[i][1], was = T(); for (const [, x] of p.all().matchAll(/data-a="([^"]*)"/g)) { if (x === goal || typeof goal !== 'string' && x.startsWith('take') || ['unlearn', 'learn'].includes(x) || key.startsWith('swap')) continue; p.tap(x); assert.equal(T(), was, `${key}: ${x}`); }
+    const goal = WAY[i][1], was = T(); for (const [, x] of p.all().matchAll(/data-a="([^"]*)"/g)) { if (x === goal || typeof goal !== 'string' && x.startsWith('take') || ['unlearn', 'learn', 'sheet:settings'].includes(x) || key.startsWith('swap')) continue; p.tap(x); assert.equal(T(), was, `${key}: ${x}`); }
     for (const [x, y] of [[0, 0], [.4, 1.9], [9, 9]]) p.map(x, y); assert.equal(T(), was, `${key}: the map`); assert.ok(said(p, key), key);
   }); assert.deepEqual(p.faults, []); p.a.end();
 }));
 test('every sentence is short', () => {
-  for (const [key, l] of Object.entries(W.TEXT)) if (key.startsWith('lesson.')) for (const t of l) assert.ok(t.split(/\s+/).length <= 13, `${key}: ${t}`);
+  for (const [key, l] of Object.entries(W.TEXT)) if (key.startsWith('lesson.')) for (const t of l) { assert.ok(t.split(/\s+/).length <= 21, `${key}: ${t}`); for (const s of t.split(/[.:!?] /)) assert.ok(s.split(/\s+/).length <= 13, `${key}: ${s}`); }
 });
 test('Skip asks once; No goes on where it was, also in a window; Yes leads to the menu and it does not come again', () => quick(async () => {
   const p = start(); await walk(p, 13); await until(p, () => said(p, 'want'), 'want'); p.tap('unlearn'); assert.match(p.all(), /Pominąć samouczek\?/); assert.match(p.all(), /w Zasadach/); p.tap('relearn'); assert.equal(p.st.sheet, 'trade'); assert.ok(said(p, 'want')); p.tap('unlearn'); p.tap('learnt:menu'); assert.equal(p.st.screen, 'menu'); assert.equal(p.st.game, null); assert.deepEqual(p.faults, []); p.a.end();

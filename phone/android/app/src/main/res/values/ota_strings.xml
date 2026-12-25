@@ -137,4 +137,7 @@
     <string name="ota_combined_update_available">Updates for the Android app and Ostoja are available</string>
     <string name="ota_last_checked_today">Last checked today at %1$s</string>
     <string name="ota_last_checked">Last checked %1$s</string>
+    <string name="page_stuck">The game is not answering. Start it again? Your game is saved.</string>
+    <string name="page_restart">Start again</string>
+    <string name="page_wait">Wait</string>
 </resources>

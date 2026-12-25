@@ -24,9 +24,9 @@ const key = 'ostoja.light';
 
 test('104: the picture quality is chosen in the look part of the settings, stays on the phone, and a slow phone is remembered', () => {
   const asked = []; OstojaView.fine = (how, tired, told) => asked.push({ how, tired, told }); try {
-    const store = memory(), p = mount({ store }); assert.deepEqual([asked[0].how, asked[0].tired], ['auto', 0], 'automatic at first'); p.tap('sheet:settings'); p.st.tab = 'wyglad'; let html = p.html(); assert.match(html, /Jakość obrazu/); assert.match(html, /data-a="set:look.quality=auto"[^>]*aria-pressed="true"/);
-    asked[0].told(1); assert.equal(store.getItem(key), '1'); const q = mount({ store }); assert.deepEqual([asked.at(-1).how, asked.at(-1).tired], ['auto', 1], 'the next start knows it'); q.end();
-    p.tap('set:look.quality=ladna'); assert.deepEqual([asked.at(-1).how, asked.at(-1).tired], ['ladna', 0]); assert.equal(store.getItem(key), null, 'a new choice begins anew'); assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.quality'], 'ladna'); assert.match(p.html(), /data-a="set:look.quality=ladna"[^>]*aria-pressed="true"/); assert.deepEqual(p.faults, []); p.end();
+    const store = memory(), p = mount({ store }); assert.deepEqual([asked[0].how, asked[0].tired], ['auto', 2], 'automatic at first, with the simple fields'); p.tap('sheet:settings'); p.st.tab = 'wyglad'; let html = p.html(); assert.match(html, /Jakość obrazu/); assert.match(html, /data-a="set:look.quality=auto"[^>]*aria-pressed="true"/);
+    assert.equal(store.getItem(key), '2'); const old = memory({ 'ostoja.stats': '{}' }), q = mount({ store: old }); assert.deepEqual([asked.at(-1).how, asked.at(-1).tired], ['auto', 0], 'who has played a whole game with the fine ones keeps them'); q.end();
+    p.tap('set:look.quality=ladna'); assert.deepEqual([asked.at(-1).how, asked.at(-1).tired], ['ladna', 0]); assert.equal(store.getItem(key), '0', 'a new choice begins anew'); assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.quality'], 'ladna'); assert.match(p.html(), /data-a="set:look.quality=ladna"[^>]*aria-pressed="true"/); assert.deepEqual(p.faults, []); p.end();
   } finally { delete OstojaView.fine; }
 });
 

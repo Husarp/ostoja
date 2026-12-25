@@ -66,3 +66,4 @@ node_modules/
 !/tools/simulate.mjs
 !/tools/measure.mjs
 !/tools/measure-page.js
+/openspec/

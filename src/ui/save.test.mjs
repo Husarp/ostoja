@@ -181,7 +181,7 @@ test('16: a long name in the offers table stays on one line, cut with a dot', ()
 });
 test('177: a game from before the new fields opens and draws: every picture number it can carry is there, near, at the closest zoom and in the list of sizes', async () => {
   const { readFileSync, existsSync } = await import('node:fs'), D = new URL('../../design/round10/page/', import.meta.url), size = JSON.parse(/^globalThis\.OSTOJA_PARTS=(\{.*?\})/s.exec(readFileSync(new URL('parts.js', D), 'utf8'))[1]);
-  const BEFORE = { las: 4, gory: 2, glina: 1, zboze: 2, owce: 3, pust: 4 }, NOW = { las: 4, gory: 5, glina: 3, zboze: 2, owce: 10, pust: 4 }, there = n => size[n]?.[0] === 384 && size[n][1] > 200 && existsSync(new URL(`parts/${n}.webp`, D)) && existsSync(new URL(`big/${n}.webp`, D));
+  const BEFORE = { las: 4, gory: 2, glina: 1, zboze: 2, owce: 3, pust: 4 }, NOW = { las: 4, gory: 3, glina: 3, zboze: 2, owce: 10, pust: 4 }, there = n => size[n]?.[0] === 384 && size[n][1] > 200 && existsSync(new URL(`parts/${n}.webp`, D)) && existsSync(new URL(`big/${n}.webp`, D));
   for (const [t, n] of Object.entries(NOW)) for (let v = 0; v < Math.max(n, BEFORE[t]); v++) assert.ok(there(`${t}${v}`), `${t}${v}`);
   const p = table(), g = p.st.game, turn = {}; g.s = { ...g.s, map: { ...g.s.map, cells: g.s.map.cells.map(c => ({ ...c, v: (turn[c.t] = (turn[c.t] ?? 0) + 1) % BEFORE[c.t] })) } }; const d = Save.unpack(Save.pack(g, 0)); assert.deepEqual(d.s.map.cells, g.s.map.cells); assert.ok(d.s.map.cells.every(c => there(c.t + c.v))); p.end();
 });

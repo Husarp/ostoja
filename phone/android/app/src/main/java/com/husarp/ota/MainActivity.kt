@@ -19,6 +19,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.ViewGroup
@@ -38,7 +39,9 @@ import com.getcapacitor.BridgeWebChromeClient
 import com.getcapacitor.BridgeWebViewClient
 import com.getcapacitor.ProcessedRoute
 import com.getcapacitor.ServerPath
+import com.getcapacitor.WebViewListener
 import com.husarp.ostoja.BuildConfig
+import com.husarp.ostoja.CalmPlugin
 import com.husarp.ostoja.SharePlugin
 import com.husarp.ostoja.R
 import com.husarp.ota.core.*
@@ -50,6 +53,7 @@ class MainActivity : BridgeActivity() {
     private val updater get() = app.updater
     private val handler = Handler(Looper.getMainLooper())
     private var safeMode = false
+    private var stuckDialog: AlertDialog? = null
     private var resumed = false
     private var localizedContext: Context? = null
     private val strings: Context get() = localizedContext ?: NativeStrings.context(this).also { localizedContext = it }
@@ -246,6 +250,7 @@ class MainActivity : BridgeActivity() {
             }
         }
         registerPlugin(SharePlugin::class.java)
+        registerPlugin(CalmPlugin::class.java)
         super.onCreate(savedInstanceState)
         // Back closes windows and asks before leaving a game (web/start.js); in the menu the app only goes to the background.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -313,8 +318,36 @@ class MainActivity : BridgeActivity() {
         }
     }
 
+    // Android may end the page's own process (memory) or it may hang. The game is saved after every move, so the page simply starts again;
+    // it then begins with the simple fields by itself (src/ui/app.js, RISK). A second time within half a minute is left to Android.
+    private fun watchPage(web: WebView) {
+        bridge.addWebViewListener(object : WebViewListener() {
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                val now = SystemClock.elapsedRealtime()
+                Log.w("Ostoja", "Page process gone, crashed: ${detail.didCrash()}")
+                if (isFinishing || isDestroyed || lastPageLoss != 0L && now - lastPageLoss < 30_000) return false
+                lastPageLoss = now
+                stuckDialog?.dismiss()
+                recreate()
+                return true
+            }
+        })
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            web.setWebViewRenderProcessClient(mainExecutor, object : WebViewRenderProcessClient() {
+                override fun onRenderProcessUnresponsive(view: WebView, renderer: WebViewRenderProcess?) {
+                    if (isFinishing || isDestroyed || stuckDialog?.isShowing == true) return
+                    stuckDialog = AlertDialog.Builder(this@MainActivity).setMessage(strings.getString(R.string.page_stuck))
+                        .setPositiveButton(strings.getString(R.string.page_restart)) { _, _ -> renderer?.terminate() }
+                        .setNegativeButton(strings.getString(R.string.page_wait), null).show()
+                }
+                override fun onRenderProcessResponsive(view: WebView, renderer: WebViewRenderProcess?) { stuckDialog?.dismiss() }
+            })
+        }
+    }
+
     private fun configureWebView() {
         val web = bridge.webView
+        watchPage(web)
         // Local text notices have no response charset in Capacitor.
         web.settings.defaultTextEncodingName = "UTF-8"
         // The screens are drawn for one phone width; the app has its own text size setting.
@@ -1059,5 +1092,6 @@ class MainActivity : BridgeActivity() {
     private companion object {
         const val STARTUP_PAGE = "ota-startup.html"
         const val STARTUP_RECOVERY = "startupRecovery"
+        var lastPageLoss = 0L      // outlives the activity, which is made anew
     }
 }

@@ -29,15 +29,15 @@ const NAMES = ['Bardzo łatwy', 'Łatwy', 'Średni', 'Trudny', 'Mistrz'], bots =
 test('a new game starts with bots of the middle level; the button of a bot opens the window with five levels and a person, choosing closes it', () => {
   const p = mount(); p.tap('go:setup'); assert.deepEqual(bots(p), [2, 2, 2]); p.tap('more'); assert.deepEqual(bots(p), [2, 2, 2, 2]); assert.doesNotMatch(p.html(), /data-a="seat:/, 'the levels are only in the window');
   p.tap('level:2'); const html = p.html(), rows = [...html.matchAll(/data-a="seat:2=(\w+)"[^>]*aria-pressed="(\w+)"/g)].map(x => x.slice(1)); assert.deepEqual(rows, [['0', 'false'], ['1', 'false'], ['2', 'true'], ['3', 'false'], ['4', 'false'], ['open', 'false']]); NAMES.forEach((n, i) => assert.match(html, new RegExp(`p-bt-${i + 1}"></i><span><b>${n}</b><small>[^<]+<`)));
-  p.tap('seat:2=4'); assert.equal(p.st.sheet, null); assert.deepEqual(bots(p), [2, 4, 2, 2]); assert.match(p.html(), /data-a="level:2"[^>]*><i class="p-bt-5"><\/i><span>Mistrz</);
+  p.tap('seat:2=4'); assert.equal(p.st.sheet, null); assert.deepEqual(bots(p), [2, 4, 2, 2]); assert.match(p.html(), /data-a="level:2"[^>]*><span>Mistrz</); assert.match(p.html(), /<i class="p-bt-5 dy-y"><\/i>/);
   p.tap('level:3'); p.tap('seat:3=open'); assert.match(p.html(), /data-a="level:3"[^>]*><i class="ic i-ludzie"><\/i><span>Gracz</); p.tap('level:3'); p.tap('close'); assert.equal(p.st.set.seats[3].local, 1); p.tap('start'); assert.deepEqual([p.st.game.levels[1], p.st.game.levels[2], p.st.game.people], [2, 4, [0, 3]]); assert.deepEqual(p.faults, []); p.end();
 });
 test('the name plates of a game show the level of every bot and none for a person', () => {
-  const p = table({ seats: 4, people: 1 }); p.st.game.levels = [2, 2, 0, 4]; p.st.game.s = { ...p.st.game.s }; p.see(); const q = table({ seats: 3 }); q.see(); const row = q.see().split('who:'); assert.match(row[2], /^1".*p-bs-2/); assert.doesNotMatch(row[1], /p-bs-/); p.end(); q.end();
+  const p = table({ seats: 4, people: 1 }); p.st.game.levels = [2, 2, 0, 4]; p.st.game.s = { ...p.st.game.s }; p.see(); const q = table({ seats: 3 }); q.see(); const row = q.see().split('who:'); assert.match(row[2], /^1".*p-bs-2 dy-b/); assert.doesNotMatch(row[1], /p-bs-/); p.end(); q.end();
 });
 test('the room: the host opens the same window at a bot, without a person in it; a new bot is of the middle level', async () => {
   const c = relay(), p = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: c.connect }); p.tap('go:online'); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, host: true, room: { ...ROOM, seats: [ROOM.seats[0], { bot: 0, name: 'Jagna' }, { bot: 4, name: 'Borys' }, {}] } });
-  let html = p.html(); assert.match(html, /p-bs-1"><\/i><\/span>.*bardzo łatwy</); assert.doesNotMatch(html, /bot, bardzo/); assert.match(html, /bot, mistrz</); const sent = []; c.seat = async (...a) => { sent.push(a); return { ok: true }; };
+  let html = p.html(); assert.match(html, /p-bt-1 dy-b"><\/i>.*bardzo łatwy</); assert.doesNotMatch(html, /bot, bardzo/); assert.match(html, /bot, mistrz</); const sent = []; c.seat = async (...a) => { sent.push(a); return { ok: true }; };
   p.tap('pick:2'); html = p.html(); assert.match(html, /seat:2=4"[^>]*aria-pressed="true"/); assert.doesNotMatch(html, /seat:2=open/); p.tap('seat:2=3'); assert.equal(p.st.sheet, null); p.tap('addbot:3'); await wait(); assert.deepEqual(sent, [[2, 3], [3, 2]]); assert.deepEqual(p.faults, []); p.end();
 });
 test('a new room is made with the window too: there a seat can wait for somebody online', () => {

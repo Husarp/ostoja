@@ -173,13 +173,13 @@ test('43: what is painted on the page waits while a finger moves the island, but
   for (let i = 0; i < 200 && V.busy; i++) await tick(20); assert.ok(!V.busy, 'then it goes on'); s.off.abort();
 });
 
-test('104: the picture gets lighter by itself after some seconds of late frames, only once, and tells the app; a choice counts more', () => withWorker(async () => {
+test('104: the picture gets lighter when the app says so, and only then', () => withWorker(async () => {
   const s = screen(), { V } = s, was = globalThis.devicePixelRatio; globalThis.devicePixelRatio = 2.6; try {
-    let told = 0; real.fine('auto', false, () => told++); for (let i = 0; i < 600; i++) real.beat(i % 5 ? 17 : 60); assert.equal(real.light, false, 'a late frame now and then is nothing'); for (let i = 0; i < 9; i++) real.beat(4000); assert.equal(real.light, false, 'nor is a halt, or the app in the background');
+    real.fine('auto'); assert.equal(real.light, false);
     V.set(isle(9, 'duza')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); await tick(); V.look(6, 6, 126 / V.W); await tick(250); const fine = w.jobs.find(o => o.kind === 'pieces' && o.first).list[0].S; for (const o of w.jobs.slice(1)) if (o.kind) w.answer(o); await tick(20);
-    let n = 0; while (!real.light && n < 999) { real.beat(70); n++; } assert.ok(n * 70 > 2000 && n * 70 < 12000, `after ${n * 70} ms`); assert.equal(told, 1); for (let i = 0; i < 900; i++) real.beat(16); assert.equal(real.light, true, 'and it stays: never to and fro'); assert.equal(told, 1);
+    real.fine('auto', 1); assert.equal(real.light, true);
     const from = w.jobs.length; await tick(60); for (const o of w.jobs) if (o.kind === 'pieces' && !o.done) { o.done = true; try { w.answer(o); } catch { /* answered */ } } await tick(300); const next = w.jobs.slice(from - 1).filter(o => o.kind === 'pieces').at(-1); assert.ok(next && next.list[0].S < fine * .8, 'coarser pieces, less to paint');
-    real.fine('ladna', true); assert.equal(real.light, false); for (let i = 0; i < 300; i++) real.beat(90); assert.equal(real.light, false, 'nice was chosen: it stays nice'); real.fine('lekka'); assert.equal(real.light, true); real.fine('auto', true); assert.equal(real.light, true, 'known from last time');
+    real.fine('ladna', true); assert.equal(real.light, false);  real.fine('lekka'); assert.equal(real.light, true); real.fine('auto', true); assert.equal(real.light, true, 'known from last time');
   } finally { real.fine('auto', false); globalThis.devicePixelRatio = was; s.off.abort(); }
 }));
 

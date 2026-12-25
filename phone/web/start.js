@@ -20,6 +20,9 @@
   // Android's WebView has no share window of its own.
   const share = plugin('Share'); if (share && !navigator.share) try { Object.defineProperty(navigator, 'share', { configurable: true, value: ({ title = '', text = '' }) => share.share({ title, text }) }); } catch { /* the app copies the text instead */ }
 
+  // With the simple fields the screen may take it easy (only a shell that knows how: the ones up to 0.3.0 do not).
+  const calm = plugin('Calm'); if (calm) window.OstojaCalm = on => { calm.set({ on }).catch(() => {}); };
+
   const load = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok([n, i]); i.onerror = () => no(new Error(`picture missing: ${n}`)); i.src = `parts/${n}.webp`; });
   const el = document.getElementById('app');
 

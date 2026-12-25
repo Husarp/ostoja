@@ -49,7 +49,7 @@
   // "+1" over the pile in the hand on which a card has just come down.
   function plus(layer, { x, y }, n) {
     if (!can(layer)) return; const s = scene(layer);
-    (async () => { const e = s.add('plus', `+${n}`, `left:${x}px;top:${y}px`); await s.ani(e, [{ transform: 'translate(-50%,-30px) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-52px) scale(1.15)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-52px)', opacity: 1 }], 260); await s.wait(900); await s.ani(e, [{ transform: 'translate(-50%,-52px)', opacity: 1 }, { transform: 'translate(-50%,-66px)', opacity: 0 }], 300); s.stop(); })().catch(e => { s.stop(); root.ostojaLog?.report('plus', e); });
+    (async () => { const e = s.add('plus', `+${n}`, `left:${x}px;top:${y}px`); await s.ani(e, [{ transform: 'translate(-50%,-30px) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-52px) scale(1.15)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-52px)', opacity: 1 }], 260); await s.wait(1600); await s.ani(e, [{ transform: 'translate(-50%,-52px)', opacity: 1 }, { transform: 'translate(-50%,-66px)', opacity: 0 }], 300); s.stop(); })().catch(e => { s.stop(); root.ostojaLog?.report('plus', e); });
   }
   // A few words under the large number of a roll.
   function word(layer, text) {

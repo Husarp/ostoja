@@ -10,7 +10,7 @@
     // Goods as small pictures. mine: they would come out of my hand, so what I do not have is red.
     // A side with a choice ("one sheep or one clay") is a list of ways, the word between them.
     const lacks = (o, k, n) => k !== 'any' && (my()[k] || 0) < n;
-    const bag = (o, mine) => Object.entries(o || { any: '?' }).map(([k, n]) => `<span${mine && lacks(o, k, n) ? ' class="lack"' : ''}><s>${n}</s>${k === 'any' ? '<i class="p-kb-lipa any"></i>' : pic(`g-${k}`)}</span>`).join(''), list = (o, mine = false) => `<span class="gs">${ways(o).map(x => bag(x, mine)).join(`<em class="or">${say('or')}</em>`)}</span>`;
+    const bag = (o, mine) => Object.entries(o || { any: '?' }).map(([k, n]) => `<span${mine && lacks(o, k, n) ? ' class="lack"' : ''}>${n === '?' ? '' : `<s>${n}</s>`}${k === 'any' ? '<i class="p-kb-lipa any"></i>' : pic(`g-${k}`)}</span>`).join(''), list = (o, mine = false) => `<span class="gs">${ways(o).map(x => bag(x, mine)).join(`<em class="or">${say('or')}</em>`)}</span>`;
     const words = o => !o ? say('any') : Array.isArray(o) ? o.map(words).join(` ${say('or')} `) : Object.entries(o).map(([k, n]) => k === 'any' ? say('any.n', { n }) : say('amount', { n, good: NAMES[k] })).join(', '), missing = o => o && !o.any ? words(Object.fromEntries(M.missing(my(), o))) : '';
     const plate = p => `<span class="wh" style="--c:${TEAM[p]}">${c.face(p)}</span>`;      // who: a person's house or a bot's chair on their colour, as in the row of players
     const own = quiet => G().s.offers.find(o => o.from === me() && R.silent(o) === quiet), mine = () => own(false), question = () => own(true), asked = () => G().s.offers.filter(o => o.to.includes(me()) && !o.answers[me()]);
@@ -131,7 +131,7 @@
       mark(v) {
         const [name, k] = v.split(':'), p = picks(name), o = st.sheet === 'offer' ? asked()[0] : null, total = sum(p);
         const most = st.sheet === 'discard' ? R.due(G().s, me()) : name === 'take' ? 2 : o && (name === 'give' ? o.get : o.give)?.any || Infinity;
-        if (total >= most || name !== 'get' && name !== 'take' && (p[k] || 0) >= my()[k]) return c.nudge(); if (o && (picks(name === 'give' ? 'get' : 'give')[k] || left(name === 'give' ? o.get : o.give) && way(o, name === 'give' ? 'give' : 'get')?.[k])) return c.nudge();
+        if (total >= most || name !== 'get' && name !== 'take' && (p[k] || 0) >= my()[k]) return c.nudge(); if (o && (picks(name === 'give' ? 'get' : 'give')[k] || left(name === 'give' ? o.get : o.give) && way(o, name === 'give' ? 'give' : 'get')?.[k])) return c.refuse(say('ofw.both.sides'));
         p[k] = (p[k] || 0) + 1;
       },
       unmark(v) { const [name, k] = v.split(':'), p = picks(name); if (p[k]) p[k]--; },

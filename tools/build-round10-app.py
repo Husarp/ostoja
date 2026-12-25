@@ -1,6 +1,6 @@
 """Review page of the app screens. Every frame on it is the same live app from src/ui, started at another place."""
 import base64, json, os, shutil
-import far_parts, simple_parts
+import far_parts, seat_dyes, simple_parts
 from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__)); S = f'{H}/../src/'; D = f'{H}/../design/'; P = os.environ.get('OUT', f'{D}round10/app').rstrip('/') + '/'
 PARTS = next(p for p in (f'{D}round10/page/', f'{D}round9/page/') if os.path.exists(p + 'parts.js'))      # the newest cut board parts
@@ -45,6 +45,9 @@ for f in sorted(os.listdir(f'{D}round42/look/a')): css += f'.ost .{f[:-4]}{{--i:
 # the faces of the turning dice, and the seats of the bot levels (round 48, 1D): bt large, bs for small places, with a dark rim
 for n in [f'sc-{i}' for i in range(1, 7)] + [f'{k}-{i}' for k in ('bt', 'bs') for i in range(1, 6)]:
     shutil.copy(f'{D}{"round16" if n.startswith("sc") else "round51"}/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
+for k, high in (('bt', 200), ('bs', 96)):      # and the same seats with the cloth in the colour of the place
+    for i in range(1, 6):
+        for t, im in seat_dyes.dyed(Image.open(f'{D}round51/look/a/{k}-{i}.webp'), i).items(): im.resize((round(im.width * high / max(im.size)), round(im.height * high / max(im.size))), Image.LANCZOS).save(f'{P}a/{k}-{i}-{t}.webp', quality=86, method=6); css += f'.ost .p-{k}-{i}.dy-{t}{{background-image:url(a/{k}-{i}-{t}.webp)}}\n'
 # round 16 (cards-dice page), taken over as picked: tale cards (1A), the back of a card, the award medals (3A), the doors of the house (7B); round 21: the start pictures
 for n in [f'tk-lupek-{k}' for k in ('danina', 'zaciag', 'drogowcy', 'wozy', 'jarmark', 'dozynki', 'kronika')] + ['tb-lupek', 'aw-a-droga', 'aw-a-porty', 'aw-a-rycerze', 'kb-lipa']:
     shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
@@ -69,7 +72,7 @@ for cls, n, t, r, k in (('pn-okno', 'p-kamien', 110, 110, .4), ('pn-maly', 'p-ka
     take(n); css += f".ost .{cls}{{position:relative;isolation:isolate}}.ost .{cls}::before{{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border:solid transparent;border-width:{t * k:.1f}px {r * k:.1f}px;border-image:url(a/{n}.webp) {t} {r} fill stretch}}\n"
 open(P + 'app.css', 'w').write(css + open(f'{S}ui/app.css').read() + open(f'{S}ui/view.css').read() + open(f'{S}ui/dice3d.css').read() + open(L21 + 'icons-painted.css').read())
 throws = 'globalThis.OstojaThrows=' + json.dumps({'wyspa': json.load(open(f'{D}round16/src/throws.json'))['wyspa']}, separators=(',', ':')) + ';'      # baked dice throws of the picked roll
-open(P + 'app.js', 'w').write('\n'.join([throws] + [open(S + f).read() for f in ('errors.js', 'map.js', 'roads.js', 'beach.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/moves.js', 'rules.js', 'bots.js', 'room.js', 'online.js', 'ui/placing.js', 'ui/easel.js', 'ui/view.js', 'ui/dice3d.js', 'ui/words.js', 'ui/fx.js', 'ui/trade.js', 'ui/costs.js', 'ui/tales.js', 'ui/stats.js', 'ui/extras.js', 'ui/hints.js', 'ui/tutorial.js', 'ui/save.js', 'ui/sound.js', 'ui/scan.js', 'ui/app.js', '../tools/page-relay.js')])); shutil.copy(f'{H}/page-round10-app.js', P + 'page.js')
+open(P + 'app.js', 'w').write('\n'.join([throws] + [open(S + f).read() for f in ('errors.js', 'map.js', 'roads.js', 'beach.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/moves.js', 'rules.js', 'bots.js', 'room.js', 'online.js', 'ui/placing.js', 'ui/easel.js', 'ui/meter.js', 'ui/view.js', 'ui/dice3d.js', 'ui/words.js', 'ui/fx.js', 'ui/trade.js', 'ui/costs.js', 'ui/tales.js', 'ui/stats.js', 'ui/extras.js', 'ui/hints.js', 'ui/tutorial.js', 'ui/save.js', 'ui/sound.js', 'ui/scan.js', 'ui/app.js', '../tools/page-relay.js')])); shutil.copy(f'{H}/page-round10-app.js', P + 'page.js')
 shutil.copy(f'{S}vendor/jsqr.js', P)      # reads QR codes; loaded by ui/scan.js when somebody scans
 open(P + 'easel.js', 'w').write('\n'.join(["importScripts('parts.js');"] + [open(S + f).read() for f in ('map.js', 'roads.js', 'beach.js', 'board.js', 'scene.js', 'sea.js', 'sky.js', 'ui/easel.js')]))      # the same drawing code for the Workers that paint the island and the sky (src/ui/easel.js)
 import re; picks = [(g, l) for g, ls in re.findall(r"^    (\w+): '(\w+)',", open(S + 'ui/sound.js').read(), re.M) for l in ls]; shutil.rmtree(P + 'snd', ignore_errors=True); os.makedirs(P + 'snd')      # the sounds: only the picked ones (PICK in src/ui/sound.js)

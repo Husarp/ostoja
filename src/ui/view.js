@@ -24,13 +24,9 @@
       run(kind, steps, done, want, far) { stop(); const j = job = { kind, steps, done, want, far: far || null }; if (far) far.then(out => { if (j !== job) return; job = null; done(out); }, () => { j.far = null; turn(j); }); else turn(j); } };
   }
   // ---- how much this phone can take. 'ladna': as fine as it goes; 'lekka': coarser pieces, the plain picture longer, clouds more seldom, dice from pictures, and simple pictures of the fields (simple/, made by tools/simple_parts.py) at every zoom.
-  // 'auto': the first until some seconds of movement came late (tired 1), then all of the second but the simple fields; those too if it is still slow after that (tired 2). For good (the app keeps that), so nothing ever goes to and fro
-  let quality = 'auto', tired = 0, onTired = null, span = 0, lag = 0; const views = new Set(), light = () => quality === 'lekka' || quality === 'auto' && tired > 0, simple = () => quality === 'lekka' || quality === 'auto' && tired > 1;
-  function fine(how, was = 0, told = null) { const before = [light(), simple()].join(); span = lag = 0; quality = how; tired = +was; onTired = told; if ([light(), simple()].join() !== before) for (const f of views) f(); }
-  function beat(ms) {      // one frame of a moving picture took so long; a longer halt says nothing about drawing
-    if (quality !== 'auto' || tired > 1 || !(ms > 0 && ms < 1000)) return; span += ms; if (ms > 45) lag += ms; if (span < (tired ? 8000 : 4000)) return;
-    if (lag > span * .6) { span = lag = 0; tired++; onTired?.(tired); for (const f of views) f(); } else { span /= 2; lag /= 2; }
-  }
+  // 'auto': what the app says (tired): 0 as fine as it goes, 1 all of the second but the simple fields, 2 all of it. meter (src/ui/meter.js) hears how long the frames take while something moves
+  let quality = 'auto', tired = 0, meter = null; const views = new Set(), light = () => quality === 'lekka' || quality === 'auto' && tired > 0, simple = () => quality === 'lekka' || quality === 'auto' && tired > 1;
+  function fine(how, was = 0, m = null) { const before = [light(), simple()].join(); quality = how; tired = +was; meter = m; if ([light(), simple()].join() !== before) for (const f of views) f(); }
   const desk = () => root.OstojaEasel.open(), ask = (kind, o) => desk().ready && desk().ask(kind, o);      // the way to the Worker; ask: false without one
   const able = f => desk().waiting ? desk().when(f) : f();      // f once it is known whether there is one: while it only starts, nothing big is painted here
   // Further pictures of the same things, loaded into a list a few at a time: all at once hold a weak phone up for half a second. The browser decodes them only when they are drawn
@@ -90,7 +86,7 @@
     const changed = (a, b) => [...only(a, b), ...only(b, a)];
     const dim = els => { for (const e of els) { e.style.width = `${F.w}px`; e.style.height = `${F.h}px`; } };
     function arrive(out, want, s) {      // the finished island takes the place of the old one in one go
-      zero(...soft); drop(); s0 = s; painted = want; land = out.land; bright = out.bright; out.dark.style.opacity = .62; soft = [out.dark, bright, land]; world.replaceChildren(...soft, under, sharp);
+      zero(...soft); drop(); s0 = s; painted = want; land = out.land; bright = out.bright; out.dark.style.opacity = want.simple ? 1 : .62; bright.style.display = want.simple ? 'none' : ''; soft = [out.dark, bright, land]; world.replaceChildren(...soft, under, sharp);
       sized(out.lamps.width, out.lamps.height, lights).getContext('2d').drawImage(out.lamps, 0, 0); zero(out.lamps); dim([world, top, lit, land]); for (const e of [lights, ...soft.slice(0, 2)]) { e.style.width = `${e.width * 2 / s}px`; e.style.height = `${e.height * 2 / s}px`; }      // half as large, to the pixel
       box.classList.toggle('v-new', false); V.time(hour); go(); setTimeout(() => { if (!signal?.aborted) whole(); }, 300).unref?.(); if (dpr() > 1.4 && !bigLoad && !desk().ready) setTimeout(() => { if (!signal?.aborted) loadBig(); }, 700).unref?.();
     }
@@ -196,7 +192,7 @@
     const beyond = () => { const [x, y] = bound(V); return [V.x - x, V.y - y]; }, renew = () => { apply(); cover(); later(); if (skyLate && far > 4) paintSky(); };      // a window that opened or closed moves the borders, not the island: the finger goes on from where it is
     function move(change) { if (!F) return; const e = beyond(); change(); [V.x, V.y] = bound(V, e); renew(); }
     // to another place at once, or gliding there (after a tap); a finger on the screen ends the glide
-    let ticking = false; const watch = () => { if (ticking || quality !== 'auto' || tired > 1 || !root.requestAnimationFrame) return; ticking = true; let last = 0; const go = t => { if (last && painted) beat(t - last); last = t; if ((at.size || goal || P?.busy) && !signal?.aborted) root.requestAnimationFrame(go); else ticking = false; }; root.requestAnimationFrame(go); };      // counts the frames while something moves
+    let ticking = false; const watch = () => { if (ticking || !meter || !root.requestAnimationFrame) return; ticking = true; let last = 0; const go = t => { if (last && painted && !root.document?.hidden) meter?.frame(t - last); last = t; if ((at.size || goal || P?.busy) && !signal?.aborted) root.requestAnimationFrame(go); else ticking = false; }; root.requestAnimationFrame(go); };      // counts the frames while something moves
     const lighter = () => { if (!F) return; if (!!spec.simple !== simple()) V.set(map); cover(); later(0); }; views.add(lighter); signal?.addEventListener('abort', () => views.delete(lighter)); V.shown = () => { if (F) lighter(); };      // the island is on the screen again: while it was hidden nothing was measured or drawn
     let goal = null, flight = 0; const halt = () => { if (goal) root.cancelAnimationFrame?.(flight); goal = null; };
     function travel(to, glide, trek) {      // glide: true, or how many milliseconds; trek: this is the visit of a town (below), then what comes after; every other way there ends the visit
@@ -244,7 +240,7 @@
     }
     function paintSky() {
       skyLate = true; if (!air || !box.offsetWidth || root.document.hidden || V.still || performance.now() < calm) return;      // still: the settings lie over it
-      skyLate = false; skyAt = performance.now(); sky.style.backgroundColor = `rgb(${OstojaSky.tone(hour, air.style.glow).far[3].map(Math.round)})`;
+      skyLate = false; skyAt = performance.now(); if (simple()) glide(0); sky.style.backgroundColor = `rgb(${OstojaSky.tone(hour, air.style.glow).far[3].map(Math.round)})`;
       if (skies.job || aloft) { skyDue = true; return true; }      // one sky at a time: a slow one is not thrown away for the next
       const next = () => { if (skyDue) { skyDue = false; paintSky(); } }, now = performance.now() / 1000, mine = air;
       if (air.sky) { skies.run('sky', air.sky.drawing(air.g, hour, now, date, air.a), () => { air.sky.path(air.w, HZ + DEEP); for (const [k, c] of [['sun', sun], ['moon', moon]]) { const d = air.sky.disc?.(k); if (d && d.mark !== air.marks[k]) { air.marks[k] = d.mark; d.paint(c); disc(c, d.r); } } next(); }); return true; }
@@ -258,25 +254,25 @@
       const at = OstojaSky.where({ w: SW, core: CORE, horizon: HZ }, hour); for (const [c, { x, y, seen }] of [[sun, at.sun], [moon, at.moon]]) { if (!c.r) continue; const way = c.at ? Math.hypot(x - c.at[0], y - c.at[1]) * (discs.k || 1) * dpr() : 1e9; c.at = [x, y];
         c.style.transition = ms && way < 90 ? `transform ${ms}ms steps(${Math.max(1, Math.ceil(way * 2))}),opacity ${ms}ms linear` : 'none'; c.style.transform = `translate(${(x - c.r).toFixed(2)}px,${(y - c.r).toFixed(2)}px)`; c.style.opacity = seen.toFixed(3); c.style.visibility = seen ? '' : 'hidden'; }
     }
-    const drift = setInterval(() => { if (!at.size && far > 4 && !skies.job && !aloft && !(light() && performance.now() - skyAt < 7000)) paintSky(); }, 2500); drift.unref?.();      // the clouds drift
-    signal?.addEventListener('abort', () => { P?.stop(); clearInterval(drift); halt(); clearTimeout(timer); clearTimeout(late); clearTimeout(fading); work.stop(); cuts.stop(); skies.stop(); drop(); air = null; zero(...soft, lights, heaven, sun, moon, front, glint); });
+    const drift = setInterval(() => { if (!at.size && far > 4 && !skies.job && !aloft && performance.now() - skyAt >= (simple() ? 60_000 : light() ? 7000 : 0)) paintSky(); }, 2500); drift.unref?.();      // the clouds drift
+    signal?.addEventListener('abort', () => { P?.stop(); clearInterval(drift); clearTimeout(slow); halt(); clearTimeout(timer); clearTimeout(late); clearTimeout(fading); work.stop(); cuts.stop(); skies.stop(); drop(); air = null; zero(...soft, lights, heaven, sun, moon, front, glint); });
     let shone = null, lit0 = null, told = 0;      // the hour and the picture that have their light already: most calls change nothing; lit0: the light that lies on the island, that of the last call
     V.time = h => {
       if (shone && shone[0] === h && shone[1] === air && shone[2] === bright) return; const jump = !lit0 || lit0.bright !== bright || Math.abs(h - hour) > .25;
-      if (h < hour - 12) date++; else if (h > hour + 12) date--; const same = h === hour, gap = Math.min(1500, performance.now() - told); told = performance.now(); hour = h; if (!same) glide(jump ? 0 : gap); const l = OstojaScene.light(h), t = tone(l), lamps = l.night * .8 + l.glow * .25, now = [...t, ...l.low.map(v => v / 3), lamps * 100, OstojaSea.glint(l) * 100];
+      if (h < hour - 12) date++; else if (h > hour + 12) date--; const same = h === hour, gap = Math.min(1500, performance.now() - told); told = performance.now(); hour = h; if (!same && (jump || !simple())) glide(jump ? 0 : gap); const l = OstojaScene.light(h), t = tone(l), lamps = l.night * .8 + l.glow * .25, now = [...t, ...l.low.map(v => v / 3), lamps * 100, OstojaSea.glint(l) * 100];
       if (jump || now.some((v, i) => Math.abs(v - lit0.on[i]) >= 5) || now.every((v, i) => v === lit0.last[i]) && now.some((v, i) => v !== lit0.on[i])) {      // a day passes by: a change too small to be seen waits until it is worth a drawing, or the light stands still
-        const c = l.low.map(Math.round); tint.style.backgroundColor = `rgb(${t})`; lights.style.opacity = lamps; lights.style.visibility = lamps ? '' : 'hidden'; haze.style.background = `linear-gradient(rgba(${c},.08),rgba(${c},.18) 14%,rgba(${c},0))`; if (bright) bright.style.opacity = OstojaSea.glint(l); lit0 = { bright, on: now, last: now };
+        const c = l.low.map(Math.round); tint.style.backgroundColor = `rgb(${t})`; tint.style.visibility = t.every(v => v > 254) ? 'hidden' : ''; lights.style.opacity = lamps; lights.style.visibility = lamps ? '' : 'hidden'; haze.style.background = `linear-gradient(rgba(${c},.08),rgba(${c},.18) 14%,rgba(${c},0))`; if (bright) bright.style.opacity = OstojaSea.glint(l); lit0 = { bright, on: now, last: now };
       } else lit0.last = now;
-      if (!jump && (far <= 4 || performance.now() - skyAt < 2400)) { skyLate = true; shone = [h, air, bright]; return; }      // no sky on the screen, or it has just been painted: the next drift takes the hour along
+      if (!jump && (simple() || far <= 4 || performance.now() - skyAt < 2400)) { skyLate = !simple() || far <= 4; shone = [h, air, bright]; return; }      // no sky on the screen, or it has just been painted: the next drift takes the hour along
       shone = paintSky() ? [h, air, bright] : null;
     };
-    V.set = (next, speed) => {      // a changed map keeps the place we look at; speed(team): how fast a new piece of this player arrives, 0 or nothing: it simply stands there
+    let slow = 0; V.set = (next, speed) => {      // a changed map keeps the place we look at; speed(team): how fast a new piece of this player arrives, 0 or nothing: it simply stands there
       const old = map, was = spec; map = next; V.W = fieldOf(map.cells.length);
       box.style.setProperty('--ns', V.W * .33 / 17); spec = { ...LOOK, ...map, simple: simple() }; F = OstojaBoard.frame(spec, V.W); spec.half = F.half; L = OstojaBoard.lens(spec, V.W, F.ox, F.oy, F.w, F.h, map.cells);
       const fresh = !old || (old.cells !== map.cells && JSON.stringify(old.cells) !== JSON.stringify(map.cells));
       if (!fresh && !changed(was, spec).length && rest(was) === rest(spec)) spec = was;      // nothing new: what is being drawn goes on
       if (fresh) {      // another island: the old one goes at once, calm sea under the sky until the new one is complete
-        work.stop(); cuts.stop(); drop(); halt(); trip = null; V.glow([]); zero(...soft, lights); soft = []; land = bright = undefined; painted = held = null; world.replaceChildren(under, sharp); box.classList.toggle('v-new', true); dim([world, top, lit, lights]); makeSky();
+        clearTimeout(slow); slow = setTimeout(() => { if (!painted && !root.document?.hidden) meter?.loaded(9000); }, 8000); slow.unref?.(); work.stop(); cuts.stop(); drop(); halt(); trip = null; V.glow([]); zero(...soft, lights); soft = []; land = bright = undefined; painted = held = null; world.replaceChildren(under, sharp); box.classList.toggle('v-new', true); dim([world, top, lit, lights]); makeSky();
       }
       if (P && (fresh || rest(was) !== rest(spec) || changed(was, spec).length)) {
         const added = fresh ? [] : only(spec, was); if (!fresh && rest(was) === rest(spec) && painted && work.job?.kind !== 'paint' && work.job?.kind !== 'patch' && P.play(added, only(was, spec), speed)) { call(speed?.visit, added); work.stop(); for (const [id, c] of [...tiles]) if (c.stale) drop(id); painted = spec; release(); }      // the new pieces arrive one by one
@@ -317,5 +313,5 @@
     root.addEventListener('resize', () => { if (!map || !box.offsetWidth) return; kept = null; if (box.offsetWidth !== wide) V.whole(); else apply(); }, { signal }); return V;      // a turned phone shows the whole island; bars that come and go at the top or bottom move nothing
   }
   const rest = ms => { calm = ms ? performance.now() + ms : 0; };
-  root.OstojaView = { create, piece, flat, ahead, dusk, rest, fine, beat, get light() { return light(); }, get simple() { return simple(); }, warm: () => { desk(); OstojaEasel.aloft(); }, LOOK };
+  root.OstojaView = { create, piece, flat, ahead, dusk, rest, fine, get light() { return light(); }, get simple() { return simple(); }, warm: () => { desk(); OstojaEasel.aloft(); }, LOOK };
 })(globalThis);

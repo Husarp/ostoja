@@ -137,4 +137,7 @@
     <string name="ota_combined_update_available">Dostępne aktualizacje aplikacji Android i Ostoi</string>
     <string name="ota_last_checked_today">Ostatnie sprawdzenie dzisiaj %1$s</string>
     <string name="ota_last_checked">Ostatnie sprawdzenie %1$s</string>
+    <string name="page_stuck">Gra nie odpowiada. Uruchomić ją od nowa? Rozgrywka jest zapisana.</string>
+    <string name="page_restart">Od nowa</string>
+    <string name="page_wait">Czekaj</string>
 </resources>

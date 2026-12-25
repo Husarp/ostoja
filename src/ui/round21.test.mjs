@@ -23,7 +23,7 @@ test('1: the room code has one copy and one share button; share without the syst
   p.a.end(); assert.deepEqual(p.faults, []);
 });
 test('8: the waiting room stands on its own picture, six plots in two rows', () => {
-  const p = lobby(), html = p.see(); assert.equal(html.match(/class="plot back"/g).length, 3); assert.equal(html.match(/class="plot front"/g).length, 3); assert.doesNotMatch(html, /g-ulica|class="street"/); assert.equal(p.page.className, 'page bg-room'); p.a.end();
+  const p = lobby(), html = p.see(); assert.equal(html.match(/class="plot back/g).length, 3); assert.equal(html.match(/class="plot front/g).length, 3); assert.doesNotMatch(html, /g-ulica|class="street"/); assert.equal(p.page.className, 'page bg-room'); p.a.end();
 });
 test('2, 6: the way back to a room stands in one column with the other buttons; the notice about a new version joins it there (phone/test/updates.test.mjs)', () => {
   for (const room of [false, true]) for (const game of [false, true]) {
@@ -36,7 +36,7 @@ test('4: no rectangle on a button, the keyboard focus follows the shape', () => 
   assert.match(css, /\.ost button:focus\{outline:0\}/); assert.match(css, /-webkit-tap-highlight-color:transparent/); assert.match(css, /button:focus-visible[^{]*\{[^}]*drop-shadow/);
 });
 test('7: bot levels are picked by their badge, arrows have nothing under them, tales and awards are switches', () => {
-  const p = mount(); p.DO.go('setup'); let html = p.see(); for (const i of [1, 2, 3]) assert.match(html, new RegExp(`data-a="level:${i}"[^>]*><i class="p-bt-3"></i><span>Średni<`)); assert.match(html, /data-a="set:set\.tales=false"/); assert.match(html, /data-a="set:set\.awards=false"/); assert.match(html, /class="[^"]*\barr\b/);
+  const p = mount(); p.DO.go('setup'); let html = p.see(); for (const i of [1, 2, 3]) assert.match(html, new RegExp(`data-a="level:${i}"[^>]*><span>Średni<`)); for (const m of ['b', 'y', 'w']) assert.match(html, new RegExp(`class="face"><i class="p-bt-3 dy-${m}"></i>`)); assert.match(html, /data-a="set:set\.tales=false"/); assert.match(html, /data-a="set:set\.awards=false"/); assert.match(html, /class="[^"]*\barr\b/);
   p.DO.seat('1=2'); assert.equal(p.st.set.seats[1].bot, 2); p.DO.level('1'); assert.match(p.see(), /data-a="seat:1=2"[^>]*aria-pressed="true"/); p.DO.seat('1=2'); assert.equal(p.st.sheet, null);
   p.DO.set('set.tales=false'); p.DO.start(); p.draw(); assert.equal(p.st.game.s.tales, undefined); assert.ok(p.st.game.s.awards); assert.doesNotMatch(p.hud.innerHTML, /sheet:tales/);
 });
