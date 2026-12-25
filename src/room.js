@@ -96,7 +96,7 @@
 
     // ---- what the phones are told
     function lobby() {      // public things only: no tickets
-      return { t: 'room', code: data.code, phase: data.phase, host: data.host, set: data.set, people: data.people.map(p => ({ id: p.id, name: p.name, here: here.has(p.id) })),
+      return { t: 'room', code: data.code, phase: data.phase, host: data.host, ...(data.locked ? { locked: true } : {}), set: data.set, people: data.people.map(p => ({ id: p.id, name: p.name, here: here.has(p.id) })),
         seats: data.seats.map(s => { if (s.bot !== undefined) return { bot: s.bot, name: s.name, hue: s.hue, ...(s.she === undefined ? {} : { she: s.she }) }; if (!s.who) return {}; const p = person(s.who); return { who: p.id, name: p.name, hue: s.hue, here: here.has(p.id) }; }) };
     }
     const tellRoom = () => { const m = lobby(); for (const id of here) send(id, playing() ? { ...m, clock: time(seatOf(id)) } : { ...m, ...(id === data.host && data.door.length ? { door: data.door.map(({ id, name }) => ({ id, name })) } : {}), ...(data.votes ? { ask: asking(id) } : {}) }); data.door.forEach(tellDoor); };      // only the host hears who waits
@@ -125,7 +125,7 @@
       if (m?.t !== 'hello') return { bye: 'bad' };
       if (m.v !== VERSION) return { bye: 'version' }; if (data.v !== VERSION) return { bye: 'gone' };
       if (typeof m.ticket !== 'string' || !TICKET.test(m.ticket)) return { bye: 'bad' };
-      const known = data.people.find(p => p.ticket === m.ticket); if (known) return { id: known.id }; if (m.join !== true) return { bye: 'gone' }; const waits = data.door.find(k => k.ticket === m.ticket); if (waits) return { id: waits.id }; if (data.banned.includes(m.ticket)) return { bye: 'banned' };
+      const known = data.people.find(p => p.ticket === m.ticket); if (known) return { id: known.id }; if (m.join !== true) return { bye: 'gone' }; const waits = data.door.find(k => k.ticket === m.ticket); if (waits) return { id: waits.id }; if (data.banned.includes(m.ticket)) return { bye: 'banned' }; if (data.locked && data.phase === 'lobby') return { bye: 'locked' };      // before anything is counted: knocking at a locked room costs it nothing
       if (spent() || data.lobby >= LOBBY) return { bye: 'busy' };
       if (data.phase !== 'lobby') return { bye: 'started' };
       if (place() < 0) return { bye: 'full' }; const t = now(), asked = data.asks[m.ticket]; if (asked && (asked.n >= NAGS || t < asked.till)) return { bye: 'later' };
@@ -185,11 +185,15 @@
         inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); need(isHue(m.hue), 'bad'); if (data.seats[i].hue === m.hue) return false; const next = dye(data.seats, i, m.hue); need(next[i].hue === m.hue, 'hue'); data.seats = next; tellRoom();
       },
       stand(id) { inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); data.seats[i] = {}; tellRoom(); },
-      seat(id, m) {      // the host puts a bot on a seat or empties it; a person who sat there is out of the room, with ban for good
-        inLobby(); hostOnly(id); const s = seatNo(m.seat); need(m.bot === null || [0, 1, 2, 3, 4].includes(m.bot), 'bad'); need(s.who !== id, 'seat'); need(m.ban === undefined || typeof m.ban === 'boolean', 'bad'); if (!s.who && (s.bot ?? null) === m.bot) return false;
-        tongue(m); if (s.who) { if (m.ban) ban(person(s.who).ticket); drop(s.who, m.ban ? 'banned' : 'removed'); remove(s.who); }
-        data.seats[m.seat] = {}; if (m.bot !== null) { data.seats[m.seat] = { ...(s.bot === undefined ? drawn() : s), bot: m.bot }; data.seats = dye(data.seats, m.seat); } tellRoom();
+      seat(id, m) {      // the host puts a bot on a seat or takes it away. A seat a person has taken in the meantime stays theirs: people are removed by name, see out
+        inLobby(); hostOnly(id); const s = seatNo(m.seat); need(m.bot === null || [0, 1, 2, 3, 4].includes(m.bot), 'bad'); need(!s.who, 'taken'); if ((s.bot ?? null) === m.bot) return false;
+        tongue(m); data.seats[m.seat] = {}; if (m.bot !== null) { data.seats[m.seat] = { ...(s.bot === undefined ? drawn() : s), bot: m.bot }; data.seats = dye(data.seats, m.seat); } tellRoom();
       },
+      out(id, m) {      // the host removes this very person from the room, on whatever seat or on none; with ban for good
+        inLobby(); hostOnly(id); need(Number.isInteger(m.who) && (m.ban === undefined || typeof m.ban === 'boolean'), 'bad'); need(m.who !== id, 'seat'); const p = person(m.who); if (!p) return false;      // has left in the meantime
+        if (m.ban) ban(p.ticket); drop(p.id, m.ban ? 'banned' : 'removed'); remove(p.id); tellRoom();
+      },
+      lock(id, m) { inLobby(); hostOnly(id); need(typeof m.on === 'boolean', 'bad'); if (!!data.locked === m.on) return false; data.locked = m.on; if (m.on) for (const k of data.door) away(k.id, 'locked'); tellRoom(); },      // nobody new may knock, not even in the next game, until the host unlocks it; who is in the room may come back
       let(id, m) {      // the host answers somebody at the door. A refusal alone only makes them wait a little before they may ask again
         inLobby(); hostOnly(id); need(typeof m.in === 'boolean' && (m.ban === undefined || typeof m.ban === 'boolean'), 'bad'); const k = outside(m.who); if (!k) return false;      // gone in the meantime
         if (!m.in) { const no = data.asks[k.ticket]?.no || 0; note(k.ticket, { no: no + 1, till: now() + Math.min(T.never, T.again * 2 ** no) }); if (m.ban) ban(k.ticket); away(k.id, m.ban ? 'banned' : 'refused'); return tellRoom(); }

@@ -57,8 +57,8 @@ test('lobby: seats, names, bots and settings; only the host decides', () => {
 
 test('lobby: the room fills up, the host can remove somebody, and the next one becomes host', () => {
   const h = table(), b = h.join('B'), c = h.join('C'), d = h.join('D'); h.join('E'); h.join('F'); assert.equal(h.hello('G').bye, 'full');
-  assert.equal(h.say(1, 'seat', { seat: 1, bot: null }).t, 'ok'); assert.deepEqual(h.byes, [[b, 'removed']]); assert.ok(!h.room.data.people.some(p => p.id === b)); h.join('G');
-  assert.equal(h.say(1, 'seat', { seat: 0, bot: 1 }).why, 'seat'); h.say(1, 'leave'); assert.equal(h.room.data.host, c); assert.equal(h.last(d, 'room').host, c);
+  assert.equal(h.say(1, 'out', { who: b }).t, 'ok'); assert.deepEqual(h.byes, [[b, 'removed']]); assert.ok(!h.room.data.people.some(p => p.id === b)); h.join('G');
+  assert.equal(h.say(1, 'seat', { seat: 0, bot: 1 }).why, 'taken'); assert.equal(h.say(1, 'out', { who: 1 }).why, 'seat'); h.say(1, 'leave'); assert.equal(h.room.data.host, c); assert.equal(h.last(d, 'room').host, c);
   h.room.lost(c); h.pass(T.host - 1); assert.equal(h.room.data.host, c, 'five minutes for writing the code to friends'); h.pass(1); assert.notEqual(h.room.data.host, c);
 });
 
@@ -371,7 +371,7 @@ test('283: a refusal is no ban: they may ask again after a while, a longer one e
   h.restart(); assert.equal(ask().bye, 'banned'); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); playOn(h, [1]); h.say(1, 'again'); assert.equal(ask().bye, 'banned'); assert.ok(h.hello('Kuba').id, 'by the phone, not by the name'); assert.equal(table().hello('Kuba', { ticket }).bye, undefined, 'another room knows nothing of it');
 });
 test('283: the host may ban somebody who sits in the room; without the tick they may ask again at once', () => {
-  const h = table(), t = [Room.newTicket(), Room.newTicket()], [b, c] = t.map(ticket => h.join('X', { ticket })); assert.equal(h.say(1, 'seat', { seat: 1, bot: null, ban: 1 }).why, 'bad'); h.say(1, 'seat', { seat: 1, bot: null }); h.say(1, 'seat', { seat: 2, bot: null, ban: true }); assert.deepEqual(h.byes, [[b, 'removed'], [c, 'banned']]); assert.ok(h.hello('X', { ticket: t[0] }).id); assert.equal(h.hello('X', { ticket: t[1] }).bye, 'banned');
+  const h = table(), t = [Room.newTicket(), Room.newTicket()], [b, c] = t.map(ticket => h.join('X', { ticket })); assert.equal(h.say(1, 'out', { who: b, ban: 1 }).why, 'bad'); assert.equal(h.say(c, 'out', { who: b }).why, 'host'); h.say(1, 'out', { who: b }); h.say(1, 'out', { who: c, ban: true }); assert.deepEqual(h.byes, [[b, 'removed'], [c, 'banned']]); assert.ok(h.hello('X', { ticket: t[0] }).id); assert.equal(h.hello('X', { ticket: t[1] }).bye, 'banned');
 });
 test('283: the host is away: the one who waits is told, the next host gets the question, and after ten minutes it is over', () => {
   const h = table(), b = h.join('Kuba'), c = h.knock('Zosia'); h.room.lost(1); assert.deepEqual(h.last(c, 'wait'), { t: 'wait', host: 'Ola', here: false }); h.pass(T.host); assert.equal(h.room.data.host, b); assert.deepEqual(h.last(b, 'room').door, [{ id: c, name: 'Zosia' }]); assert.deepEqual(h.last(c, 'wait'), { t: 'wait', host: 'Kuba', here: true });
@@ -386,5 +386,20 @@ test('283: at the door: a broken connection gives the place up, a word is one to
   const h = table(), b = h.knock('Kuba'); assert.deepEqual(h.room.here(), [1, b]); h.restart(); assert.deepEqual(h.room.here(), [1, b], 'also after a restart of the server'); h.room.lost(b); assert.equal(h.last(1, 'room').door, undefined); const c = h.knock('Zosia'); h.say(c, 'start'); assert.deepEqual(h.byes, [[c, 'bad']]); assert.equal(h.room.data.door.length, 0);
   const ticket = Room.newTicket(); let n = 0; for (; n < 99; n++) { const r = h.hello('Nag', { ticket }); if (r.bye) { assert.equal(r.bye, 'later'); break; } h.room.arrive(r.id); h.room.lost(r.id); } assert.equal(n, 30);
   let k = 0, bye; for (; k < 5000 && !bye; k++) { const r = h.hello('N'); bye = r.bye; if (!bye) { h.room.arrive(r.id); h.room.lost(r.id); } } assert.equal(bye, 'busy'); assert.ok(h.room.data.changes < 2100); assert.ok(Object.keys(h.room.data.asks).length <= 200); assert.equal(h.say(1, 'name', { name: 'Ala' }).t, 'ok', 'the host goes on');
+});
+test('283: whoever stands up is still seen by the host, and can be removed and banned', () => {
+  const h = table(), ticket = Room.newTicket(), b = h.join('Kuba', { ticket }), c = h.join('Zosia'); h.say(b, 'stand'); h.say(c, 'stand'); let r = h.last(1, 'room'); assert.ok(!r.seats.some(s => s.who === b)); assert.ok(r.people.some(p => p.id === b));
+  assert.equal(h.say(1, 'out', { who: b, ban: true }).t, 'ok'); assert.deepEqual(h.byes, [[b, 'banned']]); assert.equal(h.hello('Kuba', { ticket }).bye, 'banned'); h.room.lost(c); assert.equal(h.say(1, 'out', { who: c }).t, 'ok', 'also without a connection'); assert.deepEqual(h.last(1, 'room').people.map(p => p.id), [1]); assert.equal(h.last(1, 'room').seats.filter(s => s.who).length, 1); assert.deepEqual(h.faults, []);
+});
+test('283: a removal hits the one it names, never whoever sits there by now', () => {
+  const h = table(), b = h.join('Kuba'), c = h.join('Zosia'); h.say(b, 'stand'); h.say(c, 'sit', { seat: 1 }); for (const bot of [null, 2]) assert.equal(h.say(1, 'seat', { seat: 1, bot }).why, 'taken', 'the seat has changed hands'); assert.deepEqual(h.byes, []);
+  h.say(b, 'sit', { seat: 4 }); h.say(1, 'out', { who: b }); assert.deepEqual(h.byes, [[b, 'removed']], 'found on another seat'); assert.equal(h.last(1, 'room').seats[1].who, c); const { changes } = h.room.data; assert.equal(h.say(1, 'out', { who: b, ban: true }).t, 'ok', 'has left already'); assert.equal(h.room.data.changes, changes); assert.equal(h.say(1, 'out', { who: 'x' }).why, 'bad'); assert.equal(h.say(1, 'out', {}).why, 'bad');
+});
+test('283: a locked room: nobody new may knock, those who are in come back; it holds over a restart, another host and the next game', () => {
+  const h = table(), t = Room.newTicket(), b = h.join('Kuba', { ticket: t }), c = h.knock('Zosia'); assert.equal(h.say(b, 'lock', { on: true }).why, 'host'); assert.equal(h.say(1, 'lock', { on: 1 }).why, 'bad'); assert.equal(h.last(1, 'room').locked, undefined);
+  assert.equal(h.say(1, 'lock', { on: true }).t, 'ok'); assert.deepEqual(h.byes, [[c, 'locked']], 'who waited is told'); assert.equal(h.last(1, 'room').locked, true); assert.equal(h.last(1, 'room').door, undefined); h.restart();
+  const before = JSON.stringify(h.room.data); for (let i = 0; i < 50; i++) assert.equal(h.hello('N').bye, 'locked'); assert.equal(JSON.stringify(h.room.data), before, 'knocking there costs nothing'); assert.equal(h.room.dirty, false);
+  h.room.lost(b); assert.equal(h.hello('Kuba', { ticket: t, join: undefined }).id, b); assert.equal(h.hello('Kuba', { ticket: t }).id, b); h.room.arrive(b); h.say(1, 'start'); assert.equal(h.hello('N').bye, 'started'); playOn(h, [1, b]); h.say(1, 'again'); assert.equal(h.hello('N').bye, 'locked');
+  h.say(1, 'leave'); assert.equal(h.room.data.host, b); assert.equal(h.hello('N').bye, 'locked'); assert.equal(h.say(b, 'lock', { on: false }).t, 'ok'); assert.ok(h.hello('N').id); assert.deepEqual(h.faults, []);
 });
 test('284: a new room has no time limit', () => { const h = table(); assert.equal(h.last(1, 'room').set.clock, 0); });
