@@ -4,12 +4,12 @@
 (root => {
   root.OstojaStats = c => {
     const { G, R, M, me, cot, pic, hue, T, TEAM, DYES, B, sq, ic, wide, pts, botOf, face, keep, inGame } = c, KEY = 'ostoja.stats', Save = () => root.OstojaSave, say = c.words.say, yous = root.OstojaWords.TEXT.you;
-    const scored = (points, names) => Array.isArray(points) && points.length === names.length && points.every(Number.isInteger) ? points : null, each = g => g.names.map((_, p) => g.s.over?.points?.[p] ?? R.points(g.s, p)), final = () => G()?.s.over ? each(G()) : null;
+    const scored = (points, names) => Array.isArray(points) && points.length === names.length && points.every(Number.isInteger) ? points : null, each = g => g.names.map((_, p) => g.s.over?.points?.[p] ?? R.points(g.s, p)), final = () => G()?.s.over && !G().s.over.open ? each(G()) : null;      // open: it is not decided yet whether the others play on
     const read = () => { try { const x = JSON.parse(keep.getItem(KEY)); return x && Array.isArray(x.rolls) && Array.isArray(x.names) && x.rolls.every(Number.isInteger) && (x.rolls.length || scored(x.points, x.names)) ? { rolls: x.rolls, hues: Array.isArray(x.hues) ? x.hues : [], names: x.names.map(n => yous.includes(n) ? say('you') : String(n).replace(/</g, '&#60;')), points: scored(x.points, x.names) } : null; } catch { return null; } };
     // Kept after every roll, so that a game that was never finished has its numbers too; after the end, with the points.
     const save = () => { const g = G(), points = final(); if (g?.lesson) return; if (g?.s.rolls?.length || points) try { keep.setItem(KEY, JSON.stringify({ rolls: g.s.rolls || [], names: g.real || g.names, hues: g.names.map((_, i) => hue(i)), ...(points ? { points } : {}) })); } catch { /* a full or closed store: the numbers are a nicety */ } if (points) { newest = undefined; try { keep.setItem(Save().LAST, Save().packEnd(record(g))); } catch { try { keep.removeItem(Save().LAST); } catch { /* closed */ } } } };      // no room for it: better none than an older one
     // The finished game as it is kept; and the kept one, read once, null when there is none. "You" follows the language.
-    const record = g => ({ s: { ...g.s, over: { ...g.s.over, points: final() } }, me: me(), names: g.real || g.names, levels: g.names.map((_, i) => botOf(i) ?? null), hues: g.names.map((_, i) => hue(i)), spent: g.spent });
+    const record = g => ({ s: { ...g.s, over: { ...g.s.over, open: undefined, points: each(g) } }, me: me(), names: g.real || g.names, levels: g.names.map((_, i) => botOf(i) ?? null), hues: g.names.map((_, i) => hue(i)), spent: g.spent });
     let newest; const last = () => { if (newest === undefined) try { const x = keep.getItem(Save().LAST); newest = x ? Save().unpackEnd(x) : null; } catch { newest = null; } return newest && { ...newest, names: newest.names.map(n => yous.includes(n) ? say('you') : n) }; };
     const source = () => inGame() ? { rolls: G().s.rolls || [], names: G().names, hues: G().names.map((_, i) => hue(i)), points: final() } : read();
     const table = (points, names, hues) => points ? `<h5>${say('stats.points')}</h5><ol class="tally${names.length > 3 ? ' two' : ''}">${names.map((n, p) => ({ n, p, x: points[p] })).sort((a, b) => b.x - a.x).map(o => `<li>${cot(hues[o.p] ?? o.p)}<span>${o.n}</span><b>${o.x}</b></li>`).join('')}</ol>` : '';
@@ -22,7 +22,7 @@
     }
     const nick = n => `<p${wide(n) ? ' class="long"' : ''}>${n}</p>`, time = ms => { const m = Math.max(1, Math.round(ms / 60_000)), h = Math.floor(m / 60); return h ? say('sum.hours', { h, m: m % 60 }) : say('sum.minutes', { n: m }); };
     // Everybody in order: { t: seat, p: points, place }. The winner first; the same points are the same place.
-    const ranks = () => { const all = each(G()), w = G().s.over?.winner, key = t => (t === w ? 1e6 : 0) + all[t]; return all.map((p, t) => ({ t, p, place: 1 + all.filter((_, q) => key(q) > key(t)).length })).sort((a, b) => a.place - b.place || a.t - b.t); };
+    const ranks = () => { const all = each(G()), w = G().s.over?.winner, key = t => (t === w ? 1e6 : 0) + all[t]; return all.map((p, t) => ({ t, p, place: G().s.over?.places?.[t] ?? 1 + all.filter((_, q) => key(q) > key(t)).length })).sort((a, b) => a.place - b.place || a.t - b.t); };
     function summary() {
       const g = G(), s = g.s, names = g.real || g.names;
       const why = { zasieg: 'end.reach', zastoj: 'end.still', poddanie: 'end.gaveup' }[s.over.reason], rounds = Math.max(1, s.round - 1);
@@ -30,7 +30,7 @@
       return `<ol class="sums">${ranks().map(row).join('')}</ol><p class="note long_">${why ? `${say(why)}<br>` : ''}${say(g.spent === undefined ? 'sum.length' : 'sum.length.time', { rounds, time: g.spent === undefined ? '' : time(g.spent) })}</p><h5>${say('sum.dice')}</h5>`;
     }
     function stats() {
-      const end = inGame() && G().s.over, { rolls, names, points, hues } = source() || { rolls: [], names: [], hues: [] }, s = R.stats({ rolls }), list = Array.from({ length: 11 }, (_, i) => i + 2), usual = v => (6 - Math.abs(7 - v)) / 36, top = Math.max(1 / 6, ...list.map(v => s.sums[v].share));
+      const end = inGame() && G().s.over && !G().s.over.open, { rolls, names, points, hues } = source() || { rolls: [], names: [], hues: [] }, s = R.stats({ rolls }), list = Array.from({ length: 11 }, (_, i) => i + 2), usual = v => (6 - Math.abs(7 - v)) / 36, top = Math.max(1 / 6, ...list.map(v => s.sums[v].share));
       const line = list.map((v, i) => `${((i + .5) / 11 * 100).toFixed(2)},${(100 - usual(v) / top * 100).toFixed(2)}`).join(' ');
       const bars = list.map((v, i) => `<div class="col"><i class="bar" style="height:${(s.sums[v].share / top * 100).toFixed(1)}%;--at:${i * 37}px"></i><em style="bottom:${(s.sums[v].share / top * 100).toFixed(1)}%">${s.sums[v].n || ''}</em></div>`).join('');
       const rows = [...rolls].reverse().map((x, i) => { const p = Math.floor(x / 100), h = hues[p] ?? p, a = Math.floor(x / 10) % 10, b = x % 10; return `<li style="--c:${DYES[h]}">${cot(h)}${nick(names[p] ?? '')}<i class="p-kosc${a}"></i><i class="p-kosc${b}"></i><b>${a + b}</b><s>${rolls.length - i}.</s></li>`; }).join('');

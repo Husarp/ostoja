@@ -69,7 +69,7 @@
   const known = new WeakMap();
   function look(v) {
     if (!known.has(v)) {
-      const all = sites(v.map, v.me, 7), reach = new Map(), who = new Map(), near = [], them = []; if (R.acting(v)) for (let q = 0; q < v.players; q++) if (q !== v.me) { const o = them[q] = player(v, q), spare = Array(N).fill(v.counts[q] / N), costs = [0, 1, 2, 3].map(d => wait(spare, o.income, o.rates, VILLAGE[d]) + .5); near[q] = 9; for (const x of sites(v.map, q, 3)) { near[q] = Math.min(near[q], x.d); if (costs[x.d] < (reach.get(x.id) ?? NEVER)) { reach.set(x.id, costs[x.d]); who.set(x.id, q); } } }
+      const all = sites(v.map, v.me, 7), reach = new Map(), who = new Map(), near = [], them = []; if (R.acting(v)) for (let q = 0; q < v.players; q++) if (q !== v.me && !R.watching(v, q)) { const o = them[q] = player(v, q), spare = Array(N).fill(v.counts[q] / N), costs = [0, 1, 2, 3].map(d => wait(spare, o.income, o.rates, VILLAGE[d]) + .5); near[q] = 9; for (const x of sites(v.map, q, 3)) { near[q] = Math.min(near[q], x.d); if (costs[x.d] < (reach.get(x.id) ?? NEVER)) { reach.set(x.id, costs[x.d]); who.set(x.id, q); } } }
       known.set(v, { me: player(v, v.me), all, reach, who, near, them, others: [[], [], [], [], []] });
     }
     return known.get(v);
@@ -140,7 +140,7 @@
   function speed(v, level, hand) { if (!speeds.has(v)) speeds.set(v, new Map()); const m = speeds.get(v), k = level + ':' + hand.join(); if (!m.has(k)) { const l = plans(v, level, hand, 6), { me } = look(v); m.set(k, !l.length ? 0 : level > 2 ? l[0].rounds : 1 / l[0].score - over(hand, me, l[0].cost) / (l[0].score * (l[0].t + .8))); } return m.get(k); }
   // What the goods left after a buy are worth, in rounds: without it a swap that saves three goods at the bank would count for nothing. Hard plays on with them anyway.
   const SPARE = .5, over = (hand, me, cost) => SPARE * total(spend(hand, NONE, me.rates, cost, 0)) / Math.max(1, total(me.income));
-  const leader = v => { const p = Array.from({ length: v.players }, (_, i) => i === v.me ? -1 : R.points(v, i)), top = Math.max(...p); return p.map(x => x === top); };
+  const leader = v => { const p = Array.from({ length: v.players }, (_, i) => i === v.me || R.watching(v, i) ? -1 : R.points(v, i)), top = Math.max(0, ...p); return p.map(x => x === top); };      // whoever has won already is no rival any more
   const danger = (v, p) => R.points(v, p) >= v.target - 2;
 
   function firstPlaces(v, level) {      // the two villages and paths before the first turn
@@ -188,7 +188,7 @@
   const basket = v => plus(plus(plus(COST.droga.map(x => x * 4), COST.wies, 3), COST.miasto, 3), COST.karta, v.tales ? 2 : 0);
   const premium = (v, level, now, get, give) => { const d = dear(v); let s = 0; for (let i = 0; i < N; i++) s += (get[i] - give[i]) * (d[i] - 1); return s * (level > 2 ? DEAR : .06 * now); };
   // How much of another player's gain is one's own loss: most of it with two players, more for whoever is in front.
-  function threat(v, q) { const near = i => { const x = R.points(v, i) / v.target; return .1 + x * x; }; let all = 0; for (let i = 0; i < v.players; i++) if (i !== v.me) all += near(i); return .7 * near(q) / all; }
+  function threat(v, q) { const near = i => { const x = R.points(v, i) / v.target; return .1 + x * x; }; let all = 0; for (let i = 0; i < v.players; i++) if (i !== v.me && !R.watching(v, i)) all += near(i); return .7 * near(q) / all; }
   // What anybody at the table could say about another player: roughly what they hold, and from that what they would plan next (the same plans a normal player makes, without awards).
   // A level that counts starts from the goods everybody saw them get and spend; the others spread the number of goods over the fields the player has.
   function other(v, q, level) {
@@ -384,7 +384,7 @@
   function table(v, { map = v.map, hand = vec(v.hands[v.me]), cards = v.cards, tales = v.tales, knights = v.knights, taken = null } = {}) { const awards = v.awards ? R.awards(v.awards, map, knights, v.players) : null; return Array.from({ length: v.players }, (_, q) => traits(v, map, q, q === v.me ? hand : guess(v, q), awards, cards ? cards[q] : 0, q === v.me ? tales?.[q]?.kronika || 0 : 0, map === v.map ? null : v.map, taken)); }
 
   // How likely this player wins from here (as a logarithm): everybody's traits weighed and set against each other.
-  function chance(v, more) { const rows = table(v, more); if (rows[v.me][0] <= 0) return 9; const x = rows.map(t => { let a = 0; for (let i = 0; i < t.length; i++) a += t[i] * WEIGHTS[i]; return a; }), top = Math.max(...x); return x[v.me] - top - Math.log(x.reduce((a, y) => a + Math.exp(y - top), 0)); }
+  function chance(v, more) { const rows = table(v, more); if (rows[v.me][0] <= 0) return 9; const x = rows.filter((_, q) => !R.watching(v, q)).map(t => { let a = 0; for (let i = 0; i < t.length; i++) a += t[i] * WEIGHTS[i]; return a; }), top = Math.max(...x), mine = v.me - (v.won || []).filter(w => w.player < v.me).length; return x[mine] - top - Math.log(x.reduce((a, y) => a + Math.exp(y - top), 0)); }
   // Everything that can be bought now, whole plans with their paths and with swaps at the bank, and what it would be worth to stop after it. The best one, or null when it is better to keep the goods.
   function shop(v, hand, rates) {
     const b = R.board(v.map), me = v.me, stay = chance(v, { hand }), out = [], o = ground(v, v.map, me);
@@ -397,7 +397,7 @@
   }
 
   function choose(v, level = 2) {
-    const me = v.me; if (v.over) return null; price(v);
+    const me = v.me; if (v.over || R.watching(v, me)) return null; price(v);
     if (v.phase === 'discard') return v.pending.includes(me) ? level > 3 ? drop(v) : discard(v, level) : null;
     if (v.phase === 'market') return v.pending.includes(me) ? level > 3 ? fairSwap(v) : market(v, level) : null;
     if (v.turn === me && v.phase === 'start') return firstPlaces(v, level);

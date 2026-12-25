@@ -17,8 +17,8 @@
   // Gives back what pack() was given; throws when the text is damaged, from another version, or a game that cannot go on.
   function unpack(text) {
     const R = root.OstojaRules, M = root.OstojaMoves; let d; try { d = JSON.parse(text); } catch { throw new Error('bad save: not readable'); }      // the reader's own message could quote the text, names and all
-    need(d?.v === VERSION, 'another version'); if (d.lv === undefined) { if (Array.isArray(d.levels)) d.levels = d.levels.map(l => l + 1); if (Array.isArray(d.setup?.seats)) d.setup.seats = d.setup.seats.map(seat); d.lv = LEVELS; } need(d.lv === LEVELS, 'the levels'); const { s, names, levels, people, setup } = d, n = s?.players, sits = p => Number.isInteger(p) && p >= 0 && p < n, rows = a => Array.isArray(a) && a.length === n;
-    need(s?.v === 1 && !s.over && Number.isInteger(n) && n >= 2 && n <= 6 && PHASES.includes(s.phase) && sits(s.turn) && sits(s.first) && s.target > 0 && Number.isInteger(s.rng), 'the game');
+    need(d?.v === VERSION, 'another version'); if (d.lv === undefined) { if (Array.isArray(d.levels)) d.levels = d.levels.map(l => l + 1); if (Array.isArray(d.setup?.seats)) d.setup.seats = d.setup.seats.map(seat); d.lv = LEVELS; } need(d.lv === LEVELS, 'the levels'); const { s, names, levels, people, setup } = d, n = s?.players, sits = p => Number.isInteger(p) && p >= 0 && p < n, rows = a => Array.isArray(a) && a.length === n, marks = a => rows(a) && a.every(Number.isInteger), apart = a => Array.isArray(a) && a.length && a.every(sits) && new Set(a).size === a.length;
+    need(s?.v === 1 && Number.isInteger(n) && n >= 2 && n <= 6 && PHASES.includes(s.phase) && sits(s.turn) && sits(s.first) && s.target > 0 && Number.isInteger(s.rng), 'the game');
     const map = s.map; isle(map); root.OstojaMap.fresh(map); need([s.offers, s.rolls, s.pending, s.knights].every(Array.isArray), 'the game');
     need(rows(s.hands) && rows(s.made) && s.hands.every(h => Object.entries(h).every(([k, x]) => M.GOODS.includes(k) && Number.isInteger(x) && x >= 0)), 'the hands'); { const { rycerz, ...cost } = R.cost(s); need(R.prices('wlasne', cost), 'the costs'); }      // a game from before the choice of costs keeps the old ones
     need(rows(names) && called(names) && rows(levels) && levels.every(l => [0, 1, 2, 3, 4].includes(l)), 'the players');
@@ -26,7 +26,9 @@
     need(d.hues == null || dyes(d.hues, n), 'the colours');      // a game of 0.2.0 has none
     const time = x => x === null || Number.isFinite(x) && x >= 0, c = d.clock; need(c == null || typeof c.key === 'string' && c.from === null && time(c.left) && c.kept && typeof c.kept === 'object' && Object.values(c.kept).every(time) && R.CLOCKS.includes(s.clock), 'the clock');
     pieces(map, sits);
-    const next = R.waiting(s); need(next.length && next.every(sits), 'nobody to move'); const moves = R.legal(R.view(s, next[0]), next[0]); need(moves.length, 'no move left'); R.apply(s, moves[0]);      // one move tried out: the state holds together
+    // a game somebody has won waits only while it is not decided whether the others play on; and one in which they do
+    need(s.won === undefined || Array.isArray(s.won) && apart(s.won.map(w => w?.player)) && s.won.length < n - 1 && s.won.every(w => Number.isInteger(w.place) && w.place > 0 && Number.isInteger(w.points)), 'who has won'); need(!s.over || marks(s.over.points) && marks(s.over.places) && apart(s.over.best) && R.goesOn(s), 'the end');
+    const t = s.over ? R.proceed(s) : s, next = R.waiting(t); need(next.length && next.every(sits), 'nobody to move'); const moves = R.legal(R.view(t, next[0]), next[0]); need(moves.length, 'no move left'); R.apply(t, moves[0]);      // one move tried out: the state holds together
     if (!(d.at > 0 && d.at < 8.64e15)) d.at = 0; const thrown = x => Array.isArray(x) && x.length === 2 && x.every(e => Number.isInteger(e) && e >= 1 && e <= 6); if (!thrown(d.shown)) d.shown = null; need(s.dice === null || thrown(s.dice), 'the dice'); d.spent = span(d.spent);      // when the last move was made, and how long the game has been played; 0.2.0 did not write them down
     return d;
   }
@@ -38,7 +40,7 @@
     let d; try { d = JSON.parse(text); } catch { throw new Error('bad result: not readable'); }
     const s = d?.s, n = s?.players, sits = p => Number.isInteger(p) && p >= 0 && p < n, whole = (l, least = 0) => Array.isArray(l) && l.length === n && l.every(x => Number.isInteger(x) && x >= least), o = s?.over;
     need(d?.v === VERSION && s?.v === 1 && Number.isInteger(n) && n >= 2 && n <= 6 && sits(d.me) && sits(s.turn) && Number.isInteger(s.round) && Array.isArray(s.rolls) && s.rolls.every(Number.isInteger) && Array.isArray(s.knights), 'the game');
-    need(o && whole(o.points) && (o.winner === null ? Array.isArray(o.best) && o.best.length > 1 && o.best.every(sits) : sits(o.winner)) && (o.kronika === undefined || whole(o.kronika)) && (s.awards == null || Object.values(s.awards).every(p => p === null || sits(p))), 'the end');
+    need(o && whole(o.points) && (o.winner === null ? Array.isArray(o.best) && o.best.length > 1 && o.best.every(sits) : sits(o.winner)) && (o.kronika === undefined || whole(o.kronika)) && (o.places === undefined || whole(o.places, 1)) && (s.awards == null || Object.values(s.awards).every(p => p === null || sits(p))), 'the end');
     need(Array.isArray(d.names) && d.names.length === n && called(d.names) && Array.isArray(d.levels) && d.levels.length === n && d.levels.every(l => l === null || [0, 1, 2, 3, 4].includes(l)) && dyes(d.hues, n), 'the players'); isle(s.map); root.OstojaMap.fresh(s.map); pieces(s.map, sits); d.spent = span(d.spent);
     d.s = { ...s, phase: 'main', clock: 0, dice: null, hands: Array.from({ length: n }, () => ({})), offers: [], pending: [], last: [] }; return d;      // the rest of a game, empty: nothing is played any more
   }
