@@ -14,12 +14,13 @@
     en: named(['Aldith', 'Beatrice', 'Bertha', 'Cecily', 'Edburga', 'Edith', 'Edwina', 'Elfrida', 'Elswith', 'Emmeline', 'Estrid', 'Freda', 'Godiva', 'Gunnora', 'Hawise', 'Hilda', 'Isolde', 'Mabel', 'Matilda', 'Maud', 'Mildred', 'Millicent', 'Rosamund', 'Rowena', 'Sunniva', 'Thora', 'Wilfreda', 'Winifred', 'Wynn', 'Yolande'],
       ['Alaric', 'Aldred', 'Aldwin', 'Alfred', 'Athelstan', 'Baldwin', 'Cedric', 'Cuthbert', 'Dunstan', 'Edgar', 'Edmund', 'Edric', 'Edwin', 'Egbert', 'Godfrey', 'Godric', 'Godwin', 'Harold', 'Kenelm', 'Leofric', 'Osbert', 'Osric', 'Oswald', 'Oswin', 'Radulf', 'Sigbert', 'Siward', 'Wilfred', 'Wulfric', 'Wystan']),
   };
-  const SET = { size: 'duza', shape: 'losowa', deal: 'rowny', costs: 'klasyczne', own: null, early: false, trade: 'tura', tales: true, awards: true, thief: false, knights: false, market: true, clock: 90, more: 0 };
-  const ALLOWED = { size: Object.keys(Map_.SIZES), shape: Map_.SHAPES, deal: ['rowny', 'losowy'], costs: [...Object.keys(root.OstojaMoves.COSTS), 'wlasne'], early: [true, false], trade: ['tura', 'wszyscy'], tales: [true, false], awards: [true, false], thief: [true, false], knights: [true, false], market: [true, false], clock: R.CLOCKS, more: Array.from({ length: 21 }, (_, i) => i - 10) };
+  const PACE = { spokojne: [1, 1], szybkie: [.7, .8], bardzo: [.35, .4] };      // the bots' pace, chosen by the host: how much of TIMES is left of the pause before a bot's move and of the time bots alone think about an offer; and of the pause after a bot's own roll or trade, as much as the phones shorten what they show of it (app.js, haste). What gives people their time never changes
+  const SET = { size: 'duza', shape: 'losowa', deal: 'rowny', costs: 'klasyczne', own: null, early: false, trade: 'tura', tales: true, awards: true, thief: false, knights: false, market: true, clock: 90, pace: 'spokojne', more: 0 };
+  const ALLOWED = { size: Object.keys(Map_.SIZES), shape: Map_.SHAPES, deal: ['rowny', 'losowy'], costs: [...Object.keys(root.OstojaMoves.COSTS), 'wlasne'], early: [true, false], trade: ['tura', 'wszyscy'], tales: [true, false], awards: [true, false], thief: [true, false], knights: [true, false], market: [true, false], clock: R.CLOCKS, pace: Object.keys(PACE), more: Array.from({ length: 21 }, (_, i) => i - 10) };
   const MAX_TEXT = 2048, MAX_PEOPLE = 12, MAX_SEATS = 6, FRAMES_IN = 10_000, CHANGES = 10_000, SHARE = 2500, LOBBY = 2000;      // CHANGES: how many moves and changes one room may make a day, about ten long games; SHARE: how many messages that change something one person may send a day, a move counts twice in CHANGES: so nobody can use up more than half of it for all; LOBBY: what all guests together may change before a game begins (joining counts), a pot of its own: whoever leaves and comes in again wins nothing by it, and it takes nothing from the host or from a running game
   const TIMES = { pause: 900, show: 2000, offer: 20_000, brief: 10_000, quick: 3000, muse: [1000, 5000], glance: [500, 2000], away: 60_000, host: 300_000, age: 7 * 86_400_000, lobby: 86_400_000, frames: 40 };      // bot's pause; pause after dice, thief, trade; how long a bot waits for answers, and for somebody who is just putting an offer together; muse: how long a bot thinks about an offer that people were asked, too, so that they have their chance, glance: about one only bots were asked (from, to; see muse()); after how long without a connection somebody counts as away: offers to them are a no, a seven is settled for them; how long the game then waits for somebody who has missed two turns; how long a turn of somebody away lasts in a game without a clock; when another person becomes host; when a started game nobody comes to goes away, and a room still waiting for its game; frames: messages one phone may send in ten seconds
   // How long a bot thinks about an offer before it answers: every bot and every offer another time, the same whenever it is asked for, so that nothing has to be kept. people: somebody at the table was asked, too.
-  const muse = (o, seat, people, T = TIMES) => { const [from, to] = people ? T.muse : T.glance, x = Math.imul(o.id * 7 + seat + 1, 0x9E3779B1); return Math.round(from + (to - from) * ((x ^ x >>> 15) >>> 0) / 2 ** 32); };
+  const muse = (o, seat, people, T = TIMES, quick = 1) => { const [from, to] = people ? T.muse : T.glance.map(t => t * quick), x = Math.imul(o.id * 7 + seat + 1, 0x9E3779B1); return Math.round(from + (to - from) * ((x ^ x >>> 15) >>> 0) / 2 ** 32); };
 
   const number = () => root.crypto.getRandomValues(new Uint32Array(1))[0];
   const newTicket = () => [...root.crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -74,7 +75,7 @@
     const T = { ...TIMES, ...times }, frames = new Map(), here = new Set(data.people.filter(p => p.gone === null).map(p => p.id));
     const room = { data, dirty: false, closed: false, hello, arrive, receive, lost, tick, next, here: () => [...here] };
     const person = id => data.people.find(p => p.id === id), seatOf = id => data.seats.findIndex(s => s.who === id), touch = () => { data.seen = now(); room.dirty = true; };
-    const botAt = i => data.seats[i].bot !== undefined, alone = seats => seats.filter(s => s.who).length < 2, playing = () => data.phase === 'game';
+    const botAt = i => data.seats[i].bot !== undefined, quick = () => PACE[data.set.pace] || PACE.spokojne, alone = seats => seats.filter(s => s.who).length < 2, playing = () => data.phase === 'game';
 
     // ---- what the phones are told
     function lobby() {      // public things only: no tickets
@@ -160,7 +161,7 @@
         need(R.prices(next.costs, next.own), 'bad'); if (Object.keys(next).every(k => JSON.stringify(next[k]) === JSON.stringify(data.set[k]))) return false; data.set = next; tellRoom();
       },
       start(id) {
-        inLobby(); hostOnly(id); need(seatOf(id) >= 0, 'seat'); const seats = data.seats.filter(s => s.who || s.bot !== undefined), { trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, more, ...land } = data.set; need(seats.length >= 2, 'players'); need(R.target(land.size, seats.length), 'crowded');
+        inLobby(); hostOnly(id); need(seatOf(id) >= 0, 'seat'); const seats = data.seats.filter(s => s.who || s.bot !== undefined), { trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, pace, more, ...land } = data.set; need(seats.length >= 2, 'players'); need(R.target(land.size, seats.length), 'crowded');
         const state = R.create({ map: { ...Map_.make(land), back: Map_.backs[random() % Map_.backs.length] }, players: seats.length, target: R.target(land.size, seats.length, more), tradeRule: trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, loose: alone(seats), seed: random(), first: random() % seats.length });
         for (const p of [...data.people]) if (!seats.some(s => s.who === p.id)) { drop(p.id, 'started'); remove(p.id); }
         Object.assign(data, { seats, state, phase: 'game', n: data.n + 1, at: now(), pause: T.show, waited: 0, talked: '', held: null, clock: clock.follow(null, state, now(), T.show) }); tellRoom(); for (const x of here) tellGame(x, true);
@@ -177,13 +178,13 @@
 
     // ---- the game
     const turnNow = () => `${data.state.round},${data.state.turn}`;
-    const pondered = (o, seat) => (data.asked?.[o.id] ?? data.at) + muse(o, seat, o.to.some(p => !botAt(p)), T);
+    const pondered = (o, seat) => (data.asked?.[o.id] ?? data.at) + muse(o, seat, o.to.some(p => !botAt(p)), T, quick()[0]);
     const heldTill = () => data.held?.turn === turnNow() ? Math.max(0, ...Object.entries(data.held.seats).map(([i, t]) => here.has(data.seats[i].who) ? t : 0)) : 0;
     function play(seat, move) {      // throws when the rules forbid it, and then nothing has changed
       const old = data.state;
       // New chance for every move: the engine's own numbers follow from 32 bits, which a patient player could work out from the dice seen so far.
       const s = R.apply({ ...old, rng: random() | 0 }, { ...move, player: seat });
-      data.state = s; data.n++; data.changes++; if (move.type !== 'wish') { data.at = now(); data.pause = ['roll', 'thief', 'take'].includes(move.type) ? T.show : T.pause; } data.asked = Object.fromEntries(s.offers.map(o => [o.id, data.asked?.[o.id] ?? now()])); room.dirty = true;      // asked: since when each offer lies there. A wish is only words: the bots do not wait because of it
+      data.state = s; data.n++; data.changes++; if (move.type !== 'wish') { data.at = now(); data.pause = Math.round(['roll', 'thief', 'take'].includes(move.type) ? T.show * (botAt(seat) ? quick()[1] : 1) : T.pause * quick()[0]); } data.asked = Object.fromEntries(s.offers.map(o => [o.id, data.asked?.[o.id] ?? now()])); room.dirty = true;      // asked: since when each offer lies there. A wish is only words: the bots do not wait because of it
       if (!s.over) data.clock = clock.follow(data.clock, s, now(), move.type === 'roll' ? T.show : 0);
       if (s.over) data.phase = 'over'; for (const id of here) tellGame(id, false, s.map !== old.map); if (s.over) tellRoom();
     }
