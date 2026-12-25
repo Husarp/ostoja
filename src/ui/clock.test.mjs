@@ -20,9 +20,9 @@ function timers(t) {
   return async ms => { const end = now + ms; await settle(); for (;;) { const [n, x] = [...list].filter(([, x]) => x.at <= end).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0] || []; if (!x) break; now = Math.max(now, x.at); if (x.every) x.at += x.every; else list.delete(n); x.f(); await settle(); } now = end; };
 }
 
-test('the clock is on where people wait for each other: not against bots alone, 90 s on one phone and online; a choice counts everywhere', t => {
-  timers(t); const p = mount(), limit = (seats, clock = null) => { p.st.set.clock = clock; p.st.set.seats = seats; p.begin(); return p.st.game.s.clock; }, me = { me: 1 }, bot = { bot: 1 }, friend = { open: 1, local: 1 };
-  assert.equal(limit([me, bot, bot]), 0); assert.equal(limit([me, friend]), 90); assert.equal(limit([me, bot], 45), 45); assert.equal(limit([me, friend], 0), 0); assert.equal(OstojaRoom.make({ code: 'ACDEFG', name: 'x' }).data.set.clock, 90); p.end();
+test('284: no time limit unless somebody chose one, against bots, on one phone and online', t => {
+  timers(t); const p = mount(), limit = (seats, clock = 0) => { p.st.set.clock = clock; p.st.set.seats = seats; p.begin(); return p.st.game.s.clock; }, me = { me: 1 }, bot = { bot: 1 }, friend = { open: 1, local: 1 };
+  assert.equal(limit([me, bot, bot]), 0); assert.equal(limit([me, friend]), 0); assert.equal(limit([me, bot], null), 0, 'a setup from before'); assert.equal(limit([me, bot], 45), 45); assert.equal(limit([me, friend], 90), 90); assert.equal(OstojaRoom.make({ code: 'ACDEFG', name: 'x' }).data.set.clock, 0); p.end();
 });
 test('my time is over: the turn ends by itself, open windows close, the last ten seconds are drawn; a menu and the background stop the clock', async t => {
   const pass = timers(t), p = table({ hands: [{ las: 3 }, {}] }), g = p.st.game, left = () => p.clock()?.left; assert.deepEqual(p.clock(), { left: 60 * SEC, of: 60 * SEC, seats: [0], runs: true }); await pass(20 * SEC); assert.equal(left(), 40 * SEC);

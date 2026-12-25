@@ -1,11 +1,11 @@
 // One online room: who sits where, the running game, bots, the clock, lost phones. No Cloudflare, no sockets, no timers in here:
 // a host carries the messages. On the server that is AppRelay/src/ostoja.js; over Bluetooth later it is one of the phones.
-// The host calls hello() for the first message of a connection, then arrive(), receive(), lost(); it calls tick() at the time next() names,
+// The host calls hello() for the first message of a connection, then arrive(), receive(), lost(), also for somebody who still waits at the door until the room's host lets them in; it calls tick() at the time next() names,
 // and stores `data` (plain JSON) whenever `dirty` is set. Every phone gets only OstojaRules.view() of its own seat.
 // Needs map.js, ui/moves.js, rules.js, bots.js.
 (root => {
   const R = root.OstojaRules, B = root.OstojaBots, Map_ = root.OstojaMap;
-  const VERSION = 6;      // raise it whenever rules, map making or messages change so that an old phone and a new server no longer understand each other
+  const VERSION = 7;      // raise it whenever rules, map making or messages change so that an old phone and a new server no longer understand each other
   const LETTERS = 'ACDEFGHJKMNPRTUWXY3479', CODE = new RegExp(`^[${LETTERS}]{6}$`), TICKET = /^[0-9a-f]{32}$/;      // no 0 O Q, 1 I L, 2 Z, 5 S, 6, 8 B, V
   // First names for the computer players, by the language of whoever starts the game; she: which form of a verb goes with the name ("zbudowała", "zbudował").
   const named = (she, he) => [...she.map(name => ({ name, she: true })), ...he.map(name => ({ name, she: false }))], BOTS = {
@@ -14,10 +14,12 @@
     en: named(['Aldith', 'Beatrice', 'Bertha', 'Cecily', 'Edburga', 'Edith', 'Edwina', 'Elfrida', 'Elswith', 'Emmeline', 'Estrid', 'Freda', 'Godiva', 'Gunnora', 'Hawise', 'Hilda', 'Isolde', 'Mabel', 'Matilda', 'Maud', 'Mildred', 'Millicent', 'Rosamund', 'Rowena', 'Sunniva', 'Thora', 'Wilfreda', 'Winifred', 'Wynn', 'Yolande'],
       ['Alaric', 'Aldred', 'Aldwin', 'Alfred', 'Athelstan', 'Baldwin', 'Cedric', 'Cuthbert', 'Dunstan', 'Edgar', 'Edmund', 'Edric', 'Edwin', 'Egbert', 'Godfrey', 'Godric', 'Godwin', 'Harold', 'Kenelm', 'Leofric', 'Osbert', 'Osric', 'Oswald', 'Oswin', 'Radulf', 'Sigbert', 'Siward', 'Wilfred', 'Wulfric', 'Wystan']),
   };
-  const SET = { size: 'duza', shape: 'losowa', deal: 'rowny', costs: 'klasyczne', own: null, early: false, trade: 'tura', tales: true, awards: true, thief: false, knights: false, market: true, clock: 90, more: 0 };
+  const SET = { size: 'duza', shape: 'losowa', deal: 'rowny', costs: 'klasyczne', own: null, early: false, trade: 'tura', tales: true, awards: true, thief: false, knights: false, market: true, clock: 0, more: 0 };
   const ALLOWED = { size: Object.keys(Map_.SIZES), shape: Map_.SHAPES, deal: ['rowny', 'losowy'], costs: [...Object.keys(root.OstojaMoves.COSTS), 'wlasne'], early: [true, false], trade: ['tura', 'wszyscy'], tales: [true, false], awards: [true, false], thief: [true, false], knights: [true, false], market: [true, false], clock: R.CLOCKS, more: Array.from({ length: 21 }, (_, i) => i - 10) };
-  const MAX_TEXT = 2048, MAX_PEOPLE = 12, MAX_SEATS = 6, FRAMES_IN = 10_000, CHANGES = 10_000, SHARE = 2500, LOBBY = 2000;      // CHANGES: how many moves and changes one room may make a day, about ten long games; SHARE: how many messages that change something one person may send a day, a move counts twice in CHANGES: so nobody can use up more than half of it for all; LOBBY: what all guests together may change before a game begins (joining counts), a pot of its own: whoever leaves and comes in again wins nothing by it, and it takes nothing from the host or from a running game
-  const TIMES = { pause: 900, show: 2000, offer: 20_000, brief: 10_000, quick: 3000, muse: [1000, 5000], glance: [500, 2000], away: 60_000, host: 300_000, age: 7 * 86_400_000, lobby: 86_400_000, frames: 40 };      // bot's pause; pause after dice, thief, trade; how long a bot waits for answers, and for somebody who is just putting an offer together; muse: how long a bot thinks about an offer that people were asked, too, so that they have their chance, glance: about one only bots were asked (from, to; see muse()); after how long without a connection somebody counts as away: offers to them are a no, a seven is settled for them; how long the game then waits for somebody who has missed two turns; how long a turn of somebody away lasts in a game without a clock; when another person becomes host; when a started game nobody comes to goes away, and a room still waiting for its game; frames: messages one phone may send in ten seconds
+  const MAX_TEXT = 2048, MAX_PEOPLE = 12, MAX_SEATS = 6, FRAMES_IN = 10_000, CHANGES = 10_000, SHARE = 2500, LOBBY = 2000;      // CHANGES: how many moves and changes one room may make a day, about ten long games; SHARE: how many messages that change something one person may send a day, a move counts twice in CHANGES: so nobody can use up more than half of it for all; LOBBY: what all guests together may change before a game begins (asking to come in counts), a pot of its own: whoever leaves and comes in again wins nothing by it, and it takes nothing from the host or from a running game
+  // Whoever comes with the code waits at the door until the host lets them in. WAITS: how many at most at once; NAGS: how often one phone may ask a day (a broken connection asks anew, too); after a refusal the next question has to wait, twice as long each time, from `again` to `never`.
+  const WAITS = 6, NAGS = 30, KEPT = 200;      // KEPT: how many phones a room remembers that were refused or banned
+  const TIMES = { pause: 900, show: 2000, offer: 20_000, brief: 10_000, quick: 3000, muse: [1000, 5000], glance: [500, 2000], away: 60_000, host: 300_000, age: 7 * 86_400_000, lobby: 86_400_000, frames: 40, door: 600_000, again: 20_000, never: 600_000 };      // bot's pause; pause after dice, thief, trade; how long a bot waits for answers, and for somebody who is just putting an offer together; muse: how long a bot thinks about an offer that people were asked, too, so that they have their chance, glance: about one only bots were asked (from, to; see muse()); after how long without a connection somebody counts as away: offers to them are a no, a seven is settled for them; how long the game then waits for somebody who has missed two turns; how long a turn of somebody away lasts in a game without a clock; when another person becomes host; when a started game nobody comes to goes away, and a room still waiting for its game; frames: messages one phone may send in ten seconds; door: how long somebody waits for the host's answer, longer than `host`, so that the next host gets the question, too
   // How long a bot thinks about an offer before it answers: every bot and every offer another time, the same whenever it is asked for, so that nothing has to be kept. people: somebody at the table was asked, too.
   const muse = (o, seat, people, T = TIMES) => { const [from, to] = people ? T.muse : T.glance, x = Math.imul(o.id * 7 + seat + 1, 0x9E3779B1); return Math.round(from + (to - from) * ((x ^ x >>> 15) >>> 0) / 2 ** 32); };
 
@@ -64,15 +66,17 @@
     },
   };
 
+  const table = seats => Array.from({ length: MAX_SEATS }, (_, i) => seats[i] || {});      // a waiting room always shows every seat; the empty ones do not go into the game
   function make({ code, name, now = Date.now() }) {      // a new room; its maker is the host and sits on the first seat
     const ticket = newTicket();
-    return { ticket, data: { v: VERSION, code, host: 1, nextId: 2, people: [{ id: 1, name: cleanName(name), ticket, done: 0, gone: now }], seats: [{ who: 1, hue: 0 }, {}, {}, {}], set: { ...SET, seed: 1 + number() % 1e6 }, phase: 'lobby', n: 0, state: null, at: now, pause: 0, waited: 0, talked: '', seen: now, day: now, changes: 0 } };
+    return { ticket, data: { v: VERSION, code, host: 1, nextId: 2, people: [{ id: 1, name: cleanName(name), ticket, done: 0, gone: now }], seats: table([{ who: 1, hue: 0 }]), door: [], asks: {}, banned: [], set: { ...SET, seed: 1 + number() % 1e6 }, phase: 'lobby', n: 0, state: null, at: now, pause: 0, waited: 0, talked: '', seen: now, day: now, changes: 0 } };
   }
 
   // send(personId, message), drop(personId, why): given by the host. fault(place, error): something broke inside; the text holds no player data.
   function open(data, { send, drop = () => {}, fault = () => {}, now = Date.now, random = number, times = {} }) {
     const T = { ...TIMES, ...times }, frames = new Map(), here = new Set(data.people.filter(p => p.gone === null).map(p => p.id));
-    const room = { data, dirty: false, closed: false, hello, arrive, receive, lost, tick, next, here: () => [...here] };
+    const room = { data, dirty: false, closed: false, hello, arrive, receive, lost, tick, next, here: () => [...here, ...data.door.map(k => k.id)] };
+    const outside = id => data.door.find(k => k.id === id), told = new Map();      // outside: who waits at the door; told: what each of them heard last
     const person = id => data.people.find(p => p.id === id), seatOf = id => data.seats.findIndex(s => s.who === id), touch = () => { data.seen = now(); room.dirty = true; };
     const botAt = i => data.seats[i].bot !== undefined, alone = seats => seats.filter(s => s.who).length < 2, playing = () => data.phase === 'game';
 
@@ -81,7 +85,8 @@
       return { t: 'room', code: data.code, phase: data.phase, host: data.host, set: data.set, people: data.people.map(p => ({ id: p.id, name: p.name, here: here.has(p.id) })),
         seats: data.seats.map(s => { if (s.bot !== undefined) return { bot: s.bot, name: s.name, hue: s.hue, ...(s.she === undefined ? {} : { she: s.she }) }; if (!s.who) return {}; const p = person(s.who); return { who: p.id, name: p.name, hue: s.hue, here: here.has(p.id) }; }) };
     }
-    const tellRoom = () => { const m = lobby(); for (const id of here) send(id, playing() ? { ...m, clock: time(seatOf(id)) } : m); };
+    const tellRoom = () => { const m = lobby(); for (const id of here) send(id, playing() ? { ...m, clock: time(seatOf(id)) } : id === data.host && data.door.length ? { ...m, door: data.door.map(({ id, name }) => ({ id, name })) } : m); data.door.forEach(tellDoor); };      // only the host hears who waits
+    function tellDoor(k) { const h = person(data.host), m = { t: 'wait', host: h.name, here: here.has(h.id) }, text = JSON.stringify(m); if (told.get(k.id) !== text) { told.set(k.id, text); send(k.id, m); } }
     // The time as a phone may show it: how many ms from now until the game goes on without `seats`, of how many; null when it waits as long as it takes. Never a moment of the server's own clock.
     function time(seat) { const l = due(), own = l.find(x => x.i === seat), at = own ? own.at : Math.max(...l.map(x => x.at)); return !l.length || at === Infinity ? null : { left: Math.max(0, at - now()), of: sided(data.state) ? SIDE : data.state.clock * 1000 || T.away, seats: l.map(x => x.i) }; }
     function tellGame(id, whole, mapNew) {      // the fields and harbours never change, so they go out only once per connection
@@ -96,31 +101,38 @@
       if (m?.t !== 'hello') return { bye: 'bad' };
       if (m.v !== VERSION) return { bye: 'version' }; if (data.v !== VERSION) return { bye: 'gone' };
       if (typeof m.ticket !== 'string' || !TICKET.test(m.ticket)) return { bye: 'bad' };
-      const known = data.people.find(p => p.ticket === m.ticket); if (known) return { id: known.id }; if (m.join !== true) return { bye: 'gone' };
+      const known = data.people.find(p => p.ticket === m.ticket); if (known) return { id: known.id }; if (m.join !== true) return { bye: 'gone' }; const waits = data.door.find(k => k.ticket === m.ticket); if (waits) return { id: waits.id }; if (data.banned.includes(m.ticket)) return { bye: 'banned' };
       if (spent() || data.lobby >= LOBBY) return { bye: 'busy' };
       if (data.phase !== 'lobby') return { bye: 'started' };
-      const free = data.seats.findIndex(s => !s.who && s.bot === undefined); if (free < 0 || data.people.length >= MAX_PEOPLE) return { bye: 'full' };
-      const p = { id: data.nextId++, name: cleanName(m.name), ticket: m.ticket, done: 0, gone: now() }; data.lobby = (data.lobby || 0) + 1; data.people.push(p); data.seats[free] = { who: p.id }; data.seats = dye(data.seats, free, m.hue); rename(); data.changes++; touch(); return { id: p.id };
+      if (place() < 0) return { bye: 'full' }; const t = now(), asked = data.asks[m.ticket]; if (asked && (asked.n >= NAGS || t < asked.till)) return { bye: 'later' };
+      if (data.door.length >= WAITS || data.people.length + data.door.length >= MAX_PEOPLE) return { bye: 'busy' };
+      const k = { id: data.nextId++, name: cleanName(m.name), ticket: m.ticket, hue: isHue(m.hue) ? m.hue : null, at: t }; note(m.ticket, { n: (asked?.n || 0) + 1 }); data.door.push(k); data.lobby = (data.lobby || 0) + 1; data.changes++; room.dirty = true; return { id: k.id };      // it does not count as a sign of life: nobody keeps a forgotten room open by knocking
     }
+    // The seat for the next one who comes in: a free one, else that of the last bot; -1 when six people sit there.
+    const place = () => { const i = data.seats.findIndex(s => !s.who && s.bot === undefined); return i < 0 ? data.seats.findLastIndex(s => s.bot !== undefined) : i; };
+    function note(ticket, more) { const old = data.asks[ticket]; delete data.asks[ticket]; data.asks[ticket] = { n: 0, no: 0, till: 0, ...old, ...more }; const all = Object.keys(data.asks); if (all.length > KEPT) delete data.asks[all[0]]; }      // the one that was heard of longest ago is forgotten first
+    function ban(ticket) { data.banned = [...data.banned.filter(x => x !== ticket), ticket].slice(-KEPT); }
+    function away(id, why) { data.door = data.door.filter(k => k.id !== id); told.delete(id); room.dirty = true; if (why) drop(id, why); }      // from the door
     function arrive(id) {      // the connection of this person is up
-      const p = person(id), t = now(); if (!p) return;
+      if (outside(id)) { told.delete(id); return tellRoom(); } const p = person(id), t = now(); if (!p) return;
       if (!here.size) { for (const o of data.people) if (o !== p) o.gone = t; data.at = t; if (data.clock) data.clock = clock.go(data.clock, t); }      // everybody was away: the others get their full time to come back, too
       here.add(id); p.gone = null; const s = data.seats[seatOf(id)]; if (s) delete s.missed; touch();
       send(id, { t: 'welcome', v: VERSION, code: data.code, me: id, n: data.n, done: p.done }); tellRoom(); tellGame(id, true);
     }
-    function lost(id) { const p = person(id); if (!here.delete(id) || !p) return; p.gone = now(); empty(); touch(); tellRoom(); }
+    function lost(id) { if (outside(id)) { away(id); return tellRoom(); } const p = person(id); if (!here.delete(id) || !p) return; p.gone = now(); empty(); touch(); tellRoom(); }
     function empty() { if (!here.size && data.clock) data.clock = clock.stop(data.clock, now()); }      // nobody looks on: time stands still
     function remove(id) {      // for good; in a running game a bot keeps the seat
       const i = seatOf(id), p = person(id); here.delete(id); empty(); frames.delete(id); data.people = data.people.filter(x => x !== p);
       if (i >= 0) { data.seats[i] = data.phase === 'lobby' ? {} : { bot: 2, name: p.name, hue: data.seats[i].hue, left: true }; if (data.state) data.state = { ...data.state, loose: alone(data.seats) }; }
-      if (!data.people.length) { room.closed = true; return; }
+      if (!data.people.length) { for (const k of data.door) away(k.id, 'gone'); room.closed = true; return; }
       if (data.host === id) data.host = (data.people.find(x => here.has(x.id)) || data.people[0]).id;
     }
 
     // ---- messages
-    function spent() { const t = now(); if (t - data.day >= 86_400_000) { data.day = t; data.changes = data.lobby = 0; for (const p of data.people) delete p.used; } return data.changes >= CHANGES; }
+    function spent() { const t = now(); if (t - data.day >= 86_400_000) { data.day = t; data.changes = data.lobby = 0; data.asks = {}; for (const p of data.people) delete p.used; } return data.changes >= CHANGES; }
     function out(id, why) { drop(id, why); lost(id); }
     function receive(id, raw) {
+      if (outside(id)) return out(id, 'bad');      // at the door there is nothing to say
       const p = person(id), t = now(); if (!p || !here.has(id)) return;
       const f = frames.get(id); if (!f || t - f.from >= FRAMES_IN) frames.set(id, { from: t, count: 1 }); else if (++f.count > T.frames) return out(id, 'busy');
       if (spent() || p.used >= SHARE) return out(id, 'busy'); const m = read(raw); if (!m) return out(id, 'bad');
@@ -148,19 +160,24 @@
         inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); need(isHue(m.hue), 'bad'); if (data.seats[i].hue === m.hue) return false; const next = dye(data.seats, i, m.hue); need(next[i].hue === m.hue, 'hue'); data.seats = next; tellRoom();
       },
       stand(id) { inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); data.seats[i] = {}; tellRoom(); },
-      seat(id, m) {      // the host puts a bot on a seat or empties it; a person who sat there is out of the room
-        inLobby(); hostOnly(id); const s = seatNo(m.seat); need(m.bot === null || [0, 1, 2, 3, 4].includes(m.bot), 'bad'); need(s.who !== id, 'seat'); if (!s.who && (s.bot ?? null) === m.bot) return false;
-        tongue(m); if (s.who) { drop(s.who, 'removed'); remove(s.who); }
+      seat(id, m) {      // the host puts a bot on a seat or empties it; a person who sat there is out of the room, with ban for good
+        inLobby(); hostOnly(id); const s = seatNo(m.seat); need(m.bot === null || [0, 1, 2, 3, 4].includes(m.bot), 'bad'); need(s.who !== id, 'seat'); need(m.ban === undefined || typeof m.ban === 'boolean', 'bad'); if (!s.who && (s.bot ?? null) === m.bot) return false;
+        tongue(m); if (s.who) { if (m.ban) ban(person(s.who).ticket); drop(s.who, m.ban ? 'banned' : 'removed'); remove(s.who); }
         data.seats[m.seat] = {}; if (m.bot !== null) { data.seats[m.seat] = { ...(s.bot === undefined ? drawn() : s), bot: m.bot }; data.seats = dye(data.seats, m.seat); } tellRoom();
       },
-      seats(id, m) { inLobby(); hostOnly(id); need(Number.isInteger(m.count) && m.count >= 2 && m.count <= MAX_SEATS, 'bad'); if (m.count === data.seats.length) return false; need(!data.seats.slice(m.count).some(s => s.who), 'taken'); data.seats = Array.from({ length: m.count }, (_, i) => data.seats[i] || {}); tellRoom(); },
+      let(id, m) {      // the host answers somebody at the door. A refusal alone only makes them wait a little before they may ask again
+        inLobby(); hostOnly(id); need(typeof m.in === 'boolean' && (m.ban === undefined || typeof m.ban === 'boolean'), 'bad'); const k = outside(m.who); if (!k) return false;      // gone in the meantime
+        if (!m.in) { const no = data.asks[k.ticket]?.no || 0; note(k.ticket, { no: no + 1, till: now() + Math.min(T.never, T.again * 2 ** no) }); if (m.ban) ban(k.ticket); away(k.id, m.ban ? 'banned' : 'refused'); return tellRoom(); }
+        const i = place(); need(i >= 0, 'full'); tongue(m); away(k.id); data.people.push({ id: k.id, name: k.name, ticket: k.ticket, done: 0, gone: null }); here.add(k.id); data.seats[i] = { who: k.id }; data.seats = dye(data.seats, i, k.hue); rename();
+        if (place() < 0) for (const x of data.door) away(x.id, 'full'); arrive(k.id);
+      },
       set(id, m) {
         inLobby(); hostOnly(id); need(m.set && typeof m.set === 'object' && !Array.isArray(m.set), 'bad'); const next = { ...data.set };
         for (const [k, v] of Object.entries(m.set)) { need(k === 'seed' ? Number.isInteger(v) && v >= 1 && v <= 1e6 : k === 'own' ? v === null || R.prices('wlasne', v) : Object.hasOwn(ALLOWED, k) && ALLOWED[k].includes(v), 'bad'); next[k] = v; }
         need(R.prices(next.costs, next.own), 'bad'); if (Object.keys(next).every(k => JSON.stringify(next[k]) === JSON.stringify(data.set[k]))) return false; data.set = next; tellRoom();
       },
       start(id) {
-        inLobby(); hostOnly(id); need(seatOf(id) >= 0, 'seat'); const seats = data.seats.filter(s => s.who || s.bot !== undefined), { trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, more, ...land } = data.set; need(seats.length >= 2, 'players'); need(R.target(land.size, seats.length), 'crowded');
+        inLobby(); hostOnly(id); need(seatOf(id) >= 0, 'seat'); const seats = data.seats.filter(s => s.who || s.bot !== undefined), { trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, more, ...land } = data.set; need(seats.length >= 2, 'players'); need(R.target(land.size, seats.length), 'crowded'); for (const k of data.door) away(k.id, 'started');
         const state = R.create({ map: { ...Map_.make(land), back: Map_.backs[random() % Map_.backs.length] }, players: seats.length, target: R.target(land.size, seats.length, more), tradeRule: trade, tales, awards, thief, knights, market, costs, own, early, clock: limit, loose: alone(seats), seed: random(), first: random() % seats.length });
         for (const p of [...data.people]) if (!seats.some(s => s.who === p.id)) { drop(p.id, 'started'); remove(p.id); }
         Object.assign(data, { seats, state, phase: 'game', n: data.n + 1, at: now(), pause: T.show, waited: 0, talked: '', held: null, clock: clock.follow(null, state, now(), T.show) }); tellRoom(); for (const x of here) tellGame(x, true);
@@ -171,7 +188,7 @@
         need(playing(), 'phase'); need(typeof m.on === 'boolean', 'bad'); const seat = seatOf(id), turn = turnNow(), held = data.held?.turn === turn ? data.held.seats : {};
         if (m.on ? !botAt(data.state.turn) || seat in held : !(held[seat] > now())) return false; data.held = { turn, seats: { ...held, [seat]: m.on ? now() + T.offer : 0 } };
       },
-      again(id, m) { hostOnly(id); need(data.phase === 'over', 'phase'); tongue(m); data.phase = 'lobby'; data.state = data.clock = null; for (const s of data.seats) delete s.missed; data.seats = data.seats.map(s => s.left ? {} : s); for (const s of data.seats) if (s.bot !== undefined) delete s.name; data.seats = data.seats.map(s => s.bot === undefined ? s : { ...drawn(), bot: s.bot, hue: s.hue }); tellRoom(); },      // a new game, new bots
+      again(id, m) { hostOnly(id); need(data.phase === 'over', 'phase'); tongue(m); data.phase = 'lobby'; data.state = data.clock = null; for (const s of data.seats) delete s.missed; data.seats = table(data.seats.map(s => s.left ? {} : s)); for (const s of data.seats) if (s.bot !== undefined) delete s.name; data.seats = data.seats.map(s => s.bot === undefined ? s : { ...drawn(), bot: s.bot, hue: s.hue }); tellRoom(); },      // a new game, new bots
       leave(id) { drop(id, 'left'); remove(id); tellRoom(); },
     };
 
@@ -238,14 +255,15 @@
     }
     const hostGone = () => { const h = person(data.host); return h && h.gone !== null && here.size ? h.gone + T.host : Infinity; };
     const life = () => data.phase === 'lobby' ? T.lobby : T.age;
-    function next() { return Math.min(data.seen + life(), hostGone(), job()?.at ?? Infinity); }
+    function next() { return Math.min(data.seen + life(), hostGone(), ...data.door.map(k => k.at + T.door), job()?.at ?? Infinity); }
     function tick() {
-      const t = now(); if (t >= data.seen + life()) { for (const id of [...here]) drop(id, 'gone'); room.closed = true; return; }
+      const t = now(); if (t >= data.seen + life()) { for (const id of room.here()) drop(id, 'gone'); room.closed = true; return; }
       if (t >= hostGone()) { data.host = data.people.find(p => here.has(p.id)).id; room.dirty = true; tellRoom(); }
+      if (data.door.some(k => t >= k.at + T.door)) { for (const k of data.door) if (t >= k.at + T.door) away(k.id, 'nobody'); tellRoom(); }
       const j = job(); if (!j || t < j.at) return;
       if (spent()) { for (const id of [...here]) out(id, 'busy'); return; } step(j);
     }
     return room;
   }
-  root.OstojaRoom = { muse, simple, clock, BOTS, botNames, VERSION, HUES, isHue, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, open, read, cleanName, newCode };
+  root.OstojaRoom = { MAX_SEATS, table, muse, simple, clock, BOTS, botNames, VERSION, HUES, isHue, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, open, read, cleanName, newCode };
 })(globalThis);

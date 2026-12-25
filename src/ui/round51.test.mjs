@@ -40,9 +40,6 @@ test('the room: the host opens the same window at a bot, without a person in it;
   let html = p.html(); assert.match(html, /p-bt-1 dy-b"><\/i>.*bardzo łatwy</); assert.doesNotMatch(html, /bot, bardzo/); assert.match(html, /bot, mistrz</); const sent = []; c.seat = async (...a) => { sent.push(a); return { ok: true }; };
   p.tap('pick:2'); html = p.html(); assert.match(html, /seat:2=4"[^>]*aria-pressed="true"/); assert.doesNotMatch(html, /seat:2=open/); p.tap('seat:2=3'); assert.equal(p.st.sheet, null); p.tap('addbot:3'); await wait(); assert.deepEqual(sent, [[2, 3], [3, 2]]); assert.deepEqual(p.faults, []); p.end();
 });
-test('a new room is made with the window too: there a seat can wait for somebody online', () => {
-  const p = mount({ store: memory({ 'ostoja.name': 'Ola' }) }); p.tap('go:online'); p.tap('newroom'); assert.deepEqual(bots(p), ['open', 'open', 2]); p.tap('level:1'); assert.match(p.html(), /Ktoś dołączy do pokoju/); p.tap('seat:1=0'); assert.deepEqual(bots(p), [0, 'open', 2]); p.end();
-});
 test('a game and a setup from when there were three levels keep their meaning, and are moved up only once', () => {
   const p = table({ seats: 4 }); p.st.game.levels = [2, 1, 2, 3]; p.st.game.setup.seats = [{ me: 1 }, { bot: 1, name: 'Jagna' }, { bot: 2, name: 'Borys' }, { bot: 3, name: 'Halka' }]; const now = JSON.parse(OstojaSave.pack(p.st.game, 0)); p.end(); assert.equal(now.lv, 5);
   const old = JSON.parse(JSON.stringify(now)); delete old.lv; old.levels = [1, 0, 1, 2]; old.setup.seats = [{ me: 1 }, { bot: 0, name: 'Jagna' }, { bot: 1, name: 'Borys' }, { bot: 2, name: 'Halka' }]; const setup = JSON.stringify({ size: 'duza', costs: 'klasyczne', seats: [{ me: 1 }, { bot: 0 }, { bot: 2 }] });

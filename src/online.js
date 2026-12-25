@@ -3,15 +3,16 @@
 //   const o = OstojaOnline.create({ url: 'https://...', store: localStorage, onchange: (state, what) => draw(state) });
 // lang: () => 'pl' or 'en', the language of this phone: the bots of a room get names in the language of its host.
 //   await o.host('Ola')  /  await o.join('ACDEFG', 'Ola')  /  await o.resume()      -> { ok: true } or { ok: false, why }; the words for why are in ui/words.js
-//   o.state = { status, code, me, seat, host, room, view, clock, error }      status: off, connecting, waiting (in the room), playing, lost (coming back by itself)
+//   o.state = { status, code, me, seat, host, room, view, clock, error, door }      status: off, connecting, asking (at the door: the host has not let me in yet; door = { host: their name, here }), waiting (in the room), playing, lost (coming back by itself)
 // onchange's `what` is 'status', 'room', 'view' or 'clock'. 'view' comes once per move, so view.last can be shown move by move; 'clock' once, when the last ten seconds begin.
 // state.clock = { ends, of, seats }: the moment (by this phone's own Date.now(), however wrong it is) at which the game goes on without these seats, of how many ms; null = it waits as long as it takes.
+// For the host state.room.door lists who asks to come in, the first one first: [{ id, name }]; o.let(id, true)  /  o.let(id, false, ban).
 (root => {
-  const ROOM = root.OstojaRoom, KEY = 'ostoja.online', API = '/v1/ostoja/', TIMES = { ping: 20_000, silent: 45_000, answer: 10_000, wake: 4000, grace: 6000, retry: [500, 1000, 2000, 4000, 8000, 15_000, 30_000] }, TRIES = 4;
+  const ROOM = root.OstojaRoom, KEY = 'ostoja.online', ASKED = 'ostoja.asked', API = '/v1/ostoja/', TIMES = { ping: 20_000, silent: 45_000, answer: 10_000, wake: 4000, grace: 6000, retry: [500, 1000, 2000, 4000, 8000, 15_000, 30_000] }, TRIES = 4;
 
   function create({ url, store = null, lang = () => undefined, onchange = () => {}, Socket = root.WebSocket, fetch = root.fetch?.bind(root), times = {} }) {
     const T = { ...TIMES, ...times }, base = String(url).replace(/\/+$/, ''), box = f => { try { return f(); } catch { return null; } };      // the storage may be blocked
-    const state = { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null, error: null };
+    const state = { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null, error: null, door: null };
     let ws = null, up = false, key = null, tries = 0, met = false, turn = 0, heard = 0, nextId = 1, n = 0, retry, beat, limit, last, queue = [], sent = false, entered = null, quiet, told = null;      // turn: counts entries, so that an answer to an older one is ignored; told: the room as the server said it last
     // A break shorter than `grace` is not spoken of (play review of 0.2.0): somebody whose connection broke is shown as gone only when it stayed broken that long, so who is back before
     // was never gone; my own break is `brief` until then. The server and what it decides are as they were.
@@ -34,10 +35,12 @@
     }
     const saved = () => { const k = box(() => JSON.parse(store.getItem(KEY))); return k && typeof k.ticket === 'string' && ROOM.CODE.test(k.code) ? k : null; };
     const keep = k => box(() => k ? store.setItem(KEY, JSON.stringify(k)) : store.removeItem(KEY));
+    // The ticket this phone used for a room stays, let in or not, for the last few rooms: so the room knows who asks once more.
+    function ticketFor(code) { const l = box(() => JSON.parse(store.getItem(ASKED))), all = Array.isArray(l) ? l.filter(x => Array.isArray(x) && /^[0-9a-f]{32}$/.test(x[1])) : [], old = saved(), t = old?.code === code ? old.ticket : all.find(x => x[0] === code)?.[1] || ROOM.newTicket(); box(() => store.setItem(ASKED, JSON.stringify([[code, t], ...all.filter(x => x[0] !== code)].slice(0, 8)))); return t; }
     const settle = out => { entered?.(out); entered = null; };
     function cut() { still(); up = sent = false; clearTimeout(retry); clearTimeout(limit); clearInterval(beat); const old = ws; ws = null; if (old) { old.onopen = old.onmessage = old.onclose = old.onerror = null; box(() => old.close()); } }
     function finish(why) {      // out of the room, no coming back by itself
-      cut(); clearTimeout(last); clearTimeout(quiet); known.clear(); state.brief = false; turn++; key = null; Object.assign(state, { code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null }); const left = queue; queue = [];
+      cut(); clearTimeout(last); clearTimeout(quiet); known.clear(); state.brief = false; turn++; key = null; Object.assign(state, { code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null, door: null }); const left = queue; queue = [];
       status('off', why); settle({ ok: false, why: why || 'left' }); for (const q of left) q.done({ ok: false, why: why || 'left' });
     }
     function failed(least = 0) {      // the connection broke or never came up
@@ -53,8 +56,9 @@
     function listen() { clearInterval(beat); heard = Date.now(); beat = setInterval(() => { if (Date.now() - heard > T.silent) failed(); else ping(); }, T.ping); }
     const ping = () => box(() => ws.send('ping'));
     const GOT = {
+      wait(m) { clearTimeout(limit); tries = 0; if (state.status !== 'asking') listen(); state.door = { host: m.host, here: m.here }; state.status = 'asking'; state.error = null; tell('status'); },
       welcome(m) {
-        clearTimeout(limit); clearTimeout(quiet); state.brief = false; up = met = true; tries = 0; n = m.n; nextId = Math.max(nextId, m.done + 1); key = { code: key.code, ticket: key.ticket, name: key.name }; keep(key); Object.assign(state, { code: m.code, me: m.me }); listen();
+        clearTimeout(limit); clearTimeout(quiet); state.brief = false; up = met = true; tries = 0; n = m.n; nextId = Math.max(nextId, m.done + 1); key = { code: key.code, ticket: key.ticket, name: key.name }; keep(key); Object.assign(state, { code: m.code, me: m.me, door: null }); listen();
         const all = queue; queue = []; for (const [i, q] of all.entries()) if (i === 0 && q.id && m.done >= q.id) q.done({ ok: true }); else if (q.n !== m.n) q.done({ ok: false, why: 'late' }); else queue.push(q);      // done before the break; overtaken by the game; or still to do
         settle({ ok: true, code: m.code }); pump();
       },
@@ -77,13 +81,13 @@
         if (mine !== turn) return { ok: false, why: 'left' }; if (!r?.ok || !body?.ticket) { const why = body?.error || 'network'; finish(why); return { ok: false, why }; }
         return enter({ code: body.code, ticket: body.ticket, name });
       },
-      join(code, name, hue) { code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!ROOM.CODE.test(code)) { finish('code'); return Promise.resolve({ ok: false, why: 'code' }); } const old = saved(); return enter({ code, name, ticket: old?.code === code ? old.ticket : ROOM.newTicket(), join: true, hue }); },
+      join(code, name, hue) { code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!ROOM.CODE.test(code)) { finish('code'); return Promise.resolve({ ok: false, why: 'code' }); } return enter({ code, name, ticket: ticketFor(code), join: true, hue }); },
       resume() { const k = saved(); return k ? enter(k) : Promise.resolve({ ok: false, why: 'gone' }); },
       name: name => ask({ t: 'name', name }), hue: hue => ask({ t: 'hue', hue }), sit: seat => ask({ t: 'sit', seat }), stand: () => ask({ t: 'stand' }), move: move => ask({ t: 'move', move }), hold: on => ask({ t: 'hold', on }),      // hold: this phone's player puts an offer together, a bot on turn waits for it
-      seat: (seat, bot = null) => ask({ t: 'seat', seat, bot, lang: lang() }), seats: count => ask({ t: 'seats', count }), set: set => ask({ t: 'set', set }), start: () => ask({ t: 'start' }), again: () => ask({ t: 'again', lang: lang() }),      // these only for the host
+      seat: (seat, bot = null, ban) => ask({ t: 'seat', seat, bot, lang: lang(), ...ban ? { ban } : {} }), let: (who, yes, ban) => ask({ t: 'let', who, in: yes, lang: lang(), ...ban ? { ban } : {} }), set: set => ask({ t: 'set', set }), start: () => ask({ t: 'start' }), again: () => ask({ t: 'again', lang: lang() }),      // these only for the host
       async leave() { if (up) { await Promise.race([ask({ t: 'leave' }), new Promise(ok => setTimeout(ok, T.wake))]); } keep(null); finish(null); },      // for good: a bot gets the seat
       close() { finish(null); },      // only this phone stops; resume() comes back to the same seat
-      wake() { if (!key) return; if (!up) { tries = 0; dial(); return; } const since = heard; ping(); clearTimeout(limit); limit = setTimeout(() => { if (heard === since) failed(); }, T.wake); },      // call it when the app comes to the front or the network is back
+      wake() { if (!key) return; if (!up && state.status !== 'asking') { tries = 0; dial(); return; } const since = heard; ping(); clearTimeout(limit); limit = setTimeout(() => { if (heard === since) failed(); }, T.wake); },      // call it when the app comes to the front or the network is back
     };
   }
 
