@@ -32,7 +32,7 @@ test('5: a long level word stands alone and smaller, long names get smaller lett
 test('6: the end: points in the winner\'s ribbon, the others in a table, nothing but points', () => {
   const p = mount(); p.st.set.seats = [{ me: 1 }, { bot: 1 }, { bot: 1 }]; p.a.begin(false); const g = p.st.game, R = OstojaRules; let map = g.s.map;      // each has two villages already
   [[0, 'wies'], [0, 'miasto'], [0, 'miasto'], [1, 'wies'], [2, 'miasto']].forEach(([t, k], i) => { map = OstojaMoves.build(map, t, k, OstojaMoves.places(map, t, 'wies', { first: true })[i * 4]); });
-  g.s = { ...g.s, map, awards: { droga: 0, rycerze: null, porty: 1 }, tales: [{ kronika: 1 }, {}, {}] }; g.s.over = { reason: 'cel', winner: 0, best: [0], points: [0, 1, 2].map(t => R.points(g.s, t)) }; p.st.winner = 0; p.st.screen = 'result'; assert.deepEqual(g.s.over.points, [12, 5, 5]);
-  const html = p.html(), none = /class="won"|class="from"|p-dom-|p-miasto-/; assert.match(html, /<small>12 punktów<\/small>|class="big">12 punktów/); assert.doesNotMatch(html, none, 'only the points, no villages and towns (P75)');
-  const rows = html.match(/<div class="rest.*?<\/div>/)[0].match(/<p>.*?<\/p>/g); assert.equal(rows.length, 2); for (const r of rows) assert.match(r, /<s>[23]\.<\/s>.*<b>5 punktów<\/b>/); p.a.end(); assert.deepEqual(p.faults, []);
+  g.s = { ...g.s, map, awards: { droga: 0, rycerze: null, porty: 1 }, tales: [{ kronika: 1 }, {}, {}] }; g.s.over = { reason: 'cel', winner: 0, best: [0], points: [0, 1, 2].map(t => R.points(g.s, t)) }; p.st.winner = 0; p.st.screen = 'result'; assert.deepEqual(g.s.over.points, [10, 5, 4]);
+  const html = p.html(), none = /class="won"|class="from"|p-dom-|p-miasto-/; assert.match(html, /<small>10 punktów<\/small>|class="big">10 punktów/); assert.doesNotMatch(html, none, 'only the points, no villages and towns (P75)');
+  const rows = html.match(/<div class="rest.*?<\/div>/)[0].match(/<p>.*?<\/p>/g); assert.equal(rows.length, 2); for (const r of rows) assert.match(r, /<s>[23]\.<\/s>.*<b>(5 punktów|4 punkty)<\/b>/); p.a.end(); assert.deepEqual(p.faults, []);
 });

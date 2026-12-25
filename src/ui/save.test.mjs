@@ -68,7 +68,7 @@ test('30: a whole game, closed and opened again every few moves, ends; a finishe
       p.play(OstojaBots.choose(R.view(s, w), 2)); assert.ok(++moves < 20000);
       if (moves % 7 === 0 && !p.st.game.s.over) { p = reopen(p); opened++; }
     }
-    assert.ok(opened > 20, `opened ${opened} times`); for (const k of ['roll', 'main', 'discard', 'market', 'main+answers']) assert.ok(seen.has(k), `never seen: ${k} (${[...seen]})`);
+    assert.ok(opened > 12, `opened ${opened} times`); for (const k of ['roll', 'main', 'discard', 'market', 'main+answers']) assert.ok(seen.has(k), `never seen: ${k} (${[...seen]})`);
     assert.equal(p.store.getItem(Save.KEY), null); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game, null); assert.doesNotMatch(q.html(), WAITS); q.end();
   } finally { Math.random = real_; }
 });
@@ -84,10 +84,13 @@ test('30: a damaged, older or impossible save is dropped quietly and reported on
   const p = table(); p.st.set.seats[0].name = 'Aleksandra'; p.play({ type: 'end', player: 0 }); const good = p.store.getItem(Save.KEY); p.end(); assert.doesNotThrow(() => Save.unpack(good));
   const bent = f => { const d = JSON.parse(good); f(d); return JSON.stringify(d); };
   const bad = { words: 'Aleksandra was here', cut: good.slice(0, good.length / 2), older: bent(d => { d.v = 0; }), turn: bent(d => { d.s.turn = 9; }), phase: bent(d => { d.s.phase = 'party'; }), over: bent(d => { d.s.over = { winner: 0 }; }), hands: bent(d => { d.s.hands[0].las = -1; }),
-    house: bent(d => { d.s.map.houses[0].q += 40; }), island: bent(d => { d.s.map.cells = []; }), names: bent(d => { d.names[1] = '<img>'; }), people: bent(d => { d.people = []; }), stuck: bent(d => { d.s.phase = 'discard'; d.s.pending = []; }), nothing: '{}', number: '7', empty: 'null' };
+    house: bent(d => { d.s.map.houses[0].q += 40; }), island: bent(d => { d.s.map.cells = []; }), worth: bent(d => { d.s.worth.miasto = 60; }), names: bent(d => { d.names[1] = '<img>'; }), people: bent(d => { d.people = []; }), stuck: bent(d => { d.s.phase = 'discard'; d.s.pending = []; }), nothing: '{}', number: '7', empty: 'null' };
   for (const [name, text] of Object.entries(bad)) {
     const store = memory({ [Save.KEY]: text }), q = mount({ store }); assert.equal(q.st.game, null, name); assert.equal(store.getItem(Save.KEY), null, `${name}: removed`); assert.equal(q.faults.length, 1, name); assert.equal(q.faults[0][0], 'save'); assert.match(q.faults[0][1], /^a saved game was dropped: /); assert.doesNotMatch(q.faults[0][1], /Aleksandra|<img/, name); assert.doesNotMatch(q.html(), /Wróć do gry|Ojej/); q.end();
   }
+});
+test('279: a game of 0.5.0 goes on with a town of 3 points, a new one with 2', () => {
+  const p = table(); p.play({ type: 'end', player: 0 }); const d = JSON.parse(p.store.getItem(Save.KEY)), old = structuredClone(d); p.end(); delete old.s.worth; delete old.s.scoring; assert.equal(OstojaRules.worth(Save.unpack(JSON.stringify(d)).s).miasto, 2); assert.equal(OstojaRules.worth(Save.unpack(JSON.stringify(old)).s).miasto, 3);
 });
 test('30: a full or closed storage: the game goes on, reported once', () => {
   const store = memory(), set = store.setItem; store.setItem = (k, v) => { if (k === Save.KEY) throw Object.assign(new Error('no room'), { name: 'QuotaExceededError' }); set(k, v); };

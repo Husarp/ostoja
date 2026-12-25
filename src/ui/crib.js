@@ -8,7 +8,7 @@
     // One row for each thing that can be built or bought: red is what I am short of, a tick what I could pay for now. On a covered phone nothing about my hand.
     function rows() {
       const s = G().s, p = R.cost(s), hand = G().veil ? null : my(), face = { droga: '<i class="nar p-o-droga"></i>', wies: dom(me()), miasto: `<i class="nar p-miasto-${c.T[me()]}"></i>`, rycerz: '<img src="ui/rycerz.webp" alt="">', karta: '<i class="nar p-tb-lupek"></i>' };
-      return `<div class="cl2 prc">${['droga', 'wies', 'miasto', ...R.on(s, 'knights') ? ['rycerz'] : [], ...s.tales ? ['karta'] : []].map(k => `<div class="li">${face[k]}<p${k === 'karta' ? ' class="dev"' : ''}>${W(`thing.${k}`)}${M.POINTS[k] ? `<small>${c.pts(M.POINTS[k])}</small>` : ''}</p>${cost(p[k], hand)}${hand ? `<span class="can">${M.canPay(hand, p[k]) ? ic('ptaszek') : ''}</span>` : ''}</div>`).join('')}</div>${hand ? `<p class="note">${W('prices.red')}</p>` : ''}`;
+      return `<div class="cl2 prc">${['droga', 'wies', 'miasto', ...R.on(s, 'knights') ? ['rycerz'] : [], ...s.tales ? ['karta'] : []].map(k => `<div class="li">${face[k]}<p${k === 'karta' ? ' class="dev"' : ''}>${W(`thing.${k}`)}${M.POINTS[k] ? `<small>${c.pts(R.worth(s)[k])}</small>` : ''}</p>${cost(p[k], hand)}${hand ? `<span class="can">${M.canPay(hand, p[k]) ? ic('ptaszek') : ''}</span>` : ''}</div>`).join('')}</div>${hand ? `<p class="note">${W('prices.red')}</p>` : ''}`;
     }
     const prices = () => win(W('prices'), rows());
 
