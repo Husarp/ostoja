@@ -70,9 +70,9 @@ L21 = f'{D}round21/look/'      # round 21: the waiting room, the notice tablet, 
 for n in ['room', 'dom-cien', 'tablet', 'tablet-x'] + sorted(f[:-5] for f in os.listdir(L21 + 'a') if f.startswith('ip-') and f.endswith('.webp')): shutil.copy(f'{L21}a/{n}.webp', P + 'a')
 css += ''.join(f'.ost .view[data-back={b}]{{background-image:url(ui/morze-{b}.webp)}}.ost [data-back={b}] .v-far{{background-image:url(ui/dal-d-{b}.webp)}}\n' for b in ('fjord', 'autumn', 'peaks', 'south', 'heath')); css += '.ost .bg-room{background-image:url(a/room.webp)}\n'
 GOODS = ('las', 'gory', 'glina', 'zboze', 'owce'); T = 'rbywvk'
-for n in [f'kosc{i}' for i in range(1, 7)] + [f'g-{g}' for g in GOODS] + [f'k-lipa-{g}' for g in GOODS] + ['n-kolo-lipa', 'o-droga', 'g-ulica', 'bot-pacynka', 'dom-pusty'] + [f'{k}-{t}' for t in T for k in ('dom', 'miasto', 't-tarcza', 't-wstega', 'c-swit', 'c-uczta', 'c-remis1', 'c-remis2')]:
+for n in [f'kosc{i}' for i in range(1, 7)] + [f'g-{g}' for g in GOODS] + [f'k-lipa-{g}' for g in GOODS] + ['n-kolo-lipa', 'o-droga', 'g-ulica', 'bot-pacynka', 'dom-pusty'] + [f'{k}-{t}' for t in T for k in ('dom', 'miasto', 't-tarcza', 't-wstega', 'c-uczta')]:
     w, h = take(n); css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
-for n in ('c-swit', 'c-uczta', 'c-remis1', 'c-remis2'): x, y, w, h = meta[n]; css += f'.ost .at-{n}{{left:{x * 100:.2f}%;top:{y * 100:.2f}%;width:{w * 100:.2f}%}}\n'
+for n in ('c-uczta',): x, y, w, h = meta[n]; css += f'.ost .at-{n}{{left:{x * 100:.2f}%;top:{y * 100:.2f}%;width:{w * 100:.2f}%}}\n'
 for n, cap in (('1', 110), ('2', 110), ('on', 90), ('off', 90), ('row', 45), ('kw', 0), ('gal', 0)):      # --h is the height of the solid body, uneven ends hang outside the box; cap = how much of each end keeps its shape
     W, H1, x0, y0, x1, y1 = take(f'kamien-{n}'); bh = y1 - y0; q = lambda v: f'calc(var(--h)*{v / bh:.4f})'; pos = f"content:'';position:absolute;z-index:-1;pointer-events:none;inset:{q(-y0)} {q(x1 - W)} {q(y1 - H1)} {q(-x0)}"; pic = f'url(a/kamien-{n}.webp)'
     css += f'.ost .x-{n}::before{{{pos};border:solid transparent;border-width:0 {q(cap)};border-image:{pic} 0 {cap} fill stretch}}\n' if cap else f'.ost .x-{n}{{--bw:{(x1 - x0) / bh:.4f}}}.ost .x-{n}::before{{{pos};background:{pic} center/100% 100% no-repeat}}\n'
