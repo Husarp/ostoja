@@ -11,6 +11,8 @@ class OtaApplication : Application() {
         private set
     @Volatile internal var startingBuiltIn = false
     internal var retryingStartup = false
+    // The page or the whole app died while this version was starting: a version on trial is left at once.
+    private var diedStarting = false
     private var updatesScheduled = false
 
     override fun onCreate() {
@@ -28,6 +30,26 @@ class OtaApplication : Application() {
     val updater by lazy {
         val key = assets.open("public-key.b64").bufferedReader().use { Base64.getDecoder().decode(it.readText().trim()) }
         Updater(this, engine, ManifestVerifier(key))
+    }
+
+    /** Kept for the logs and the error reports; the page itself knows nothing about its own end. */
+    internal fun lost(text: String) {
+        engine.log.add("Lost: $text")
+        startupCrashGuard.lastLoss = System.currentTimeMillis() to text
+    }
+
+    /** The next start of this process chooses the version anew. */
+    internal fun leaveVersion() {
+        diedStarting = true
+        updater.forgetLaunch()
+    }
+
+    /** Runs before the version is chosen. */
+    internal fun takeDiedStarting(): Boolean {
+        val exit = LastExit.take(this)
+        val starting = startupCrashGuard.light
+        if (exit != null) lost("app ${engine.snapshot().current}, ${if (starting) "while starting" else "while running"}: $exit")
+        return (diedStarting || exit != null && starting).also { diedStarting = false }
     }
 
     internal fun bundleSelected() {

@@ -243,10 +243,12 @@ class MainActivity : BridgeActivity() {
             ProcessedRoute().apply {
                 setPath(when {
                     path == STARTUP_PAGE -> STARTUP_PAGE
-                    bundlePath -> overlay?.absolutePath ?: "public/$path"
+                    // Capacitor keeps "is it an asset" in one field for all threads; with its own mark a changed file is opened as a file whatever stands there.
+                    overlay != null -> Bridge.CAPACITOR_FILE_START + overlay.absolutePath
+                    bundlePath -> "public/$path"
                     else -> "public/__missing__"
                 })
-                setAsset(overlay == null); setIgnoreAssetPath(true)
+                setAsset(overlay == null || path != "index.html"); setIgnoreAssetPath(true)
             }
         }
         registerPlugin(SharePlugin::class.java)
@@ -319,15 +321,24 @@ class MainActivity : BridgeActivity() {
     }
 
     // Android may end the page's own process (memory) or it may hang. The game is saved after every move, so the page simply starts again;
-    // it then begins with the simple fields by itself (src/ui/app.js, RISK). A second time within half a minute is left to Android.
+    // it then begins with the simple fields by itself (src/ui/app.js, RISK; "?light" in web/start.js). What happens when that does not help
+    // decides PageLosses. Saying "false" here would close the whole app, so that is never the answer.
     private fun watchPage(web: WebView) {
         bridge.addWebViewListener(object : WebViewListener() {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                val now = SystemClock.elapsedRealtime()
                 Log.w("Ostoja", "Page process gone, crashed: ${detail.didCrash()}")
-                if (isFinishing || isDestroyed || lastPageLoss != 0L && now - lastPageLoss < 30_000) return false
-                lastPageLoss = now
+                if (isFinishing || isDestroyed) return true
+                val ready = activityLaunchToken != null && updater.watchdog.ready
+                val next = updater.pageLosses.next(updater.launch.token, ready, updater.engine.snapshot().trial, SystemClock.elapsedRealtime())
+                app.lost("page ${updater.launch.version}, ${if (ready) "while running" else "while starting"}: " +
+                    "${if (detail.didCrash()) "crashed" else "ended by Android, out of memory"}; next: $next")
+                if (!ready) app.startupCrashGuard.light = true
                 stuckDialog?.dismiss()
+                when (next) {
+                    PageLosses.Next.AGAIN -> Unit
+                    PageLosses.Next.BACK -> app.leaveVersion()
+                    PageLosses.Next.STOP -> { app.startupCrashGuard.stop(); updater.forgetLaunch() }
+                }
                 recreate()
                 return true
             }
@@ -401,7 +412,7 @@ class MainActivity : BridgeActivity() {
             if (isFinishing || isDestroyed) return@post
             activityLaunchToken = updater.launch.token
             app.bundleSelected()
-            web.loadUrl("${bridge.localUrl}/")
+            web.loadUrl("${bridge.localUrl}/${if (app.startupCrashGuard.light) "?light" else ""}")
             if (resumed) resumeUpdateUi() else refreshRecovery()
         }
     }
@@ -1003,7 +1014,8 @@ class MainActivity : BridgeActivity() {
     }
     internal fun withNativeCrashReport(log: String): String {
         val report = app.startupCrashGuard.reportText()
-        return if (report.isEmpty()) log else "$report\n\n$log"
+        val loss = app.startupCrashGuard.lastLoss?.let { (at, text) -> "Last loss at ${java.time.Instant.ofEpochMilli(at)}\n$text" }.orEmpty()
+        return listOf(report, loss, log).filter { it.isNotEmpty() }.joinToString("\n\n")
     }
     private fun logsText() = withNativeCrashReport("${logEnvironment()}\nUpdate address: ${Updater.DEFAULT_URL}\n${strings.getString(R.string.ota_versions, updater.launch.version, BuildConfig.VERSION_NAME)} / API ${BuildConfig.SHELL_API}\n${updater.status} · ${updater.shell.status}\n\n${updater.checks.summary()}\n${updater.checks.snapshot()}\n\nstate.json\n${updater.engine.stateJson()}\n\nNewest first (last 500 lines)\n${updater.engine.log.read()}")
     private fun renderLogs() { logText?.text = logsText() }
@@ -1092,6 +1104,5 @@ class MainActivity : BridgeActivity() {
     private companion object {
         const val STARTUP_PAGE = "ota-startup.html"
         const val STARTUP_RECOVERY = "startupRecovery"
-        var lastPageLoss = 0L      // outlives the activity, which is made anew
     }
 }
