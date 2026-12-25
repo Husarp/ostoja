@@ -191,7 +191,7 @@
 .ost .nope{position:absolute;z-index:6;left:50%;top:44px;transform:translateX(-50%);width:max-content;max-width:290px;padding:8px 16px;border-radius:14px;text-align:center;font-weight:700;color:#fff7e0;background:rgba(6,28,42,.92);box-shadow:0 0 0 1.5px #b98a4c,0 4px 12px rgba(0,0,0,.5);pointer-events:none;text-shadow:0 1px 2px #06202c}
 .ost .aw_ small{position:absolute;z-index:2;left:-6px;top:-6px;width:21px;height:21px;display:grid;place-items:center;border-radius:50%;background:#a3200f;color:#fff6e0;font-size:15px;box-shadow:0 0 0 1.5px #f3dca4,0 1px 3px rgba(0,0,0,.6)}.ost .aw_ small .ic{width:15px;height:15px}
 /* market day: the small window, and the word over the stall */
-.ost .mday h5{text-align:left}.ost .mday .gds{padding-top:11px}
+.ost .mday h5{text-align:left}.ost .mday .gds{padding-top:16px}.ost .ofw.low>h5{margin-bottom:-3px}
 .ost .stall .fair{position:absolute;left:0;top:-33px;padding:5px 14px;border-radius:13px;font:800 calc(15px*var(--k)*var(--tq))/1.15 var(--f);color:#ffe9b8;background:rgba(6,28,42,.82);text-shadow:0 1px 2px #000}
 /* the fullest page of the settings fits without scrolling */
 .ost .pg.full{gap:7px}.ost .pg.look{gap:10px}.ost .pg.look .prev{height:104px}.ost .rw.sl.inl{flex-wrap:nowrap;padding:0}.ost .rw.sl.inl>span:first-child{font-size:calc(15px*var(--k)*var(--tx,1))}.ost .rw.sl.inl b{order:1;min-width:4em;text-align:right}.ost .rw.sl.inl .sld{flex:1;width:auto;min-width:0}.ost .pg.full .rw{min-height:36px}.ost .pg.full .blk{gap:6px}
