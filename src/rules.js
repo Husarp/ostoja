@@ -1,7 +1,7 @@
 // The whole game as data: state + move -> new state. No screen code; the phone, the bots and the server all use it.
 // Needs src/map.js and src/ui/moves.js. A state is plain JSON and is never changed, only replaced.
 (root => {
-  const M = root.OstojaMoves, STEP = root.OstojaMap.STEP, GOODS = M.GOODS, HAND = 7, OFFERS = 9, FLOOD = 30, ANY = 7, WAYS = 3, SWAPS = 1, WISHES = 5, CLOCKS = [0, 45, 60, 90, 120], STANDSTILL = 30;      // goods a seven lets a player keep whole; offers one player may make in one turn (only the newest stays open, and beside it the question "what are you looking for?"), see limit(); the most in "for so many of anything"; how many ways to pay one offer may name; goods one may swap on the market day; wishes one player may say in one turn; seconds a turn may last, 0 = no clock; rounds without any point before the game is called off
+  const M = root.OstojaMoves, STEP = root.OstojaMap.STEP, GOODS = M.GOODS, HAND = 7, OFFERS = 10, TWICE = 2, FLOOD = 30, ANY = 7, WAYS = 3, SWAPS = 1, WISHES = 5, CLOCKS = [0, 45, 60, 90, 120], STANDSTILL = 30;      // goods a seven lets a player keep whole; offers one player may make in one turn (only the newest stays open, and beside it the question "what are you looking for?"), see limit(), and how often the same one, see again(); the most in "for so many of anything"; how many ways to pay one offer may name; goods one may swap on the market day; wishes one player may say in one turn; seconds a turn may last, 0 = no clock; rounds without any point before the game is called off
   // Points to win, [players 2, 3, 4, 5, 6]; the same with and without tale cards and awards. Measured with tools/simulate.mjs. null = too crowded, not allowed.
   const TARGETS = { srednia: [13, 11, 10, 10, 10], duza: [15, 13, 12, 12, 12], ogromna: [17, 15, 14, 14, 14] };
   const target = (size, players) => TARGETS[size]?.[players - 2] ?? null;
@@ -150,7 +150,7 @@
         if (can('dozynki')) for (const cell of plenty(s)) play('dozynki', { cell });
       }
     }
-    if (s.made[player] < limit(s)) swaps(have, GOODS, (a, b) => add('offer', { to: partners(s, player), give: { [a]: 1 }, get: { [b]: 1 } }));
+    if (s.made[player] < limit(s)) swaps(have, GOODS, (a, b) => again(s, player, { [a]: 1 }, { [b]: 1 }) || add('offer', { to: partners(s, player), give: { [a]: 1 }, get: { [b]: 1 } }));
     for (const o of s.offers) {
       if (o.from === player) { add('cancel', { offer: o.id }); for (const [from, a] of Object.entries(o.answers)) if (a !== 'nie' && M.canPay(hand, a.get)) add('take', { offer: o.id, from: +from }); }
       if (!waits(o, player)) { if (o.answers[player]?.give) add('refuse', { offer: o.id }); continue; }      // a yes can be taken back until somebody has taken it
@@ -199,10 +199,13 @@
   }
   // Has this player asked "what are you looking for?" and nothing has changed hands since? Then the answers on the table still hold and there is nothing new to ask. Works on a state and on a view.
   const answered = (s, p) => s.offers.some(o => o.from === p && silent(o) && o.at === (s.stir || 0) && partners(s, p).every(q => o.to.includes(q)));
+  // The same offer again and again is no use to anybody: where the number of offers is limited (people, no clock), the same one goes out twice a turn at most, whoever it is for.
+  const sign = (give, get) => [give, get].map(g => ways(g).map(x => Object.entries(x || {}).filter(y => y[1]).sort().join()).sort().join('|')).join('>'), again = (s, p, give, get) => limit(s) === OFFERS && !silent({ give, get }) && (s.same?.[p]?.[sign(give, get)] || 0) >= TWICE;
   function offer(s, from, to, give, get) {      // the newest offer of a player takes the place of the one before; the question "what are you looking for?" stands beside it, so its answers stay
-    must(side(give) && side(get) && !(named(give) && named(get) && !ways(give).every(a => ways(get).every(b => swapable(a, b)))), 'an offer needs different goods on both sides'); must(affords(s.hands[from], give), 'not enough goods'); must(s.made[from] < limit(s), 'too many offers this turn');
+    must(side(give) && side(get) && !(named(give) && named(get) && !ways(give).every(a => ways(get).every(b => swapable(a, b)))), 'an offer needs different goods on both sides'); must(affords(s.hands[from], give), 'not enough goods'); must(s.made[from] < limit(s), 'too many offers this turn'); must(!again(s, from, give, get), 'the same offer again');
     must(Array.isArray(to) && to.length && new Set(to).size === to.length && to.every(p => partners(s, from).includes(p)), 'not allowed to trade with them now'); const quiet = silent({ give, get }); must(!quiet || !answered(s, from), 'nothing has changed since you asked');
     s.offers = [...s.offers.filter(o => o.from !== from || silent(o) !== quiet), { id: s.nextOffer++, from, to: [...to], give: copy(give), get: copy(get), answers: {}, ...(quiet ? { at: s.stir || 0 } : {}) }]; s.made = s.made.map((x, p) => p === from ? x + 1 : x);
+    if (!quiet && limit(s) === OFFERS) { const k = sign(give, get); s.same = { ...s.same, [from]: { ...s.same?.[from], [k]: (s.same?.[from]?.[k] || 0) + 1 } }; }
   }
 
   function apply(state, move) {
@@ -280,7 +283,7 @@
       s.wishes = Array.from({ length: s.players }, (_, i) => i !== p ? s.wishes?.[i] ?? null : give || get ? { give: copy(give), get: copy(get) } : null); note({ type, give, get });
     } else if (type === 'cancel') { const o = find(); must(o.from === p, 'not your offer'); s.offers = s.offers.filter(x => x !== o); note({ type, offer: o.id });
     } else if (type === 'end') {
-      must(mine && s.phase === 'main', 'not now'); s.offers = []; s.made = s.made.map(() => 0); s.wished = s.made; s.fair = false; s.phase = 'roll'; s.dice = null; s.turn = (p + 1) % s.players; note({ type }); if (s.tales) { s.bought = {}; s.played = null; s.free = 0; }
+      must(mine && s.phase === 'main', 'not now'); s.offers = []; s.made = s.made.map(() => 0); s.wished = s.made; delete s.same; s.fair = false; s.phase = 'roll'; s.dice = null; s.turn = (p + 1) % s.players; note({ type }); if (s.tales) { s.bought = {}; s.played = null; s.free = 0; }
       if (s.turn === s.first) {
         s.round++; if ((s.tales || s.awards) && points(s, s.turn) >= s.target) finish(s, 'cel', s.turn); else if (s.round - s.gained > STANDSTILL) finish(s, 'zastoj');
         else if (daytime(s.round) === 'noc') { const to = thiefReach(s, 1); if (to.length) { s.thief = pick(s, to); s.last.push({ type: 'night', cell: s.thief }); } }
@@ -298,5 +301,5 @@
     return { ...open, map: views.get(s.map) || (views.set(s.map, map), map), me: player, counts: s.hands.map(sum), hands: s.hands.map((h, i) => i === player ? h : null), last: s.last.map(e => e.type === 'thief' && e.player !== player && e.from !== player ? { ...e, good: null } : e.type === 'buy' && e.player !== player ? { ...e, kind: null } : e.type === 'discard' && e.player !== player ? { ...e, give: null } : e) };
   }
   const views = new WeakMap();
-  root.OstojaRules = { create, legal, apply, view, on, acting, cost, prices, asks, open, ways, named, silent, answered, limit, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
+  root.OstojaRules = { create, legal, apply, view, on, acting, cost, prices, asks, open, ways, named, silent, answered, limit, again, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
 })(globalThis);
