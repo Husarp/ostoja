@@ -1,11 +1,12 @@
-"""The simple pictures of the fields (simple/ of the built app), for the picture quality "Simple": drawn here out of a few clean shapes, a picture of its own for every kind of field.
-Each is as large as the detailed one of the same name (twice as large in pixels as src/board.js counts), so it stands in the same place. Used by tools/build-round10-app.py. A look at them: python tools/simple_parts.py <folder with parts/> <picture to write>"""
+"""The simple pictures of the fields (simple/ of the built app), for the picture quality "Simple": drawn here out of a few clean shapes, a picture of its own for every kind of field, in the colours of the detailed one.
+Each stands in the same place as the detailed one of the same name; one size serves every zoom, a quarter larger in pixels than src/board.js counts. Used by tools/build-round10-app.py. A look at them beside the detailed ones: python tools/simple_parts.py <folder with parts/> <picture to write>"""
 import math, os, random, sys
 import numpy as np
-from PIL import Image, ImageDraw
-W, SS = 640, 2; U = W * SS      # pixels of a field in the finished picture; drawn so many times larger, for smooth edges
-rgb = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)); mix = lambda a, b, k: tuple(round(x + (y - x) * k) for x, y in zip(rgb(a) if isinstance(a, str) else a, rgb(b) if isinstance(b, str) else b))
+from PIL import Image, ImageDraw, ImageFilter
+W, SS = 400, 3; U = W * SS      # pixels of a field in the finished picture; drawn so many times larger, for smooth edges
+rgb = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) if isinstance(c, str) else c; mix = lambda a, b, k: tuple(round(x + (y - x) * k) for x, y in zip(rgb(a), rgb(b)))
 HEX = [(0, -.357), (.4875, -.1795), (.4875, .1795), (0, .357), (-.4875, .1795), (-.4875, -.1795)]      # the ground of a field; around it the white line is free
+FREE = [(-.497, -.62), (.497, -.62), (.497, -.17), *HEX[2:5], (-.497, -.17)]      # where things may stand: tall ones rise over the far edges, nothing hangs over the near ones
 
 def curve(pts, n=10, closed=False):      # a soft line through the points
     p = [pts[-1], *pts, pts[0], pts[1]] if closed else [pts[0], *pts, pts[-1]]; out = []
@@ -13,149 +14,169 @@ def curve(pts, n=10, closed=False):      # a soft line through the points
         a, b, c, d = p[i - 1:i + 3]
         for k in range(n): t = k / n; out.append(tuple(.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in (0, 1)))
     return out if closed else out + [pts[-1]]
+between = lambda a, b, k, dx=0, dy=0: (a[0] + (b[0] - a[0]) * k + dx, a[1] + (b[1] - a[1]) * k + dy)
+blot = lambda x, y, a, b, R=None, n=9: curve([(x + a * math.cos(t) * k, y + b * math.sin(t) * k) for t, k in ((i / n * 2 * math.pi, R.uniform(.82, 1.12) if R else 1) for i in range(n))], 6, True)      # an uneven round patch
 
 class Field:      # x to the right, y towards us, both in field widths from the middle of the field; the light comes from the left
     TOP = .62
     def __init__(self, seed, high): self.sky = high / W - .41; self.im = Image.new('RGBA', (round(1.2 * U), round((self.TOP + .41) * U))); self.d = ImageDraw.Draw(self.im); self.R = random.Random(seed)      # sky: how far above the middle of the field its picture reaches
     def at(self, p): return ((p[0] + .6) * U, (p[1] + self.TOP) * U)
-    def poly(self, pts, col): self.d.polygon([self.at(p) for p in pts], fill=(*(rgb(col) if isinstance(col, str) else col), 255))
-    def line(self, pts, col, w): q = [self.at(p) for p in pts]; self.d.line(q, fill=(*(rgb(col) if isinstance(col, str) else col), 255), width=max(1, round(w * U)), joint='curve')
-    def oval(self, x, y, a, b, col): (u, v), c = self.at((x, y)), col if isinstance(col, tuple) else rgb(col); self.d.ellipse([u - a * U, v - b * U, u + a * U, v + b * U], fill=(*c, 255))
-    def glaze(self, pts, col, a):      # see-through: laid over what is there
-        o = Image.new('L', self.im.size); ImageDraw.Draw(o).polygon([self.at(p) for p in pts], fill=round(255 * a)); own = self.im.getchannel('A'); self.im.paste(Image.new('RGBA', self.im.size, (*rgb(col), 255)), mask=o); self.im.putalpha(own); self.d = ImageDraw.Draw(self.im)
-    def shade(self, x, y, a, b, k=.26): self.glaze([(x + a * math.cos(t / 20 * math.pi), y + b * math.sin(t / 20 * math.pi)) for t in range(40)], '#1c2410', k)
-    def ground(self, light, dark, patches=()):
-        w, h = self.im.size; X, Y = np.meshgrid(np.arange(w) / U - .6, np.arange(h) / U - self.TOP); k = np.clip(.5 + X * .35 + Y * .95, 0, 1)[..., None]; g = np.array(rgb(light)) * (1 - k) + np.array(rgb(dark)) * k; m = Image.new('L', (w, h)); ImageDraw.Draw(m).polygon([self.at(p) for p in HEX], fill=255)
-        for col, pts in patches: q = Image.new('L', (w, h)); ImageDraw.Draw(q).polygon([self.at(p) for p in curve(pts, closed=True)], fill=255); z = (np.asarray(q) / 255.)[..., None]; g = g * (1 - z) + np.array(rgb(col) if isinstance(col, str) else col) * z
-        self.im = Image.merge('RGBA', (*Image.fromarray(g.astype('uint8')).split(), m)); self.d = ImageDraw.Draw(self.im)
+    def mask(self, pts, soft=0):      # soft: how far its edge melts away
+        k = 4 if soft else 1; m = Image.new('L', (self.im.width // k, self.im.height // k)); ImageDraw.Draw(m).polygon([(x / k, y / k) for x, y in map(self.at, pts)], fill=255); return m.filter(ImageFilter.GaussianBlur(soft * U / k)).resize(self.im.size, Image.BILINEAR) if soft else m
+    def poly(self, pts, col): self.d.polygon([self.at(p) for p in pts], fill=(*rgb(col), 255))
+    def line(self, pts, col, w): self.d.line([self.at(p) for p in pts], fill=(*rgb(col), 255), width=max(1, round(w * U)), joint='curve')
+    def oval(self, x, y, a, b, col): u, v = self.at((x, y)); self.d.ellipse([u - a * U, v - b * U, u + a * U, v + b * U], fill=(*rgb(col), 255))
+    def glaze(self, pts, col, a, soft=0): own = self.im.getchannel('A'); self.im.paste(Image.new('RGBA', self.im.size, (*rgb(col), 255)), mask=self.mask(pts, soft).point(lambda v: round(v * a))); self.im.putalpha(own); self.d = ImageDraw.Draw(self.im)      # see-through: laid over what is there
+    def shade(self, x, y, a, b, k=.34): self.glaze(blot(x, y, a, b), '#17180a', k, b * .35)
+    def ground(self, light, dark, patches=()):      # a little darker towards us; patches: soft spots of another colour
+        w, h = self.im.size; X, Y = np.meshgrid(np.arange(w) / U - .6, np.arange(h) / U - self.TOP); k = np.clip(.45 + X * .25 + Y * .8, 0, 1)[..., None]; g = np.array(rgb(light)) * (1 - k) + np.array(rgb(dark)) * k
+        for col, pts in patches: z = (np.asarray(self.mask(curve(pts, closed=True), .007)) / 255.)[..., None]; g = g * (1 - z) + np.array(rgb(col)) * z
+        self.im = Image.merge('RGBA', (*Image.fromarray(g.astype('uint8')).split(), self.mask(HEX))); self.d = ImageDraw.Draw(self.im)
     # ---- what stands on a field; x, y: its foot
     def spruce(self, x, y, h, tone=0.):
-        h = min(h, y + self.sky - .004); w = h * .30; self.shade(x + w * .55, y - .002, w * .95, w * .30); self.poly([(x - h * .035, y), (x + h * .035, y), (x + h * .03, y - h * .2), (x - h * .03, y - h * .2)], '#5b3d22')
-        for lo, hi, k in ((.10, .56, 1.), (.34, .78, .78), (.58, 1., .54)):
-            a, b, u = y - h * hi, y - h * lo, w * k; dip = u * .24; left = curve([(x, a), (x - u * .42, a + (b - a) * .56), (x - u, b - dip * .2)], 6); right = [(2 * x - p[0], p[1]) for p in left]
-            self.poly([*left, *curve([(x - u, b - dip * .2), (x - u * .5, b + dip * .62), (x, b + dip)], 5), (x, a)], mix('#5f8a3a', '#7fa548', tone)); self.poly([*right, *curve([(x + u, b - dip * .2), (x + u * .5, b + dip * .62), (x, b + dip)], 5), (x, a)], mix('#33591f' if k > .6 else '#3a6224', '#4c7a30', tone))
+        h = min(h, y + self.sky - .004); w = h * .23; x = max(-.494 + w, min(.494 - w, x)); self.shade(x + w * .5, y - .001, w * 1.1, w * .34); self.poly([(x - h * .035, y), (x + h * .035, y), (x + h * .03, y - h * .2), (x - h * .03, y - h * .2)], '#4a321d')
+        for lo, hi, k in ((.09, .54, 1.), (.32, .77, .80), (.56, 1., .56)):
+            a, b, u = y - h * hi, y - h * lo, w * k; dip = u * .26; left = curve([(x, a), (x - u * .40, a + (b - a) * .56), (x - u, b - dip * .2)], 6); low = lambda s: curve([(x + s * u, b - dip * .2), (x + s * u * .5, b + dip * .62), (x, b + dip)], 5)
+            self.poly([*left, *low(-1), (x, a)], mix('#7a7a3a', '#98943f', tone)); self.poly([*[(2 * x - p[0], p[1]) for p in left], *low(1), (x, a)], mix('#20290f', '#343c17', tone))
     def birch(self, x, y, h):
-        self.shade(x + h * .14, y, h * .22, h * .07); self.line([(x, y), (x - h * .01, y - h * .5)], '#efe9d8', h * .055); self.line([(x + h * .012, y), (x + h * .006, y - h * .5)], '#b9b19c', h * .018)
-        for k in (.1, .24, .36): self.line([(x - h * .024, y - h * k), (x + h * .002, y - h * k)], '#5a5347', h * .014)
-        for dx, dy, r, c in ((.10, .56, .17, '#a8a02c'), (-.10, .58, .17, '#d8c23c'), (.05, .78, .18, '#bdb032'), (-.04, .80, .14, '#ecd756')): self.oval(x + dx * h, y - dy * h, r * h, r * h * .92, c)
-    def bush(self, x, y, r, light='#8aa544', dark='#55752a'):
-        self.shade(x + r * .3, y, r * 1.25, r * .38); self.oval(x + r * .42, y - r * .34, r * .62, r * .46, dark); self.oval(x - r * .36, y - r * .38, r * .62, r * .50, mix(light, dark, .35)); self.oval(x - r * .02, y - r * .62, r * .58, r * .50, light)
-    def stone(self, x, y, r, col='#a39c8d'):
-        self.shade(x + r * .3, y + r * .02, r * 1.2, r * .36); a, b, c, d, e = (x - r, y - r * .12), (x - r * .62, y - r * .78), (x + r * .12, y - r * 1.02), (x + r * .84, y - r * .52), (x + r, y - r * .02); m = (x - r * .02, y - r * .52); f = (x + r * .2, y + r * .14)
-        self.poly([a, b, m, f, (x - r * .6, y + r * .1)], col); self.poly([b, c, d, m], mix(col, '#ffffff', .34)); self.poly([m, d, e, f], mix(col, '#2e2a2c', .36))
+        self.shade(x + h * .14, y, h * .22, h * .06); self.line([(x, y), (x - h * .01, y - h * .5)], '#e8e0c8', h * .05); self.line([(x + h * .014, y), (x + h * .006, y - h * .5)], '#a59c85', h * .018)
+        for dx, dy, a, b, c in ((.09, .50, .21, .22, '#8d8424'), (-.09, .54, .20, .24, '#b3a22e'), (.05, .72, .20, .18, '#a5962a'), (-.02, .82, .16, .19, '#d0bf46')): self.poly(blot(x + dx * h, y - dy * h, a * h, b * h, self.R), c)
+    def bush(self, x, y, r, light='#7d8236', dark='#434a1f'):
+        self.shade(x + r * .3, y, r * 1.2, r * .32); self.poly(blot(x + r * .10, y - r * .28, r * 1.0, r * .40, self.R), dark); self.poly(blot(x + r * .30, y - r * .58, r * .56, r * .40, self.R), mix(light, dark, .55)); self.poly(blot(x - r * .42, y - r * .44, r * .50, r * .34, self.R), mix(light, dark, .25)); self.poly(blot(x - r * .05, y - r * .72, r * .44, r * .30, self.R), light)
+    def stone(self, x, y, r, col='#8f897b'):
+        self.shade(x + r * .25, y + r * .02, r * 1.2, r * .34); a, b, c, d, e = (x - r, y - r * .06), (x - r * .66, y - r * .56), (x + r * .06, y - r * .78), (x + r * .74, y - r * .44), (x + r, y); m = (x + r * .02, y - r * .40); f = (x + r * .2, y + r * .14)
+        self.poly([a, b, c, m, f, (x - r * .6, y + r * .1)], mix(col, '#ffffff', .16)); self.poly([c, d, e, f, m], mix(col, '#26241f', .42))
+    def upright(self, x, y, h, col='#8d8670'):      # a standing stone
+        w = h * .30; self.shade(x + h * .30, y, h * .44, h * .11); self.poly([(x - w, y), (x - w * .86, y - h * .72), (x - w * .2, y - h), (x + w * .7, y - h * .86), (x + w, y), (x, y + w * .3)], mix(col, '#ffffff', .12)); self.poly([(x + w * .22, y + w * .26), (x + w * .12, y - h * .93), (x + w * .7, y - h * .86), (x + w, y)], mix(col, '#2a2418', .48))
     def sheep(self, x, y, s, face=1):      # s: its length
-        q = lambda u, v: (x + u * s * face, y - v * s); self.shade(x + s * .1, y, s * .58, s * .15, .30)
-        for u in (-.26, -.13, .16, .28): self.line([q(u, .24), q(u, .0)], '#4a4038', s * .07)
-        for u, v, r, c in ((-.30, .38, .21, '#d9cfb6'), (.26, .36, .21, '#d9cfb6'), (0, .33, .26, '#d9cfb6'), (-.24, .50, .20, '#fbf6e6'), (0, .55, .24, '#fbf6e6'), (.22, .50, .20, '#fbf6e6'), (-.02, .42, .26, '#f3ecd8')): self.oval(*q(u, v), r * s, r * s * .92, c)
-        self.oval(*q(.47, .49), .12 * s, .15 * s, '#4f443b'); self.oval(*q(.37, .60), .07 * s, .04 * s, '#4f443b')
-    def tuft(self, x, y, h, col):
-        for k in (-.45, 0, .45): self.line([(x + k * h * .35, y), (x + k * h, y - h * (1 - abs(k) * .4))], col, h * .16)
-    # A peak: its two sides meet in a broken ridge that runs down to foot; snow: how far down it is white (0: not at all)
-    def peak(self, top, left, right, foot, light, dark, snow=0., seed=1):
-        R = random.Random(seed); n = 5; ridge = [(top[0] + (foot[0] - top[0]) * i / n + (R.uniform(-.018, .018) if 0 < i < n else 0), top[1] + (foot[1] - top[1]) * i / n) for i in range(n + 1)]
-        side = lambda end, k: [(top[0] + (end[0] - top[0]) * i / 4 + (R.uniform(-.012, .020) * k if 0 < i < 4 else 0), top[1] + (end[1] - top[1]) * i / 4 + (R.uniform(-.020, .020) if 0 < i < 4 else 0)) for i in range(5)]; l, r = side(left, -1), side(right, 1)
-        self.poly([*l, *ridge[::-1]], light); self.poly([*r, *ridge[::-1]], dark)
-        for i, (k, c) in enumerate(((.30, mix(light, '#ffffff', .20)), (.62, mix(light, dark, .34)))):      # a few broad faces on either side
-            a, b = ridge[1 + i], ridge[3 + i]; e = (a[0] + (l[2 + i][0] - a[0]) * (.55 + k * .4), a[1] + (l[2 + i][1] - a[1]) * .7 + .03); self.poly([a, e, b], c)
-        for i, c in ((1, mix(dark, light, .30)), (3, mix(dark, '#1d1c26', .24))): a, b = ridge[i], ridge[i + 1]; e = (a[0] + (r[i][0] - a[0]) * .62, a[1] + (r[i][1] - a[1]) * .5 + .04); self.poly([a, e, b], c)
-        if snow:
-            on = lambda line, k: next((p[0] + (q[0] - p[0]) * (k * (len(line) - 1) - i), p[1] + (q[1] - p[1]) * (k * (len(line) - 1) - i)) for i, (p, q) in enumerate(zip(line, line[1:])) if k * (len(line) - 1) <= i + 1)
-            a, m, b = on(l, snow * .9), on(ridge, snow), on(r, snow); s = lambda p, q, k, d: (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k + d); up = [q for q in ridge if q[1] < m[1]]
-            self.poly([*[p for p in l if p[1] < a[1]], a, s(a, m, .28, -.035), s(a, m, .55, .022), s(a, m, .78, -.028), m, *up[::-1]], '#fbfcfa'); self.poly([*[p for p in r if p[1] < b[1]], b, s(b, m, .3, -.030), s(b, m, .6, .024), m, *up[::-1]], '#c3cfdd')
-    def out(self):
-        high = round((self.sky + .41) * W); im = self.im.convert('RGBa').resize((round(1.2 * W), round((self.TOP + .41) * W)), Image.LANCZOS).convert('RGBA'); return im.crop((0, im.height - high, im.width, im.height))
+        q = lambda u, v: (x + u * s * face, y - v * s); self.shade(x + s * .1, y, s * .6, s * .16)
+        for u in (-.24, .24): self.line([q(u, .26), q(u, .0)], '#4d4236', s * .09)
+        self.poly(curve([q(-.46, .34), q(-.34, .60), q(0, .66), q(.32, .58), q(.42, .34), q(.2, .16), q(-.24, .15)], closed=True), '#c3b395'); self.poly(curve([q(-.42, .42), q(-.30, .62), q(0, .67), q(.30, .59), q(.30, .44), q(-.1, .36)], closed=True), '#f0e4c8'); self.oval(*q(.46, .46), .12 * s, .14 * s, '#5a4b3c')
+    def tufts(self, spots, col, h=.030):      # low grass: three blades each
+        for x, y in spots: self.poly([(x - h * .8, y), (x - h * .75, y - h * .5), (x - h * .25, y - h * .25), (x, y - h), (x + h * .25, y - h * .25), (x + h * .75, y - h * .6), (x + h * .8, y), (x, y + h * .15)], col)
+    def ears(self, line, n=34, h=.009):      # the upper edge of standing grain: blunt uneven points
+        at = lambda k: between(line[int(k)], line[min(len(line) - 1, int(k) + 1)], k % 1); return [q for i in range(n) for q in (at(i / n * (len(line) - 1)), (lambda p: (p[0], p[1] - h * self.R.uniform(.3, 1.2)))(at((i + self.R.uniform(.3, .75)) / n * (len(line) - 1))))] + [line[-1]]
+    def drift(self, col, spots, a=.75):      # heather, flowers, dry grass: flat soft patches
+        for x, y, r in spots: self.glaze(blot(x, y, r, r * .30, self.R), col, a, .003)
+    # A mountain that grows out of the ground: from its top a broken ridge runs down towards us, spurs run out on both sides, and the grass climbs a little way up between them. left, right: the ends of its foot; low: how far its foot comes towards us in the middle
+    def peak(self, top, left, right, low, light='#a39c90', dark='#524f4e', snow=0., grass='#8a8a42', seed=1):
+        R = random.Random(seed); foot = (top[0] + (right[0] - left[0]) * .10, max(left[1], right[1]) + low); self.glaze([between(left, foot, 0, .01, -.01), between(left, foot, .5, 0, .022), (foot[0], foot[1] + .016), between(right, foot, .5, .02, .028), (right[0] + .035, right[1] + .008), top], '#1d1c0c', .42, .010)
+        n = 4; ridge = [between(top, foot, i / n, R.uniform(-.014, .014) if 0 < i < n else 0) for i in range(n + 1)]
+        def side(end, way):      # its outline, and its foot with the spurs: out, in, out, in, to the middle
+            out = [between(top, end, i / 4, way * -.012 * math.sin(i / 4 * math.pi), .014 * math.sin(i / 4 * math.pi) + (R.uniform(-.010, .010) if 0 < i < 4 else 0)) for i in range(5)]; return out, [between(end, foot, k / 5, 0, .30 * low * math.sin(k / 5 * math.pi) + (.0 if k % 2 else -.020) + R.uniform(-.004, .004)) for k in range(1, 5)]
+        for end, way, c in ((left, -1, light), (right, 1, dark)):
+            out, base = side(end, way); self.poly([*out, *base, *ridge[::-1]], c)
+            for i, k in ((1, .30), (3, .62)): a, b = ridge[1 if i == 3 else 2], base[i]; z = base[i - 1]; self.poly([between(a, z, .22), b, z], mix(light, dark, .52) if way < 0 else mix(dark, light, .30))      # the faces of two spurs that turn the other way
+            for i in (1, 3): x, y = base[i]; self.poly([(x - .034, y + .024), (x - .008, y - .012 - R.random() * .010), (x + .008, y - .004), (x + .032, y + .024)], grass)      # grass between the spurs
+            if snow: m = between(top, foot, snow); e = between(top, end, snow * 1.15, way * -.010, .010); self.poly([top, *[p for p in out[1:] if p[1] < e[1] - .01], e, between(e, m, .25, 0, -.030), between(e, m, .5, 0, .012), between(e, m, .75, 0, -.022), m, *[p for p in ridge[::-1] if p[1] < m[1]]], '#eef0ec' if way < 0 else '#a9b1ba')
+        k = [between(left, foot, i / 8, 0, .5 * low * math.sin(i / 8 * math.pi) + .003 * (-1) ** i) for i in range(9)] + [between(right, foot, i / 8, 0, .5 * low * math.sin(i / 8 * math.pi) + .003 * (-1) ** i) for i in range(7, -1, -1)]; self.glaze([*k, *[(x, y + .022) for x, y in k[::-1]]], grass, .62, .005)      # the grass in front takes over softly
+        for k in (.16, .84): x, y = between(left, right, k); self.stone(x, y + .020 + .5 * low * math.sin(k * math.pi), .020 + R.random() * .010, mix(light, dark, .3))      # what has come down
+    def out(self, like=None):      # like: the detailed picture; the whole picture takes over its mean colour, so both make the same island from far
+        m = Image.fromarray((np.asarray(self.im.getchannel('A')) * (np.asarray(self.mask(FREE)) > 0)).astype('uint8')); self.im.putalpha(m); high = round((self.sky + .41) * W); im = self.im.convert('RGBa').resize((round(1.2 * W), round((self.TOP + .41) * W)), Image.LANCZOS).convert('RGBA').crop((0, round((self.TOP + .41) * W) - high, round(1.2 * W), round((self.TOP + .41) * W)))
+        if like is None: return im
+        a = np.asarray(im).astype(float); own = a[..., :3] / 255
+        for _ in range(4): own = own ** (np.log(np.clip(mean(like), 1, 254) / 255) / np.log(np.clip(mean(np.dstack([own * 255, a[..., 3:]])), 1, 254) / 255))      # dark stays dark and white white
+        return Image.fromarray(np.dstack([own * 255 + .5, a[..., 3:]]).clip(0, 255).astype('uint8'))
+def mean(im): a = np.asarray(im.convert('RGBA') if isinstance(im, Image.Image) else im).astype(float); k = a[..., 3:]; return (a[..., :3] * k).sum((0, 1)) / k.sum()
 
-def rim(x, k=1.): return -.357 * k + .364 * abs(x) * k      # the far edge of the field at this x
-def edge(x): return .357 - .364 * abs(x)      # and the near one
-
-def las(v, high):      # few large spruces around a clearing
-    f = Field(v + 11, high); f.ground('#8fa345', '#5f7a2d', [('#9dae4c', [(-.27, .03), (-.13, -.09), (.10, -.11), (.26, .01), (.15, .16), (-.10, .19)]), ('#abb955', [(-.17, .05), (-.05, -.05), (.12, -.04), (.17, .06), (.05, .13), (-.09, .13)])])
-    S = {0: [(-.02, -.245, .25), (-.13, -.225, .235), (.11, -.215, .24), (-.23, -.17, .235), (.22, -.165, .225), (-.33, -.115, .23), (.32, -.11, .22), (-.42, -.03, .22), (.41, -.035, .215), (-.36, .055, .205), (.43, .08, .20), (-.42, .145, .195), (.35, .165, .19), (-.30, .205, .18), (.24, .235, .17), (-.17, .262, .16), (.10, .300, .155), (-.04, .315, .14)],
-         1: [(-.08, -.235, .235), (.05, -.245, .25), (.17, -.20, .225), (-.19, -.20, .23), (-.29, -.135, .225), (.28, -.145, .22), (.39, -.07, .215), (-.40, -.065, .22), (-.35, .03, .205), (.43, .05, .20), (-.43, .115, .20), (.36, .135, .19), (-.31, .185, .18), (-.19, .245, .165), (.02, .315, .145)],
-         2: [(-.05, -.245, .24), (.07, -.24, .24), (.18, -.19, .225), (-.31, -.135, .22), (.29, -.135, .215), (-.41, -.055, .215), (.43, .035, .20), (-.36, .045, .205), (.37, .13, .19), (-.43, .13, .19), (.26, .215, .175), (-.20, .245, .165), (.12, .285, .155), (-.02, .315, .145)],
-         3: [(-.11, -.23, .235), (.01, -.25, .25), (.13, -.215, .23), (.24, -.165, .22), (-.22, -.175, .225), (.35, -.095, .215), (-.33, -.11, .22), (-.42, -.02, .21), (.42, .005, .205), (.36, .10, .195), (.42, .165, .18), (.27, .215, .175), (-.19, .25, .165), (-.05, .305, .15)]}[v]
-    more = {0: [], 1: [(.23, .22, lambda: f.stone(.22, .215, .040)), (.13, .25, lambda: f.stone(.135, .255, .025))], 2: [(-.18, -.18, lambda: f.birch(-.18, -.18, .23)), (.37, -.05, lambda: f.birch(.37, -.05, .225)), (-.31, .19, lambda: f.birch(-.31, .19, .20))], 3: [(-.33, .165, lambda: (f.shade(-.31, .172, .085, .016), f.line([(-.39, .150), (-.27, .172)], '#7a4f2b', .036), f.line([(-.39, .143), (-.27, .165)], '#a06d3d', .014), f.oval(-.268, .1705, .012, .018, '#e0b985'))), (.14, .27, lambda: f.stone(.15, .265, .026))]}[v]
-    for _, _, g in sorted([(y, i, (lambda x=x, y=y, h=h, i=i: f.spruce(x, y, h, f.R.random() * .9))) for i, (x, y, h) in enumerate(S)] + [(y, 50 + i, g) for i, (_, y, g) in enumerate(more)], key=lambda t: t[:2]): g()
+def las(v, high):      # tall dark spruces around a clearing
+    f = Field(v + 11, high); f.ground('#414a1c', '#4d521e', [('#969040', [(-.24, .03), (-.17, -.05), (-.02, -.09), (.12, -.06), (.22, .01), (.17, .10), (.04, .16), (-.12, .15)])])
+    S = [(-.06, -.275, .23), (.05, -.27, .24), (-.17, -.235, .225), (.16, -.23, .23), (.27, -.19, .22), (-.28, -.19, .225), (0, -.215, .25), (.105, -.20, .235), (-.11, -.20, .235), (.37, -.145, .21), (-.38, -.145, .215), (-.215, -.155, .23), (.21, -.15, .225), (.45, -.09, .20), (-.45, -.085, .205), (.32, -.085, .215), (-.33, -.085, .22), (.40, -.015, .20), (-.41, -.01, .205), (.455, .06, .185), (-.455, .065, .19), (.355, .065, .19), (-.355, .07, .195), (.42, .135, .175), (-.42, .14, .18), (.31, .15, .17), (-.30, .16, .175), (-.21, .215, .165), (.21, .215, .16), (.11, .265, .15), (-.11, .268, .155), (0, .305, .145), (-.40, .045, .19), (.405, .05, .185), (-.265, .10, .17), (.265, .11, .165), (-.055, .235, .13), (.055, .24, .135), (-.36, .195, .16), (.36, .20, .155), (.16, .27, .12), (-.165, .265, .12)]; f.drift('#c0b04a', [(-.09, .02, .040), (.10, .09, .045), (.02, -.05, .035), (-.03, .11, .03)])
+    no = {0: (), 1: (9, 25, 28, 34, 35, 40), 2: (11, 17, 22, 26, 29, 33, 34, 36, 37), 3: (23, 25, 28, 34, 35, 37, 40)}[v]; f_ = lambda y, g: (y, g)
+    more = {0: [], 1: [f_(-.05, lambda: f.stone(.13, -.05, .062, '#8a8468')), f_(.20, lambda: f.stone(.28, .20, .050, '#8a8468')), f_(.12, lambda: f.stone(-.22, .125, .040, '#8a8468'))], 2: [f_(-.12, lambda: f.birch(-.19, -.12, .27)), f_(.0, lambda: f.birch(.38, .0, .26)), f_(.09, lambda: f.birch(-.34, .09, .25)), f_(.235, lambda: f.birch(.12, .235, .22))],
+            3: [f_(.16, lambda: (f.shade(.20, .185, .13, .022), f.line([(.10, .195), (.29, .150)], '#5f3c1f', .040), f.line([(.10, .187), (.29, .142)], '#94693a', .016), f.oval(.098, .1915, .014, .020, '#d3a873'))), f_(.14, lambda: (f.shade(-.16, .165, .055, .016), f.poly([(-.215, .170), (-.19, .135), (-.185, .115), (-.145, .115), (-.14, .135), (-.115, .170), (-.165, .160)], '#5f3c1f'), f.oval(-.165, .115, .021, .010, '#d3a873')))]}[v]
+    for _, g in sorted([(y, (lambda x=x, y=y, h=h: f.spruce(x + f.R.uniform(-.010, .010), y, h * f.R.uniform(.88, 1.04), f.R.random() * .8))) for i, (x, y, h) in enumerate(S) if i not in no] + more, key=lambda t: t[0]): g()
     return f
 
-def gory(v, high):      # a mountain with two smaller ones, on grass
-    f = Field(v + 3, high); f.ground('#b4b563', '#87954a', [('#bdbb68', [(-.24, .10), (-.02, .05), (.24, .09), (.17, .21), (-.12, .22)])]); L, D = ('#b3aca3', '#6d6870') if v == 0 else ('#a9a7ab', '#62626f'); snow = .46 if v else 0
-    if v == 0: f.peak((-.27, -.235), (-.485, .02), (-.06, .02), (-.23, .05), mix(L, '#ffffff', .06), D, 0, 4); f.peak((.02, -.462), (-.35, -.015), (.37, -.035), (.05, .025), L, D, 0, 8); f.peak((.29, -.245), (.08, .045), (.485, .03), (.31, .07), mix(L, '#ffffff', .10), mix(D, '#000000', .06), 0, 5)
-    else: f.peak((.23, -.340), (.0, .0), (.485, .0), (.27, .03), mix(L, '#ffffff', .05), D, .50, 14); f.peak((-.10, -.462), (-.47, -.02), (.24, -.005), (-.06, .035), L, D, snow, 9); f.peak((-.33, -.165), (-.485, .055), (-.15, .055), (-.31, .08), mix(L, '#ffffff', .10), D, 0, 5); f.peak((.36, -.125), (.21, .06), (.485, .06), (.375, .08), mix(L, '#ffffff', .10), mix(D, '#000000', .06), 0, 6)
-    for x, y, r in ((-.36, .115, .052), (-.28, .155, .030), (.35, .145, .046), (.12, .265, .036), (-.10, .285, .024)): f.stone(x, y, r, '#a8a199')
-    f.spruce(-.43, .10, .095, .3); f.spruce(.25, .215, .10, .4); f.spruce(-.20, .245, .085, .2)
-    return f
+def gory(v, high):      # one mountain with its spurs across the back of the field, low rocks and grass in front of it
+    f = Field(v + 3, high); G = '#868544'; f.ground('#868544', '#7c7d3f', [('#a09a50', [(-.22, .10), (-.02, .04), (.24, .07), (.18, .19), (-.10, .21)])]); snow = v * .5
+    L, D = '#a5a19a', '#55545a'; f.peak((.055, -.462), (-.37, -.115), (.44, -.150), .06, L, D, snow, G, 8); f.peak((-.15, -.335), (-.490, -.085), (.06, -.070), .035, L, D, snow * .6, G, 4); f.peak((.275, -.315), (.05, -.050), (.490, -.080), .045, L, D, snow * .9, G, 5)
+    f.peak((-.27, -.100), (-.47, .015), (-.10, .010), .022, L, D, 0, G, 7); f.peak((.32, -.165), (.13, .000), (.485, .015), .028, L, D, snow * .5, G, 6)
+    for x, y, r in ((-.33, .120, .115), (-.23, .135, .060), (.30, .175, .100), (.39, .165, .055), (-.09, .265, .085), (-.01, .275, .045)): f.stone(x, y, r, '#8d8a85')      # low rocks
+    f.stone(.13, .085, .032, '#96938d')
+    f.drift('#75604f', [(.20, .045, .05), (-.19, .200, .055), (.12, .235, .055)]); f.spruce(.05, .305, .075, .1); f.spruce(.43, .125, .07, .1); f.spruce(-.445, .165, .06, .1); return f
 
-def zboze(v, high):      # bands of ripe grain; the first kind with green ones between
-    f = Field(v + 7, high); f.ground('#e2ad43', '#c98d2c'); rows = 8 if v == 0 else 9; tilt = -.30 if v == 0 else -.17
-    G = [('#e9b34a', '#cf8f2e'), ('#8f9a3c', '#647428')] if v == 0 else [('#f0c25a', '#dda43e'), ('#e3ac44', '#cb8e30')]; own = f.im.getchannel('A')
-    for i in range(rows):      # from the back to the front: each band stands a little in front of the one behind it
-        y0 = -.47 + i * (.98 / rows); top = lambda x: y0 + x * tilt + .020 * math.sin(x * 5 + i * 1.9); xs = [-.6 + 1.2 * k / 60 for k in range(61)]; a, b = G[i % 2]; h = .98 / rows
-        f.poly([*[(x, top(x) - .012) for x in xs], (.6, .9), (-.6, .9)], b); f.poly([*[(x, top(x) - .012) for x in xs], *[(x, top(x) + h * .52 + .008 * math.sin(x * 9 + i)) for x in xs[::-1]]], a)
-        for k in range(74): x = -.6 + 1.2 * (k + f.R.random() * .9) / 74; y = top(x); f.line([(x, y + h * .16), (x + .008, y - f.R.uniform(.014, .026))], mix(a, '#fff3c4', .30 if i % 2 == 0 or v else .16), .0056)      # the ears stand out against the band behind
-        for k in range(30): x = -.6 + 1.2 * (k + f.R.random()) / 30; y = top(x) + h * f.R.uniform(.40, .72); f.line([(x, y), (x + .007, y - .03)], mix(b, a, .5), .0046)
-    m = Image.new('L', f.im.size); ImageDraw.Draw(m).polygon([f.at(p) for p in HEX], fill=255); f.im.putalpha(m); f.d = ImageDraw.Draw(f.im)
-    if v == 0: f.bush(-.10, -.285, .040); f.stone(.07, -.292, .034)
-    else: f.bush(-.42, .185, .030); f.bush(.40, .195, .026)
-    return f
+def zboze(v, high):      # ripe grain; the first kind in strips with green ones between, the second one field in calm rows
+    f = Field(v + 7, high)
+    if v:
+        f.ground('#7e7c33', '#6f7130'); top = lambda x, i: -.47 + i * .102 - .15 * x + .009 * math.sin(x * 9 + i * 1.3); xs = [-.5 + k / 80 for k in range(81)]; low = [(x, .315 - .30 * abs(x + .02) - .012 * math.sin(x * 23)) for x in xs]
+        cut = f.im; f.im = cut.copy(); f.d = ImageDraw.Draw(f.im); f.poly([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)], '#b5782a')
+        for i in range(10):      # a row: its lit back, and the shade in front of it
+            t = [top(x, i) for x in xs]; f.poly([*zip(xs, t), *[(x, y + .071 + .004 * math.sin(x * 14 + i)) for x, y in zip(xs, t)][::-1]], '#cf9438'); f.poly([*f.ears([*zip(xs, t)]), *[(x, y + .032 + .005 * math.sin(x * 11 + i * 2)) for x, y in zip(xs, t)][::-1]], '#e6b45a')
+        m = f.mask([*low, (.5, -.5), (-.5, -.5)]); cut.paste(f.im, mask=m); cut.putalpha(f.mask(HEX)); f.im = cut; f.d = ImageDraw.Draw(cut); f.glaze([*low, *[(x, y + .016) for x, y in low[::-1]]], '#2b230a', .40, .004); f.stone(-.24, .245, .036); f.tufts([(-.40, .195), (.12, .290), (.36, .200), (-.05, .325)], '#a09a48'); return f
+    f.ground('#7d7a35', '#747432');
+    own = f.im.getchannel('A'); step = [k / 40 for k in range(41)]
+    for x0, x1, y, h, ripe in ((-.60, .28, -.345, .125, 0), (-.30, .60, -.215, .125, 1), (-.60, -.02, -.105, .130, 1), (.00, .60, -.070, .125, 0), (-.60, .02, .045, .125, 0), (-.45, .70, .080, .140, 1), (-.16, .60, .225, .125, 0)):      # strips along a hillside: each runs out to a point inside the field, its back is lit and its near side dark
+        a, b = ('#d99a49', '#a4682a') if ripe else ('#7c7f38', '#474e20'); full = lambda k: min(1, ((k if abs(x0) < .5 else 1) * 4 + .02), ((1 - k if abs(x1) < .5 else 1) * 4 + .02)) ** .85
+        at = lambda k, d: (x0 + (x1 - x0) * k, y - .225 * (x0 + (x1 - x0) * k) - .030 * math.sin((x0 + (x1 - x0) * k + .5) * math.pi) + h * (.5 + (d - .5) * full(k))); band = lambda p, q: [*[at(k, p) for k in step], *[at(k, q) for k in step[::-1]]]
+        f.glaze(band(.2, 1.10), '#1d1a08', .5, .006); f.poly(band(0, 1), b); f.poly([*f.ears([at(k, 0) for k in step], 40), *[at(k, .62) for k in step[::-1]]], a); f.glaze(band(.60, .80), a, .55, .004); f.glaze(band(.10, .30), mix(a, '#ffe09a', .45), .6, .006); f.glaze(band(.46, .54), b, .30, .004)
+    f.im.putalpha(own); f.bush(-.02, -.315, .075, '#6b6a30', '#3f4120'); f.bush(-.17, -.285, .05, '#7b6a45', '#4a4228'); f.stone(.20, -.285, .055); f.poly(curve([(-.07, .045), (.03, .005), (.13, .03), (.10, .075), (-.02, .085)], closed=True), '#a98a5c'); f.stone(-.09, .065, .036); f.tufts([(.02, .09), (.14, .035), (-.08, .315)], '#a09a48'); return f
 
 def owce(v, high):      # a meadow with a few sheep, each kind other ones
-    f = Field(v + 23, high); f.ground('#c3c05c', '#95a03f', [('#c9c462', [(-.34, -.02), (-.12, -.16), (.17, -.13), (.36, .0), (.17, .17), (-.18, .19)]), ('#d0ca6b', [(-.18, .02), (-.03, -.09), (.17, -.05), (.20, .06), (.02, .12)])])
-    trees = {0: [(-.06, -.255, .19), (.07, -.262, .205), (.19, -.215, .175), (-.41, -.06, .165), (.43, .10, .15)], 1: [(-.20, -.205, .19), (-.09, -.255, .20), (.30, -.165, .175), (.42, -.07, .16)], 2: [(-.30, -.14, .18), (-.20, -.195, .20), (-.10, -.235, .175)]}[v]
-    for x, y, h in trees: f.spruce(x, y, h, .35)
-    if v == 1:      # a pond
-        p = [(-.39, .055), (-.28, -.015), (-.14, .0), (-.10, .07), (-.20, .135), (-.33, .125)]; f.poly(curve([(x * 1.07 + .017, y * 1.18 - .010) for x, y in p], closed=True), '#8a8a3a'); f.poly(curve(p, closed=True), '#4f87a0'); f.poly(curve([(-.35, .05), (-.27, .005), (-.16, .015), (-.15, .05), (-.24, .07)], closed=True), '#7db0bf')
-        for x, y in ((-.40, .10), (-.365, .125), (-.10, .125), (-.075, .095)): f.tuft(x, y, .055, '#7a8a2f')
-    herd = {0: [(-.27, .02, .115, 1), (-.20, .185, .125, -1), (.27, .015, .115, -1), (.16, .245, .125, 1)], 1: [(.27, .03, .115, -1), (.16, .20, .125, 1), (.31, .165, .115, -1)], 2: [(.24, -.10, .110, -1), (-.29, .10, .120, 1), (.30, .105, .120, -1), (-.07, .275, .120, 1), (-.02, -.165, .100, 1)]}[v]
+    f = Field(v + 23, high); f.ground('#b19f4e', '#9d9045', [('#bba757', [(-.34, -.02), (-.12, -.14), (.17, -.11), (.36, .0), (.17, .17), (-.18, .19)])])
+    for x, y, h in {0: [(-.30, -.175, .17), (-.18, -.225, .19), (-.09, -.265, .20), (.01, -.285, .225), (.12, -.265, .20), (.30, -.20, .12), (-.45, -.09, .13), (.45, .08, .13), (-.44, .11, .11), (-.21, .245, .11)], 1: [(-.45, -.10, .15), (-.27, -.18, .20), (-.16, -.225, .215), (.01, -.285, .225), (.11, -.27, .19), (.19, -.245, .17), (.40, -.135, .16), (-.24, .235, .10)], 2: [(-.33, -.165, .17), (-.235, -.21, .20), (-.12, -.245, .19), (0, -.285, .225), (.10, -.27, .18), (.17, -.25, .16)]}[v]: f.spruce(x, y, h, .15)
+    if v == 1:      # a pond with reeds at both ends
+        p = curve([(-.38, .055), (-.27, -.010), (-.10, -.005), (.03, .045), (-.02, .095), (-.18, .125), (-.32, .110)], closed=True); f.poly([(x * 1.05 - .01, y * 1.10 - .012) for x, y in p], '#77692d'); f.poly(p, '#4c5f6c'); f.poly(curve([(-.30, .045), (-.20, .012), (-.06, .025), (-.10, .050), (-.22, .055)], closed=True), '#7d8f97')
+        f.tufts([(-.36, .015), (-.42, .045), (-.39, .075), (-.42, .105), (-.36, .125), (-.30, .140), (.02, .035), (.06, .060), (.035, .085), (.05, .110), (-.01, .125)], '#b5923b', .040)
+    if v == 2: f.drift('#8d6a80', [(-.30, -.125, .10), (-.10, -.105, .11), (.35, -.150, .08), (-.39, .125, .07), (.36, .150, .075), (-.08, .300, .05)]); f.drift('#c2a336', [(.25, -.055, .10), (-.22, .040, .08), (.24, .205, .07), (.40, .02, .06)])
+    else: f.drift('#c2a336', [(-.36, .055, .06), (.33, .165, .06), (.03, .315, .06)] if v == 0 else [(.30, .185, .07), (.02, .300, .06)])
+    herd = {0: [(-.19, -.10, .070, 1), (.03, -.135, .066, -1), (.24, -.085, .068, 1), (-.25, .03, .074, -1), (.09, .015, .072, 1), (.33, .045, .070, -1), (-.10, .125, .078, 1), (.16, .165, .078, -1)], 1: [(-.02, -.125, .066, 1), (.22, -.105, .068, -1), (.17, .030, .074, 1), (.36, .005, .070, -1), (.24, .130, .078, 1), (.06, .215, .078, -1)], 2: [(.12, -.140, .066, -1), (-.16, -.035, .070, 1), (.04, -.025, .070, -1), (.21, .055, .074, 1), (-.10, .085, .076, 1), (-.23, .195, .078, -1), (.08, .190, .078, 1)]}[v]
     for x, y, s, face in sorted(herd, key=lambda h: h[1]): f.sheep(x, y, s, face)
-    if v == 0: f.stone(.38, .175, .030); f.bush(-.35, .195, .034)
-    if v == 1: f.bush(-.12, .275, .034); f.stone(.04, .315, .022)
-    if v == 2: f.bush(.40, -.075, .040); f.stone(-.38, .19, .034); f.bush(.18, .245, .030)
+    for x, y, r in {0: [(.22, -.215, .045), (.33, .215, .045)], 1: [(.27, -.21, .040), (.40, .13, .030)], 2: [(.24, -.235, .045), (.36, -.09, .038), (-.21, .270, .032)]}[v]: f.stone(x, y, r)
     return f
 
-def glina(v, high):      # a clay pit: steps cut into red earth, heaps of clay in front of it
-    f = Field(v + 31, high); f.ground('#d98c5f', '#b9643c')
-    def step(pts, floor, deep):      # a pit seen from the front: its floor, and the wall behind it with a light lip
-        c = curve(pts, closed=True); f.poly(c, floor); i, j = c.index(min(c)), c.index(max(c)); l = c[i:j + 1] if i < j else c[i:] + c[:j + 1]; n = len(l) - 1; wall = lambda k: [*l, *[(x, y + deep * k * math.sin(math.pi * t / n) ** .6) for t, (x, y) in [*enumerate(l)][::-1]]]
-        f.poly(wall(1), '#97492a'); f.poly(wall(.5), '#ad5834'); f.line(l, '#efb086', .008)
-    step([(-.40, .02), (-.33, -.10), (-.14, -.175), (.12, -.180), (.33, -.105), (.40, .02), (.30, .135), (.02, .19), (-.29, .14)], '#c9764a', .052); step([(-.29, .05), (-.21, -.03), (-.02, -.075), (.18, -.04), (.29, .05), (.19, .12), (-.02, .145), (-.20, .12)], '#dc8b5c', .044)
-    p = [(-.34, .062), (-.27, .035), (-.18, .052), (-.18, .085), (-.27, .100)]; f.poly(curve([(x * 1.05 + .013, y * 1.12 - .008) for x, y in p], closed=True), '#97492a'); f.poly(curve(p, closed=True), '#7fa3a0'); f.poly(curve([(-.315, .060), (-.26, .046), (-.205, .060), (-.26, .070)], closed=True), '#b5cdc4')
-    for x, y, r in ((.27, .185, .075), (.36, .150, .052), (-.26, .215, .062), (-.17, .245, .044)): f.shade(x + r * .3, y, r * 1.25, r * .34); l = curve([(x - r, y), (x - r * .45, y - r * .52), (x, y - r * .78), (x + r * .5, y - r * .46), (x + r, y)]); f.poly([*l, (x, y + r * .20)], '#cf7b4d'); f.poly([*[q for q in l if q[0] >= x - r * .02], (x, y + r * .20), (x - r * .12, y - r * .3)], '#a35331'); f.line([q for q in l if q[0] < x], '#efb086', .006)
-    f.spruce(-.02, -.272, .085, .3); f.bush(-.12, -.262, .042); f.bush(.12, -.262, .038); f.stone(.22, -.222, .036); f.bush(.05, .300, .034); f.stone(.24, .085, .026, '#c07c58')
-    return f
+def glina(v, high):      # bare red earth in low steps: where it has broken away one looks at the cut bank, and what fell lies in front of it
+    f = Field(v + 31, high); f.ground('#c98556', '#b66f45', [('#d18f60', [(-.30, -.06), (-.05, -.12), (.22, -.04), (.05, .02), (-.20, .02)]), ('#c68253', [(-.20, .20), (.0, .13), (.24, .15), (.12, .25), (-.06, .29)])])
+    def bank(x0, x1, y, deep, slope=0., seed=1):      # its edge runs in a few straight pieces; the wall under it is highest in the middle and runs out at both ends
+        R = random.Random(seed); n = 7; low = [(x0 + (x1 - x0) * i / n, y + slope * i / n + (R.uniform(-.004, .004) if 0 < i < n else 0)) for i in range(n + 1)]; top = [(x + (R.uniform(-.010, .010) if 0 < i < n else 0), q - deep * k) for i, ((x, q), k) in enumerate(zip(low, (0, .50, .82, 1, .92, .80, .42, 0)))]
+        f.glaze([*low, *[(x, q + .030) for x, q in low[::-1]]], '#4a200c', .38, .008); f.poly([*top, *low[::-1]], '#8a4526')
+        for i in range(0, n, 2): f.poly([top[i], top[i + 1], low[i + 1], low[i]], '#a45832')      # every other face turns to the light
+        f.poly([*top, *[(x, q - .013 * math.sin(i / n * math.pi)) for i, (x, q) in enumerate(top)][::-1]], '#e0a477')      # the trodden edge
+        for i in (2, 5): x, q = low[i]; r = deep * .55; f.poly([(x - r, q + .010), (x - r * .3, q - r * .42), (x + r * .35, q - r * .30), (x + r * 1.1, q + .012)], '#bd7448'); f.poly([(x + r * .05, q + .012), (x + r * .35, q - r * .30), (x + r * 1.1, q + .012)], '#8f4d2c')      # earth that has slid down
+    bank(-.26, .14, -.175, .042, .012, 2); bank(-.45, -.10, -.080, .046, .030, 3); bank(-.07, .46, .010, .066, .045, 5); bank(-.33, .14, .165, .066, .035, 9)
+    for x, y, r in ((.27, .185, .070), (.36, .150, .045)): f.shade(x + r * .3, y + .004, r * 1.2, r * .30); l = [(x - r, y), (x - r * .55, y - r * .34), (x - r * .1, y - r * .62), (x + r * .3, y - r * .44), (x + r, y)]; f.poly([*l, (x + r * .1, y + r * .16)], '#cd8759'); f.poly([l[2], *l[3:], (x + r * .1, y + r * .16)], '#8f4d2c')
+    f.bush(.27, -.235, .055, '#6f7434', '#3f4620'); f.bush(-.19, -.262, .060, '#8b7a58', '#524a2a'); f.bush(-.075, -.300, .062, '#6b6f33', '#3b421f'); f.bush(.055, -.300, .066, '#747a36', '#3f4620'); f.stone(.175, -.255, .060, '#7f7a70'); f.bush(.30, -.085, .060); f.bush(-.37, .095, .058); f.bush(-.29, .235, .050); f.tufts([(-.43, -.02), (.08, .045), (.42, .115), (.02, .265), (-.10, .02)], '#989045'); return f
 
-def pust(v, high):      # waste land: stones, a dead tree, a bare rock, waves of sand
-    f = Field(v + 41, high); light, dark = [('#a9a063', '#80783f'), ('#c9a378', '#a17a52'), ('#c6b08a', '#9c8560'), ('#c29a72', '#97714e')][v]; f.ground(light, dark, [(mix(light, dark, .22), [(-.34, .02), (-.08, -.15), (.27, -.10), (.36, .06), (.05, .20), (-.24, .15)]), (light, [(-.22, .03), (-.03, -.08), (.18, -.05), (.22, .06), (.02, .12)])])
-    def dead(x, y, h):
-        f.shade(x + h * .2, y + .002, h * .34, h * .07)
-        for a, b, w in (((0, 0), (.03, .52), .085), ((.02, .34), (-.24, .70), .045), ((.03, .48), (.22, .84), .042), ((.03, .50), (-.05, .98), .036), ((-.13, .53), (-.32, .56), .026), ((.13, .67), (.33, .70), .024)): f.line([(x + a[0] * h, y - a[1] * h), (x + b[0] * h, y - b[1] * h)], '#5d4a38', w * h)
-        f.line([(x - .02 * h, y), (x + .012 * h, y - .5 * h)], '#8d745a', .024 * h)
-    if v == 0: spots = [(math.cos(t) * .29, math.sin(t) * .175 + .01, r) for t, r in ((.35, .046), (1.1, .036), (1.85, .044), (2.7, .034), (3.5, .046), (4.25, .038), (4.95, .044), (5.7, .036))]
-    elif v == 1: spots = [(-.33, .09, .048), (-.24, .14, .030), (.34, .11, .044), (.10, .275, .036), (.26, -.13, .036)]
-    elif v == 2: spots = [(-.36, .10, .036), (.30, .16, .050), (.21, .20, .028), (-.12, .27, .034), (.36, -.04, .036)]
-    else: spots = [(.34, .075, .050), (.26, .12, .030), (-.33, .135, .040), (.02, -.235, .040)]
+def pust(v, high):      # waste land, each with what is left on it: a ring of stones, a tower with its wall, a hut, burnt beams
+    f = Field(v + 41, high); light, dark = [('#8c7d45', '#7c7040'), ('#ae8a5e', '#9f7c55'), ('#a78a62', '#987d59'), ('#a68460', '#957453')][v]; f.ground(light, dark, [(mix(light, '#d8bd84', .22), [(-.24, .03), (-.05, -.09), (.18, -.06), (.24, .06), (.03, .13)])])
+    spots = [(-.36, -.10), (-.18, -.21), (.17, -.22), (.37, -.09), (-.42, .06), (.42, .08), (-.27, .19), (.26, .195), (-.02, .29), (.08, .215), (-.12, -.285)]; f.drift('#5f5a2b' if v == 0 else '#7d5f56', [(x, y, .050 + .02 * f.R.random()) for x, y in spots[::2]], .55); f.drift('#a3924c' if v == 0 else '#c19a52', [(x, y, .045 + .02 * f.R.random()) for x, y in spots[1::2]], .6); S, L, D = '#8d8468', '#a59b7c', '#4f4733'
+    def wall(pts, h):      # broken off at another height at every joint
+        for (a, b), k in zip(zip(pts, pts[1:]), h): f.shade((a[0] + b[0]) / 2 + .015, (a[1] + b[1]) / 2 + .004, abs(b[0] - a[0]) * .6 + .012, .014); f.poly([a, b, (b[0], b[1] - k * .7), between(a, b, .5, 0, -k), (a[0], a[1] - k * .85)], L if b[0] - a[0] > abs(b[1] - a[1]) * 2 or b[1] < a[1] else mix(S, D, .45)); f.line([(a[0], a[1] - k * .85), between(a, b, .5, 0, -k), (b[0], b[1] - k * .7)], '#c0b590', .008)
+    if v == 0:
+        for x, y in sorted([(math.cos(t) * .275, math.sin(t) * .165 + .01) for t in [i * 2 * math.pi / 11 + .3 for i in range(11)]], key=lambda p: p[1]): f.upright(x, y + .02, .080 + f.R.random() * .022)
+    if v == 1:
+        wall([(-.27, .07), (-.24, -.02), (-.17, -.085)], (.05, .055)); wall([(-.17, -.085), (-.05, -.115), (.07, -.115)], (.055, .030)); x, y = .165, -.045; f.shade(x + .06, y + .004, .11, .030); w, h = .075, .165; f.poly([(x - w, y), (x - w, y - h * .92), (x - w * .4, y - h), (x + w * .2, y - h * .80), (x + w, y - h * .95), (x + w, y), (x + w * .5, y + .022), (x - w * .5, y + .022)], L); f.poly([(x + w * .15, y + .024), (x + w * .15, y - h * .80), (x + w, y - h * .95), (x + w, y), (x + w * .5, y + .022)], mix(S, D, .55)); f.poly([(x - w * .93, y - h * .92), (x - w * .4, y - h), (x + w * .2, y - h * .80), (x + w * .93, y - h * .95), (x + w * .4, y - h * .70), (x - w * .4, y - h * .72)], D); f.poly([(x - w * .55, y - .055), (x - w * .55, y - .085), (x - w * .25, y - .085), (x - w * .25, y - .055)], D)
+        wall([(-.25, .10), (-.14, .145)], (.045,)); f.shade(.0, .165, .08, .014); f.poly([(-.075, .165), (-.075, .085), (-.03, .055), (.03, .055), (.075, .085), (.075, .165), (.035, .165), (.035, .110), (0, .085), (-.035, .110), (-.035, .165)], L); f.poly([(.035, .165), (.035, .110), (0, .085), (.012, .078), (.052, .106), (.052, .165)], D); wall([(.10, .160), (.21, .130), (.29, .085)], (.035, .045)); f.stone(.33, .02, .035, S); f.stone(-.33, .135, .032, S)
+    if v == 2:
+        x, y = -.07, -.045; f.shade(x + .02, y + .012, .17, .040); f.poly([(x - .12, y - .02), (x - .12, y - .150), (x - .105, y - .235), (x - .045, y - .235), (x - .035, y - .175), (x, y - .115), (x, y + .015)], L); f.poly([(x, y + .015), (x, y - .115), (x + .045, y - .085), (x + .085, y - .125), (x + .125, y - .075), (x + .125, y - .02)], mix(S, D, .45)); f.poly([(x - .060, y - .235), (x - .045, y - .235), (x - .035, y - .175), (x - .050, y - .160)], mix(S, D, .55)); f.poly([(x - .085, y - .012), (x - .085, y - .085), (x - .045, y - .078), (x - .045, y - .002)], '#2f281c'); f.line([(x, y - .115), (x + .085, y - .165)], '#4f3a26', .012); f.line([(x + .02, y - .105), (x + .05, y - .155)], '#4f3a26', .010)
+        wall([(-.33, -.045), (-.30, .03), (-.20, .065)], (.035, .035)); dead(f, .13, -.075, .15); f.shade(.235, .008, .05, .014); f.poly([(.185, .0), (.185, -.040), (.275, -.040), (.275, .0), (.23, .014)], S); f.oval(.23, -.040, .045, .016, '#2f281c'); f.stone(.17, .195, .040, S); f.stone(-.17, .235, .030, S)
     if v == 3:
-        for y, a, b in ((-.165, -.24, .22), (-.02, -.44, -.17), (.0, .17, .42), (.20, -.24, .24)): l = curve([(a, y + .02), (a + (b - a) * .3, y - .014), (a + (b - a) * .7, y + .006), (b, y + .02)]); f.poly([*l, *[(x, q + .020 * math.sin(math.pi * i / (len(l) - 1))) for i, (x, q) in [*enumerate(l)][::-1]]], '#a57d57'); f.line(l, '#e2c096', .007)
-    if v == 2: f.shade(-.03, -.125, .27, .030); f.peak((-.10, -.335), (-.29, -.12), (.10, -.125), (-.06, -.10), '#b9ad98', '#77695f', 0, 3); f.peak((.10, -.255), (-.01, -.105), (.24, -.115), (.13, -.09), '#c2b6a0', '#7f7165', 0, 6)
-    for x, y, r in sorted(spots, key=lambda s: s[1]): f.stone(x, y, r, '#99907f' if v else '#8f8a76')
-    if v == 1: dead(-.13, -.10, .22)
-    if v == 3: dead(-.24, -.075, .17)
-    for x, y in {0: ((-.38, .11), (.40, .10), (.0, .30)), 1: ((.36, -.02), (-.05, .27)), 2: ((-.30, .17), (.12, .27)), 3: ((.12, .26), (-.12, -.21))}[v]: f.tuft(x, y, .040, '#7d7a3a')
-    return f
+        def frame(x, y, s):      # what is left of a burnt house: posts, a ridge beam, ashes
+            f.glaze(blot(x, y - .01 * s, .115 * s, .042 * s, f.R), '#231b14', .75, .004)
+            for a, b in (((-.09, 0), (-.09, -.055)), ((.02, .022), (.02, -.045)), ((.095, -.012), (.095, -.085)), ((-.09, -.05), (.0, -.115)), ((.0, -.115), (.095, -.08)), ((.02, -.04), (.045, -.10)), ((-.09, -.012), (.02, .012)), ((.02, .012), (.095, -.02))): f.line([(x + a[0] * s, y + a[1] * s), (x + b[0] * s, y + b[1] * s)], '#32271d', .017 * s)
+        frame(-.12, -.115, 1.05); frame(.27, .085, 1.05); frame(-.30, .055, .75); f.glaze(blot(.19, -.105, .085, .032, f.R), '#231b14', .7, .004); f.poly([(.155, -.095), (.165, -.150), (.18, -.155), (.18, -.215), (.215, -.215), (.215, -.150), (.23, -.140), (.235, -.095), (.195, -.085)], S); f.poly([(.200, -.086), (.200, -.215), (.215, -.215), (.215, -.150), (.23, -.140), (.235, -.095)], D); f.glaze(blot(-.02, .205, .11, .034, f.R), '#231b14', .7, .004); f.line([(-.12, .200), (.07, .215)], '#32271d', .016); f.line([(-.06, .215), (.03, .175)], '#32271d', .014)
+    f.tufts([(-.40, .015), (.38, .165), (-.16, .285), (.29, -.185)], '#8f8340'); return f
+def dead(f, x, y, h):
+    f.shade(x + h * .2, y + .002, h * .34, h * .07)
+    for a, b, w in (((0, 0), (.03, .52), .085), ((.02, .34), (-.24, .70), .05), ((.03, .48), (.22, .84), .05), ((.03, .50), (-.05, .98), .042), ((.13, .67), (.33, .70), .03)): f.line([(x + a[0] * h, y - a[1] * h), (x + b[0] * h, y - b[1] * h)], '#4f3d2c', w * h)
 
-def grass(w=1080, h=720):      # the ground between the fields and along the coast: one green, a little lighter and darker in broad soft spots; it repeats without a seam
-    R = np.random.default_rng(5); X, Y = np.meshgrid(np.arange(w) / w, np.arange(h) / h); n = sum(math.pow(.75, i) * np.sin(2 * math.pi * (a * X + b * Y) + c) for i, (a, b, c) in enumerate(zip(R.integers(-5, 6, 9), R.integers(1, 5, 9), R.random(9) * 7))); k = (.5 + .5 * np.tanh(n * .9))[..., None]
-    return Image.fromarray((np.array(rgb('#98a046')) * (1 - k) + np.array(rgb('#aeb055')) * k + .5).astype('uint8'))
+def grass(like, w=540, h=360):      # the ground between the fields and along the coast: one green, a little lighter and darker in broad soft spots; it repeats without a seam
+    R = np.random.default_rng(5); X, Y = np.meshgrid(np.arange(w) / w, np.arange(h) / h); n = sum(math.pow(.75, i) * np.sin(2 * math.pi * (a * X + b * Y) + c) for i, (a, b, c) in enumerate(zip(R.integers(-5, 6, 9), R.integers(1, 5, 9), R.random(9) * 7))); k = np.tanh(n * .9)[..., None]; k -= k.mean()
+    return Image.fromarray((mean(like) * (1 + .07 * k) + .5).clip(0, 255).astype('uint8'))
 
 KINDS = {'las': las, 'gory': gory, 'zboze': zboze, 'owce': owce, 'glina': glina, 'pust': pust}
-def picture(name, high): return KINDS[name[:-1]](int(name[-1]), high).out()
+def picture(name, like): return KINDS[name[:-1]](int(name[-1]), like.height * 1.25).out(like)
+fields = lambda parts: [f[:-5] for f in sorted(os.listdir(parts)) if f.endswith('.webp') and f[:-6] in KINDS]
 
 def build(parts, out):
-    os.makedirs(out); names = [f[:-5] for f in sorted(os.listdir(parts)) if f.endswith('.webp') and f[:-6] in KINDS]
-    for n in names: picture(n, 2 * Image.open(f'{parts}/{n}.webp').height).save(f'{out}/{n}.webp', quality=90, method=4)
-    grass().save(f'{out}/trawa.webp', quality=80); return [*names, 'trawa']
+    os.makedirs(out); names = fields(parts); load = lambda n: Image.open(f'{parts}/{n}.webp').convert('RGBA')
+    for n in names:
+        like = load(n); im = picture(n, like); far = np.abs(mean(im) - mean(like)).max(); assert far < 3, f'{n}: its mean colour is {far:.1f} away from the detailed picture'; im.save(f'{out}/{n}.webp', quality=86, method=4)
+    grass(load('trawa')).save(f'{out}/trawa.webp', quality=80); return [*names, 'trawa']
 
 if __name__ == '__main__':
-    parts, to = sys.argv[1:]; names = [f[:-5] for f in sorted(os.listdir(f'{parts}/parts')) if f.endswith('.webp') and f[:-6] in KINDS]; sheet = Image.new('RGB', (4 * 776, -(-len(names) // 4) * 590), (60, 110, 115))
-    for i, n in enumerate(names): im = picture(n, 2 * Image.open(f'{parts}/parts/{n}.webp').height); sheet.paste(im, (i % 4 * 776, i // 4 * 590 + 584 - im.height), im)
+    parts, to = sys.argv[1:]; names = fields(f'{parts}/parts'); sheet = Image.new('RGB', (6 * 400, -(-len(names) // 3) * 306), (148, 148, 51))
+    for i, n in enumerate(names):
+        like = Image.open(f'{parts}/parts/{n}.webp').convert('RGBA'); im = picture(n, like).resize(like.size, Image.LANCZOS)
+        for k, p in enumerate((like, im)): sheet.paste(p, ((i % 3 * 2 + k) * 400 + 8, i // 3 * 306 + 300 - p.height), p)
     sheet.save(to)
