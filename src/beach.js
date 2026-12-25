@@ -90,5 +90,30 @@
       } }
     return list.sort((a, b) => a.y - b.y);
   }
-  root.OstojaBeach = { lay, things, coast, STYLES };
+  // ---- The shore of the picture quality "Simple fields": no pictures, one plain band of rock, earth or sand that goes from the edge of the land down into the water, all around, so the island never looks cut off. out: how far its foot lies outside, down: how much lower, for a shore we look at from the front
+  const BANDS = { klif: { out: .115, down: .205, hues: [[122, 117, 106], [58, 57, 60]] }, skarpa: { out: .135, down: .165, hues: [[152, 135, 86], [86, 74, 48]] }, plaza: { out: .235, down: .035, hues: [[213, 180, 134], [168, 146, 108]] } }, bands = new WeakMap();
+  // The band as loops of points once around each piece of land: { x, y the edge of the land, u, v the foot, k how far we look at it from the front, light, sand }
+  function drawn(spec) {
+    let done = bands.get(spec.cells); if (done) return done; const { ENDS, corner } = B(), S = root.OstojaMap.STEP, at = new Set(spec.cells.map(c => `${c.q},${c.r}`)), id = p => `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`, edges = new Map(), grain = noise((spec.seed ?? 1) % 97), N = 5;
+    for (const c of spec.cells) for (const e in ENDS) if (!at.has(`${c.q + S[e][0]},${c.r + S[e][1]}`)) { const a = corner(c, ENDS[e][0]), b = corner(c, ENDS[e][1]); edges.set(id(a), { a, b, to: id(b), kind: BANDS[c.shore] || BANDS.klif }); }
+    done = []; while (edges.size) {
+      let k = edges.keys().next().value; const raw = []; while (edges.has(k)) { const { a, b, to, kind } = edges.get(k), dx = b[0] - a[0], dy = (b[1] - a[1]) / K, l = Math.hypot(dx, dy); edges.delete(k); for (let i = 0; i < N; i++) raw.push({ x: a[0] + (b[0] - a[0]) * i / N, y: a[1] + (b[1] - a[1]) * i / N, nx: dy / l, ny: -dx / l, kind }); k = to; }
+      const n = raw.length, mean = (i, f, r) => { let t = 0; for (let j = -r; j <= r; j++) t += f(raw[(i + j + n) % n]); return t / (2 * r + 1); };
+      done.push(raw.map((p, i) => { const nx = mean(i, o => o.nx, 2), ny = mean(i, o => o.ny, 2), k = ease(-.55, .55, ny), g = grain(p.x * 5.1, p.y * 7.3, 11), sand = mean(i, o => o.kind === BANDS.plaza ? 1 : 0, 2), out = mean(i, o => o.kind.out, 3) * (1 + .34 * g), down = mean(i, o => o.kind.down, 3) * (.14 + .86 * k) * (1 + .30 * grain(p.x * 6.3, p.y * 5.9, 12)); return { x: p.x, y: p.y, u: p.x + nx * out, v: p.y + ny * out * K * (1 + .3 * (1 - k)) + down, k, sand, light: .5 - nx * .34 + grain(p.x * 9.7, p.y * 8.9, 13) * .26, hues: p.kind.hues }; }));
+    }
+    bands.set(spec.cells, done); return done;
+  }
+  // Paints the band on g. X, Y: canvas pixels of a place on the ground; off(x, y, r): nothing of it falls on this canvas
+  function band(g, spec, W, X, Y, off = () => false) {
+    const list = drawn(spec).flatMap(l => l.map((a, i) => [a, l[(i + 1) % l.length]])).filter(([a]) => !off(a.x, a.y, .5)).sort((a, b) => a[0].v - b[0].v), tone = ([hi, lo], k) => `rgb(${hi.map((v, i) => Math.round(lo[i] + (v - lo[i]) * Math.min(1.12, Math.max(0, k))))})`; g.lineWidth = 1; g.lineJoin = 'round';
+    const face = (a, b, p, q, col) => { g.fillStyle = g.strokeStyle = col; g.beginPath(); for (const [o, k] of [[a, p], [b, p], [b, q], [a, q]]) g.lineTo(X(o.x + (o.u - o.x) * k), Y(o.y + (o.v - o.y) * k)); g.closePath(); g.fill(); g.stroke(); };
+    for (const [a, b] of list) { face(a, b, 0, 1, tone(a.hues, a.light + .22)); face(a, b, a.sand > .5 ? .72 : .5 + .3 * a.light, 1, tone(a.hues, a.light - .20)); }      // its foot is wet and darker
+  }
+  // The water around it, already on the bent ground (to: place on the ground -> canvas pixel): the dark reflection, and the shallows with a thin waterline. Plain strokes, nothing is blurred
+  function water(spec, W, to, dark, bright) {
+    const loops = drawn(spec), trace = (g, down = 0) => { g.beginPath(); for (const l of loops) { l.forEach((p, i) => { const q = to(p.u, p.v + down * p.k); if (i) g.lineTo(...q); else g.moveTo(...q); }); g.closePath(); } }, d = dark.getContext('2d'), b = bright.getContext('2d'); d.lineJoin = b.lineJoin = 'round';
+    d.fillStyle = 'rgba(16,44,50,.17)'; for (let i = 1; i <= 7; i++) { trace(d, i * .03); d.fill(); }
+    b.strokeStyle = 'rgba(110,170,160,.03)'; for (let i = 1; i <= 8; i++) { b.lineWidth = i * .055 * W; trace(b); b.stroke(); } b.strokeStyle = 'rgba(207,226,221,.30)'; b.lineWidth = Math.max(1, .022 * W); trace(b); b.stroke();
+  }
+  root.OstojaBeach = { lay, things, coast, drawn, band, water, STYLES };
 })(globalThis);

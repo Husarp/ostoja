@@ -5,6 +5,9 @@
   // the whole island: land, what lies in the water around it, the lights of the windows (the last two half as large, they are soft)
   function* whole(want, W, F, art, s) {
     const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s, x: 0, y: 0, w: F.w, h: F.h, whole: true, half: true, bands: ROWS });
+    if (want.simple) {      // the water around the drawn shore (src/beach.js): soft and quiet, so half as large is enough
+      const k = s / 2, L = OstojaBoard.lens(want, W, F.ox, F.oy, F.w, F.h, want.cells), [dark, bright] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = Math.ceil(d.land.width / 2); c.height = Math.ceil(d.land.height / 2); return c; }); OstojaBeach.water(want, W * k, (x, y) => L.to(F.ox + x * W, F.oy + y * W).map(v => v * k), dark, bright); yield dark; yield bright; zero(d.coast, d.mirror, d.shoal); return { land: d.land, dark, bright, lamps: d.lights };
+    }
     const { dark, bright } = yield* OstojaSea.nearing(d, W * s / 2 / 230, d.coast.width, d.coast.height, ROWS); zero(d.coast, d.mirror, d.shoal);      // shallows and dark reflections under the cliffs, as in the big scene (src/sea.js)
     return { land: d.land, dark, bright, lamps: d.lights };
   }
@@ -24,8 +27,8 @@
   function* patches(want, W, F, art, s, rects) { const out = {}; for (const [i, [x, y, w, h]] of rects.entries()) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s, x: x / s, y: y / s, w: w / s, h: h / s, half: true, bands: ROWS }); zero(d.coast, d.mirror, d.shoal); out[`${i}a`] = d.land; out[`${i}b`] = d.lights; } return out; }
   // a small flat piece of a map, for the settings
   function* scrap(want, W, F, art) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s: 1, x: 0, y: 0, w: F.w, h: F.h, whole: true, bare: true, bands: ROWS }); zero(d.coast, d.mirror, d.shoal); return { land: d.land, lights: d.lights }; }
-  // only the pictures this island needs are held: its fields, its coast, the harbours, and the houses of those who play
-  const needs = want => { const teams = new Set(want.houses.map(h => String(h.team))), fields = new Set(want.cells.map(c => c.t + c.v)), ground = /^(klif|skarpa|skala|tyl|pl-|rzecz|droga-|nr-|trawa$|zwir$|piasek$|brzeg-)/; return n => { if (fields.has(n) || ground.test(n)) return true; const m = /^(?:port[abc](?:-m)?|wies\d|miasto\d)-(n|n-l|l|\d)$/.exec(n); return !!m && (!/\d/.test(m[1]) || teams.has(m[1])); }; };
+  // only the pictures this island needs are held: its fields, its coast (with simple fields it is drawn, not pasted: drawn), the harbours, and the houses of those who play
+  const needs = want => { const teams = new Set(want.houses.map(h => String(h.team))), fields = new Set(want.cells.map(c => c.t + c.v)), ground = want.simple || want.drawn ? /^(droga-|nr-|trawa$)/ : /^(klif|skarpa|skala|tyl|pl-|rzecz|droga-|nr-|trawa$|zwir$|piasek$|brzeg-)/; return n => { if (fields.has(n) || ground.test(n)) return true; const m = /^(?:port[abc](?:-m)?|wies\d|miasto\d)-(n|n-l|l|\d)$/.exec(n); return !!m && (!/\d/.test(m[1]) || teams.has(m[1])); }; };
   // the part of the island a job shows, for the large pictures: its fields, and the harbours and houses beside them (areas: [x, y, w, h] in picture pixels)
   const shown = (want, W, F, areas) => {
     const L = OstojaBoard.lens(want, W, F.ox, F.oy, F.w, F.h, want.cells), id = o => `${o.q},${o.r}`, near = (rim, l = want.cells.filter(c => { const [x, y] = OstojaBoard.centre(c), [u, v] = L.to(F.ox + x * W, F.oy + y * W); return areas.some(([ax, ay, aw, ah]) => u > ax - rim * W && u < ax + aw + rim * W && v > ay - rim * W && v < ay + ah + rim * W); })) => [l, new Set(l.map(id))];
@@ -40,7 +43,7 @@
     breath = (() => { const c = new MessageChannel(), line = []; c.port1.onmessage = () => line.shift()(); return () => new Promise(ok => { line.push(ok); c.port2.postMessage(0); }); })();      // what has come in meanwhile is heard now (a timer would wait 4 ms every time)
     flush = c => c?.width && c.height ? createImageBitmap(c, 0, 0, 1, 1).then(b => b.close()) : 0;
   }
-  const picture = (dir, n, w) => fetch(`${dir}/${n}.webp`).then(r => { if (!r.ok) throw new Error(`picture missing: ${n}`); return r.blob(); }).then(b => createImageBitmap(b, w ? { resizeWidth: w, resizeQuality: 'high' } : {}));
+  const picture = (dir, n) => fetch(`${dir}/${n}.webp`).then(r => { if (!r.ok) throw new Error(`picture missing: ${n}`); return r.blob(); }).then(b => createImageBitmap(b));
   // the sky: { make, hour, seconds, date } -> back (the sky without its sun and moon), front (clouds and hills over them), glint (the light on the water, only if it changed), sun and moon { r, canvas } (only if they changed). make: { w, core, horizon, deep, seed, ratio, soft, style } for a new sky; the last one stays
   if (inside && root.name === 'sky') {
     const art = {}, all = Promise.all(Object.keys(OSTOJA_PARTS).filter(n => /^(n-|dal-g$|wzgorza)/.test(n)).map(async n => { art[n] = await picture('parts', n); })); let air = null, line = all.catch(() => {});
@@ -56,14 +59,14 @@
 
   // ---- the island. Jobs come one after the other; between two short turns it listens, so a job nobody wants any more ends at once
   if (inside && root.name !== 'sky') {
-    const loaded = { parts: new Map(), big: new Map(), far: new Map(), simple: new Map(), clear: new Map() }, jobs = [], cells = new Map(), running = [], QUIET = 40_000, HELD = 15e6; let tidy = 0;
-    const load = (dir, n) => { const m = loaded[dir]; if (!m.has(n)) m.set(n, dir === 'clear' ? picture('simple', n) : picture(dir, n, dir === 'simple' && n !== 'trawa' && OSTOJA_PARTS[n][0])); return m.get(n); };      // clear: the simple fields as large as they are, for the closest zoom; else half of that is enough
-    const pictures = { parts: {}, big: {}, far: {}, simple: {}, clear: {} };      // name -> picture; one list each, so that what is made from them (src/roads.js) is kept
+    const loaded = { parts: new Map(), big: new Map(), far: new Map(), simple: new Map() }, jobs = [], cells = new Map(), running = [], QUIET = 40_000, HELD = 15e6; let tidy = 0;
+    const load = (dir, n) => { const m = loaded[dir]; if (!m.has(n)) m.set(n, picture(dir, n)); return m.get(n); };
+    const pictures = { parts: {}, big: {}, far: {}, simple: {} };      // name -> picture; one list each, so that what is made from them (src/roads.js) is kept
     async function gather(want, big, far) {      // big: [x, y, w, h] of what is shown closely, which gets the large pictures; far: the plain pictures for the whole island; what has none is taken from the others
       const need = needs(want), get = async (dir, names, which = need) => { await Promise.all(names.filter(n => which(n) && !(n in pictures[dir])).map(async n => { pictures[dir][n] = await load(dir, n); })); };
       if (want.simple) {      // simple fields at every zoom; all the rest as it would be without them
-        const own = new Set(root.OSTOJA_SIMPLE), close = big && large(shown(want, ...big)), rest = { ...want, simple: false, cells: want.cells.map(c => own.has(c.t + c.v) ? { ...c, t: '' } : c) }, [list] = await Promise.all([gather(rest, big, far), get(big ? 'clear' : 'simple', [...own], close || need)]);
-        const key = big ? 'nearS' : far ? 'farS' : 'partsS', out = pictures[key] ??= {}; return Object.assign(out, list, big ? pictures.clear : pictures.simple);
+        const own = new Set(root.OSTOJA_SIMPLE), rest = { ...want, simple: false, drawn: true, cells: want.cells.map(c => own.has(c.t + c.v) ? { ...c, t: '' } : c) }, [list] = await Promise.all([gather(rest, big, far), get('simple', [...own])]);
+        const key = big ? 'nearS' : far ? 'farS' : 'partsS', out = pictures[key] ??= {}; return Object.assign(out, list, pictures.simple);
       }
       if (far) { const plain = root.OSTOJA_FAR || [], all = new Set(plain); await Promise.all([get('far', plain), get('parts', Object.keys(OSTOJA_PARTS).filter(n => !all.has(n)))]); for (const n in pictures.parts) if (!all.has(n)) pictures.far[n] = pictures.parts[n]; return pictures.far; }
       const close = big && large(shown(want, ...big)); await Promise.all([get('parts', Object.keys(OSTOJA_PARTS)), big && get('big', OSTOJA_BIG, close)]); if (!big) return pictures.parts;
@@ -72,7 +75,7 @@
       if (running.length < 2) for (const n of Object.keys(pictures.big)) { if (held <= HELD || close(n)) continue; const b = pictures.big[n]; held -= b.width * b.height; b.close(); delete pictures.big[n]; loaded.big.delete(n); if (pictures.near) pictures.near[n] = pictures.parts[n]; }
       const near = pictures.near ??= {}; for (const l of [pictures.parts, pictures.big]) for (const n in l) near[n] = l[n]; return near;
     }
-    const free = () => { for (const p of loaded.big.values()) p.then(b => b.close(), () => {}); loaded.big.clear(); pictures.big = {}; pictures.near = null; for (const p of loaded.clear.values()) p.then(b => b.close(), () => {}); loaded.clear.clear(); pictures.clear = {}; pictures.nearS = null; };      // the large pictures are given back when nobody has looked closely for a while
+    const free = () => { for (const p of loaded.big.values()) p.then(b => b.close(), () => {}); loaded.big.clear(); pictures.big = {}; pictures.near = null; pictures.nearS = null; };      // the large pictures are given back when nobody has looked closely for a while
     async function next() { while (!running.length && jobs.length) await run(jobs.shift()); }
     async function run(o) {      // o.first: somebody is looking at that place now, so it is done before what is just being drawn
       running.push(o); try {
@@ -86,7 +89,7 @@
       if (o.isle && o.cells) { cells.set(o.isle, o.cells); for (const k of cells.keys()) if (cells.size > 3) cells.delete(k); }
       if (o.stop) { const r = running.find(j => j.id === o.stop); if (r) r.off = true; const i = jobs.findIndex(j => j.id === o.stop); if (i >= 0) jobs.splice(i, 1); } else if (o.kind) { o.want.cells = cells.get(o.isle); jobs.push(o); next(); }
     };
-    try { const g = new OffscreenCanvas(8, 8).getContext('2d'); g.filter = 'blur(1px)'; if (g.filter !== 'blur(1px)') throw new Error('no filter'); postMessage({ ready: true }); gather({ houses: [], cells: [] }, false, true).then(() => gather({ houses: [], cells: [] })).catch(() => {}); } catch (e) { postMessage({ error: String(e?.message || e) }); }      // the pictures every island needs are fetched and decoded before the first one is asked for
+    try { const g = new OffscreenCanvas(8, 8).getContext('2d'); g.filter = 'blur(1px)'; if (g.filter !== 'blur(1px)') throw new Error('no filter'); postMessage({ ready: true }); const first = { houses: [], cells: [], simple: root.name === 'simple' }; gather(first, false, true).then(() => gather(first)).catch(() => {}); } catch (e) { postMessage({ error: String(e?.message || e) }); }      // the pictures every island needs are fetched and decoded before the first one is asked for
   }
 
   // ---- a finished picture on the page: a canvas that only shows it (moving it costs the browser far less than moving a canvas somebody may draw on, and nothing is copied when it arrives); where there is no such thing, a plain canvas.
@@ -99,7 +102,7 @@
   function open() {
     if (desk || inside) return desk; desk = { ready: false, dead: false, get waiting() { return !desk.ready && !desk.dead; }, when: f => late.push(f), ask, close }; const late = [], told = () => late.splice(0).forEach(f => f());
     const waiting = new Map(), die = why => { if (desk.dead) return; desk.dead = true; desk.ready = false; desk.why = why; w?.terminate(); clearTimeout(limit); const lost = [...waiting.values()]; waiting.clear(); told(); for (const j of lost) j.fail?.(); }, known = []; let w = null; const limit = setTimeout(() => die('no answer'), 3000); limit.unref?.();
-    try { if (!root.Worker || !root.OffscreenCanvas || !root.createImageBitmap) throw new Error('no Worker'); w = new Worker('easel.js'); } catch (e) { die(e.message); return desk; }
+    try { if (!root.Worker || !root.OffscreenCanvas || !root.createImageBitmap) throw new Error('no Worker'); w = new Worker('easel.js', { name: root.OstojaView?.simple ? 'simple' : '' }); } catch (e) { die(e.message); return desk; }
     w.onerror = e => { e.preventDefault?.(); die(e.message || 'the Worker did not start'); }; w.onmessage = ({ data: o }) => {
       if (o.ready) { clearTimeout(limit); desk.ready = true; return told(); } if (!o.id) return die(o.error); const j = waiting.get(o.id); waiting.delete(o.id);
       if (o.error) { if (j) waiting.set(o.id, j); return die(o.error); } if (!j) { o.out.forEach(([, b]) => b.close()); return; }
