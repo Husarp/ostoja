@@ -33,7 +33,7 @@ test('a new game starts with bots of the middle level; the button of a bot opens
   p.tap('level:3'); p.tap('seat:3=open'); assert.match(p.html(), /data-a="level:3"[^>]*><i class="ic i-ludzie"><\/i><span>Gracz</); p.tap('level:3'); p.tap('close'); assert.equal(p.st.set.seats[3].local, 1); p.tap('start'); assert.deepEqual([p.st.game.levels[1], p.st.game.levels[2], p.st.game.people], [2, 4, [0, 3]]); assert.deepEqual(p.faults, []); p.end();
 });
 test('the name plates of a game show the level of every bot and none for a person', () => {
-  const p = table({ seats: 4, people: 1 }); p.st.game.levels = [2, 2, 0, 4]; p.st.game.s = { ...p.st.game.s }; p.see(); const q = table({ seats: 3 }); q.see(); const row = q.see().split('who:'); assert.match(row[2], /^1".*p-bs-2 dy-b/); assert.doesNotMatch(row[1], /p-bs-/); p.end(); q.end();
+  const p = table({ seats: 4, people: 1 }); p.st.game.levels = [2, 2, 0, 4]; p.st.game.s = { ...p.st.game.s }; p.see(); const q = table({ seats: 3 }); q.see(); const row = i => q.see().split('who:').find(x => x.startsWith(`${i}"`)); assert.match(row(1), /p-bs-2 dy-b/); assert.doesNotMatch(row(0).split('</button>')[0], /p-bs-/); p.end(); q.end();
 });
 test('the room: the host opens the same window at a bot, without a person in it; a new bot is of the middle level', async () => {
   const c = relay(), p = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: c.connect }); p.tap('go:online'); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, host: true, room: { ...ROOM, seats: [ROOM.seats[0], { bot: 0, name: 'Jagna' }, { bot: 4, name: 'Borys' }, {}] } });

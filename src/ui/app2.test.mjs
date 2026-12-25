@@ -86,7 +86,7 @@ test('19: tale cards: bought while building, held behind the goods, played from 
 test('19: the card everybody is shown says who plays what; medallions stand on the name plates, points never', () => {
   const p = table({ hands: [{ las: 1 }], more: { awards: { droga: 2, rycerze: null, porty: 0 } } }), g = p.st.game;
   g.s = { ...g.s, turn: 1, tales: g.s.tales.map((t, i) => i === 1 ? { jarmark: 1 } : t) }; p.play({ type: 'play', player: 1, kind: 'jarmark' }); assert.equal(g.cards.length, 1); const seen = p.see(); assert.match(seen, /data-a="next"/); assert.match(seen, /Jagna gra kartę/); assert.match(seen, /data-tale="jarmark"/); assert.match(seen, /2 za 1/); g.cards[0].at = 0; p.tap('next'); assert.doesNotMatch(p.see(), /data-tale/);
-  g.s = { ...g.s, awards: { droga: 2, rycerze: null, porty: 0 } }; const html = p.see(); assert.match(p.row.innerHTML, /p-aw-a-droga/); assert.match(p.row.innerHTML, /p-aw-a-porty/); p.DO.who('2'); assert.match(p.see(), /Borys: [^<]*najdłuższa droga/); assert.doesNotMatch(p.see(), /Borys: [^<]*towar/); assert.doesNotMatch(html.replace(/Jeden punkt[^<]*/g, ''), /punkt|pkt/); assert.deepEqual(p.faults, []); p.end();
+  g.s = { ...g.s, awards: { droga: 2, rycerze: null, porty: 0 } }; const html = p.see(); assert.match(p.row.innerHTML, /p-aw-a-droga/); assert.match(p.row.innerHTML, /p-aw-a-porty/); p.DO.who('2'); p.see(); assert.equal(p.st.game.say, 'Borys', 'a tap says the name only'); assert.doesNotMatch(html.replace(/Jeden punkt[^<]*/g, ''), /punkt|pkt/); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('11: statistics: a bar for every sum against the usual, the history newest first; at the end and from the menu', () => {
