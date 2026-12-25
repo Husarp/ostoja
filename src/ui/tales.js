@@ -17,15 +17,15 @@
     }
     // One card large, with what it asks for under it.
     function tale() {
-      const k = st.tale; if (!held().some(x => x[0] === k)) return tales(); const no = why(k), back = B('on', 'sheet:tales', `${ic('k-wroc')}${say('back')}`), two = (act_, label, ok = true) => `<div class="two">${back}${B('off', ok ? act_ : 'none', label, ok ? '' : 'off')}</div>`;
+      const k = st.tale; if (!held().some(x => x[0] === k)) return tales(); const no = why(k), back = B('on', 'sheet:tales', `${ic('k-wroc')}${say('back')}`), asks = key => `<div class="hd2"><h5>${say(key)}</h5>${c.crib.button('tale')}</div>`, two = (act_, label, ok = true) => `<div class="two">${back}${B('off', ok ? act_ : 'none', label, ok ? '' : 'off')}</div>`;
       const ask = () => {
-        if (k === 'danina') return `<h5>${say('tale.which')}</h5><div class="gds">${GOODS.map(g => btn(`askgood:${g}`, card(g, my()[g]), `gd${st.ask === g ? ' on' : ''}`, NAMES[g])).join('')}</div>${two(`tell:${k}`, `${ic('k-graj')}${say('play')}`, !!st.ask)}`;
-        if (k === 'wozy') { const n = Object.values(st.picks?.take || {}).reduce((a, b) => a + b, 0); return `<h5>${say('tale.two')}</h5>${picker('take', (g, p) => p)}${two(`tell:${k}`, `${ic('k-zgoda')}${say('tale.take', { n })}`, n === 2)}`; }
+        if (k === 'danina') return `${asks('tale.which')}<div class="gds">${GOODS.map(g => btn(`askgood:${g}`, card(g, my()[g]), `gd${st.ask === g ? ' on' : ''}`, NAMES[g])).join('')}</div>${two(`tell:${k}`, `${ic('k-graj')}${say('play')}`, !!st.ask)}`;
+        if (k === 'wozy') { const n = Object.values(st.picks?.take || {}).reduce((a, b) => a + b, 0); return `${asks('tale.two')}${picker('take', (g, p) => p)}${two(`tell:${k}`, `${ic('k-zgoda')}${say('tale.take', { n })}`, n === 2)}`; }
         if (k === 'dozynki') return `<p class="note">${say('tale.field')}</p>${two(`tellat:${k}`, `${ic('k-cel')}${say('tale.field.go')}`)}`;
         if (k === 'zaciag') return `<p class="note">${say('tale.home')}</p>${two(`tellat:${k}`, `${ic('k-cel')}${say('tale.home.go')}`)}`;
         return `<p class="note">${say(k === 'drogowcy' ? 'tale.roads' : 'tale.rate')}</p>${two(`tell:${k}`, `${ic('k-graj')}${say('play')}`)}`;
       };
-      return `<section class="one">${tc(k, 'big')}<div class="ask pn pn-okno">${no ? `<p class="note">${no}</p>${back}` : ask()}</div></section>`;
+      return `<section class="one">${tc(k, 'big')}<div class="ask pn pn-okno">${no ? `<p class="note">${no}</p>${back}` : ask()}</div></section>${c.crib.sheet('tale')}`;
     }
 
     // ---- for the other screens
