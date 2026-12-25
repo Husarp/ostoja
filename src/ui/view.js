@@ -1,5 +1,5 @@
 // The board on the phone: drag, zoom, tap. The island lies in perspective. It is drawn once per map into one picture and that picture is moved and stretched;
-// for closer zooms sharper pieces of it are laid on top. Where the browser can, a Worker draws all that (src/ui/easel.js), also in quiet moments ahead; else it is drawn here, the pieces once the view stands still. Only the player moves the view, never the game (review 4), but for a town that is placed (visit).
+// for closer zooms sharper pieces of it are laid on top. Where the browser can, a Worker draws all that (src/ui/easel.js), also in quiet moments ahead; else it is drawn here, the pieces once the view stands still. Only the player moves the view, never the game (review 4), but for a village or town that is placed (visit).
 // Every point goes through the same lens as the picture, forwards (pos, along) and back (tap). Signs above it keep their size.
 // All drawing comes in steps (OstojaBoard.drawing), a few milliseconds at a time, so the screen answers in between; what is on the screen stays until the new picture is complete.
 (root => {
@@ -195,25 +195,25 @@
     let ticking = false; const watch = () => { if (ticking || !meter || !root.requestAnimationFrame) return; ticking = true; let last = 0; const go = t => { if (last && painted && !root.document?.hidden) meter?.frame(t - last); last = t; if ((at.size || goal || P?.busy) && !signal?.aborted) root.requestAnimationFrame(go); else ticking = false; }; root.requestAnimationFrame(go); };      // counts the frames while something moves
     const lighter = () => { if (!F) return; if (!!spec.simple !== simple()) V.set(map); cover(); later(0); }; views.add(lighter); signal?.addEventListener('abort', () => views.delete(lighter)); V.shown = () => { if (F) lighter(); };      // the island is on the screen again: while it was hidden nothing was measured or drawn
     let goal = null, flight = 0; const halt = () => { if (goal) root.cancelAnimationFrame?.(flight); goal = null; };
-    function travel(to, glide, trek) {      // glide: true, or how many milliseconds; trek: this is the visit of a town (below), then what comes after; every other way there ends the visit
+    function travel(to, glide, trek) {      // glide: true, or how many milliseconds; trek: this is a visit (below), then what comes after; every other way there ends the visit
       halt(); if (!trek) trip = null; const there = () => { renew(); trek?.(); }; if (!glide || !root.requestAnimationFrame || root.document.hidden || root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { Object.assign(V, to); return there(); }
       const from = { x: V.x, y: V.y, z: V.z }, start = performance.now(), same = Math.abs(to.z / from.z - 1) < 1e-6; goal = to; later(0); watch();
       const step = () => { const t = Math.min(1, (performance.now() - start) / (glide === true ? 280 : glide)), e = !trek ? 1 - (1 - t) ** 3 : t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, z = from.z * (to.z / from.z) ** e, k = same ? e : (z - from.z) / (to.z - from.z); if (t === 1) { goal = null; Object.assign(V, to); return there(); } V.z = z; V.x = from.x + (to.x - from.x) * k; V.y = from.y + (to.y - from.y) * k; apply(); cover(); flight = root.requestAnimationFrame(step); };
       flight = root.requestAnimationFrame(step);
     }
-    // ---- the visit: when somebody places a town, the map glides there, a little closer, the town is built before one's eyes, and the map glides back. Nothing else ever moves it by itself.
-    // trip: { home, line: the towns still to be seen, there: the one that may begin, z, ms, stay }. A finger ends it and keeps the place; V.back(): the player does something else, so the map goes back to where it was
-    let trip = null, touched = -1e9; const at0 = (p, z) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(...p), [x, y] = bound({ x: bw / 2 - u * z, y: s.top + (bh - s.top - s.bottom) * .55 - v * z, z }); return { x, y, z }; };
-    function visit(o) {      // to the first town in line, or home after the last one
+    // ---- the visit: when somebody places a village or a town, the map glides there, a little closer, it is built before one's eyes, and the map glides back. Nothing else ever moves it by itself, a road neither: there are too many of them.
+    // trip: { home, line: the pieces still to be seen, there: the one that may begin, z, ms, stay, low: further down, a message lies above }. A finger ends it and keeps the place; V.back(): the player does something else, so the map goes back to where it was
+    let trip = null, free = 0; const at0 = (p, z, low) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(...p), [x, y] = bound({ x: bw / 2 - u * z, y: s.top + (bh - s.top - s.bottom) * (low ? .78 : .55) - v * z, z }); return { x, y, z }; };
+    function visit() {      // to the first piece in line, or home after the last one
       const t = trip; if (!t) return; const next = t.line[0]; if (!next) return void setTimeout(() => { if (trip === t && !t.line.length) { t.there = null; travel(t.home, t.ms, () => { if (trip === t) trip = null; }); } }, t.stay).unref?.();
-      const p = OstojaBoard.stand(spec.cells, next.one), to = at0(p, t.z), begin = () => { if (trip === t) t.there = next; }; if (Math.hypot(to.x - V.x, to.y - V.y) < 1 && Math.abs(to.z - V.z) < 1e-6) begin(); else travel(to, t.ms, begin);
+      const p = OstojaBoard.stand(spec.cells, next.one), to = at0(p, t.z, t.low), begin = () => { if (trip !== t) return; t.there = next; if (t.still) setTimeout(() => seenOff(next), 1100).unref?.(); }; if (Math.hypot(to.x - V.x, to.y - V.y) < 1 && Math.abs(to.z - V.z) < 1e-6) begin(); else travel(to, t.ms, begin);
     }
     const seenOff = o => { if (trip?.line.includes(o)) { trip.line.splice(trip.line.indexOf(o), 1); if (trip.there === o) visit(); } };
-    function call(how, added) {      // new pieces are on their way (V.set): how(team) -> { ms, stay, own } if a town of this player may be visited now, else nothing
-      for (const o of P.list) { if (o.one.kind !== 'miasto' || !added.includes(o.one)) continue;
-        const h = how?.(o.one.team); if (!h || at.size || !h.own && performance.now() - touched < 1200) continue; if (trip) { trip.line.push(o); if (trip.line.length === 1) visit(); continue; }
-        const [bw, bh] = size(), s = rim(), [u, v] = bent(...OstojaBoard.stand(spec.cells, o.one)), x = V.x + u * V.z, y = V.y + v * V.z, z = Math.max(V.z, .85 * (near?.() ?? 126 / V.W)); if (V.z > z * .8 && x > 60 && x < bw - 60 && y > s.top + 90 && y < bh - s.bottom - 40) continue;      // it can be seen well from here
-        trip = { home: { x: V.x, y: V.y, z: V.z }, line: [o], there: null, z, ms: h.ms, stay: h.stay }; visit();
+    function call(how, added, there) {      // new pieces are on their way (V.set): how(team, kind) -> { ms, stay, own, low, still } if this piece may be visited now, else nothing. there: nothing moves on this phone (still), they stand already: the map jumps to them and back
+      for (const o of there ? added.map(one => ({ one })) : P.list) { if (!['wies', 'miasto'].includes(o.one.kind) || !added.includes(o.one)) continue;
+        const h = how?.(o.one.team, o.one.kind); if (!h || !h.still !== !there || at.size || !h.own && performance.now() < free) continue; if (trip) { trip.line.push(o); if (trip.line.length === 1) visit(); continue; }
+        const [bw, bh] = size(), s = rim(), [u, v] = bent(...OstojaBoard.stand(spec.cells, o.one)), x = V.x + u * V.z, y = V.y + v * V.z, z = Math.max(V.z, .85 * (near?.() ?? 126 / V.W)); if (V.z > z * (h.own ? .8 : .95) && x > 60 && x < bw - 60 && y > s.top + 90 && y < bh - s.bottom - 40) continue;      // it can be seen well from here
+        trip = { home: goal ? { ...goal } : { x: V.x, y: V.y, z: V.z }, line: [o], there: null, z, ...h }; visit();      // on its way somewhere already: that is where the map belongs
       }
     }
     V.back = () => { if (trip) travel(trip.home, true); }; Object.defineProperty(V, 'visiting', { get: () => !!trip });
@@ -276,7 +276,7 @@
       }
       if (P && (fresh || rest(was) !== rest(spec) || changed(was, spec).length)) {
         const added = fresh ? [] : only(spec, was); if (!fresh && rest(was) === rest(spec) && painted && work.job?.kind !== 'paint' && work.job?.kind !== 'patch' && P.play(added, only(was, spec), speed)) { call(speed?.visit, added); work.stop(); for (const [id, c] of [...tiles]) if (c.stale) drop(id); painted = spec; release(); }      // the new pieces arrive one by one
-        else { V.back(); const l = P.stop(); if (painted) painted = less(painted, l); }      // or everything on its way is simply there, drawn with the rest
+        else { V.back(); const l = P.stop(); if (painted) painted = less(painted, l); if (added.length) call(speed?.visit, added, true); }      // or everything on its way is simply there, drawn with the rest
       }
       if (fresh) V.whole(); else apply(); V.time(hour); go();
     };
@@ -306,7 +306,7 @@
     box.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; try { box.setPointerCapture(e.pointerId); } catch { /* finger already gone */ } halt(); trip = null; kept = null; kept = { size: size(), rim: safe(), r: box.getBoundingClientRect() }; if (!at.size) grip = performance.now(); at.set(e.pointerId, spot(e)); if (!desk().ready) clearTimeout(timer); if (!desk().ready) { cuts.stop(); for (const [id, c] of [...tiles]) if (c.stale) drop(id); } release(); if (at.size === 1) { moved = 0; down = performance.now(); start = spot(e); } gap = 0; });      // a moving finger is not held up by sharp pieces
     box.addEventListener('pointermove', e => { const p = at.get(e.pointerId); if (!p) return; const n = spot(e); if (at.size === 1) { moved = Math.max(moved, Math.hypot(n[0] - start[0], n[1] - start[1])); if (moved > 7) watch(), move(() => { V.x += n[0] - p[0]; V.y += n[1] - p[1]; }); at.set(e.pointerId, n); } else { moved = 99; watch(); at.set(e.pointerId, n); const [a, b] = [...at.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) V.zoom(d / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = d; } });
     const up = e => {
-      if (!at.delete(e.pointerId)) return; touched = performance.now(); gap = 0; const n = spot(e); if (F && at.size === 1) sizes(); if (!at.size) { kept = null; cover(); } later(at.size || !desk().ready ? 150 : 0); if (e.type !== 'pointerup' || at.size || moved > (performance.now() - down < 300 ? 16 : 7) || !F) return;      // a quick tap whose finger rolls a little is still a tap
+      if (!at.delete(e.pointerId)) return; free = performance.now() + (moved > 7 ? 1200 : 450); gap = 0; const n = spot(e); if (F && at.size === 1) sizes(); if (!at.size) { kept = null; cover(); } later(at.size || !desk().ready ? 150 : 0); if (e.type !== 'pointerup' || at.size || moved > (performance.now() - down < 300 ? 16 : 7) || !F) return;      // a quick tap whose finger rolls a little is still a tap
       const [x, y] = n, [X, Y] = L.from((x - V.x) / V.z, (y - V.y) / V.z); tap((X - F.ox) / V.W, (Y - F.oy) / V.W, V.W * V.z * L.small(Y));      // back through the lens; how large a field is there
     };
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); box.addEventListener('wheel', e => { e.preventDefault(); V.zoom(Math.exp(-e.deltaY * .0015), ...spot(e)); }, { passive: false });

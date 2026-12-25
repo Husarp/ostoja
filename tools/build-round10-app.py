@@ -68,6 +68,7 @@ for n in ('menu', 'w-swit', 'w-uczta', 'w-remis'): take(n); css += f'.ost .bg-{n
 for f in os.listdir(f'{D}round25/a'): shutil.copy(f'{D}round25/a/{f}', P + 'a')      # the seven looks of the dice: sides, pairs, the piece of the island in the settings
 L21 = f'{D}round21/look/'      # round 21: the waiting room, the notice tablet, the painted icons
 for n in ['room', 'dom-cien', 'tablet', 'tablet-x'] + sorted(f[:-5] for f in os.listdir(L21 + 'a') if f.startswith('ip-') and f.endswith('.webp')): shutil.copy(f'{L21}a/{n}.webp', P + 'a')
+shutil.copy(f'{D}round79-table/look/ip-zwoj.webp', P + 'a')      # the rules on the bar of the game (the book there means the costs)
 css += ''.join(f'.ost .view[data-back={b}]{{background-image:url(ui/morze-{b}.webp)}}.ost [data-back={b}] .v-far{{background-image:url(ui/dal-d-{b}.webp)}}\n' for b in ('fjord', 'autumn', 'peaks', 'south', 'heath')); css += '.ost .bg-room{background-image:url(a/room.webp)}\n'
 GOODS = ('las', 'gory', 'glina', 'zboze', 'owce'); T = 'rbywvk'
 for n in [f'kosc{i}' for i in range(1, 7)] + [f'g-{g}' for g in GOODS] + [f'k-lipa-{g}' for g in GOODS] + ['n-kolo-lipa', 'o-droga', 'g-ulica', 'bot-pacynka', 'dom-pusty'] + [f'{k}-{t}' for t in T for k in ('dom', 'miasto', 't-tarcza', 't-wstega', 'c-swit', 'c-uczta', 'c-remis1', 'c-remis2')]:

@@ -58,6 +58,10 @@ test('13, 22: on my turn the dice are large with their words; the hand keeps the
     assert.fail('no roll brought me anything');
   } finally { delete globalThis.OstojaDice; delete globalThis.requestAnimationFrame; }
 });
+test('307: the third button of the bar opens what the settings say: costs, statistics, moves or rules, each with its own picture', () => {
+  const p = mine({ las: 1 }), third = () => { const l = p.see().match(/<div class="dock.*$/s)[0].match(/<button.*?<\/button>/gs); assert.equal(l.length, 5); return l[2]; }, seen = new Set(); assert.match(third(), /data-a="sheet:prices"/, 'costs unless something else is chosen');
+  for (const [v, a, name] of [['statystyki', 'sheet:stats', 'Statystyki'], ['ruchy', 'sheet:moves', 'Ostatnie ruchy'], ['zasady', 'go:rules', 'Zasady'], ['koszty', 'sheet:prices', 'Koszty']]) { p.DO.set(`play.bar=${v}`); const b = third(); assert.ok(b.includes(`data-a="${a}"`), v); assert.ok(b.includes(`aria-label="${name}"`), v); seen.add(b.match(/class="ic ([^"]+)"/)[1]); } assert.equal(seen.size, 4);
+});
 test('15: cards are stacks with at most five edges, one bar at the bottom ends with the gear', () => {
   const p = mine({ las: 25, gory: 5, glina: 2, zboze: 1, owce: 0 }), html = p.see();
   const stack = k => html.match(new RegExp(`<div class="stack[^>]*data-good="${k}".*?(?=<div class="stack|<button type="button" class="stack|<div class="dock)`, 's'))[0], edges = k => (stack(k).match(/class="peek /g) || []).length;
