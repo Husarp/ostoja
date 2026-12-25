@@ -16,7 +16,7 @@ A board game for the phone about settling a misty island: gather goods from the 
 
 ## What it sends
 
-Offline games stay on the phone. Online games go through the game's server, which runs the rules; a room is deleted when it is no longer used. The app can send anonymous error reports (no names, chat or room codes); switch it off in Settings, on the last tab.
+Offline games stay on the phone. Online games go through the game's server, which runs the rules; a room is deleted when it is no longer used. The app can send anonymous error reports (no names, chat or room codes); switch it off in Settings, on the last tab. A report you write yourself (Settings, *Send a report*) goes only when you tap Send, and shows first what goes along: your text, the picture you add, the phone's model and the last errors, under a random number instead of a name. Pictures are deleted after 30 days, texts after 180.
 
 ## How it is made
 
