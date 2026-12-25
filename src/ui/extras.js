@@ -5,11 +5,11 @@
     const { st, G, my, me, R, M, NAMES, TEAM, T, B, sq, btn, ic, pic, dom, cost, win, goods, things, act, aim, say, she, refuse } = c, W = c.words.say, turn = () => G().turn === me(), KEEP = 60;
     const bag = o => Object.entries(o || {}).filter(x => x[1]).map(([k, n]) => k === 'any' ? W('any.n', { n }) : W('amount', { n, good: NAMES[k] }).replace(/ /g, '\u00a0')).join(', ');
 
-    // ---- the market day: said once, then one small window low on the screen; whoever wants nothing taps "Bez wymiany" or the X. That passes the swap with the bank only: the trade between players opens for everybody
+    // ---- the market day: said once, then one small window low on the screen; whoever wants nothing taps "Bez wymiany"; the X only closes the window (app.js, swapping). That passes the swap with the bank only: the trade between players opens for everybody
     const day = () => ({ pic: '<img class="dayp" src="a/szyldy-targ.webp" alt="">', html: `<b>${W('market.day')}</b><p>${W('market.how')}</p>`, label: `${W('market.day')}. ${W('market.how')}` });
     function market() {
       const t = st.trade || {}, ok = t.give && t.get && t.give !== t.get;
-      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4><span class="hr">${c.crib.button('market')}${sq('sheet:pause', 'zebatka', W('game.menu'), 'gear')}${sq('close', 'krzyzyk', W('market.pass'))}</span></div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', `${ic('k-pomin')}${W('market.pass')}`, 'tight')}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>${c.crib.sheet('market')}`;
+      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4><span class="hr">${c.crib.button('market')}${sq('sheet:pause', 'zebatka', W('game.menu'), 'gear')}${sq('close', 'krzyzyk', W('close'))}</span></div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', `${ic('k-pomin')}${W('market.pass')}`, 'tight')}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>${c.crib.sheet('market')}`;
     }
 
     // ---- the clock. In the row of players the ring of the one on turn gets shorter, and the seconds stand under it; wherever that row is not to be seen they stand alone at the top. The last ten seconds: red.
@@ -17,10 +17,10 @@
     let beat = 0, told = 0, chip = null; const sided = () => ['discard', 'market'].includes(G().s.phase);
     function clock({ el, row, page }) {
       clearTimeout(beat); const n = ['game', 'rules'].includes(st.screen) && G() && !G().s.over ? c.clockNow() : null, ms = n ? Math.min(n.left, n.of) : 0, late = !!n && n.runs && ms <= root.OstojaRoom.clock.LAST, at = !!n && !sided() && n.seats.includes(G().turn), mine = !!n && n.seats.includes(me()) && !G().veil, sec = Math.ceil(ms / 1000);
-      row.classList.toggle('timed', at); row.classList.toggle('late', late); for (const x of [row, page]) x.style.setProperty('--t', n ? (ms / n.of).toFixed(3) : 1); page.classList.toggle('late', late && mine);
+      row.classList.toggle('timed', at); row.classList.toggle('late', late); for (const x of [row, page, el]) x.style?.setProperty?.('--t', n ? (ms / n.of).toFixed(3) : 1); for (const x of [page, el]) x.classList?.toggle('late', late && mine);
       for (const e of row.querySelectorAll?.('.sec') || []) e.textContent = n ? W('clock.n', { n: sec }) : '';
       if (!chip && root.document?.createElement && el.append) { chip = root.document.createElement('b'); chip.className = 'tick'; el.append(chip); }
-      if (chip) { chip.hidden = !(n && row.hidden); chip.textContent = W('clock.n', { n: sec }); chip.classList?.toggle('late', late); el.classList.toggle('clocked', !chip.hidden); el.classList.toggle('stalled', !chip.hidden && st.sheet === 'trade'); }
+      if (chip) { chip.hidden = !(n && row.hidden); chip.textContent = W('clock.n', { n: sec }); chip.classList?.toggle('late', late); el.classList.toggle('clocked', !chip.hidden); el.classList.toggle('stalled', !chip.hidden && [st.sheet, st.under].includes('trade')); }
       if (late && mine && told !== sec) { if (st.sound.tick) c.sound()?.tick(sec); told = sec; } if (!late) told = 0;
       if (n?.runs && ms > 0) { beat = setTimeout(() => { if (G()) clock({ el, row, page }); }, ms % 1000 || 1000); beat.unref?.(); }
     }
@@ -48,7 +48,7 @@
     // ---- taking the last building back
     const undoable = () => { const g = G(); return !g.veil && !g.air && R.undoable(g.s, me()); }, undo = () => undoable() ? B('on', 'undo', `${ic('k-wroc')}${W('undo')}`, 'undo', W(`undo.${G().s.undo.kind}`)) : '';
 
-    // ---- the last moves: what everybody at the table has seen, never more. Kept with the game, the newest first on the screen.
+    // ---- the last moves: what this player has seen, never more (R.heard: on this phone the whole of it is kept, and what is shown is for whoever holds it). Kept with the game, the newest first on the screen.
     const log = e => { const l = G().log ??= []; l.push(e); if (l.length > KEEP) l.splice(0, l.length - KEEP); };
     function keep(ev) {
       c.gains(ev);
@@ -61,7 +61,7 @@
     const LOG = { roll: 'log.roll', bank: 'log.bank', market: 'log.market', discard: 'log.discard', buy: 'log.buy', 'log.play': 'log.play.me', award: 'award.me', 'late.other': 'log.missed', ...Object.fromEntries(['droga', 'wies', 'miasto', 'rycerz'].flatMap(k => [[`build.${k}`, `log.build.${k}`], [`undone.${k}`, `log.undo.${k}`]])) };
     function sentence(e) {      // the whole sentence, for whoever has it read aloud; to the one who hears it in the second person ("log."), but on a phone for several everybody goes by name
       const g = G(), mine = p => p === me() && !c.hot(), who = p => g.names[p], w = (key, more) => W(mine(e.player) && LOG[key] || key, { who: who(e.player), she: she(e.player), ...more }), t = e.type, gain = (Array.isArray(e.got) ? e.got : []).map((x, p) => bag(x) ? `${who(p)}: ${bag(x)}` : '').filter(Boolean).join('; ');
-      const main = { roll: () => w('roll', { n: e.dice[0] + e.dice[1] }), build: () => w(`build.${e.kind}`), undo: () => w(`undone.${e.kind}`), bank: () => w('bank', { give: bag({ [e.give]: e.rate }), get: bag({ [e.get]: 1 }) }), market: () => w('market', { give: bag(e.give), get: bag(e.get) }), take: () => mine(e.player) || mine(e.from) ? W('take.me', mine(e.player) ? { who: who(e.from), she: she(e.from), get: bag(e.give), give: bag(e.get) } : { who: who(e.player), she: she(e.player), get: bag(e.get), give: bag(e.give) }) : w('take', { other: who(e.from), give: bag(e.get), get: bag(e.give) }),
+      const main = { roll: () => w('roll', { n: e.dice[0] + e.dice[1] }), build: () => w(`build.${e.kind}`), undo: () => w(`undone.${e.kind}`), bank: () => w('bank', { give: bag({ [e.give]: e.rate }), get: bag({ [e.get]: 1 }) }), market: () => w('market', { give: bag(e.give), get: bag(e.get) }), take: () => mine(e.player) || mine(e.from) ? W('take.me', mine(e.player) ? { who: who(e.from), she: she(e.from), get: bag(e.give), give: bag(e.get) } : { who: who(e.player), she: she(e.player), get: bag(e.get), give: bag(e.give) }) : e.give ? w('take', { other: who(e.from), give: bag(e.get), get: bag(e.give) }) : w('take.quiet', { other: who(e.from) }),
         discard: () => w('discard', { things: things(e.n) }), buy: () => w('buy'), play: () => `${w('log.play', { card: W(`card.${e.kind}`) })} ${W(`tale.${e.kind}`, { good: NAMES[e.good], goods: bag(e.get) })}`, award: () => (e.player === null ? W : w)(e.player === null ? 'award.nobody' : 'award', { award: W(`award.${e.award}`) }), thief: () => w('thief'), missed: () => w(e.away ? 'away.missed' : 'late.other') }[t]?.() ?? '';
       return `${main}${gain ? `. ${gain}` : t === 'roll' ? `. ${W('roll.nobody')}` : ''}`;
     }
@@ -100,7 +100,7 @@
       const gain = (Array.isArray(e.got) ? e.got : []).map((x, p) => bag(x) ? `<span class="one_">${who(p)}${bunch(x, '+')}</span>` : '').join('');
       return `<li><div class="ev" role="img" aria-label="${sentence(e)}">${scene(e, true)}</div>${gain ? `<div class="gain" aria-hidden="true">${gain}</div>` : ''}</li>`;
     }
-    const moves = () => { const l = [...G().log || []].reverse(); return `<section class="pn sts pn-okno">${c.head('moves')}${l.length ? `<ul class="hist roll mvs">${l.map(e => { try { return line(e); } catch { return ''; } }).join('')}</ul>` : `<p class="note">${W('moves.none')}</p>`}</section>`; };
+    const moves = () => { const l = (G().log || []).map(e => R.heard(G().s, e, G().veil ? -1 : me())).filter(e => e && (e.type !== 'market' || e.give)).reverse(); return `<section class="pn sts pn-okno">${c.head('moves')}${l.length ? `<ul class="hist roll mvs">${l.map(e => { try { return line(e); } catch { return ''; } }).join('')}</ul>` : `<p class="note">${W('moves.none')}</p>`}</section>`; };
 
     // ---- the screen stays on while a game is on it (Screen Wake Lock; without it, or refused, the phone does as it always does)
     let lock = null, asking = false; const wakeful = () => st.screen === 'game' && !!G() && !G().s.over && !root.document?.hidden;

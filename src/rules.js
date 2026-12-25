@@ -105,12 +105,12 @@
   const hope = (s, p) => outlook(s, p) + (s.awards ? Object.entries(AWARDS).reduce((n, [k, a]) => n + (k === 'rycerze' && !on(s, 'knights') ? 0 : a.points), 0) : 0) + (s.tales ? Math.min(TALES.kronika.deck[s.players - 2], cards(s, p) + left(s)) : 0);
   const hopeless = s => !Array.from({ length: s.players }, (_, i) => i).some(i => hope(s, i) >= s.target);
 
-  function create({ map, players, target: goal, tradeRule = 'tura', seed = 1, first = 0, tales = false, awards = false, thief = false, knights = false, market: fair = true, early = false, costs = 'klasyczne', own = null, clock = 0, loose = false }) {      // first: who starts; the first seat wins a little more often, so the app draws it. thief, knights: paused parts of the game, off unless asked for; market: the market day after a seven; early: cards, trade and building before the roll too; costs: a set of M.COSTS, or 'wlasne' with the table in `own`; clock: one of CLOCKS. The rules know no time: whoever runs the game (src/room.js, the app) keeps it; loose: only one person plays, the others are bots, so offers are not counted
+  function create({ map, players, target: goal, tradeRule = 'tura', seed = 1, first = 0, tales = false, awards = false, thief = false, knights = false, market: fair = true, early = false, costs = 'klasyczne', own = null, clock = 0, loose = false, visible = false }) {      // first: who starts; the first seat wins a little more often, so the app draws it. thief, knights: paused parts of the game, off unless asked for; market: the market day after a seven; early: cards, trade and building before the roll too; costs: a set of M.COSTS, or 'wlasne' with the table in `own`; clock: one of CLOCKS. The rules know no time: whoever runs the game (src/room.js, the app) keeps it; loose: only one person plays, the others are bots, so offers are not counted; visible: everybody sees what two players swap (what goes to the bank nobody ever sees)
     if (!(players >= 2 && players <= 6)) throw new Error('2 to 6 players');
     if (!['tura', 'wszyscy'].includes(tradeRule)) throw new Error('Unknown trade rule');
     if (!CLOCKS.includes(clock)) throw new Error('Unknown clock'); const table = prices(costs, own); if (!table) throw new Error('Unknown costs');
     const points = goal ?? target(map.size, players); if (!(points > 0)) throw new Error('No target for this map and number of players');
-    const s = { v: 1, map: { ...map, roads: [], houses: [] }, players, target: points, tradeRule, rng: Math.imul(seed, 7919) + 101 | 0, on: { thief: !!thief, knights: !!knights, market: !!fair }, early: !!early, clock, loose: !!loose, costs, cost: table, phase: 'start', start: { step: 0, from: null }, first, turn: first, round: 1, dice: null, rolls: [], hands: Array.from({ length: players }, () => ({})), known: Array.from({ length: players }, () => ({})), knights: [], thief: null, offers: [], made: Array(players).fill(0), nextOffer: 1, stir: 0, wishes: Array(players).fill(null), wished: Array(players).fill(0), fair: false, undo: null, pending: [], gained: 1, over: null, last: [] };
+    const s = { v: 1, map: { ...map, roads: [], houses: [] }, players, target: points, tradeRule, rng: Math.imul(seed, 7919) + 101 | 0, on: { thief: !!thief, knights: !!knights, market: !!fair }, early: !!early, clock, loose: !!loose, visible: !!visible, costs, cost: table, phase: 'start', start: { step: 0, from: null }, first, turn: first, round: 1, dice: null, rolls: [], hands: Array.from({ length: players }, () => ({})), known: Array.from({ length: players }, () => ({})), knights: [], thief: null, offers: [], made: Array(players).fill(0), nextOffer: 1, stir: 0, wishes: Array(players).fill(null), wished: Array(players).fill(0), fair: false, undo: null, pending: [], gained: 1, over: null, last: [] };
     const bare = map.cells.filter(c => c.t === 'pust'), den = cellKey(pick(s, bare.length ? bare : map.cells)); if (thief) s.thief = den;      // drawn in any case, so the same seed gives the same dice with and without the thief
     if (tales) { s.deck = Object.entries(TALES).flatMap(([k, t]) => k === 'zaciag' && !knights ? [] : Array(t.deck[players - 2]).fill(k)); for (let i = s.deck.length - 1; i > 0; i--) { const j = Math.floor(draw(s) * (i + 1)); [s.deck[i], s.deck[j]] = [s.deck[j], s.deck[i]]; } s.tales = Array.from({ length: players }, () => ({})); s.bought = {}; s.played = null; s.free = 0; }      // bought: this turn, not playable yet; free: paths of Drogowcy still to build
     if (awards) s.awards = { droga: null, rycerze: null, porty: null };
@@ -165,8 +165,8 @@
     return out;
   }
 
-  // `known`: what everybody at the table can be sure this player holds, counted from all that happened in the open (harvests, costs, swaps, cards). A good that changes hands unseen
-  // (stolen, or given away after a seven) is added to nobody and makes one of each kind unsure for the one who lost it. Never more than the hand, the same in every view; a game from before it has none.
+  // `known`: what everybody at the table can be sure this player holds, counted from all that happened in the open (harvests, costs, cards, and swaps where the game shows them). A good that changes hands unseen
+  // (stolen, given away after a seven, swapped with the bank or between two players) is added to nobody and makes one of each kind unsure for the one who lost it. Never more than the hand, the same in every view; a game from before it has none.
   const sure = (s, p, f) => { if (s.known) s.known = s.known.map((h, i) => i === p ? clean(f(h)) : h); }, unsure = (s, p, n) => sure(s, p, h => Object.fromEntries(Object.entries(h).map(([k, x]) => [k, Math.max(0, x - n)])));
   // stir: how often goods have come or gone so far, so that everybody knows whether anything is different since a question was asked.
   const gain = (s, p, goods, seen = true) => { const more = h => { const n = { ...h }; for (const [k, x] of Object.entries(goods)) n[k] = (n[k] || 0) + x; return n; }; s.hands = s.hands.map((h, i) => i === p ? clean(more(h)) : h); if (Object.values(goods).some(Boolean)) s.stir = (s.stir || 0) + 1; if (seen) sure(s, p, h => Object.fromEntries(Object.entries(more(h)).map(([k, x]) => [k, Math.max(0, x)]))); };
@@ -228,7 +228,8 @@
       s.pending = s.pending.filter(i => i !== p); note({ type, n, give: { ...give } }); if (!s.pending.length) market(s);
     } else if (type === 'market') {
       must(s.phase === 'market' && s.pending.includes(p), 'not now'); const { give, get } = move;
-      if (give || get) { must(swapable(give, get) && sum(give) === sum(get) && sum(give) <= SWAPS, `swap ${SWAPS} good for another`); must(M.canPay(s.hands[p], give), 'not enough goods'); lose(s, p, give); gain(s, p, get); }
+      if (give || get) { must(swapable(give, get) && sum(give) === sum(get) && sum(give) <= SWAPS, `swap ${SWAPS} good for another`); must(M.canPay(s.hands[p], give), 'not enough goods'); lose(s, p, give, false); gain(s, p, get, false); }
+      unsure(s, p, SWAPS); s.stir = (state.stir || 0) + 1;      // the same whether something was swapped or not: nobody else is to know
       s.pending = s.pending.filter(i => i !== p); if (!s.pending.length) opened(s); note({ type, give: give ? { ...give } : null, get: get ? { ...get } : null });
     } else if (type === 'thief') {
       must(mine && s.phase === 'thief', 'not now'); const { cell, from = null } = move, cells = thiefReach(s);
@@ -258,7 +259,7 @@
       Object.assign(s, rest, { undo: null }); if (free) s.free++; else if (s.phase !== 'start') gain(s, p, cost(s)[kind]); s.stir = stir; note({ type, kind, place });
       if (held) { for (const k of Object.keys(AWARDS)) if (held[k] !== s.awards[k]) s.last.push({ type: 'award', award: k, player: held[k], from: s.awards[k], value: held[k] === null ? null : tally[k](s.map, s.knights, held[k]) }); s.awards = held; }
     } else if (type === 'bank') {
-      must(mine && main, 'not now'); const { give, get } = move; must(GOODS.includes(give) && GOODS.includes(get) && give !== get, 'no such swap'); const r = rate(s, p, give); must((s.hands[p][give] || 0) >= r, 'not enough goods'); lose(s, p, { [give]: r }); gain(s, p, { [get]: 1 }); tidy(s); note({ type, give, get, rate: r });
+      must(mine && main, 'not now'); const { give, get } = move; must(GOODS.includes(give) && GOODS.includes(get) && give !== get, 'no such swap'); const r = rate(s, p, give); must((s.hands[p][give] || 0) >= r, 'not enough goods'); lose(s, p, { [give]: r }, false); unsure(s, p, r); gain(s, p, { [get]: 1 }, false); tidy(s); note({ type, give, get, rate: r });
     } else if (type === 'buy') {
       must(mine && main && s.tales, 'not now'); must(left(s) > 0, 'no cards left'); must(M.canPay(s.hands[p], cost(s).karta), 'not enough goods'); lose(s, p, cost(s).karta);
       const kind = s.deck.at(-1), more = o => ({ ...o, [kind]: (o[kind] || 0) + 1 }); s.deck = s.deck.slice(0, -1); s.tales = s.tales.map((t, i) => i === p ? more(t) : t); s.bought = more(s.bought); s.gained = s.round; note({ type, kind }); if (left(s) < TALES.kronika.deck[s.players - 2] && hopeless(s)) finish(s, 'zasieg'); else tidy(s);
@@ -282,7 +283,7 @@
       must(M.canPay(s.hands[p], give), 'not enough goods'); answer(o, { give: { ...give }, get: { ...get }, ...(fit && asks(o) && !open(o) ? { yes: true } : {}) }); note({ type, offer: o.id, from: o.from });
     } else if (type === 'take') {      // the owner closes the offer with one of the answers; give and get are seen from the one who answered
       const o = find(), { from } = move; must(o.from === p, 'not your offer'); const a = Number.isInteger(from) && Object.hasOwn(o.answers, from) ? o.answers[from] : null; must(a && a !== 'nie', 'no longer possible'); must(M.canPay(s.hands[p], a.get), 'not enough goods'); must(M.canPay(s.hands[from], a.give), 'no longer possible');
-      lose(s, p, a.get); gain(s, from, a.get); lose(s, from, a.give); gain(s, p, a.give); s.offers = s.offers.filter(x => x !== o && !(silent(x) && (x.from === p || x.from === from))); tidy(s); met(s, p, a.give);      // whoever has traded may ask anew what everybody is looking for
+      const open_ = !!s.visible; lose(s, p, a.get, open_); lose(s, from, a.give, open_); if (!open_) { unsure(s, p, sum(a.get)); unsure(s, from, sum(a.give)); } gain(s, from, a.get, open_); gain(s, p, a.give, open_); s.offers = s.offers.filter(x => x !== o && !(silent(x) && (x.from === p || x.from === from))); tidy(s); met(s, p, a.give);      // whoever has traded may ask anew what everybody is looking for
       met(s, from, a.get); note({ type, offer: o.id, from, give: a.give, get: a.get });
     } else if (type === 'wish') {      // said aloud and left standing for everybody to see, on anybody's turn; both sides null: taken back. Only words: nobody checks the hand, and it does nothing by itself
       const { give = null, get = null } = move; must(s.phase !== 'start', 'not now'); must(side(give) && side(get), 'no such wish'); const now = s.wishes?.[p] ?? null, said = s.wished || Array(s.players).fill(0); must(give || get ? !now || !alike(now.give, give) || !alike(now.get, get) : now, 'nothing new');
@@ -300,13 +301,22 @@
     return s;
   }
 
+  // One event as this player may hear of it (null: not at all; player -1: somebody who looks on). What goes to the bank, in a harbour or on a market day, is seen only by the one who does it; what two players swap only by
+  // these two, unless the game shows it to everybody (visible): the others hear that they have swapped, not what. Works on a state and on a view, and twice in a row it changes nothing.
+  function heard(s, e, p) {
+    if (e.player === p) return e; const t = e.type;
+    if (t === 'bank') return null; if (t === 'market' || t === 'take' && !s.visible && e.from !== p) return { ...e, give: null, get: null };
+    return t === 'thief' && e.from !== p ? { ...e, good: null } : t === 'buy' ? { ...e, kind: null } : t === 'discard' ? { ...e, give: null } : e;
+  }
+  // The offers somebody may see: their own and those made to them; what others have answered is for the owner alone, who said no may be known. All of it where the game shows the trades.
+  const offered = (s, p) => s.visible ? s.offers : s.offers.filter(o => o.from === p || o.to.includes(p)).map(o => o.from === p ? o : { ...o, answers: Object.fromEntries(Object.entries(o.answers).map(([q, a]) => [q, +q === p || a === 'nie' ? a : {}])) });
   // What one player may see: no dice to come, others' goods and tale cards only as a number, a stolen good only for the two it concerns,
-  // goods given away after a seven only for the one who gave them.
+  // goods given away after a seven only for the one who gave them, swaps and offers as heard() and offered() say.
   // The map's seed stays out too, in case the same seed was used for the dice.
   function view(s, player) {
     const { rng, ...open } = s, { seed, ...map } = s.map; if (s.tales) Object.assign(open, { deck: left(s), cards: s.tales.map(sum), tales: s.tales.map((t, i) => i === player ? t : null), bought: s.turn === player ? s.bought : null });
-    return { ...open, map: views.get(s.map) || (views.set(s.map, map), map), me: player, counts: s.hands.map(sum), hands: s.hands.map((h, i) => i === player ? h : null), last: s.last.map(e => e.type === 'thief' && e.player !== player && e.from !== player ? { ...e, good: null } : e.type === 'buy' && e.player !== player ? { ...e, kind: null } : e.type === 'discard' && e.player !== player ? { ...e, give: null } : e) };
+    return { ...open, map: views.get(s.map) || (views.set(s.map, map), map), me: player, counts: s.hands.map(sum), hands: s.hands.map((h, i) => i === player ? h : null), offers: offered(s, player), ...(s.same ? { same: { [player]: s.same[player] } } : {}), last: s.last.map(e => heard(s, e, player)).filter(Boolean) };
   }
   const views = new WeakMap();
-  root.OstojaRules = { create, legal, apply, view, yields, on, acting, cost, prices, asks, able, open, ways, named, silent, answered, limit, again, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
+  root.OstojaRules = { create, legal, apply, view, yields, heard, on, acting, cost, prices, asks, able, open, ways, named, silent, answered, limit, again, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
 })(globalThis);

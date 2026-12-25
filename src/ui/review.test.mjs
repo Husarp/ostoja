@@ -53,9 +53,9 @@ test('3: behind the menu or the rules the bots do not play, and no window opens 
   }
 }));
 
-test('4: offline an offer waits while the settings are open, and opens when they are closed', async () => quick(async () => {
-  const p = table({ hands: [{ las: 3 }, { owce: 3 }], more: { turn: 1 } }), g = p.st.game; g.s = R.apply(g.s, { type: 'offer', player: 1, to: [0], give: { owce: 1 }, get: { las: 1 } }); p.DO.sheet('settings'); p.run(); await settle(); assert.equal(p.st.sheet, 'settings');
-  p.DO.close(); assert.equal(p.st.sheet, 'offer'); assert.deepEqual(p.faults, []); p.end();
+test('4: offline an offer lies over the open settings, and the settings are back after the answer', async () => quick(async () => {
+  const p = table({ hands: [{ las: 3 }, { owce: 3 }], more: { turn: 1 } }), g = p.st.game; g.s = R.apply(g.s, { type: 'offer', player: 1, to: [0], give: { owce: 1 }, get: { las: 1 } }); p.DO.sheet('settings'); p.run(); await settle(); assert.equal(p.st.sheet, 'offer'); assert.equal(p.st.under?.sheet ?? p.st.under, 'settings');
+  p.DO.refuse(g.s.offers[0].id); assert.equal(p.st.sheet, 'settings'); assert.deepEqual(p.faults, []); p.end();
 }));
 
 test('5: on a shared phone, out to the menu and back: the doors come first, no hand is in sight', async () => quick(async () => {

@@ -59,7 +59,7 @@ test('139: the market day is announced until the tap, then its window opens; a g
 }));
 test('139: an award and a card that somebody plays stay, one after the other; what else happens stays in its row until the next tap', () => {
   const p = table({ hands: [RICH, RICH], more: { turn: 1 } }), g = p.st.game; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i === 1 ? { danina: 1 } : t) }; p.play({ type: 'play', player: 1, kind: 'danina', good: 'las' }); p.draw(); assert.match(p.seen(), /Tracisz: 1 × drewno/); read(p); assert.equal(g.s.phase, 'main');
-  p.play({ type: 'bank', player: 1, give: 'gory', get: 'owce' }); p.draw(); assert.match(p.seen(), /class="ev" role="img" aria-label="[^"]*w banku/); g.feed.forEach(x => { x.at = 0; }); p.a.tap(0, 0, 90); assert.doesNotMatch(p.seen(), /w banku/);
+  p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id }); p.draw(); assert.match(p.seen(), /class="ev" role="img" aria-label="[^"]*drog/); g.feed.forEach(x => { x.at = 0; }); p.a.tap(0, 0, 90); assert.doesNotMatch(p.seen(), /class="ev"/);
   const apply = R.apply; R.apply = (s, m) => ({ ...apply(s, m), last: [{ type: 'award', award: 'droga', player: 1, from: null }, { type: 'award', award: 'porty', player: 0, from: 1 }] }); try { p.play({ type: 'bank', player: 1, give: 'zboze', get: 'owce' }); } finally { R.apply = apply; }
   p.draw(); assert.match(p.seen(), /p-aw-a-droga md_.*Jagna/s); read(p); assert.match(p.seen(), /p-aw-a-porty md_.*Ty/s); read(p); assert.doesNotMatch(p.seen(), /data-a="next"/); ok(p);
 });
