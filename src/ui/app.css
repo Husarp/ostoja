@@ -280,3 +280,5 @@
 .ost .rin .sm{display:block;margin-top:6px}
 /* the keyboard is open: only the text and the way to send it */
 .ost.keys .rpt .plc,.ost.keys .rpt .fq,.ost.keys .rpt .picq,.ost.keys .rpt .whq{display:none}.ost.keys .rpt .hd2{height:36px;margin-bottom:4px}.ost.keys .rpt .hd2 h4{top:22px}
+/* my harvest: a low window; at most five and a half rows, so that the island above stays in sight and a longer list shows that it goes on; the disc is that of .num */
+.ost .hvs .hist{flex:none;max-height:calc(5.5*38px);padding-bottom:12px}.ost .hvs .hist li{gap:13px;min-height:34px;padding:0 10px 0 7px}.ost .hvs .hist .nr_{flex:none;display:grid;place-items:center;width:28px;min-width:0;height:28px;border-radius:50%;background:#f3e7cc;color:#2b2118;font:400 calc(17px*var(--tq))/1 'Yeseva One';box-shadow:0 1px 3px rgba(0,0,0,.6)}.ost .hvs .hist .nr_.hot{color:#b3221a}.ost .hvs .g{display:flex;align-items:center;gap:3px}.ost .hvs .hist .g s{min-width:0;color:inherit;font:400 calc(18px*var(--tx,1))/1 'Yeseva One'}.ost .hvs .g i{width:28px}

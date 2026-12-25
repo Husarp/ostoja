@@ -195,9 +195,13 @@
   // Which field gave which good to which house, for the cards that fly over the screen; only in games with a new option, so old games keep their events.
   const flights = (s, cell, only = null) => { const b = board(s.map), c = b.cell.get(cell); return b.around.get(cell).flatMap(k => { const h = b.house.get(k); return h && (only === null || h.team === only) ? [{ cell, place: k, player: h.team, good: c.t, n: h.kind === 'miasto' ? 2 : 1 }] : []; }); };
   const paid = (s, cells, only) => s.tales || s.awards ? { fields: cells.filter(c => c.t !== 'pust').flatMap(c => flights(s, cellKey(c), only)) } : {};
-  function harvest(s, roll) {
+  function yields(s, roll) {      // what a roll of this number gives everybody, in a state or a view; the field with the thief gives nothing
     const b = board(s.map), got = M.harvest(s.map, roll, s.players, b.g), f = b.cell.get(s.thief);
     if (f && f.n === roll && f.t !== 'pust') for (const k of b.around.get(s.thief)) { const h = b.house.get(k); if (h) got[h.team][f.t] -= h.kind === 'miasto' ? 2 : 1; }
+    return got;
+  }
+  function harvest(s, roll) {
+    const got = yields(s, roll), f = board(s.map).cell.get(s.thief);
     got.forEach((x, p) => gain(s, p, x)); s.last.push({ type: 'harvest', got: got.map(clean), ...paid(s, s.map.cells.filter(c => c.n === roll && c !== f)) });
   }
   // Has this player asked "what are you looking for?" and nothing has changed hands since? Then the answers on the table still hold and there is nothing new to ask. Works on a state and on a view.
@@ -304,5 +308,5 @@
     return { ...open, map: views.get(s.map) || (views.set(s.map, map), map), me: player, counts: s.hands.map(sum), hands: s.hands.map((h, i) => i === player ? h : null), last: s.last.map(e => e.type === 'thief' && e.player !== player && e.from !== player ? { ...e, good: null } : e.type === 'buy' && e.player !== player ? { ...e, kind: null } : e.type === 'discard' && e.player !== player ? { ...e, give: null } : e) };
   }
   const views = new WeakMap();
-  root.OstojaRules = { create, legal, apply, view, on, acting, cost, prices, asks, able, open, ways, named, silent, answered, limit, again, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
+  root.OstojaRules = { create, legal, apply, view, yields, on, acting, cost, prices, asks, able, open, ways, named, silent, answered, limit, again, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, TALES, AWARDS, TARGETS, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
 })(globalThis);
