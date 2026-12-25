@@ -76,7 +76,7 @@
     weigh();
     // The new-game screen starts as it was left last time: once for games on this phone and once for rooms, which know only the rules, nobody's seat. A value counts only when it is one of these; the island itself is a new one every time, and its numbers are balanced until somebody asks for random ones again (PLAN 208).
     const RULES = { size: SIZE, shape: SHAPE, deal: ['rowny'], costs: [...Object.keys(M.COSTS), 'wlasne'], scoring: ['zwykle', 'wlasne'], early: YESNO, trade: ['tura', 'wszyscy'], tales: YESNO, awards: YESNO, market: YESNO, visible: YESNO, clock: OstojaRules.CLOCKS, pace: Object.keys(PACE), more: Array.from({ length: 21 }, (_, i) => i - 10) };
-    const rulesOf = o => Object.fromEntries([...Object.keys(RULES), 'own'].map(k => [k, o[k]])), PURE = rulesOf(st.set), stored_ = key => box0(() => JSON.parse(keep.getItem(key))) || {};
+    const rulesOf = o => Object.fromEntries([...Object.keys(RULES), 'own', 'values'].map(k => [k, o[k]])), PURE = rulesOf(st.set), stored_ = key => box0(() => JSON.parse(keep.getItem(key))) || {};
     const known = d => { const s = { ...PURE }; for (const [k, list] of Object.entries(RULES)) if (list.includes(d[k])) s[k] = d[k]; if (OstojaRules.prices('wlasne', d.own)) s.own = d.own; else if (s.costs === 'wlasne') s.costs = 'klasyczne'; if (OstojaRules.worths('wlasne', d.values)) s.values = d.values; else if (s.scoring === 'wlasne') s.scoring = 'zwykle'; return s; };
     const rest = { [LAST]: known(stored_(LAST)), [NET]: known(stored_(NET)) }; let kind = LAST;      // rest: the rules of the kind of game that is not on the screen; kind: the one that is
     const turnSet = to => { if (to === kind) return; rest[kind] = rulesOf(st.set); Object.assign(st.set, rest[to]); kind = to; };
