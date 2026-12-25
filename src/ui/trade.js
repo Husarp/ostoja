@@ -47,7 +47,7 @@
       const o = mine(), live = !!o && o.to.some(p => o.answers[p] !== 'nie'); if (o && !t.make && (live || t.seen === o.id)) { t.seen = o.id; return answers(t, o); }      // an offer everybody has refused is out of the way when I come back
       const give = marked('give'), get = marked('get'), a = !!give, b = !!get, ok = now() && (a || b), to = R.partners(G().s, me());
       const what = !a && !b ? line(say('offer.pick')) : !a ? line(say('offer.whatFor'), list(get)) : !b ? line(say('offer.whatGive'), list(give)) : deal(give, get), who = to.length === 1 && G().names.length > 2 && ok ? `<small>${say('offer.to', { who: short(G().names[to[0]]) })}</small>` : '';
-      return [side('gracze', 'give', say('give'), { none: k => k !== 'any' && !my()[k] }) + side('gracze', 'get', say('want'), { none: () => false }), counter((a || b ? `<div class="own2">${what}${wipe(true)}</div>` : what) + who, t.note || (!now() ? say('dice.first') : '')),
+      return [side('gracze', 'give', say('give'), { none: k => k !== 'any' && !my()[k] }) + side('gracze', 'get', say('want'), { none: () => false }), counter((a || b ? `<div class="own2${Object.keys(give || {}).length + Object.keys(get || {}).length > 4 ? ' lots' : ''}">${what}${wipe(true)}</div>` : what) + who, t.note || (!now() ? say('dice.first') : '')),
         `<div class="two">${live ? B('on', 'offers', ic('k-wroc') + say('back')) : B('on', a || b ? 'announce' : 'none', way_(say('wish.go'), 'wish.how'), a || b ? '' : 'off')}${go('swap', way_(say(ok && !(a && b) ? 'ask.go' : 'offer.go'), 'offer.how'), ok)}</div>`];
     }
     // One player in a list: the house, the name, what it is about, and at most one button.
