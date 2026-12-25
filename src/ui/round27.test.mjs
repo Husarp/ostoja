@@ -42,7 +42,7 @@ test('the new-game screen starts with what was played last', () => {
 });
 
 test('a new game over an unfinished one asks nothing: both wait in the menu', () => {
-  const p = table(), old = p.st.game; p.DO.leave(); p.tap('go:saves'); p.tap('go:setup'); p.tap('start'); assert.notEqual(p.st.game, old); assert.equal(p.st.screen, 'game'); assert.equal(p.st.sheet, null); assert.deepEqual(OstojaSave.KEYS.map(k => !!p.store.getItem(k)), [true, true, false, false, false, false]); assert.deepEqual(p.faults, []); p.end();
+  const p = table(), old = p.st.game; p.DO.leave(); p.tap('go:saves'); p.tap('go:setup'); p.tap('start'); assert.notEqual(p.st.game, old); assert.equal(p.st.screen, 'game'); assert.equal(p.st.sheet, null); assert.deepEqual(OstojaSave.KEYS.map(k => !!p.store.getItem(k)), [true, true, ...Array(8).fill(false)]); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('what a roll gave me keeps its own line while the bots go on', async () => {
@@ -79,8 +79,8 @@ test('a buzz when the turn comes to me, as the switch says', () => {
 });
 
 test('the waiting room says for how many players the points are', () => {
-  const c = relay(), p = mount({ connect: c.connect }); p.DO.go('online'); p.draw(); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, host: true, room: ROOM }); assert.match(p.html(), new RegExp(`do ${R.target('duza', 2, true)} punktów przy 2 graczach`));
-  c.push('room', { room: { ...ROOM, seats: [ROOM.seats[0], { bot: 1, name: 'Jagna' }, { bot: 1, name: 'Borys' }, {}] } }); assert.match(p.html(), new RegExp(`do ${R.target('duza', 3, true)} punktów przy 3 graczach`)); assert.deepEqual(p.faults, []); p.end();
+  const c = relay(), p = mount({ connect: c.connect }); p.DO.go('online'); p.draw(); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, host: true, room: ROOM }); assert.match(p.html(), new RegExp(`do ${R.target('duza', 2)} punktów przy 2 graczach`));
+  c.push('room', { room: { ...ROOM, seats: [ROOM.seats[0], { bot: 1, name: 'Jagna' }, { bot: 1, name: 'Borys' }, {}] } }); assert.match(p.html(), new RegExp(`do ${R.target('duza', 3)} punktów przy 3 graczach`)); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('leaving a room after the game is asked, by the button and by Back', () => {

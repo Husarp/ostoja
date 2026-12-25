@@ -104,8 +104,8 @@ test('29: the texts speak only of what is in the game: no thief, no knights, the
 });
 
 test('3: another start picture at every start, the same one on the screens around it', () => {
-  const store = memory(), seen = []; for (let i = 0; i < 40; i++) { const p = mount({ store }); assert.notEqual(p.st.art, seen.at(-1)); seen.push(p.st.art); p.html(); assert.equal(p.page.className, `page bg-${p.st.art}`); p.DO.go('setup'); p.html(); assert.match(p.page.className, new RegExp(`bg-${p.st.art} dim`)); p.end(); }
-  assert.equal(new Set(seen).size, 5);
+  const store = memory(), seen = []; for (let i = 0; i < 150; i++) { const p = mount({ store }); assert.notEqual(p.st.art, seen.at(-1)); seen.push(p.st.art); p.html(); assert.equal(p.page.className, `page bg-${p.st.art}`); p.DO.go('setup'); p.html(); assert.match(p.page.className, new RegExp(`bg-${p.st.art} dim`)); p.end(); }
+  assert.equal(new Set(seen).size, 9);
 });
 test('new game: with six players the way back to five is a button of its own; people on one phone have names', () => {
   const p = mount(); p.DO.go('setup'); for (let i = 0; i < 2; i++) p.DO.more(); assert.match(p.html(), /class="b kon x-on lt only" data-a="less"[^>]*><i class="ic i-k-usun i-k"><\/i>Usuń gracza</); p.DO.less(); assert.doesNotMatch(p.html(), /lt only/);

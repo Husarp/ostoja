@@ -49,9 +49,9 @@ test('155, 169: my games: a card for each with everybody at its table, the last 
 test('155: a finished game leaves the list, the others stay; after a restart the newest lies on the table', () => {
   const p = mount(); const a = start(p); end(p); p.DO.leave(); const b = start(p, [{ me: 1 }, { bot: 0 }]); end(p); p.DO.lose(); assert.equal(p.store.getItem(b.key), null); assert.ok(p.store.getItem(a.key)); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game.key, a.key); clean(q);
 });
-test('155: six games wait: the seventh begins only when one was deleted', () => {
-  const p = mount(); for (let i = 0; i < 6; i++) { start(p, [{ me: 1 }, { bot: 1 }]); p.DO.leave(); } assert.deepEqual(Save.KEYS.map(k => !!p.store.getItem(k)), Array(6).fill(true)); const was = Save.KEYS.map(k => p.store.getItem(k));
-  p.tap('go:saves'); assert.match(p.html(), /Czeka już 6 gier\. Usuń jedną/); assert.doesNotMatch(p.html(), /data-a="go:setup"/); assert.deepEqual(Save.KEYS.map(k => p.store.getItem(k)), was, 'nothing is lost'); p.tap(`unsave:${Save.KEYS[2]}`); p.tap('unsaved'); assert.equal(p.st.screen, 'saves'); p.tap('go:setup'); p.tap('start'); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.key, Save.KEYS[2]); clean(p);
+test('191: ten games wait: the eleventh begins only when one was deleted', () => {
+  const p = mount(); for (let i = 0; i < 10; i++) { start(p, [{ me: 1 }, { bot: 1 }]); p.DO.leave(); } assert.deepEqual(Save.KEYS.map(k => !!p.store.getItem(k)), Array(10).fill(true)); const was = Save.KEYS.map(k => p.store.getItem(k));
+  p.tap('go:saves'); assert.match(p.html(), /Czeka już 10 gier\. Usuń jedną/); assert.doesNotMatch(p.html(), /data-a="go:setup"/); assert.deepEqual(Save.KEYS.map(k => p.store.getItem(k)), was, 'nothing is lost'); p.tap(`unsave:${Save.KEYS[2]}`); p.tap('unsaved'); assert.equal(p.st.screen, 'saves'); p.tap('go:setup'); p.tap('start'); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.key, Save.KEYS[2]); clean(p);
 });
 test('155: no room in the storage: it is said, the game goes on, and what was saved before stays', () => {
   const store = memory(), p = mount({ store }), a = start(p); end(p); p.DO.leave(); const was = store.getItem(a.key), set = store.setItem; store.setItem = (k, v) => { if (k.startsWith(Save.KEY)) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); set(k, v); };

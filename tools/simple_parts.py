@@ -37,7 +37,7 @@ class Field:      # x to the right, y towards us, both in field widths from the 
         h = min(h, y + self.sky - .004); w = h * .23; x = max(-.494 + w, min(.494 - w, x)); self.shade(x + w * .5, y - .001, w * 1.1, w * .34); self.poly([(x - h * .035, y), (x + h * .035, y), (x + h * .03, y - h * .2), (x - h * .03, y - h * .2)], '#4a321d')
         for lo, hi, k in ((.09, .54, 1.), (.32, .77, .80), (.56, 1., .56)):
             a, b, u = y - h * hi, y - h * lo, w * k; dip = u * .26; left = curve([(x, a), (x - u * .40, a + (b - a) * .56), (x - u, b - dip * .2)], 6); low = lambda s: curve([(x + s * u, b - dip * .2), (x + s * u * .5, b + dip * .62), (x, b + dip)], 5)
-            self.poly([*left, *low(-1), (x, a)], mix('#7a7a3a', '#98943f', tone)); self.poly([*[(2 * x - p[0], p[1]) for p in left], *low(1), (x, a)], mix('#20290f', '#343c17', tone))
+            self.poly([*left, *low(-1), (x, a)], mix('#7f8b39', '#97a045', tone)); self.poly([*[(2 * x - p[0], p[1]) for p in left], *low(1), (x, a)], mix('#36451a', '#465622', tone))
     def birch(self, x, y, h, leaf=('#8d8424', '#b3a22e', '#a5962a', '#d0bf46')):
         self.shade(x + h * .14, y, h * .22, h * .06); self.line([(x, y), (x - h * .01, y - h * .5)], '#e8e0c8', h * .05); self.line([(x + h * .014, y), (x + h * .006, y - h * .5)], '#a59c85', h * .018)
         for dx, dy, a, b, c in zip((.09, -.09, .05, -.02), (.50, .54, .72, .82), (.21, .20, .20, .16), (.22, .24, .18, .19), leaf): self.poly(blot(x + dx * h, y - dy * h, a * h, b * h, self.R), c)
@@ -80,16 +80,16 @@ class Field:      # x to the right, y towards us, both in field widths from the 
             if snow: m = between(top, foot, snow); e = between(top, end, snow * 1.15, way * -.010, .010); self.poly([top, *[p for p in out[1:] if p[1] < e[1] - .01], e, between(e, m, .25, 0, -.030), between(e, m, .5, 0, .012), between(e, m, .75, 0, -.022), m, *[p for p in ridge[::-1] if p[1] < m[1]]], '#eef0ec' if way < 0 else '#a9b1ba')
         k = [between(left, foot, i / 8, 0, .5 * low * math.sin(i / 8 * math.pi) + .003 * (-1) ** i) for i in range(9)] + [between(right, foot, i / 8, 0, .5 * low * math.sin(i / 8 * math.pi) + .003 * (-1) ** i) for i in range(7, -1, -1)]; self.glaze([*k, *[(x, y + .022) for x, y in k[::-1]]], grass, .62, .005)      # the grass in front takes over softly
         for k in (.16, .84): x, y = between(left, right, k); self.stone(x, y + .020 + .5 * low * math.sin(k * math.pi), .020 + R.random() * .010, mix(light, dark, .3))      # what has come down
-    def out(self, like=None):      # like: the detailed picture; the whole picture takes over its mean colour, so both make the same island from far
+    def out(self, like=None):      # like: the mean colour of the detailed picture; the whole picture takes over its mean colour, so both make the same island from far
         m = Image.fromarray((np.asarray(self.im.getchannel('A')) * (np.asarray(self.mask(FREE)) > 0)).astype('uint8')); self.im.putalpha(m); high = round((self.sky + .41) * W); im = self.im.convert('RGBa').resize((round(1.2 * W), round((self.TOP + .41) * W)), Image.LANCZOS).convert('RGBA').crop((0, round((self.TOP + .41) * W) - high, round(1.2 * W), round((self.TOP + .41) * W)))
         if like is None: return im
         a = np.asarray(im).astype(float); own = a[..., :3] / 255
-        for _ in range(4): own = own ** (np.log(np.clip(mean(like), 1, 254) / 255) / np.log(np.clip(mean(np.dstack([own * 255, a[..., 3:]])), 1, 254) / 255))      # dark stays dark and white white
+        for _ in range(4): own = own ** (np.log(np.clip(like, 1, 254) / 255) / np.log(np.clip(mean(np.dstack([own * 255, a[..., 3:]])), 1, 254) / 255))      # dark stays dark and white white
         return Image.fromarray(np.dstack([own * 255 + .5, a[..., 3:]]).clip(0, 255).astype('uint8'))
 def mean(im): a = np.asarray(im.convert('RGBA') if isinstance(im, Image.Image) else im).astype(float); k = a[..., 3:]; return (a[..., :3] * k).sum((0, 1)) / k.sum()
 
 def las(v, high):      # tall dark spruces around a clearing
-    f = Field(v + 11, high); f.ground('#414a1c', '#4d521e', [('#969040', [(-.24, .03), (-.17, -.05), (-.02, -.09), (.12, -.06), (.22, .01), (.17, .10), (.04, .16), (-.12, .15)])])
+    f = Field(v + 11, high); f.ground('#737d35', '#6f7833', [('#838c3c', [(-.24, .03), (-.17, -.05), (-.02, -.09), (.12, -.06), (.22, .01), (.17, .10), (.04, .16), (-.12, .15)])])
     S = [(-.06, -.275, .23), (.05, -.27, .24), (-.17, -.235, .225), (.16, -.23, .23), (.27, -.19, .22), (-.28, -.19, .225), (0, -.215, .25), (.105, -.20, .235), (-.11, -.20, .235), (.37, -.145, .21), (-.38, -.145, .215), (-.215, -.155, .23), (.21, -.15, .225), (.45, -.09, .20), (-.45, -.085, .205), (.32, -.085, .215), (-.33, -.085, .22), (.40, -.015, .20), (-.41, -.01, .205), (.455, .06, .185), (-.455, .065, .19), (.355, .065, .19), (-.355, .07, .195), (.42, .135, .175), (-.42, .14, .18), (.31, .15, .17), (-.30, .16, .175), (-.21, .215, .165), (.21, .215, .16), (.11, .265, .15), (-.11, .268, .155), (0, .305, .145), (-.40, .045, .19), (.405, .05, .185), (-.265, .10, .17), (.265, .11, .165), (-.055, .235, .13), (.055, .24, .135), (-.36, .195, .16), (.36, .20, .155), (.16, .27, .12), (-.165, .265, .12)]; f.drift('#c0b04a', [(-.09, .02, .040), (.10, .09, .045), (.02, -.05, .035), (-.03, .11, .03)])
     no = {0: (), 1: (9, 25, 28, 34, 35, 40), 2: (11, 17, 22, 26, 29, 33, 34, 36, 37), 3: (23, 25, 28, 34, 35, 37, 40)}[v]; f_ = lambda y, g: (y, g)
     more = {0: [], 1: [f_(-.05, lambda: f.stone(.13, -.05, .062, '#8a8468')), f_(.20, lambda: f.stone(.28, .20, .050, '#8a8468')), f_(.12, lambda: f.stone(-.22, .125, .040, '#8a8468'))], 2: [f_(-.12, lambda: f.birch(-.19, -.12, .27)), f_(.0, lambda: f.birch(.38, .0, .26)), f_(.09, lambda: f.birch(-.34, .09, .25)), f_(.235, lambda: f.birch(.12, .235, .22))],
@@ -242,13 +242,14 @@ def grass(like, w=540, h=360):      # the ground between the fields and along th
     return Image.fromarray((mean(like) * (1 + .07 * k) + .5).clip(0, 255).astype('uint8'))
 
 KINDS = {'las': las, 'gory': gory, 'zboze': zboze, 'owce': owce, 'glina': glina, 'pust': pust}
-def picture(name, like): return KINDS[name[:-1]](int(name[-1]), like.height * 1.25).out(like)
+def tone(name, like): return None if name[:-1] == 'las' else mean(like)      # the forest keeps its own colours, a little lighter than the painted one (review of 0.3.0, point 194)
+def picture(name, like): return KINDS[name[:-1]](int(name[-1]), like.height * 1.25).out(tone(name, like))
 fields = lambda parts: [f[:-5] for f in sorted(os.listdir(parts)) if f.endswith('.webp') and f[:-6] in KINDS]
 
 def build(parts, out):
     os.makedirs(out); names = fields(parts); load = lambda n: Image.open(f'{parts}/{n}.webp').convert('RGBA')
     for n in names:
-        like = load(n); im = picture(n, like); far = np.abs(mean(im) - mean(like)).max(); assert far < 3, f'{n}: its mean colour is {far:.1f} away from the detailed picture'; im.save(f'{out}/{n}.webp', quality=86, method=4)
+        like = load(n); im = picture(n, like); want = tone(n, like); far = 0 if want is None else np.abs(mean(im) - want).max(); assert far < 3, f'{n}: its mean colour is {far:.1f} away from the detailed picture'; im.save(f'{out}/{n}.webp', quality=86, method=4)
     grass(load('trawa')).save(f'{out}/trawa.webp', quality=80); return [*names, 'trawa']
 
 if __name__ == '__main__':

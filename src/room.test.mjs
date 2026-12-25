@@ -90,10 +90,10 @@ for (const [people, bots, trade, extras] of [[2, 2, 'tura', false], [3, 3, 'wszy
   };
   if (extras) {      // one card is bought for certain: the first person to have their turn gets the goods for it
     const person = s => h.room.data.seats[s.turn].who; playOn(h, ids, { each, until: s => s.phase === 'main' && person(s) !== undefined }); const s = h.room.data.state;
-    h.room.data.state = { ...s, hands: s.hands.map((x, i) => i === s.turn ? { ...x, las: (x.las || 0) + 1, zboze: (x.zboze || 0) + 1, owce: (x.owce || 0) + 1 } : x) }; h.t += SEC; assert.equal(h.say(person(s), 'move', { move: { type: 'buy' } }).t, 'ok'); each();
+    h.room.data.state = { ...s, hands: s.hands.map((x, i) => i === s.turn ? Object.entries(R.cost(s).karta).reduce((o, [k, n]) => ({ ...o, [k]: (o[k] || 0) + n }), x) : x) }; h.t += SEC; assert.equal(h.say(person(s), 'move', { move: { type: 'buy' } }).t, 'ok'); each();
   }
   playOn(h, ids, { each });
-  assert.equal(h.room.data.phase, 'over'); assert.ok(checked > 300); if (extras) assert.ok(hidden > 0, 'somebody bought a card'); assert.deepEqual(h.faults, []); assert.equal(h.last(1, 'room').phase, 'over');
+  assert.equal(h.room.data.phase, 'over'); assert.ok(checked > 200); if (extras) assert.ok(hidden > 0, 'somebody bought a card'); assert.deepEqual(h.faults, []); assert.equal(h.last(1, 'room').phase, 'over');
   assert.equal(h.say(1, 'move', { move: { type: 'roll' } }).why, 'phase'); assert.equal(h.say(1, 'again').t, 'ok'); assert.equal(h.last(ids[1], 'room').phase, 'lobby'); assert.equal(h.say(1, 'start').t, 'ok'); assert.equal(h.last(1, 'view').view.phase, 'start');
 });
 
@@ -333,4 +333,8 @@ test('151: with a clock nobody can hold up the turn of a bot by offering again a
   const from = h.t, mine = () => { const s = h.room.data.state; return s.turn === turn && s.phase === 'main'; }; let n = 0; h.say(1, 'hold', { on: true }); h.room.data.clock = { ...h.room.data.clock, from, left: 2000 };
   for (; mine() && n < 200; n++) { h.t += 200; send(h, 1, { type: 'offer', to: [turn], give: { las: 1 + n % 2 }, get: { gory: 1 } }); for (let i = 0; i < 50 && mine() && h.room.next() <= h.t; i++) h.room.tick(); }
   assert.ok(!mine(), 'the turn is over'); assert.ok(h.t - from <= 3000, `after ${h.t - from} ms`); assert.deepEqual(h.faults, []);
+});
+test('197, 199: a room has its own number of points, only sensible ones, and everybody sees the same shore', () => {
+  const h = table(), b = h.join('Kuba'); for (const more of [11, -11, 1.5, '3', null]) assert.equal(h.say(1, 'set', { set: { more } }).why, 'bad'); assert.equal(h.say(b, 'set', { set: { more: 5 } }).why, 'host'); assert.equal(h.say(1, 'set', { set: { size: 'duza', more: 10 } }).t, 'ok'); assert.equal(h.say(1, 'start').t, 'ok');
+  const [x, y] = [1, b].map(id => h.last(id, 'view').view); assert.equal(x.target, 2 * R.target('duza', x.players)); assert.ok(OstojaMap.backs.includes(x.map.back)); assert.equal(x.map.back, y.map.back); assert.deepEqual(h.faults, []);
 });

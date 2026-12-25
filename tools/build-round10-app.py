@@ -26,6 +26,8 @@ f = np.linspace(0, 1, m); a[:, :m] = a[:, :m] * f[None, :, None] + a[:, -m:] * (
 sea = np.array(Image.open(P + 'ui/morze.webp').convert('RGB')).astype(float); sea += (sea.mean((0, 1)) - sea.mean(1))[:, None] * .85; Image.fromarray(sea.clip(0, 255).astype('uint8')).save(P + 'ui/morze.webp', quality=84)      # no light band that would repeat
 for n in ('dal-g', 'dal-d'):      # the far shore and its mirror image side by side: no seam when it repeats
     im = Image.open(f'{PARTS}parts/{n}.webp').convert('RGBA'); two = Image.new('RGBA', (im.width * 2, im.height)); two.paste(im, (0, 0)); two.paste(im.transpose(Image.FLIP_LEFT_RIGHT), (im.width, 0)); two.save(f'{P}ui/{n}.webp', quality=88)
+for b in ('fjord', 'autumn', 'peaks', 'south', 'heath'):      # the other shores a game may have (round 66, src/map.js backs), each with its mirror image and its sea
+    B = f'{D}round66/bg/{b}/'; shutil.copy(f'{B}parts/dal-g.webp', f'{P}parts/dal-g-{b}.webp'); [shutil.copy(f'{B}ui/{n}.webp', f'{P}ui/{n}-{b}.webp') for n in ('dal-d', 'morze')]
 # ---- the picked look (design/round14): only the pictures the app uses, and the CSS that stretches them
 L = f'{D}round14/look/'; meta = json.load(open(f'{D}round14/parts.json')); shutil.rmtree(P + 'a', ignore_errors=True); os.makedirs(P + 'a'); css = ''
 FONTS = {'cinzel': ('Cinzel', 800), 'brygada-1918': ('Brygada 1918', 600, 700), 'yeseva-one': ('Yeseva One', 400), 'almendra': ('Almendra', 700), 'berkshire-swash': ('Berkshire Swash', 400), 'fondamento': ('Fondamento', 400)}
@@ -48,14 +50,14 @@ for n in [f'tk-lupek-{k}' for k in ('danina', 'zaciag', 'drogowcy', 'wozy', 'jar
     shutil.copy(f'{D}round16/look/a/{n}.webp', P + 'a'); w, h = Image.open(P + f'a/{n}.webp').size; css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'
 shutil.copy(f'{D}round16/look/a/drzwi.webp', P + 'a')
 for n in ('g-stoisko', 'szyldy-port', 'szyldy-gracze', 'szyldy-targ'): shutil.copy(f'{D}round34/look/trade/{n}.webp', P + 'a')      # the market stall and its hanging signs (round 34, 8B)
-for n in ('start-mgla', 'start-port', 'start-las', 'start-zima'): shutil.copy(f'{D}round21/look/a/{n}.webp', P + 'a'); css += f'.ost .bg-{n}{{background-image:url(a/{n}.webp)}}\n'
+for n in ('start-mgla', 'start-port', 'start-las', 'start-zima', 'start-fjord', 'start-south', 'start-latarnia', 'start-wiosna'): shutil.copy(f'{D}{"round66/start" if os.path.exists(f"{D}round66/start/{n}.webp") else "round21/look/a"}/{n}.webp', P + 'a'); css += f'.ost .bg-{n}{{background-image:url(a/{n}.webp)}}\n'
 shutil.rmtree(P + 'skins', ignore_errors=True)      # other button sets (look.skin); today's stone needs none
 if os.path.isdir(f'{D}round21/look/skins'): shutil.copytree(f'{D}round21/look/skins', P + 'skins', ignore=(lambda d, l: [f for f in l if d.endswith('skins') and f.split('.')[0] != 'skin-9']) if os.environ.get('APP_ONLY') else None)      # the phone app takes only the button look it uses
 for n in ('menu', 'w-swit', 'w-uczta', 'w-remis'): take(n); css += f'.ost .bg-{n}{{background-image:url(a/{n}.webp)}}\n'
 for f in os.listdir(f'{D}round25/a'): shutil.copy(f'{D}round25/a/{f}', P + 'a')      # the seven looks of the dice: sides, pairs, the piece of the island in the settings
 L21 = f'{D}round21/look/'      # round 21: the waiting room, the notice tablet, the painted icons
 for n in ['room', 'dom-cien', 'tablet', 'tablet-x'] + sorted(f[:-5] for f in os.listdir(L21 + 'a') if f.startswith('ip-') and f.endswith('.webp')): shutil.copy(f'{L21}a/{n}.webp', P + 'a')
-css += '.ost .bg-room{background-image:url(a/room.webp)}\n'
+css += ''.join(f'.ost .view[data-back={b}]{{background-image:url(ui/morze-{b}.webp)}}.ost [data-back={b}] .v-far{{background-image:url(ui/dal-d-{b}.webp)}}\n' for b in ('fjord', 'autumn', 'peaks', 'south', 'heath')); css += '.ost .bg-room{background-image:url(a/room.webp)}\n'
 GOODS = ('las', 'gory', 'glina', 'zboze', 'owce'); T = 'rbywvk'
 for n in [f'kosc{i}' for i in range(1, 7)] + [f'g-{g}' for g in GOODS] + [f'k-lipa-{g}' for g in GOODS] + ['n-kolo-lipa', 'o-droga', 'g-ulica', 'bot-pacynka', 'dom-pusty'] + [f'{k}-{t}' for t in T for k in ('dom', 'miasto', 't-tarcza', 't-wstega', 'c-swit', 'c-uczta', 'c-remis1', 'c-remis2')]:
     w, h = take(n); css += f'.ost .p-{n}{{aspect-ratio:{w}/{h};background-image:url(a/{n}.webp)}}\n'

@@ -19,7 +19,7 @@
     const offer = () => G().s.offers.find(o => o.from === 0);
     function trade() {
       const o = offer(), t = st.trade?.gracze; if (st.sheet !== 'trade') return line('trade', ['sheet:trade']);
-      if (!o) return !t?.give.las ? line('give', ['plus:gracze:give:las']) : !t.get.glina ? line('want', ['plus:gracze:get:glina']) : line('offer', ['swap']);
+      if (!o) return !t?.give.las ? line('give', ['plus:gracze:give:las']) : !t.get.glina ? line('want', ['plus:gracze:get:glina']) : read() !== G().lesson.at ? { ...line('kinds'), next: true } : line('offer', ['swap']);
       return R.named(o.answers[FRIEND]?.give) ? line('take', [`take:${o.id}:${FRIEND}`], { who: G().names[FRIEND] }) : line('wait');
     }
     function swap() {

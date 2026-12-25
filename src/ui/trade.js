@@ -31,7 +31,7 @@
     const T = () => st.trade?.port ? st.trade : st.trade = fresh();
     const signs = tab => `<div class="tb3">${TABS.map(k => btn(`tab:${k}`, `<img src="a/szyldy-${k}.webp" alt=""><span>${say(`tab.${k}`)}</span>${k === 'targ' && asked().length ? `<b class="badge p-n-kolo-lipa"><s>${asked().length}</s></b>` : ''}`, k === tab ? 'on' : '', say(`tab.${k}`), ` aria-pressed="${k === tab}"`)).join('')}</div>`;
     const counter = (html, note) => `<div class="cnt"><div>${note ? `<p class="note">${note.replace(/(\d) × /g, '$1\u00a0×\u00a0')}</p>` : html}</div></div>`, line = (a, b = '') => `<p class="note">${a}${b ? ` ${b}` : ''}</p>`, deal = (give, get, mine) => `<div class="deal">${list(give, mine)}${ic('wymiana')}${list(get)}</div>`;
-    const wipe = on => on ? B('on', 'wipe', ic('krzyzyk') + say('offer.wipe'), 'drop wipe') : '', way_ = (text, how) => `<span class="twin">${text}<small>${say(how)}</small></span>`, most = () => say('offers.none', { n: R.limit(G().s) });
+    const wipe = on => on ? B('on', 'wipe', ic('krzyzyk') + say('offer.wipe'), 'drop wipe') : '', most = () => say('offers.none', { n: R.limit(G().s) });
     const go = (a, text, ok) => B('off', ok ? a : 'none', text, ok ? '' : 'off');
     // What is marked on one side of the new offer: everything together, or with `one` a choice between the kinds; nothing marked = the others say.
     const kinds = name => Object.keys(T().gracze[name]).length, choice = name => !!T().one[name] && kinds(name) > 1, marked = name => { const o = T().gracze[name]; return !sum(o) ? null : choice(name) ? Object.entries(o).map(([k, n]) => ({ [k]: n })) : { ...o }; };
@@ -48,7 +48,7 @@
       const give = marked('give'), get = marked('get'), a = !!give, b = !!get, ok = now() && (a || b), to = R.partners(G().s, me());
       const what = !a && !b ? line(say('offer.pick')) : !a ? line(say('offer.whatFor'), list(get)) : !b ? line(say('offer.whatGive'), list(give)) : deal(give, get), who = to.length === 1 && G().names.length > 2 && ok ? `<small>${say('offer.to', { who: short(G().names[to[0]]) })}</small>` : '';
       return [side('gracze', 'give', say('give'), { none: k => k !== 'any' && !my()[k] }) + side('gracze', 'get', say('want'), { none: () => false }), counter((a || b ? `<div class="own2${Object.keys(give || {}).length + Object.keys(get || {}).length > 4 ? ' lots' : ''}">${what}${wipe(true)}</div>` : what) + who, t.note || (!now() ? say('dice.first') : '')),
-        `<div class="two">${live ? B('on', 'offers', ic('k-wroc') + say('back')) : B('on', a || b ? 'announce' : 'none', way_(say('wish.go'), 'wish.how'), a || b ? '' : 'off')}${go('swap', way_(say(ok && !(a && b) ? 'ask.go' : 'offer.go'), 'offer.how'), ok)}</div>`];
+        `<div class="two">${live ? B('on', 'offers', ic('k-wroc') + say('back')) : B('on', a || b ? 'announce' : 'none', say('wish.go'), a || b ? '' : 'off')}${go('swap', say(ok && !(a && b) ? 'ask.go' : 'offer.go'), ok)}</div>`];
     }
     // One player in a list: the house, the name, what it is about, and at most one button.
     const row = (p, html, button = '', cls = '') => `<div class="rowp ${cls}">${plate(p)}<p><b class="${c.wide(G().names[p], 12).trim()}">${short(G().names[p], 16)}</b><span class="ex">${html}</span></p>${button}</div>`;

@@ -3,7 +3,7 @@
 // Here only the writing and a strict reading; app.js says when. An online game is not saved here: the server holds it.
 // The whole state is kept, the island with it, so it comes back the same even when an update makes new islands differently.
 (root => {
-  const KEY = 'ostoja.game', KEYS = [KEY, ...[1, 2, 3, 4, 5].map(i => `${KEY}.${i}`)], VERSION = 1, LEVELS = 5;      // raise VERSION when the shape of the state or the rules change so that an older game cannot go on
+  const KEY = 'ostoja.game', KEYS = [KEY, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `${KEY}.${i}`)], VERSION = 1, LEVELS = 5;      // raise VERSION when the shape of the state or the rules change so that an older game cannot go on
   // LEVELS: how many levels the bots have. A game or a setup written down when there were three has no such mark (lv): easy, normal, hard are then 1, 2, 3 of today.
   const seat = p => Number.isInteger(p?.bot) ? { ...p, bot: p.bot + 1 } : p;
   const PHASES = ['start', 'roll', 'discard', 'market', 'thief', 'main'], LAND = ['las', 'gory', 'glina', 'zboze', 'owce', 'pust'];

@@ -4,7 +4,8 @@
   const M = root.OstojaMoves, STEP = root.OstojaMap.STEP, GOODS = M.GOODS, HAND = 7, OFFERS = 10, TWICE = 2, FLOOD = 30, ANY = 7, WAYS = 3, SWAPS = 1, WISHES = 5, CLOCKS = [0, 45, 60, 90, 120], STANDSTILL = 30;      // goods a seven lets a player keep whole; offers one player may make in one turn (only the newest stays open, and beside it the question "what are you looking for?"), see limit(), and how often the same one, see again(); the most in "for so many of anything"; how many ways to pay one offer may name; goods one may swap on the market day; wishes one player may say in one turn; seconds a turn may last, 0 = no clock; rounds without any point before the game is called off
   // Points to win, [players 2, 3, 4, 5, 6]; the same with and without tale cards and awards. Measured with tools/simulate.mjs. null = too crowded, not allowed.
   const TARGETS = { srednia: [13, 11, 10, 10, 10], duza: [15, 13, 12, 12, 12], ogromna: [17, 15, 14, 14, 14] };
-  const target = (size, players) => TARGETS[size]?.[players - 2] ?? null;
+  // more: the slider of a new game, -10 to 10, 0 = as measured. To the right up to twice as many: with up to 2.4 times as many the bots still got there in every one of 1200 games, without cards and awards too, in about half as many rounds again (tools/simulate.mjs --target); to the left down to six tenths.
+  const target = (size, players, more = 0) => { const n = TARGETS[size]?.[players - 2]; return n ? Math.round(n * (1 + more * (more > 0 ? .1 : .04))) : null; };
   // Tale cards: how many of each kind are in the deck, [players 2, 3, 4, 5, 6].
   const TALES = {
     danina: { deck: [2, 3, 3, 4, 4] },

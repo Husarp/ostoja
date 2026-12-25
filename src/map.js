@@ -76,5 +76,7 @@
     for (const c of coast) { const free = DIRS.filter(e => !at.has(key(c.q + STEP[e][0], c.r + STEP[e][1])) && !ports.some(p => p.q === c.q && p.r === c.r && p.e === e)).length, beside = by.get(c).map(o => o.shore).filter(Boolean); if (free < 2 && !(beside.length > 1 && beside.every(k => k === c.shore))) c.shore = ['skarpa', 'klif'].find(k => SHORE[c.t][k] && beside.includes(k)) || (SHORE[c.t].skarpa ? 'skarpa' : 'klif'); }
     return { seed, size, shape, deal, cells, ports, roads: [], houses: [] };
   }
-  root.OstojaMap = { make, forPlayers, SIZES, SHAPES, STEP, pips };
+  // What lies behind the island: today's hills (''), and the shores picked on 2026-12-25 (design/round66). One is drawn when a game begins (map.back) and belongs to that game.
+  const backs = ['', 'fjord', 'autumn', 'peaks', 'south', 'heath'];
+  root.OstojaMap = { make, backs, forPlayers, SIZES, SHAPES, STEP, pips };
 })(globalThis);
