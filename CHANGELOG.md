@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 (2026-12-25)
+
+- A tutorial on a small island at the first start; it can be skipped and is found again in the rules.
+- New fields: ten pastures, three clay pits, five kinds of mountains.
+- A smoother map: sharp much sooner, no halts when zooming, a closer zoom, lighter see-through dice.
+- Simple fields for weak phones, in the colours of the painted ones; the game changes to them by itself when it lags.
+- "My games": up to six saved games wait side by side.
+- Choose your colour; scan a room's QR code inside the app.
+- Trade: one of several goods in an offer, ask only for what you want, a button that clears the offer. Bots think for a moment, each for a time of its own. Among people without a turn limit: ten offers a turn, the same one twice.
+- The row of players on one line, with the time inside the plate of whoever is on move.
+- After a roll a list shows who got what; how long it stays is a setting. Descriptions wait for a tap.
+- One summary after every ending, with where the points come from; the last result can be opened again.
+- Plain white dice, a text size slider, field numbers that stay large from afar.
+- The app asks for the language first.
+
 ## 0.2.0 (2026-12-24)
 
 - Five bot levels, from very easy to master, chosen in a window of their own.

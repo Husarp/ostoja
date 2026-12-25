@@ -11,7 +11,8 @@ A board game for the phone about settling a misty island: gather goods from the 
 - Five goods: wood, stone, clay, grain, sheep. Trade with players, the bank or through harbours.
 - Development cards and awards, both can be switched off.
 - On a seven, whoever holds more than seven goods gives back half of what is above seven; then comes the market day (can be switched off).
-- Games save themselves after every move.
+- A short tutorial, played on a small island.
+- Up to six games wait side by side; they save themselves after every move.
 
 ## What it sends
 
