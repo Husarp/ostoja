@@ -76,11 +76,11 @@ test('112: in a room the same, although the others answer later and one of them 
 });
 
 // ---- 107-110: the row of players and the time
-test('107: every player once, a person as the house and a bot as its chair on the plate in their colour; the ring and the words say who is on move, also while building', () => {
+test('107: every player once, a person as the house and a bot as its chair on the plate in their colour; whoever is on move is in the middle with the ring, the others as they sit; my own turn is said on my plate (PLAN 325)', () => {
   for (const seats of [2, 4, 6]) {
-    const p = table({ seats, hands: [RICH] }), g = p.st.game, each = () => [...p.row.innerHTML.matchAll(/data-a="who:(\d)".*?<\/button>/g)].map(m => m[0]); assert.equal(each().length, seats); assert.equal(new Set(each().map(b => /--c:(#\w+)/.exec(b)[1])).size, seats);
-    each().forEach((b, i) => { assert.equal(/p-dom-/.test(b), i === 0); assert.equal(/p-bs-/.test(b), i > 0); assert.equal(/class="ring"/.test(b), i === 0); }); assert.match(p.row.innerHTML, /class="now[^"]*"[^>]*>[^]*?Twoja tura/); assert.doesNotMatch(p.row.innerHTML, /class="tape/);
-    g.s = { ...g.s, turn: 1 }; p.draw(); assert.deepEqual(each().map(b => /class="ring"/.test(b)), each().map((_, i) => i === 1)); assert.match(p.row.innerHTML, /class="now[^"]*"[^>]*>[^]*?Jagna/); g.s = { ...g.s, turn: 0 }; p.draw(); p.tap('sheet:build'); assert.ok(!p.row.hidden); p.tap('aim:droga'); assert.ok(!p.row.hidden); ok(p);
+    const p = table({ seats, hands: [RICH] }), g = p.st.game, each = () => [...p.row.innerHTML.matchAll(/data-a="who:(\d)".*?<\/button>/g)].sort((a, b) => a[1] - b[1]).map(m => m[0]), order = () => [...p.row.innerHTML.matchAll(/data-a="who:(\d)"/g)].map(m => +m[1]); assert.equal(each().length, seats); assert.equal(new Set(each().map(b => /--c:(#\w+)/.exec(b)[1])).size, seats);
+    each().forEach((b, i) => { assert.equal(/p-dom-/.test(b), i === 0); assert.equal(/p-bs-/.test(b), i > 0); assert.equal(/class="ring"/.test(b), i === 0); }); assert.match(each()[0], /Twoja tura/); assert.doesNotMatch(p.row.innerHTML, /class="tape/);
+    g.s = { ...g.s, turn: 1 }; p.draw(); assert.deepEqual(each().map(b => /class="ring"/.test(b)), each().map((_, i) => i === 1)); assert.doesNotMatch(p.row.innerHTML, /Twoja tura|Gra Jagna/); const all = order(); assert.equal(all[seats === 2 ? 1 : seats - 1 >> 1], 1, 'as many on both sides, or one more on the right'); assert.ok(all.every((x, i) => x === (all[0] + i) % seats), 'in the order of play'); g.s = { ...g.s, turn: 0 }; p.draw(); p.tap('sheet:build'); assert.ok(!p.row.hidden); p.tap('aim:droga'); assert.ok(!p.row.hidden); ok(p);
   }
 });
 test('107: the awards and a lost connection stand on the plate, and are read aloud with it', () => {
@@ -111,8 +111,8 @@ test('113: what a thief took is seen by the two it concerns and by nobody else',
   }
 });
 
-// ---- 114: nothing secret after a tap on a player
-test('114: a tap on a player tells the level or "człowiek", roads and awards, never goods, cards or points', () => {
+// ---- 114: nothing about what they have after a tap on a player
+test('114, 320: a tap on a player tells the name and nothing else', () => {
   const p = table({ hands: [RICH, RICH, { las: 7 }], more: { awards: { droga: 1, rycerze: null, porty: null } }, set: { tales: true } }), g = p.st.game; g.s = { ...g.s, tales: g.s.tales.map(() => ({ danina: 2, kronika: 1 })) }; p.draw();
-  for (const i of [0, 1, 2]) { p.tap(`who:${i}`); const said = g.say; assert.ok(said.startsWith(g.names[i])); assert.doesNotMatch(said, /towar|kart|punkt|pkt|wiosk|miast|×/); assert.match(said, i ? /bot/ : /człowiek/); } p.tap('who:1'); assert.match(g.say, /najdłuższa droga/); assert.doesNotMatch(p.row.innerHTML, /towar|kart|punkt/); ok(p);
+  for (const i of [0, 1, 2]) { p.tap(`who:${i}`); const said = g.say; assert.equal(said, g.names[i]); } assert.doesNotMatch(p.row.innerHTML, /towar|kart|punkt/); ok(p);
 });

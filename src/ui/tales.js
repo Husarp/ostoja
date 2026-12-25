@@ -39,10 +39,10 @@
       return btn('sheet:tales', `${Array.from({ length: under }, (_, i) => `<i class="peek p-tb-lupek" style="--d:${under - i}"></i>`).join('')}<i class="kd"><i class="pc p-tb-lupek"></i><b class="p-n-kolo-lipa"><s>${n}</s></b></i>`, `stack tale${n ? '' : ' zero'}`, say('tales.held', { n }));
     };
     const medals = p => Object.keys(R.AWARDS).filter(k => G().s.awards?.[k] === p).map(k => `<i class="p-aw-a-${k}" title="${say(`award.${k}`)}"></i>`).join('');
-    // What a tap on a player says: only what everybody sees at the table. Never how many goods or cards somebody holds, and no points.
+    // What the plate of a player shows, in words, to be read aloud: person or which bot, and the medals. Nothing else about what they have.
     const about = p => {
-      const s = G().s, bot = c.botOf(p), roads = s.map.roads.filter(r => r.team === p).length, ports = M.harbours(s.map, p).length;
-      return [bot === undefined ? say('person') : say('level.bot', { level: say(`level.${bot}`).toLowerCase() }), roads ? say('has.roads', { n: roads }) : '', ports ? say('has.ports', { n: ports }) : '', ...Object.keys(R.AWARDS).filter(k => s.awards?.[k] === p).map(k => say(`award.${k}`).toLowerCase())].filter(Boolean).join(', ');
+      const s = G().s, bot = c.botOf(p);
+      return [bot === undefined ? say('person') : say('level.bot', { level: say(`level.${bot}`).toLowerCase() }), ...Object.keys(R.AWARDS).filter(k => s.awards?.[k] === p).map(k => say(`award.${k}`).toLowerCase())].join(', ');
     };
     // The card shown to everybody when somebody plays one, and my own when I have just bought it. who = the player's name, e = the event.
     function shown(e, who, mine) {

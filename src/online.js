@@ -7,14 +7,14 @@
 // onchange's `what` is 'status', 'room', 'view' or 'clock'. 'view' comes once per move, so view.last can be shown move by move; 'clock' once, when the last ten seconds begin.
 // state.clock = { ends, of, seats }: the moment (by this phone's own Date.now(), however wrong it is) at which the game goes on without these seats, of how many ms; null = it waits as long as it takes.
 (root => {
-  const ROOM = root.OstojaRoom, KEY = 'ostoja.online', API = '/v1/ostoja/', TIMES = { ping: 20_000, silent: 45_000, answer: 10_000, wake: 4000, grace: 6000, retry: [500, 1000, 2000, 4000, 8000, 15_000, 30_000] }, TRIES = 4;
+  const ROOM = root.OstojaRoom, KEY = 'ostoja.online', API = '/v1/ostoja/', TIMES = { ping: 20_000, silent: 45_000, answer: 10_000, wake: 4000, grace: 20_000, hush: 8000, retry: [500, 1000, 2000, 4000, 8000, 15_000, 30_000] }, TRIES = 4;
 
   function create({ url, store = null, lang = () => undefined, onchange = () => {}, Socket = root.WebSocket, fetch = root.fetch?.bind(root), times = {} }) {
     const T = { ...TIMES, ...times }, base = String(url).replace(/\/+$/, ''), box = f => { try { return f(); } catch { return null; } };      // the storage may be blocked
     const state = { status: 'off', code: null, me: null, seat: -1, host: false, room: null, view: null, clock: null, error: null };
     let ws = null, up = false, key = null, tries = 0, met = false, turn = 0, heard = 0, nextId = 1, n = 0, retry, beat, limit, last, queue = [], sent = false, entered = null, quiet, told = null;      // turn: counts entries, so that an answer to an older one is ignored; told: the room as the server said it last
-    // A break shorter than `grace` is not spoken of (play review of 0.2.0): somebody whose connection broke is shown as gone only when it stayed broken that long, so who is back before
-    // was never gone; my own break is `brief` until then. The server and what it decides are as they were.
+    // A short break is not spoken of: somebody else is shown as gone only after `grace` without a connection (looking at a message takes less, the server acts for them after a minute at the earliest), so who is back
+    // before was never gone; my own break is `brief` for `hush`, time for the first four tries to come back. The server and what it decides are as they were.
     const known = new Map();      // person -> { here: as shown, timer }
     const still = () => { for (const k of known.values()) { clearTimeout(k.timer); delete k.timer; } };
     function calm(m) {
@@ -42,8 +42,9 @@
     }
     function failed(least = 0) {      // the connection broke or never came up
       cut(); clearTimeout(last); if (!key) return; tries++; if (!met && key.join && tries >= TRIES) return finish('network');
-      const how = met || !key.join ? 'lost' : 'connecting'; if (how === 'lost' && state.status !== 'lost') { state.brief = true; clearTimeout(quiet); quiet = setTimeout(() => { state.brief = false; tell('status'); }, T.grace); quiet.unref?.(); } status(how); const wait = Math.max(least, T.retry[Math.min(tries, T.retry.length) - 1]); retry = setTimeout(dial, wait * (.75 + Math.random() * .5));      // not all phones at the same moment
+      const how = met || !key.join ? 'lost' : 'connecting'; if (how === 'lost' && state.status !== 'lost') { hush(); } status(how); const wait = Math.max(least, T.retry[Math.min(tries, T.retry.length) - 1]); retry = setTimeout(dial, wait * (.75 + Math.random() * .5));      // not all phones at the same moment
     }
+    function hush() { state.brief = true; clearTimeout(quiet); quiet = setTimeout(() => { state.brief = false; tell('status'); }, T.hush); quiet.unref?.(); }
     function dial() {
       cut(); let s; try { s = new Socket(`${base.replace(/^http/, 'ws')}${API}socket?code=${key.code}`); } catch { return failed(); }
       ws = s; limit = setTimeout(failed, T.answer);
@@ -83,7 +84,7 @@
       seat: (seat, bot = null) => ask({ t: 'seat', seat, bot, lang: lang() }), seats: count => ask({ t: 'seats', count }), set: set => ask({ t: 'set', set }), start: () => ask({ t: 'start' }), again: () => ask({ t: 'again', lang: lang() }),      // these only for the host
       async leave() { if (up) { await Promise.race([ask({ t: 'leave' }), new Promise(ok => setTimeout(ok, T.wake))]); } keep(null); finish(null); },      // for good: a bot gets the seat
       close() { finish(null); },      // only this phone stops; resume() comes back to the same seat
-      wake() { if (!key) return; if (!up) { tries = 0; dial(); return; } const since = heard; ping(); clearTimeout(limit); limit = setTimeout(() => { if (heard === since) failed(); }, T.wake); },      // call it when the app comes to the front or the network is back
+      wake() { if (!key) return; if (!up) { tries = 0; if (state.status === 'lost') hush(); dial(); return; } const since = heard; ping(); clearTimeout(limit); limit = setTimeout(() => { if (heard === since) failed(); }, T.wake); },      // call it when the app comes to the front or the network is back
     };
   }
 

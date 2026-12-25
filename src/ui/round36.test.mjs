@@ -30,7 +30,7 @@ test('both languages have every key, with the same places for names and numbers 
 });
 test('numbers and gender: the forms of Polish, one and many in English', () => {
   const pl = make('pl').say, en = make('en').say;
-  for (const [n, a, b] of [[1, '1 droga', '1 road'], [2, '2 drogi', '2 roads'], [4, '4 drogi', '4 roads'], [5, '5 dróg', '5 roads'], [0, '0 dróg', '0 roads'], [12, '12 dróg', '12 roads'], [22, '22 drogi', '22 roads'], [25, '25 dróg', '25 roads'], [112, '112 dróg', '112 roads']]) { assert.equal(pl('has.roads', { n }), a); assert.equal(en('has.roads', { n }), b); }
+  for (const [n, a, b] of [[1, '1 punkt', '1 point'], [2, '2 punkty', '2 points'], [4, '4 punkty', '4 points'], [5, '5 punktów', '5 points'], [0, '0 punktów', '0 points'], [12, '12 punktów', '12 points'], [22, '22 punkty', '22 points'], [25, '25 punktów', '25 points'], [112, '112 punktów', '112 points']]) { assert.equal(pl('pts', { n }), a); assert.equal(en('pts', { n }), b); }
   for (const [n, a, b] of [[1, '1 punkt', '1 point'], [3, '3 punkty', '3 points'], [11, '11 punktów', '11 points']]) { assert.equal(pl('pts', { n }), a); assert.equal(en('pts', { n }), b); } assert.equal(pl('end.each', { n: 12 }), 'po 12 punktów'); assert.equal(en('things', { n: 1 }), '1 resource');
   for (const [she, a] of [[true, 'Emma kupiła kartę rozwoju'], [false, 'Emma kupił kartę rozwoju'], [undefined, 'Emma: nowa karta rozwoju']]) { assert.equal(pl('buy', { who: 'Emma', she }), a); assert.equal(en('buy', { who: 'Emma', she }), 'Emma bought a development card'); }
   assert.throws(() => en('nothing.like.this'), /no words/); assert.equal(make('de').lang, 'pl');
@@ -43,10 +43,10 @@ test('the language is the phone\'s until somebody chooses; the choice is kept an
   const c = phone('pl', store); assert.match(c.see(), /Settings.*How to play|Settings.*Play</s, 'chosen before'); c.done(); const d = phone('pl', memory({ 'ostoja.lang': 'xx' })); assert.equal(d.st.lang, 'pl'); d.done();
 });
 test('in the middle of a game another language says everything anew, and the game goes on; after a restart too', () => {
-  const store = memory(), p = table({ store }), g = p.st.game; p.play({ type: 'build', player: 0, kind: 'droga', place: R.places(g.s, 0, 'droga')[0].id }); assert.match(p.see(), /<b>Ty<\/b>/); assert.match(p.see(), /Koniec tury/);
-  const s = g.s; p.DO.sheet('settings'); p.DO.set('lang=en'); p.DO.close(); const html = p.see(); assert.equal(g.s, s, 'the game itself is untouched'); assert.match(html, /<b>You<\/b>/); assert.match(html, /aria-label="End turn"/); assert.match(html, /aria-label="wood: 8"/); assert.deepEqual(polishIn(plain(html)), []); p.done();
+  const store = memory(), p = table({ store }), g = p.st.game; p.play({ type: 'build', player: 0, kind: 'droga', place: R.places(g.s, 0, 'droga')[0].id }); assert.match(p.see(), /<b>Twoja tura<\/b>/); assert.match(p.see(), /Koniec tury/);
+  const s = g.s; p.DO.sheet('settings'); p.DO.set('lang=en'); p.DO.close(); const html = p.see(); assert.equal(g.s, s, 'the game itself is untouched'); assert.match(html, /<b>Your turn<\/b>/); assert.match(html, /aria-label="End turn"/); assert.match(html, /aria-label="wood: 8"/); assert.deepEqual(polishIn(plain(html)), []); p.done();
   // the phone is Polish, the choice was English; and a game that was saved in Polish by a version that knew nothing else
-  const q = mount({ store }); q.tap('go:saves'); q.tap(`load:${q.st.game.key}`); assert.match(q.see(), /<b>You<\/b>/); q.tap('sheet:pause'); q.tap('sheet:moves'); assert.match(q.html(), /aria-label="You built a road"/); q.done();
+  const q = mount({ store }); q.tap('go:saves'); q.tap(`load:${q.st.game.key}`); assert.match(q.see(), /<b>Your turn<\/b>/); q.tap('sheet:pause'); q.tap('sheet:moves'); assert.match(q.html(), /aria-label="You built a road"/); q.done();
   const d = JSON.parse(store.getItem(OstojaSave.KEY)); assert.equal(d.names[0], 'You'); d.names[0] = 'Ty'; const old = mount({ store: memory({ [OstojaSave.KEY]: JSON.stringify(d), 'ostoja.lang': 'en' }) }); assert.equal(old.st.game.names[0], 'You'); old.done();
   const two = table({ lang: 'en', people: 1, seats: 3 }); assert.deepEqual(two.st.game.names, ['Player 1', 'Player 2', 'Ben']); two.DO.set('lang=pl'); assert.deepEqual(two.st.game.names, ['Gracz 1', 'Gracz 2', 'Ben']); two.done();
 });
