@@ -12,6 +12,7 @@
 - The row of players on one line, with the time inside the plate of whoever is on move.
 - After a roll a list shows who got what; how long it stays is a setting. Descriptions wait for a tap.
 - One summary after every ending, with where the points come from; the last result can be opened again.
+- Old Polish names for the bots, sixty of them.
 - Plain white dice, a text size slider, field numbers that stay large from afar.
 - The app asks for the language first.
 

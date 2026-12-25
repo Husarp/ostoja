@@ -9,7 +9,8 @@
   const LETTERS = 'ACDEFGHJKMNPRTUWXY3479', CODE = new RegExp(`^[${LETTERS}]{6}$`), TICKET = /^[0-9a-f]{32}$/;      // no 0 O Q, 1 I L, 2 Z, 5 S, 6, 8 B, V
   // First names for the computer players, by the language of whoever starts the game; she: which form of a verb goes with the name ("zbudowała", "zbudował").
   const named = (she, he) => [...she.map(name => ({ name, she: true })), ...he.map(name => ({ name, she: false }))], BOTS = {
-    pl: named(['Ania', 'Basia', 'Ewa', 'Gosia', 'Hania', 'Julia', 'Kasia', 'Magda', 'Marta', 'Monika', 'Ola', 'Zosia'], ['Bartek', 'Janek', 'Krzysiek', 'Kuba', 'Marek', 'Michał', 'Olek', 'Paweł', 'Piotrek', 'Staszek', 'Tomek', 'Wojtek']),
+    pl: named(['Barbara', 'Bogna', 'Bogumiła', 'Bogusława', 'Bożena', 'Bronisława', 'Czesława', 'Danuta', 'Dąbrówka', 'Dobrawa', 'Dobrosława', 'Grażyna', 'Halszka', 'Jadwiga', 'Jagienka', 'Jagna', 'Jarosława', 'Kinga', 'Kunegunda', 'Ludmiła', 'Lubomira', 'Mirosława', 'Radosława', 'Rzepicha', 'Salomea', 'Sława', 'Stanisława', 'Wanda', 'Wisława', 'Zdzisława'],
+      ['Bogdan', 'Bogumił', 'Bogusław', 'Bolesław', 'Borzywoj', 'Bronisław', 'Czcibor', 'Czesław', 'Dobiesław', 'Dobromir', 'Gniewomir', 'Jaromir', 'Kazimierz', 'Lech', 'Leszek', 'Lubomir', 'Mieczysław', 'Mieszko', 'Mirosław', 'Przemysław', 'Radomir', 'Sędziwój', 'Siemowit', 'Sławomir', 'Stanisław', 'Wacław', 'Władysław', 'Wojciech', 'Zbigniew', 'Zbyszko']),      // Old Polish names
     en: named(['Alice', 'Emma', 'Grace', 'Hannah', 'Lucy', 'Molly', 'Nora', 'Olivia', 'Rose', 'Ruby', 'Sophie', 'Zoe'], ['Ben', 'Charlie', 'Daniel', 'Ethan', 'Harry', 'Henry', 'Jack', 'Leo', 'Max', 'Noah', 'Oscar', 'Sam']),
   };
   const SET = { size: 'duza', shape: 'losowa', deal: 'rowny', costs: 'klasyczne', own: null, early: false, trade: 'tura', tales: true, awards: true, thief: false, knights: false, market: true, clock: 90 };
