@@ -10,8 +10,8 @@ def soft(v, r):      # a picture of numbers, blurred
     n = max(1, int(r * 3)); w = np.exp(-(np.arange(-n, n + 1) / r) ** 2 / 2); w /= w.sum()
     for _ in range(2): p = np.pad(v, ((n, n), (0, 0)), 'edge'); v = sum(k * p[i:i + v.shape[0]] for i, k in enumerate(w)).T      # down, then across
     return v
-def cloth(a, level):      # how much of a pixel is cloth
-    r, g, b = (a[..., i] for i in range(3)); k = {3: (b - r - 6) / 26, 4: np.minimum((r - g * 2.2 - 14) / 24, (r - b * 1.6) / 24), 5: np.minimum((b - g - 8) / 20, (r - g - 8) / 20)}[level]; return np.clip(k, 0, 1) * (a[..., 3] > 0)
+def cloth(a, level):      # how much of a pixel is cloth (4: also the pale light on the bend of the seat: red, but unlike gold with as much blue as green)
+    r, g, b = (a[..., i] for i in range(3)); k = {3: (b - r - 6) / 26, 4: np.maximum(np.minimum((r - g * 2.2 - 14) / 24, (r - b * 1.6) / 24), np.minimum((r - g - 34) / 20, (26 - g + b) / 14)), 5: np.minimum((b - g - 8) / 20, (r - g - 8) / 20)}[level]; return np.clip(k, 0, 1) * (a[..., 3] > 0)
 def spread(im, level):      # the cloth laid over the seat, in grey; gives the picture and where the cloth is. All lengths are pixels of the large pictures (stool 240 wide, chair 180), the small ones are the same ones made smaller
     w, h = im.size; f = w / (240 if level == 1 else 180); Y, X = np.mgrid[0:h * S, 0:w * S] / (S * f) + .5 / S; fold = lambda t: .55 * np.sin(t * 2 + .6) + .30 * np.sin(t * 5 + 2.1) + .15 * np.sin(t * 9)
     if level == 1:      # round: the upper rim of the stool is an ellipse, the folds stand around it

@@ -33,6 +33,12 @@ test('5: nothing lies beside a harbour that is chosen, tapped or lived in: its h
   g.s = { ...g.s, map: M.build(g.s.map, 1, 'wies', c) }; p.a.draw(); assert.doesNotMatch(view.html, /hole still/, 'held: no rings beside the houses'); assert.match(view.html, /class="sign port/);
 });
 
+test('290: the place that is chosen shows the house in a later colour too, by the sea and inland', async () => {
+  const { p, g } = await opening(6), corners = [...g.g.corners.values()], port = g.map.ports[0], sea = corners.find(c => M.ENDS[port.e].some(i => { const [x, y] = M.at(port, i); return Math.hypot(x - c.x, y - c.y) < .05; })), land = corners.find(c => c.cells.length === 3 && !g.map.ports.some(o => M.ENDS[o.e].some(i => { const [x, y] = M.at(o, i); return Math.hypot(x - c.x, y - c.y) < .05; })));
+  for (const n of Object.keys(art).filter(n => /^(wies|miasto|port).*-1$/.test(n))) { const { width, height } = art[n], k = n.slice(0, -1); art[`${k}x`] = { width, height }; art[`${k}xm`] = { width: width * 2, height }; } g.hues = [7, ...[1, 2, 3, 4, 5].slice(0, g.names.length - 1)];
+  for (const at of [sea, land]) for (const kind of ['wies', 'miasto']) { g.mode = { kind, at, places: [at] }; p.a.draw(); assert.match(view.html, at === sea ? /class="ghost quay"/ : /class="ghost at"/); assert.doesNotMatch(view.html, /parts\/[a-z0-9-]+-7\.webp|NaN|undefined/, 'no file of that name is there'); } assert.deepEqual(p.faults, []); clearTimeout(g.timer);
+});
+
 test('6: the game never moves the map: whole turns of bots, the windows, a choice of places', async () => {
   const p = table(); p.a.begin(false); p.a.draw(); const g = p.st.game; g.s = R.create({ map: OstojaMap.make(p.st.set), players: 4, tradeRule: 'tura', thief: true, seed: 5, first: 0 }); p.a.draw(); view.calls.length = 0; let builds = 0, thief = 0;
   for (let i = 0; i < 700 && !g.s.over; i++) { const t = R.waiting(g.s)[0], m = OstojaBots.choose(R.view(g.s, t), 2); if (m.type === 'build') builds++; if (m.type === 'thief') thief++; p.a.play(m); p.a.draw(); }
