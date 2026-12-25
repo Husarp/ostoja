@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 (2026-12-25)
+
+- Made against the lag right after entering: the game starts with simple fields, watches for slow frames, goes back to the simple ones by itself and then draws less. With the simple fields the shore is simple too, and the screen may run at 60 Hz.
+- First start: the language first, asked in English, with flags; then the name. The tutorial sometimes calls you by it.
+- Six landscapes around the island, one at random for every game (in a room the same for everybody), and new start screens.
+- New mountains, a lighter forest in the simple fields.
+- Points to win on a slider, in rooms too.
+- Up to ten saved games.
+- Settings: three looks of the field numbers from afar, refusing offers you cannot afford by itself; clearer descriptions and more room.
+- A new game starts with balanced fields; the bots' places show their thrones.
+- New lettering in the whole app (Libre Caslon), a die for the end of the turn, a sack for any good.
+- The list after a roll shows only those who got something.
+- A thinner ring for the time of a turn, simpler trade buttons, more about announcing in the tutorial.
+- Old names for the bots in English too.
+
 ## 0.3.0 (2026-12-25)
 
 - A tutorial on a small island at the first start; it can be skipped and is found again in the rules.
