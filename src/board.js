@@ -17,7 +17,7 @@
     for (const [x, how] of [[0, 'source-atop'], [half, 'lighter']]) { q.globalCompositeOperation = 'copy'; q.drawImage(mask, x, 0, half, mask.height, 0, 0, w, h); q.globalCompositeOperation = 'source-in'; q.fillStyle = TEAMS[parts[2]]; q.fillRect(0, 0, w, h); g.globalCompositeOperation = how; g.drawImage(t, 0, 0); }
     g.globalCompositeOperation = 'source-over'; t.width = t.height = 0; return all[name] = c;
   }
-  const url = (art, name) => { if (!from(name)) return `parts/${name}.webp`; const c = pic(art, name); if (!c?.toDataURL) return c?.src || ''; if (!urls.has(c)) { let u = ''; try { u = c.toDataURL('image/webp', .9); } catch { u = `parts/${name.replace(/\d+$/, '1')}.webp`; } urls.set(c, u); } return urls.get(c); };      // the sandboxed review page may not read the pixels of a file
+  const url = (art, name) => { if (!from(name)) return `parts/${name}.webp`; const c = pic(art, name); if (!urls.has(c)) { let u; try { u = c.toDataURL('image/webp', .9); } catch { u = `parts/${name.replace(/\d+$/, '1')}.webp`; } urls.set(c, u); } return urls.get(c); };      // the sandboxed review page may not read the pixels of a file
   // Who holds a harbour: the one whose village or town stands at either end of it.
   const holder = (spec, p) => { const ends = ENDS[p.e].map(i => corner(p, i)); return (spec.houses || []).find(h => ends.some(e => same(e, corner(h, h.c)))); }, owner = (spec, p) => holder(spec, p)?.team;
   // Where a town at a corner really stands: at the sea it moves a little inland, so it never hangs over the water. A village stands on the corner itself.
