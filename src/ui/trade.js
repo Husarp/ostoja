@@ -73,16 +73,16 @@
       const hint = own ? `<div class="own2"><p class="note">${say('wants.mine')}</p><div class="deal">${own.give ? list(own.give) : ''}${ic('wymiana')}${own.get ? list(own.get) : ''}</div>${B('on', 'hush', ic('krzyzyk'), 'drop', say('wants.stop'))}</div>` : line(say(told ? 'wants.same' : 'wants.hint'));
       return [`<div class="hn"><h5>${say('wants')}</h5></div><div class="wl">${others().map(about).join('')}</div>`, counter(hint, t.note || (!now() ? say('dice.first') : '')), `<div class="two solo">${go('ask', ic('k-wyslij') + say(told ? 'wants.told' : R.partners(s, me()).length > 1 ? 'wants.ask' : 'wants.askOne'), able && !told)}</div>`];
     }
-    function trade() { const t = T(), [body, note, buttons] = { port, gracze: players, targ: wants }[t.tab](t); return stand(`${G().s.fair ? `<p class="fair">${say('market.open')}</p>` : ''}${signs(t.tab)}<div class="mid">${body}</div>${note}${buttons}`); }
+    function trade() { const t = T(), [body, note, buttons] = { port, gracze: players, targ: wants }[t.tab](t); return stand(`${G().s.fair ? `<p class="fair">${say('market.open')}</p>` : ''}${signs(t.tab)}<div class="mid">${body}</div>${note}${buttons}`) + c.crib.button('trade') + c.crib.sheet('trade'); }
 
     // ---- an offer somebody made to me: a small window, the island stays in sight
     // An offer with a choice: I tap the way I want; until then the first one I can pay. st.way holds it for one offer.
     const way = (o, name) => { const l = ways(o[name]), i = st.way?.id === o.id ? st.way[name] : undefined; return l[i ?? Math.max(0, name === 'get' ? l.findIndex(x => !x || M.canPay(my(), x)) : 0)]; };
     const choose = (o, name) => { const l = ways(o[name]), mine = name === 'get'; return l.length < 2 ? list(o[name], mine) : `<span class="ways">${l.map((x, i) => btn(`way:${o.id}:${name}:${i}`, list(x, mine), x === way(o, name) ? 'on' : '', words(x), ` aria-pressed="${x === way(o, name)}"`)).join(`<em class="or">${say('or')}</em>`)}</span>`; };
-    const panel = (html, cls = '') => `<section class="pn ofw pn-okno ${cls}">${html}</section>`;
+    const panel = (html, cls = '') => `<section class="pn ofw pn-okno ${cls}">${html}</section>${c.crib.sheet(st.sheet)}`;
     function offer() {
       const g = G(), all = asked(), o = all[0]; if (!o) return '';
-      const head = `<div class="who1">${plate(o.from)}<p><span class="nme">${g.names[o.from]}</span><small>${say('ofw.head')}</small></p>${all.length > 1 ? `<b class="nr">${say('ofw.count', { n: all.length })}</b>` : ''}</div>`, pickGive = left(o.get), pickGet = left(o.give), any = pickGive || pickGet, his = left(o.give) ? o.give : way(o, 'give'), price = left(o.get) ? o.get : way(o, 'get');      // a question: the answer names what was left open
+      const head = `<div class="who1">${plate(o.from)}<p><span class="nme">${g.names[o.from]}</span><small>${say('ofw.head')}</small></p>${all.length > 1 ? `<b class="nr">${say('ofw.count', { n: all.length })}</b>` : ''}${c.crib.button('offer')}</div>`, pickGive = left(o.get), pickGet = left(o.give), any = pickGive || pickGet, his = left(o.give) ? o.give : way(o, 'give'), price = left(o.get) ? o.get : way(o, 'get');      // a question: the answer names what was left open
       if (st.reply?.id === o.id) {
         const give = picks('give'), get = picks('get'), full = (g, p) => g?.any ? sum(p) === g.any : sum(p) > 0, so = (g, p) => g?.any ? `<br>${say('ofw.chosen', { n: sum(p), of: g.any })}` : '', two = ok => `<div class="two">${B('on', 'unreply', ic('k-wroc') + say('back'))}${go(`counter:${o.id}`, ic('k-wyslij') + say('ofw.send'), ok)}</div>`;
         if (any) {
@@ -98,7 +98,7 @@
     // ---- a seven: more than seven goods, half of what is above goes back to the bank; the window stays until that is done
     function discard() {
       const g = G(), n = R.due(g.s, me()), chosen = sum(picks('drop')), ok = chosen === n;
-      return panel(`<div class="hd2"><h4>${say('seven')}</h4>${sq('sheet:pause', 'zebatka', say('game.menu'), 'gear')}</div><p class="note">${say('seven.how', { things: things(R.count(g.s, me())), n, hand: R.HAND })}</p>${c.left()}${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}${say('seven.go', { n: chosen, of: n })}`, `go${ok ? '' : ' off'}`)}`, 'low');
+      return panel(`<div class="hd2"><h4>${say('seven')}</h4><span class="hr">${c.crib.button('discard')}${sq('sheet:pause', 'zebatka', say('game.menu'), 'gear')}</span></div><p class="note">${say('seven.how', { things: things(R.count(g.s, me())), n, hand: R.HAND })}</p>${c.left()}${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}${say('seven.go', { n: chosen, of: n })}`, `go${ok ? '' : ' off'}`)}`, 'low');
     }
 
     const at = v => { const [tab, name, k] = v.split(':'), t = T()[tab]; return { tab, k, o: t[name], other: t[name === 'give' ? 'get' : 'give'], give: name === 'give' }; };

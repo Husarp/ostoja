@@ -1,5 +1,5 @@
 // The agreed comforts of round 47 (PLAN 17, 35, 37, 55-62): the free swap of a market day, the clock at the name, "Cofnij", the reason why something is not possible,
-// the last moves, the costs of everything, the island after the end, and the screen that stays on. app.js makes it with its helpers (c). All words are in words.js.
+// the last moves, the island after the end, and the screen that stays on. app.js makes it with its helpers (c). All words are in words.js.
 (root => {
   root.OstojaExtras = c => {
     const { st, G, my, me, R, M, NAMES, TEAM, T, B, sq, btn, ic, pic, dom, cost, win, goods, things, act, aim, say, she, refuse } = c, W = c.words.say, turn = () => G().turn === me(), KEEP = 60;
@@ -9,7 +9,7 @@
     const day = () => ({ pic: '<img class="dayp" src="a/szyldy-targ.webp" alt="">', html: `<b>${W('market.day')}</b><p>${W('market.how')}</p>`, label: `${W('market.day')}. ${W('market.how')}` });
     function market() {
       const t = st.trade || {}, ok = t.give && t.get && t.give !== t.get;
-      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4><span class="hr">${sq('sheet:pause', 'zebatka', W('game.menu'), 'gear')}${sq('close', 'krzyzyk', W('market.pass'))}</span></div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', `${ic('k-pomin')}${W('market.pass')}`, 'tight')}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>`;
+      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4><span class="hr">${c.crib.button('market')}${sq('sheet:pause', 'zebatka', W('game.menu'), 'gear')}${sq('close', 'krzyzyk', W('market.pass'))}</span></div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', `${ic('k-pomin')}${W('market.pass')}`, 'tight')}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>${c.crib.sheet('market')}`;
     }
 
     // ---- the clock. In the row of players the ring of the one on turn gets shorter, and the seconds stand under it; wherever that row is not to be seen they stand alone at the top. The last ten seconds: red.
@@ -101,12 +101,6 @@
     }
     const moves = () => { const l = [...G().log || []].reverse(); return `<section class="pn sts pn-okno"><div class="hd2"><h4>${W('moves')}</h4>${sq('close', 'krzyzyk', W('close'))}</div>${l.length ? `<ul class="hist roll mvs">${l.map(e => { try { return line(e); } catch { return ''; } }).join('')}</ul>` : `<p class="note">${W('moves.none')}</p>`}</section>`; };
 
-    // ---- what everything costs in this game, with what I am short of
-    function prices() {
-      const s = G().s, p = R.cost(s), face = { droga: '<i class="nar p-o-droga"></i>', wies: dom(me()), miasto: `<i class="nar p-miasto-${c.T[me()]}"></i>`, rycerz: '<img src="ui/rycerz.webp" alt="">', karta: '<i class="nar p-tb-lupek"></i>' };
-      return win(W('prices'), `<div class="cl2 prc">${['droga', 'wies', 'miasto', ...R.on(s, 'knights') ? ['rycerz'] : [], ...s.tales ? ['karta'] : []].map(k => `<div class="li">${face[k]}<p${k === 'karta' ? ' class="dev"' : ''}>${W(`thing.${k}`)}${M.POINTS[k] ? `<small>${c.pts(M.POINTS[k])}</small>` : ''}</p>${cost(p[k], G().veil ? null : my())}</div>`).join('')}</div>${G().veil ? '' : `<p class="note">${W('prices.red')}</p>`}`);
-    }
-
     // ---- the screen stays on while a game is on it (Screen Wake Lock; without it, or refused, the phone does as it always does)
     let lock = null, asking = false; const wakeful = () => st.screen === 'game' && !!G() && !G().s.over && !root.document?.hidden;
     async function awake() {
@@ -121,6 +115,6 @@
       island() { st.sheet = null; st.screen = 'game'; G().mode = G().port = null; G().say = ''; setTimeout(() => c.view()?.whole()); }, toresult() { st.sheet = null; st.screen = 'result'; },
     };
     const end = () => { clearTimeout(beat); const l = lock; lock = null; st.screen = ''; l?.release().catch(() => {}); chip?.remove?.(); };
-    return { sheets: { market, moves, prices }, actions, day, left, clock, late, overdue, why, place, undo, undoable, log, keep, awake, after, end, bag, pictures, feed, message, dealt, prize, sentence };
+    return { sheets: { market, moves }, actions, day, left, clock, late, overdue, why, place, undo, undoable, log, keep, awake, after, end, bag, pictures, feed, message, dealt, prize, sentence };
   };
 })(globalThis);

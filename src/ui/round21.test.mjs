@@ -62,7 +62,7 @@ test('15: cards are stacks with at most five edges, one bar at the bottom ends w
   const p = mine({ las: 25, gory: 5, glina: 2, zboze: 1, owce: 0 }), html = p.see();
   const stack = k => html.match(new RegExp(`<div class="stack[^>]*data-good="${k}".*?(?=<div class="stack|<button type="button" class="stack|<div class="dock)`, 's'))[0], edges = k => (stack(k).match(/class="peek /g) || []).length;
   assert.deepEqual(['las', 'gory', 'glina', 'zboze', 'owce'].map(edges), [5, 4, 1, 0, 0]); assert.match(stack('owce'), /stack zero/);
-  const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'sheet:prices', 'end', 'sheet:pause']);
+  const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'end', 'sheet:pause']);
   p.DO.sheet('tales'); assert.match(p.see(), /Nie masz jeszcze żadnej karty rozwoju\.<br>Kupisz ją przy budowaniu: kamień, zboże, owce\.<\/p>/); const g = p.st.game, k = Object.keys(R.TALES)[0]; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { [k]: 2 }) }; assert.match(p.see(), new RegExp(`data-a="tale:${k}" aria-label="${OstojaWords.TEXT[`card.${k}`][0]} × 2".*data-tale="${k}"`));
 });
 test('20: sound goes in ten steps with its number, 0 is off; the switches are another thing', () => {
