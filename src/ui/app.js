@@ -286,7 +286,7 @@
       const g = G(), o = g && st.screen === 'game' && !g.veil && !g.rolling && !g.s.over && R.acting(g.s) && asked(); if (!o || st.sheet === 'offer' || LATER.includes(st.sheet) || !st.sheet && unread() || o.id === st.apart && (st.sheet || g.mode)) return false;
       st.apart = null; st.under = st.sheet; st.sheet = 'offer'; return true;
     }
-    const lower = () => { const was = st.under ?? null; st.under = st.reply = null; st.sheet = was; if (was !== 'trade') holdOn(false); }, respond = move => { lower(); act(move); rise(); };      // the bot on turn goes on waiting while the stall under it is open
+    const lower = () => { if (st.sheet !== 'offer') return; const was = st.under ?? null; st.under = st.reply = null; st.sheet = was; if (was !== 'trade') holdOn(false); }, respond = move => { lower(); act(move); rise(); };      // the bot on turn goes on waiting while the stall under it is open
     // A bot's move; if the bot fails, any simple legal move keeps the game going, as in the room (room.js).
     const think = q => { if (G().lesson) return Lesson.think(q); try { return OstojaBots.choose(R.view(G().s, q), G().levels[q]); } catch (e) { log?.report('bot', e); return null; } };
     function botPlay(q, m) {      // m is null when the bot failed although it has to move
