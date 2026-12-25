@@ -42,7 +42,7 @@
     }
     function failed(least = 0) {      // the connection broke or never came up
       cut(); clearTimeout(last); if (!key) return; tries++; if (!met && key.join && tries >= TRIES) return finish('network');
-      const how = met || !key.join ? 'lost' : 'connecting'; if (how === 'lost' && state.status !== 'lost') { hush(); } status(how); const wait = Math.max(least, T.retry[Math.min(tries, T.retry.length) - 1]); retry = setTimeout(dial, wait * (.75 + Math.random() * .5));      // not all phones at the same moment
+      const how = met || !key.join ? 'lost' : 'connecting'; if (how === 'lost' && state.status !== 'lost') hush(); status(how); const wait = Math.max(least, T.retry[Math.min(tries, T.retry.length) - 1]); retry = setTimeout(dial, wait * (.75 + Math.random() * .5));      // not all phones at the same moment
     }
     function hush() { state.brief = true; clearTimeout(quiet); quiet = setTimeout(() => { state.brief = false; tell('status'); }, T.hush); quiet.unref?.(); }
     function dial() {
