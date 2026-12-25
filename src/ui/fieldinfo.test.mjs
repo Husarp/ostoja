@@ -34,7 +34,7 @@ function mount(prep) { const el = node(), kids = Array.from({ length: 5 }, node)
 test('a tap on my field opens it once no second tap or drag follows; other fields, a held finger and a double tap open nothing', async () => {
   const { a, g, faults, html } = mount(), f = list(g.s, 0)[0], tap = c => a.tap(c.q / 2 + .5, c.r * .54 + .36, 80), open = async () => { await wait(380); const x = a.st.sheet; a.st.sheet = null; return x; };
   tap(f); assert.equal(a.st.sheet, null, 'not at once'); assert.match(g.say, / przy /, 'what the field gives is said as before'); await wait(380); assert.equal(a.st.sheet, 'field'); const h = html(); assert.match(h, new RegExp(`Ile razy wypadło ${f.n}</p><b>${f.rolled}</b>`)); assert.match(h, /Jesteś tu od rundy 1/); a.DO.close(); a.draw();
-  tap(f); tap(f); assert.equal(await open(), null, 'double tap'); await wait(330); tap(f); held = true; assert.equal(await open(), null, 'a finger is down'); held = false;
+  tap(f); await wait(20); tap(f); assert.equal(await open(), null, 'double tap'); await wait(330); tap(f); held = true; assert.equal(await open(), null, 'a finger is down'); held = false;
   const own = new Set(list(g.s, 0).map(x => x.key)), other = g.map.cells.find(c => !own.has(R.cellKey(c)) && c.t !== 'pust'); tap(other); assert.equal(await open(), null, 'not mine'); 
   tap(f); a.aim?.('droga'); g.mode = { kind: 'droga', at: null, places: [] }; assert.equal(await open(), null, 'something is being placed'); g.mode = null;
   a.DO.sheet('stats'); const l = html(); assert.match(l, /Moje pola/); assert.equal(l.match(/class="fnr"/g).length, own.size); assert.deepEqual(faults, []); a.end();

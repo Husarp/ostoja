@@ -19,7 +19,7 @@
     // The part of the statistics window; nothing before I stand anywhere.
     c.fields = () => {
       const l = all(); if (!l.length) return ''; const known = l[0].goods !== undefined, x = v => `<b>${v}×</b>`;
-      return `<h5>${W('fields')}</h5><ul class="hist flds"><li class="top" aria-hidden="true"><p></p><small>${W('fields.rolled')}</small>${known ? `<small>${W('fields.paid')}</small><small>${W('fields.goods')}</small>` : ''}</li>${l.map(f => `<li${known ? ` role="img" aria-label="${W('fields.row', { land: W(`land.${f.t}`), n: f.n, rolled: f.rolled, paid: f.paid, goods: f.goods })}"` : ''}>${disc(f.n)}<p>${W(`land.${f.t}`)}</p>${x(f.rolled)}${known ? x(f.paid) + good(f) : ''}</li>`).join('')}</ul>${from()}`;
+      return `<h5>${W('fields')}</h5><ul class="hist flds"><li class="top" aria-hidden="true"><p></p><small>${W('fields.rolled')}</small>${known ? `<small>${W('fields.paid')}</small><small>${W('fields.goods')}</small>` : ''}</li>${l.map(f => `<li${known ? ` role="img" aria-label="${W('fields.row', { land: W(`land.${f.t}`), n: f.n, rolled: f.rolled, paid: f.paid, goods: f.goods })}"` : ''}>${disc(f.n)}<p>${pic(`g-${f.t}`)}</p>${x(f.rolled)}${known ? `${x(f.paid)}<b>${f.goods}</b>` : ''}</li>`).join('')}</ul>${from()}`;
     };
     return { sheets: { field }, mine: x => all().some(same(x)), open: x => { at = { q: x.q, r: x.r }; st.sheet = 'field'; } };
   };
