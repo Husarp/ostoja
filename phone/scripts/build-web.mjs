@@ -51,8 +51,8 @@ export async function buildWeb(folder = 'dist-web') {
     fs.copyFileSync(path.join(root, 'web', file), path.join(out, file));
   }
   const version = appVersion();
-  const { notes = [], en = notes } = JSON.parse(fs.readFileSync(path.join(root, 'whatsnew.json'), 'utf8')).find(r => r.version === version) ?? {}, news = { pl: notes, en };      // notes: Polish, en: the same lines in English
-  fs.writeFileSync(path.join(out, 'version.js'), `window.BUNDLE = ${JSON.stringify({ version, news })};\n`);
+  const releases = JSON.parse(fs.readFileSync(path.join(root, 'whatsnew.json'), 'utf8')), { notes = [], en = notes } = releases.find(r => r.version === version) ?? {}, news = { pl: notes, en };      // notes: Polish, en: the same lines in English
+  fs.writeFileSync(path.join(out, 'version.js'), `window.BUNDLE = ${JSON.stringify({ version, news, releases })};\n`);
 
   await checkWebView(out, { compile: true });
   checkParts(fs.readdirSync(out).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(out, f), 'utf8')).join('\n'));

@@ -2,7 +2,7 @@
 // (Back button, sharing, updates). In a browser the same page works without the Android parts.
 (() => {
   const SERVER = 'https://app-relay-ostoja.small-app-relay-90dc22b9.workers.dev';
-  const { version, news } = window.BUNDLE, cap = window.Capacitor, android = cap?.getPlatform?.() === 'android', plugin = n => android ? cap.Plugins?.[n] : null, ota = plugin('Ota');
+  const { version, news, releases } = window.BUNDLE, cap = window.Capacitor, android = cap?.getPlatform?.() === 'android', plugin = n => android ? cap.Plugins?.[n] : null, ota = plugin('Ota');
   let app = null; const shown = () => new Promise(ok => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 1500); });      // a hidden page draws no frames
 
   const { say } = window.OstojaBoot;
@@ -29,7 +29,7 @@
   async function start() {
     const art = Object.fromEntries(await Promise.all(Object.keys(OSTOJA_PARTS).filter(n => !/duze|portret|mewa/.test(n)).map(load)));
     app = window.app = OstojaApp.mount(el, art, { store, log, report: true, camera: !android, greet: true, connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
-    app.st.version = version;
+    app.st.version = version; app.st.releases = releases;
     if (ota) ota.info().then(i => { if (i.camera === true && OstojaScan.can()) { app.st.camera = true; app.draw(); } }).catch(() => {});      // only a shell that has the permission says so; 0.2.0 and older do not, and there the button stays away
     if (el.dataset.error) throw new Error(el.dataset.error);
     const page = el.querySelector('.page');
@@ -37,7 +37,7 @@
     window.addEventListener('ota-window-insets', () => window.dispatchEvent(new Event('resize')));      // the free part of the screen changed
 
     app.draw(); await shown();
-    if (ota) window.ostojaUpdates = OstojaUpdates.create({ app, el, page, version, news });
+    if (ota) window.ostojaUpdates = OstojaUpdates.create({ app, el, page, version, news, releases });
     document.body.dataset.ready = 'yes';
   }
   start().catch(e => {

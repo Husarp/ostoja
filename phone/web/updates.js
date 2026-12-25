@@ -6,7 +6,7 @@
   const LOOK = { theme: 'light', accent: '#8a2b1e' };      // the shell's own notices: parchment with the red of the leather
   const ICONS = { check: 'k-odswiez', github: 'k-link', news: 'k-lista', maintenance: 'k-ustawienia', logs: 'k-zasady', recommended: 'k-zgoda', configure: 'k-zmien', close: 'k-zgoda', details: 'k-dalej' };
 
-  function create({ app, el, page, version, news = [], ui = root.OtaUI, words = root.OstojaUpdateWords }) {
+  function create({ app, el, page, version, news = [], releases = null, ui = root.OtaUI, words = root.OstojaUpdateWords }) {
     const doc = root.document, { st } = app, lang = () => words[st.lang] ? st.lang : 'pl', say = key => words[lang()][key];
     const make = html => { const t = doc.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
     const icon = name => `<i class="ic i-${name}${name.startsWith('k-') ? ' i-k' : ''}"></i>`;
@@ -111,6 +111,7 @@
     updates = ui.mount({
       version, appName: 'Ostoja', notes: lines, texts: words, storage: 'ostoja.ota.', language: lang, theme: () => LOOK,
       canInterrupt: () => st.screen !== 'game' && st.sheet !== 'hello',      // a game on the screen is never interrupted, nor the language question of the first start: the question about updates comes after it
+      ...releases ? { onWhatsNew() { app.DO.news(); tidy(); } } : {},      // all updates, on scrolls (src/ui/scrolls.js)
       showSettings() { st.sheet = 'settings'; st.tab = 'app'; app.draw(); tidy(); },
     });
     if (!updates) return null;

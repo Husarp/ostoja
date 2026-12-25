@@ -112,3 +112,6 @@ test('another language redraws the panel with everything in its place', async ()
 test('outside the Android app there are no updates', () => {
   const w = new JSDOM('<div class="page"></div>', { runScripts: 'outside-only' }).window; open.add(w); for (const f of FILES) w.eval(read(f)); const app = { st: {} }; assert.equal(w.OstojaUpdates.create({ app, el: w.document.body, page: w.document.querySelector('.page'), version: V }), null); assert.equal(app.st.ota, undefined);
 });
+test('with the list of all updates "What is new" opens the app\'s own window instead of the template\'s', async () => {
+  const p = await phone(); p.updates; let asked = 0; p.app.DO = { news() { asked++; } }; p.w.document.querySelector('.ota-banner')?.remove(); const u = p.w.OstojaUpdates.create({ app: p.app, el: p.doc.getElementById('app'), page: p.page, version: V, releases: [{ version: V, notes: ['a'], en: ['b'] }] }); u.whatsNew(); assert.equal(asked, 1); assert.equal(p.find('dialog.ota-news'), null);
+});

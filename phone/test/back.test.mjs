@@ -13,6 +13,7 @@ test('the menu lets the app go to the background, but closes the news first; the
   assert.equal(press({}, null, dialog(false)), true); assert.equal(closed, 1); assert.equal(press({}, null, dialog(true)), true); assert.equal(closed, 1);
 });
 test('the first start: from the name back to the language, from the language out of the app', () => { assert.deepEqual(run({ screen: 'menu', sheet: 'hello' }), [false]); assert.deepEqual(run({ screen: 'menu', sheet: 'hello', greeted: true }), [true, 'ungreet', 'draw']); });
+test('what is new: back to the settings it was opened from, else away', () => { assert.deepEqual(run({ screen: 'menu', sheet: 'news', aback: true }), [true, 'sheet:settings', 'draw']); assert.deepEqual(run({ screen: 'menu', sheet: 'news', aback: false }), [true, 'close', 'draw']); });
 test('windows close first', () => {
   assert.deepEqual(run({ screen: 'menu', sheet: 'settings' }), [true, 'close', 'draw']);
   for (const sheet of ['build', 'trade', 'tales', 'victim', 'pause', 'fault']) assert.deepEqual(run({ screen: 'game', sheet, game: {} }), [true, 'close', 'draw']);
