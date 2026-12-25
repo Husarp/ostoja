@@ -56,6 +56,9 @@ test('Skip asks once; No goes on where it was, also in a window; Yes leads to th
 test('Back and Escape ask the same question and never make a move', () => quick(async () => {
   const p = start(); await until(p, () => said(p, 'goal'), 'goal'); assert.equal(OstojaPhoneBack.press(p.a, null, null), true); assert.equal(p.st.sheet, 'unlearn'); OstojaPhoneBack.press(p.a, null, null); assert.equal(p.st.sheet, null); const key = { key: 'Escape', target: {} }; p.el.on.keydown(key); assert.equal(p.st.sheet, 'unlearn'); p.el.on.keydown(key); assert.equal(p.st.sheet, null); assert.ok(said(p, 'goal')); p.a.end();
 }));
+test('the name window and the report, opened from the settings during the tutorial, work and can be closed', () => quick(async () => {
+  const p = start(); await until(p, () => said(p, 'goal'), 'goal'); p.tap('sheet:settings'); p.a.DO.rename(); assert.equal(p.st.sheet, 'name'); p.tap('close'); assert.notEqual(p.st.sheet, 'name'); p.tap('sheet:settings'); p.a.DO.rename(); p.st.nick = 'Ola'; p.tap('named'); assert.notEqual(p.st.sheet, 'name'); assert.equal(p.st.name, 'Ola'); assert.deepEqual(p.faults, []);
+}));
 test('closed in the middle: at the next start once more from the beginning, and then never by itself', () => quick(async () => {
   const p = start(); await walk(p, 12); p.a.end(); const q = mount({ store: p.store }); assert.equal(q.st.sheet, null); await until(q, () => said(q, 'goal'), 'once more'); q.a.end(); const r = mount({ store: p.store }); assert.equal(r.st.screen, 'menu'); assert.equal(r.st.sheet, null); r.a.end();
 }));

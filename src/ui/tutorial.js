@@ -80,7 +80,7 @@
     const only = l => { const p = on() && step()?.place; return p ? l.filter(x => x.id === p) : on() ? [] : l; };
 
     // ---- taps. lets: is this button meant now; back: it is not, so the plate is pointed at
-    const ALWAYS = ['learn', 'unlearn', 'relearn', 'learnt', 'page'], lets = a => { if (ALWAYS.includes(a.split(':')[0]) || a === 'sheet:settings' || st.sheet === 'settings') return true; if (aside()) return a === 'close' && st.sheet === 'unlearn'; const v = view(); return v.lit.includes(a) || !!v.ok?.includes(a); };
+    const ALWAYS = ['learn', 'unlearn', 'relearn', 'learnt', 'page'], lets = a => { if (ALWAYS.includes(a.split(':')[0]) || a === 'sheet:settings' || ['settings', 'name', 'report'].includes(st.sheet)) return true; if (aside()) return a === 'close' && st.sheet === 'unlearn'; const v = view(); return v.lit.includes(a) || !!v.ok?.includes(a); };
     const back = () => { if (G().mode) c.view()?.whole(true); c.nudge('.lesson'); };      // the place may have been moved off the screen
     function tap(x, y, reach) {      // on the island, in field widths
       const g = G(), p = !aside() && g.mode?.places[0]; if (!p || Math.hypot(p.x - x, p.y - y) > reach) return back(); g.mode.at = p; if (!st.play.confirm && !g.opening) c.put();

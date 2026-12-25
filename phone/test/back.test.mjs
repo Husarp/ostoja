@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 await import('../web/back.js');
 const { press } = globalThis.OstojaPhoneBack;
-function run(st, arrow) {
+function run(st, arrow, knocks) {
   const did = []; const app = { st: { sheet: null, game: null, ...st }, draw: () => did.push('draw'), DO: new Proxy({}, { get: (_, n) => v => did.push(v === undefined ? n : `${n}:${v}`) }) };
-  return [press(app, { querySelector: () => arrow ? { click: () => did.push('arrow') } : null }), ...did];
+  return [press(app, { querySelector: q => q.includes('letin') ? knocks || null : arrow ? { click: () => did.push('arrow') } : null }), ...did];
 }
 test('the menu lets the app go to the background, but closes the news first; the first question waits', () => {
   assert.deepEqual(run({ screen: 'menu' }), [false]);
@@ -33,6 +33,10 @@ test('in a game: placing stops, a harbour note closes, else the game menu asks',
   assert.deepEqual(run({ screen: 'game', game: { port: {} } }), [true, 'noport', 'draw']);
   assert.deepEqual(run({ screen: 'game', game: { cards: [{}], port: {} } }), [true, 'next', 'draw'], 'what waits for a tap goes first');
   assert.deepEqual(run({ screen: 'game', game: {} }), [true, 'sheet:pause', 'draw']);
+});
+test('somebody asks to come in: Back opens nothing under that window', () => { assert.deepEqual(run({ screen: 'lobby' }, true, {}), [true]); });
+test('the tutorial: its name window and the report close, everything else asks whether to skip', () => {
+  assert.deepEqual(run({ screen: 'game', sheet: 'name', game: { lesson: {} } }), [true, 'close', 'draw']); assert.deepEqual(run({ screen: 'game', game: { lesson: {} } }), [true, 'unlearn', 'draw']);
 });
 test('other screens use their own arrow', () => {
   assert.deepEqual(run({ screen: 'lobby' }, true), [true, 'arrow']);
