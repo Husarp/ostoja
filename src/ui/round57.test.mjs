@@ -12,9 +12,9 @@ function mount({ store = memory(), connect, camera } = {}) {
 const start = (p, seats, more = {}) => { Object.assign(p.st.set, { size: 'srednia', ...more }); if (seats) p.st.set.seats = seats; p.begin(false); p.st.game.s = { ...p.st.game.s, phase: 'main', dice: [3, 5] }; p.draw(); return p.st.game; };
 const end = p => p.play({ type: 'end', player: 0 }), clean = p => { assert.deepEqual(p.faults, []); p.end(); };
 
-test('153: offline: my house in "new game" opens the six colours; the bots take what is left; the choice is remembered', () => {
-  const p = mount(); p.DO.go('setup'); p.tap('hues:0'); assert.equal((p.html().match(/data-a="dye:\d"/g) || []).length, 6); assert.match(p.html(), /data-a="dye:0"[^>]*aria-pressed="true"/); p.tap('dye:4'); assert.equal(p.st.sheet, null);
-  assert.equal(p.st.set.hues[0], 4); assert.deepEqual([...p.st.set.hues].sort(), [0, 1, 2, 3, 4, 5], 'everybody has a colour of their own'); assert.match(p.html(), /hues:0[^]*?p-dom-v/, 'my house is purple');
+test('153: offline: my house in "new game" opens all colours; the bots take what is left; the choice is remembered', () => {
+  const p = mount(); p.DO.go('setup'); p.tap('hues:0'); assert.equal((p.html().match(/data-a="dye:\d+"/g) || []).length, OstojaMap.COLOURS.length); assert.match(p.html(), /data-a="dye:0"[^>]*aria-pressed="true"/); p.tap('dye:4'); assert.equal(p.st.sheet, null);
+  assert.equal(p.st.set.hues[0], 4); assert.deepEqual([...p.st.set.hues].sort((a, b) => a - b), OstojaMap.COLOURS.map((_, i) => i), 'everybody has a colour of their own'); assert.match(p.html(), /hues:0[^]*?p-dom-v/, 'my house is purple');
   const g = start(p, [{ me: 1 }, { bot: 1 }, { bot: 1 }, { bot: 1 }]); assert.equal(new Set(g.hues).size, 4); assert.equal(g.hues[0], 4); assert.ok(g.s.map.houses.some(h => h.team === 0), 'the rules know seats, not colours'); assert.ok(shown.at(-1).houses.some(h => h.team === 4) && !shown.at(-1).houses.some(h => !g.hues.includes(h.team)), 'the island is drawn in the colours'); clean(p);
   const q = mount({ store: p.store }); assert.equal(q.st.set.hues[0], 4, 'remembered on this phone'); assert.equal(q.st.game.hues[0], 4); clean(q);
 });

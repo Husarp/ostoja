@@ -27,6 +27,11 @@ const built = () => { const M = OstojaMoves, map = OstojaBoard.settle(OstojaMap.
   for (const [kind, at] of [['wies', inland], ['droga', edge], ['miasto', inland], ['wies', port], ['miasto', port]]) steps.push(M.build(steps.at(-1), 1, kind, at));
   return steps; };
 
+test('290: villages, towns and harbours in the later colours are painted from their two pictures, everywhere the first ones are', { skip }, async () => {
+  const { art } = await pictures(), more = new URL('../design/round79-colours/parts/', import.meta.url).pathname, all = { ...art }, napi = createRequire(process.env.CANVAS_DIR || '/tmp/os/node/')('@napi-rs/canvas'); for (const f of readdirSync(more)) { const n = f.slice(0, -5), i = all[n] = await napi.loadImage(more + f); if (n.endsWith('-x')) for (let k = 6; k < 12; k++) OSTOJA_PARTS[`${n.slice(0, -2)}-${k}`] = [i.width, i.height]; }
+  const asked = new Set(), map = built().at(-1), at = up => ({ ...OstojaView.LOOK, mark: 'plotno', ...map, houses: map.houses.map(h => ({ ...h, team: h.team + up })), roads: map.roads.map(r => ({ ...r, team: r.team + up })) }), W = 105, F = OstojaBoard.frame(at(0), W), draw = up => OstojaBoard.draw(at(up), W, F.ox, F.oy, F.w, F.h, new Proxy(all, { get: (o, n) => { asked.add(n); return o[n]; } }), { s: 1, x: 0, y: 0, w: F.w, h: F.h, whole: true });
+  const first = draw(0); asked.clear(); const later = draw(6); assert.ok([...asked].some(n => /^port.*-xm$/.test(n)) && [...asked].some(n => /^miasto.*-xm$/.test(n)) && [...asked].some(n => /^wies.*-xm$/.test(n)), 'a harbour, a town and a village of a later colour'); assert.ok(differ(first.land, later.land, 24) > 500, 'other colours'); assert.equal(differ(first.lights, later.lights, 2), 0, 'the same windows');
+});
 test('drawn in steps and in strips: the same pixels as drawn in one go, whole and in part', { skip }, async () => {
   const { art } = await pictures(), [map] = built(), spec = { ...OstojaView.LOOK, mark: 'plotno', ...map }, W = 105, F = OstojaBoard.frame(spec, W); spec.half = F.half;
   for (const view of [{ s: 1.2, x: 0, y: 0, w: F.w, h: F.h, whole: true }, { s: 1.2, x: 200, y: 260, w: 240, h: 200 }]) {
