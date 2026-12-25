@@ -12,7 +12,8 @@
     if (g?.lesson && playing) { DO[st.sheet === 'unlearn' ? 'relearn' : 'unlearn'](); app.draw(); return true; }      // the tutorial: Back is its "Skip", asked first
     if (st.sheet) {
       // one step back, to the window it was opened from
-      if (st.sheet === 'news' && st.aback) DO.sheet('settings');
+      if (app.back?.()) { /* the report: its small window first, then the settings */ }
+      else if (st.sheet === 'news' && st.aback) DO.sheet('settings');
       else if (['settings', 'stats'].includes(st.sheet) && st.screen === 'menu' && page?.querySelector('[data-a="sheet:mgear"]')) DO.sheet('mgear');
       else if (st.sheet === 'fault' || !playing) DO.close();
       else if (ANSWERS.includes(st.sheet) || ['settings', 'stats', 'giveup', 'quit', 'moves', 'prices'].includes(st.sheet)) DO.sheet('pause');

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 (2026-12-25)
+
+- "Send a report" in the settings: what it is, where it was, up to 1000 characters and a screenshot from the phone's pictures. It shows what will be sent, waits without the internet, and says later in which version the thing was done.
+- Whoever reports that the game lags is first offered simple fields and dice one cannot see through.
+- Every tab of the settings has its own picture and colours; the note about see-through dice shows only when such dice are chosen.
+- "What's new" lists every version on scrolls that unroll.
+- Ink drawings on the scrolls and in the rules.
+
 ## 0.4.0 (2026-12-25)
 
 - Made against the lag right after entering: the game starts with simple fields, watches for slow frames, goes back to the simple ones by itself and then draws less. With the simple fields the shore is simple too, and the screen may run at 60 Hz.

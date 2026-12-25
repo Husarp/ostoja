@@ -112,5 +112,6 @@ test('31: whole sentences with the right gender, and without one when it is not 
 });
 test('31: no key is asked for that has no words, and none lies unused', () => {
   const src = ['app.js', 'trade.js', 'costs.js', 'tales.js', 'stats.js', 'extras.js', 'hints.js', 'tutorial.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), keys = Object.keys(TEXT), said = [...src.matchAll(/(?:\bsay|\bw|\bW|W\.say)\(\s*'([\w.-]+)'/g)].map(m => m[1]).filter(k => /^[a-z]+(\.|$)/.test(k)); for (const k of said) assert.ok(keys.includes(k), `no words: ${k}`);
-  const dynamic = [...src.matchAll(/`([a-z.]+\.)\$\{/g)].map(m => m[1]).concat([...src.matchAll(/choices\('(\w+)'/g)].map(m => `${m[1]}.`)); for (const k of keys) assert.ok(src.includes(`'${k}'`) || dynamic.some(d => k.startsWith(d)), `unused: ${k}`);
+  const dynamic = [...src.matchAll(/`([a-z.]+\.)\$\{/g)].map(m => m[1]).concat([...src.matchAll(/choices\('(\w+)'/g)].map(m => `${m[1]}.`)); const rep = readFileSync(new URL('report.js', import.meta.url), 'utf8'), own = [...rep.matchAll(/`([a-z.]+\.)\$\{/g)].map(m => `rep.${m[1]}`);      // the report asks for its words without their "rep."
+  for (const k of keys) assert.ok(k.startsWith('rep.') && (rep.includes(`'${k.slice(4)}'`) || own.some(d => k.startsWith(d))) || src.includes(`'${k}'`) || dynamic.some(d => k.startsWith(d)), `unused: ${k}`);
 });
