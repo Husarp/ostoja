@@ -11,10 +11,10 @@
       if (id === 'build') return ['droga', 'wies', 'miasto'].some(k => M.canPay(my(), R.cost(s)[k]) && free(me(), k).length); return id === 'trade' ? seen.includes('roll') : id === 'end' && seen.includes('trade');
     };
     function now() {      // the hint to show, or null. One a turn and phase; one whose moment is gone counts as shown
-      const g = G(); if (!g || !st.play.hints || seen.length === ALL.length) return null; if (g.hint && !fits(g.hint)) { done(g.hint); g.hint = null; } if (g.veil || g.air || g.rolling || st.sheet || g.s.over) return null;
+      const g = G(); if (!g || g.lesson || !st.play.hints || seen.length === ALL.length) return null; if (g.hint && !fits(g.hint)) { done(g.hint); g.hint = null; } if (g.veil || g.air || g.rolling || st.sheet || g.s.over) return null;
       const at = `${g.s.round},${g.s.phase},${g.opening}`; if (!g.hint && g.hinted !== at) { g.hint = ALL.find(id => !seen.includes(id) && fits(id)) || null; if (g.hint) g.hinted = at; } return g.hint;
     }
     const show = () => { const id = now(); return id ? `<div class="hint at-${id}" role="status"><p>${W(`hint.${id}`)}</p>${btn('hinted', ic('krzyzyk'), 'hx', W('hint.close'))}${seen.length ? '' : btn('nohints', W('hint.off'), 'ho')}</div>` : ''; };
-    return { show, now, reset() { seen = []; store(); if (G()) G().hint = G().hinted = null; }, actions: { hinted() { const g = G(); if (g?.hint) done(g.hint); if (g) g.hint = null; }, nohints() { st.play.hints = false; c.settle(); if (G()) G().hint = null; } } };
+    return { show, now, learnt: done, reset() { seen = []; store(); if (G()) G().hint = G().hinted = null; }, actions: { hinted() { const g = G(); if (g?.hint) done(g.hint); if (g) g.hint = null; }, nohints() { st.play.hints = false; c.settle(); if (G()) G().hint = null; } } };
   };
 })(globalThis);

@@ -7,6 +7,7 @@
     if (open) { if (!open.classList.contains('ota-setup')) open.close(); return true; }      // the first question waits for an answer (updates.js)
     const { st, DO } = app, g = st.game, playing = st.screen === 'game';
     if (st.sheet === 'hello') return false;      // the language question of the first start: Back leaves the app, and it is asked again
+    if (g?.lesson && playing) { DO[st.sheet === 'unlearn' ? 'relearn' : 'unlearn'](); app.draw(); return true; }      // the tutorial: Back is its "Skip", asked first
     if (st.sheet) {
       // one step back, to the window it was opened from
       if (['settings', 'stats'].includes(st.sheet) && st.screen === 'menu' && page?.querySelector('[data-a="sheet:mgear"]')) DO.sheet('mgear');
