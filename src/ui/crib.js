@@ -13,7 +13,7 @@
     const prices = () => win(W('prices'), rows());
 
     const open = at => st.crib?.at === at, button = at => G().lesson ? '' : sq(`crib:${at}`, 'ksiega', W('prices'), 'cribb');      // at: the window (st.sheet) it lies on. The tutorial lets only its own buttons be tapped
-    const sheet = at => open(at) ? `<div class="veil_" data-a="uncrib"></div><section class="pn crib pn-okno"><div class="hd2"><h4>${W('prices')}</h4>${sq('uncrib', 'krzyzyk', W('close'))}</div>${c.left()}${rows()}</section>` : '';
+    const sheet = at => open(at) ? `<div class="veil_" data-a="uncrib"></div><section class="pn crib pn-okno"><div class="hd2"><h4>${W('prices')}</h4>${sq('uncrib', 'krzyzyk', W('close'))}</div>${['discard', 'market'].includes(at) ? c.left() : ''}${rows()}</section>` : '';
     const tick = () => { if (st.crib && (st.crib.at !== st.sheet || waits().some(id => !st.crib.seen.includes(id)))) st.crib = null; };      // before every drawing
     const back = () => { const was = !!st.crib; st.crib = null; return was; };      // Escape and the phone's Back close the crib first
     return { sheets: { prices }, actions: { crib(at) { st.crib = { at, seen: waits() }; }, uncrib() { st.crib = null; } }, button, sheet, tick, back };
