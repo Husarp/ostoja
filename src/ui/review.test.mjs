@@ -110,7 +110,7 @@ test('10: a report the server refuses with 400 is dropped, one it could not take
 });
 
 test('11: the goods chosen for a seven are still chosen after a look into the menu', async () => quick(async () => {
-  const p = table({ hands: [{ las: 9 }], more: { phase: 'discard', turn: 1, pending: [0] } }); p.run(); assert.equal(p.st.sheet, 'discard'); p.DO.mark('drop:las'); p.tap('sheet:pause'); p.tap('close'); await settle();
+  const p = table({ hands: [{ las: 9 }], more: { phase: 'discard', turn: 1, pending: [0] } }); p.run(); assert.equal(p.st.sheet, 'discard'); p.DO.mark('drop:las'); p.DO.sheet('pause'); p.draw(); p.tap('close'); await settle();
   assert.equal(p.st.sheet, 'discard'); assert.deepEqual(p.st.picks, { drop: { las: 1 } }); assert.deepEqual(p.faults, []); p.end();
 }));
 

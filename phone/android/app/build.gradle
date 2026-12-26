@@ -83,6 +83,10 @@ android {
 }
 kotlin {
     jvmToolchain(21)
+    compilerOptions {
+        // Nearby 19.5.0 carries the metadata of a newer Kotlin; only its Java side is used here.
+        freeCompilerArgs.add('-Xskip-metadata-version-check')
+    }
 }
 
 def verifyReleaseConfig = tasks.register('verifyReleaseConfig') {
@@ -107,6 +111,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Playing on phones side by side (NearbyPlugin); the work is done by Google Play services on the phone
+    implementation 'com.google.android.gms:play-services-nearby:19.5.0'
     testImplementation "junit:junit:$junitVersion"
     testImplementation 'org.robolectric:robolectric:4.16'
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

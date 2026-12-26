@@ -42,6 +42,7 @@ import com.getcapacitor.ServerPath
 import com.getcapacitor.WebViewListener
 import com.husarp.ostoja.BuildConfig
 import com.husarp.ostoja.CalmPlugin
+import com.husarp.ostoja.NearbyPlugin
 import com.husarp.ostoja.SharePlugin
 import com.husarp.ostoja.R
 import com.husarp.ota.core.*
@@ -253,6 +254,7 @@ class MainActivity : BridgeActivity() {
         }
         registerPlugin(SharePlugin::class.java)
         registerPlugin(CalmPlugin::class.java)
+        registerPlugin(NearbyPlugin::class.java)
         super.onCreate(savedInstanceState)
         // Back closes windows and asks before leaving a game (web/start.js); in the menu the app only goes to the background.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
