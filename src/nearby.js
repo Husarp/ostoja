@@ -13,6 +13,7 @@
 // for a while does not undo the game of the rest. While somebody is missing the host looks around now and then (T.scout), and a host who starts again looks first (T.seek); who finds a higher one follows it as a guest, with the old seat.
 // The moves of the lower group are lost then. If the host and the heir go in the same moment, nobody has a copy, and the others wait for one of the two.
 // ---- Is it the real room? Everybody who was let in gets a key of their own. From then on their phone gives its ticket only to a phone that has proven to know this key, and the ticket alone opens nothing without a proof by the guest.
+// The key lies in the copy of the next in line, too, so it does not say who a guest is: for that every phone has a chain of its own (chain()). The room knows only its last link, and whoever comes back shows the one before it.
 // The very first question at the door cannot be proven: there one trusts the name in the list. The seal does the same between hosts: only who holds the room can make it.
 (root => {
   const ROOM = root.OstojaRoom, SAVED = 'ostoja.near.room', AT = 'ostoja.near.at', KEYS = 'ostoja.near.keys', FRESH = 12 * 3_600_000, LINKS = 16, MISSES = 3;      // FRESH: how long "back to the room" is offered
@@ -31,6 +32,10 @@
     const out = new Uint8Array(32); h.forEach((x, i) => new DataView(out.buffer).setInt32(i * 4, x)); return out;
   }
   function mac(key, text) { const utf = new TextEncoder(), k = new Uint8Array(64), pad = (x, rest) => { const l = new Uint8Array(64 + rest.length); k.forEach((b, i) => { l[i] = b ^ x; }); l.set(rest, 64); return sha(l); }; k.set(utf.encode(key)); return [...pad(0x5c, pad(0x36, utf.encode(text)))].map(b => b.toString(16).padStart(2, '0')).join(''); }      // key: 64 letters at most
+
+  // A secret hashed over and over: from a link everybody can count on to the later ones, and nobody back to the earlier ones.
+  const LINKS_ = 1000, AHEAD = 64, chain = (x, n) => { while (n-- > 0) x = mac('chain', x); return x; };      // LINKS_: how often one may come back to a room; AHEAD: so many shown links may have been lost on the way
+  const follows = (shown, last) => { if (typeof shown !== 'string' || shown.length > 64) return false; for (let i = 0, x = shown; i < AHEAD; i++) if ((x = mac('chain', x)) === last) return true; return false; };
 
   // What changed between two plain JSON values: undefined = nothing, [b] = this instead, { s: { key: change }, g: keys that are gone, or the new length of a list }.
   const plain = x => x !== null && typeof x === 'object';
@@ -54,9 +59,10 @@
     const saved = () => { const d = box(() => JSON.parse(store.getItem(SAVED))); return d && d.v === ROOM.VERSION && Date.now() < d.seen + ROOM.TIMES.age ? d : null; };
     const seal = (d, term = d.term, host = d.host) => mac(d.secret, `room|${d.code}|${term}|${host}`).slice(0, 8), label = h => { const d = h.room.data; return `${d.code}|${d.people.find(p => p.id === h.own)?.name ?? '?'}|${d.term}|${h.own}|${seal(d, d.term, h.own)}`; };
     const higher = (d, shown) => { const [, t, h, mark] = shown.split('|'), term = +t, host = +h; return Number.isSafeInteger(term) && Number.isSafeInteger(host) && (term > d.term || term === d.term && host < d.host) && mark === seal(d, term, host); };
-    const keyOf = code => (box(() => JSON.parse(store.getItem(KEYS))) || []).find(k => k[0] === code), keepKey = (code, id, key) => box(() => store.setItem(KEYS, JSON.stringify([[code, id, key], ...(box(() => JSON.parse(store.getItem(KEYS))) || []).filter(k => k[0] !== code)].slice(0, 8))));
+    const keyOf = code => (box(() => JSON.parse(store.getItem(KEYS))) || []).find(k => k[0] === code), keepKey = (code, id, key, own = keyOf(code)?.[1] === id && keyOf(code)[3] || { x: ROOM.newTicket(), n: 0 }) => box(() => store.setItem(KEYS, JSON.stringify([[code, id, key, own], ...(box(() => JSON.parse(store.getItem(KEYS))) || []).filter(k => k[0] !== code)].slice(0, 8))));
+    const shown = code => { const [, id, key, own] = keyOf(code); own.n++; keepKey(code, id, key, own); return chain(own.x, LINKS_ - own.n); };      // counted before it is sent: no link is shown twice
     function open(data) {
-      data.term ??= 1; data.secret ??= ROOM.newTicket(); data.keys ??= {}; data.knew = [...new Set([...data.knew ?? [], data.host])];      // keys: { person: { k, old, sure } }, sure: their phone has one; old: earlier ones, until the phone has said that it holds the newest. They stay when somebody is sent away: so that phone can believe it. knew: who has held the whole room, so also the secret and all keys
+      data.term ??= 1; data.secret ??= ROOM.newTicket(); data.keys ??= {}; data.knew = [...new Set([...data.knew ?? [], data.host])];      // keys: { person: { k, old, sure, last } }, sure: their phone has one; last: the link of their chain that was shown last; old: earlier ones, until the phone has said that it holds the newest. They stay when somebody is sent away: so that phone can believe it. knew: who has held the whole room, so also the secret and all keys
       const h = { peers: new Map(), all: new Set(), timer: 0, at: Date.now(), own: data.host, idle: 0, label: '', heir: null, last: 0, scout: null };      // own: the person of this very phone, always the host: their phone holds the room; heir: { peer, i, was }, who holds the copy, and what was sent; last: who had it last
       h.room = ROOM.open(data, { send: (id, m) => h.peers.get(id)?.tell(JSON.stringify(m)), drop: (id, why) => bye(h, h.peers.get(id), why), fault, times: { ...pace, host: Infinity } });
       for (const id of h.room.here()) h.room.lost(id); hub = h; lonely(h); return h;
@@ -109,12 +115,13 @@
       const m = ROOM.read(raw), d = h.room.data;
       if (p.id) {
         if (raw === 'again') { if (h.heir?.peer === p) { h.heir.was = null; settle(h); } return; }
-        if (m?.t === 'key') { const k = d.keys[p.id]; if (k && m.p === mac(k.k, 'key') && (!k.sure || k.old.length)) { k.sure = h.room.dirty = true; k.old = []; settle(h); } return; }
+        if (m?.t === 'key') { const k = d.keys[p.id]; if (k && m.p === mac(k.k, 'key') && (!k.sure || k.old.length)) { k.sure = h.room.dirty = true; k.old = []; k.last ??= String(m.last).slice(0, 64); settle(h); } return; }
         if (p.own && m?.t === 'leave') return goodbye(h, p, raw); h.room.receive(p.id, raw); return settle(h);
       }
       if (m?.t === 'hi') { const k = Object.hasOwn(d.keys, m.who) && d.keys[m.who]; Object.assign(p, { who: m.who, asked: String(m.c), c: ROOM.newTicket() }); return p.tell(JSON.stringify({ t: 'hi', c: p.c, ...(k ? { p: proofs(k, `host|${d.code}|${p.asked}|${p.c}`) } : {}) })); }
       const known = d.people.find(x => x.ticket === m?.ticket), k = known && d.keys[known.id];
-      if (!p.own && known && (known.id === h.own || k?.sure && !(p.who === known.id && proofs(k, `guest|${d.code}|${p.asked}|${p.c}`).includes(m.p)))) return bye(h, p, 'bad');      // the ticket of somebody else; the seat of the host is only for the screen of this phone
+      if (!p.own && known && (known.id === h.own || k?.sure && !(p.who === known.id && proofs(k, `guest|${d.code}|${p.asked}|${p.c}`).includes(m.p) && follows(m.link, k.last)))) return bye(h, p, 'bad');      // the ticket of somebody else; the seat of the host is only for the screen of this phone
+      if (!p.own && k?.sure) { k.last = m.link; h.room.dirty = true; }
       const said = h.room.hello(m); if (said.bye) return bye(h, p, said.bye);
       bye(h, h.peers.get(said.id), 'replaced'); p.id = said.id; h.peers.set(said.id, p); h.room.arrive(said.id); inherit(h); if (!p.own && h.heir?.peer !== p) p.tell(OFF); settle(h);      // whoever comes back may still have an old copy; the heir keeps it until the new one is there
     }
@@ -142,9 +149,9 @@
         if (!this.open) return; const kind = /^\{"t":"(hi|key|copy|moved|welcome|bye)"/.exec(text)?.[1], m = kind && JSON.parse(text), { code } = this;
         if (this.ask) {      // nothing counts before the proof
           if (kind !== 'hi') return; const { first, c, key } = this.ask, sign = who => mac(key, `${who}|${code}|${c}|${m.c}`); if (![].concat(m.p).includes(sign('host'))) { if (met !== code && ++wrong >= MISSES) { wrong = 0; return this.no('away'); } return this.fail(); }
-          this.ask = null; met = code; wrong = 0; return this.out(JSON.stringify({ ...JSON.parse(first), p: sign('guest') }));
+          this.ask = null; met = code; wrong = 0; return this.out(JSON.stringify({ ...JSON.parse(first), p: sign('guest'), link: shown(code) }));
         }
-        if (kind === 'key') { keepKey(code, m.id, m.key); return this.out(JSON.stringify({ t: 'key', p: mac(m.key, 'key') })); } if (kind === 'moved') { fresh = code; return this.fail(); }
+        if (kind === 'key') { keepKey(code, m.id, m.key); const own = keyOf(code)?.[3]; return this.out(JSON.stringify({ t: 'key', p: mac(m.key, 'key'), last: own && chain(own.x, LINKS_ - own.n) })); } if (kind === 'moved') { fresh = code; return this.fail(); }
         if (kind === 'copy') {
           if (m.off) { copy = null; return; } const data = m.all || copy && copy.i + 1 === m.i && patch(copy.data, m.d); if (!data) return this.out('again'); copy = { i: m.i, data, skew: Date.now() - m.now };
           if (m.over) { this.fail(); lead(Date.now()); } return;
