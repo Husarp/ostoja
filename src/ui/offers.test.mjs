@@ -51,7 +51,7 @@ test('299: what a bot swaps with the bank or on a market day is nowhere on my sc
 for (const visible of [false, true]) test(`300: two others swap: ${visible ? 'with the switch everybody sees the goods' : 'I hear that they did, not what'}`, () => {
   const p = table({ seats: 3, hands: [{}, { las: 1 }, { gory: 1 }], more: { turn: 1, visible } }), g = p.st.game; g.log = [];
   g.s = say(say(g.s, { type: 'offer', player: 1, to: [2], give: { las: 1 }, get: { gory: 1 } }), { type: 'accept', player: 2, offer: g.s.nextOffer }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 2 });
-  p.st.sheet = 'moves'; const w = p.html(); assert.match(w, visible ? /Jagna i Borys wymieniają się: / : /Jagna i Borys wymieniają się towarami/); assert[visible ? 'match' : 'doesNotMatch'](w, /p-g-(las|gory)/); assert[visible ? 'match' : 'doesNotMatch'](g.feed.map(x => x.html + x.label).join(), /p-g-|1 × /); assert.deepEqual(p.faults, []); p.a.end();
+  p.st.sheet = 'moves'; const w = p.html(); assert.match(w, visible ? /Jagna i Borys wymieniają się: / : /Jagna i Borys wymieniają się surowcami/); assert[visible ? 'match' : 'doesNotMatch'](w, /p-g-(las|gory)/); assert[visible ? 'match' : 'doesNotMatch'](g.feed.map(x => x.html + x.label).join(), /p-g-|1 × /); assert.deepEqual(p.faults, []); p.a.end();
 });
 test('299: one phone for several: the next one to hold it reads nothing of the swap before', async () => {
   const p = table({ seats: 3, people: 1, hands: [{ las: 4 }, { gory: 2 }, {}] }), g = p.st.game; g.veil = false; g.log = []; p.draw(); p.play({ type: 'bank', player: 0, give: 'las', get: 'owce' }); assert.deepEqual(g.feed, []);
@@ -102,7 +102,7 @@ test('302: over my harvest, too: afterwards it is open again; and an offer close
 // ---- 313, 317, 318, 328
 test('313: a window says one thing about each player: nobody agreed, or what somebody would rather give; and that I cannot pay for it', () => {
   const p = table({ seats: 3, hands: [{ las: 3 }, { owce: 2 }, { gory: 2 }] }), g = p.st.game; g.asked = `${g.s.round},0`; p.tap('sheet:trade'); p.play({ type: 'offer', player: 0, to: [1, 2], give: { las: 1 }, get: { glina: 1 } }); const id = g.s.offers[0].id, answer = (q, m) => { g.s = say(g.s, { player: q, offer: id, ...m }); }; answer(1, { type: 'refuse' });
-  answer(2, { type: 'counter', give: { gory: 1 }, get: { las: 1 } }); let w = p.html(); assert.match(w, /woli dać/); assert.match(w, /Wybierz, z kim/); g.s = { ...g.s, offers: g.s.offers.map(o => ({ ...o, answers: { ...o.answers, 2: { give: { gory: 1 }, get: { las: 9 } } } })) }; w = p.html(); assert.match(w, /Na te wymiany brakuje ci towarów/); assert.doesNotMatch(w, /Wybierz, z kim/);
+  answer(2, { type: 'counter', give: { gory: 1 }, get: { las: 1 } }); let w = p.html(); assert.match(w, /woli dać/); assert.match(w, /Wybierz, z kim/); g.s = { ...g.s, offers: g.s.offers.map(o => ({ ...o, answers: { ...o.answers, 2: { give: { gory: 1 }, get: { las: 9 } } } })) }; w = p.html(); assert.match(w, /Na te wymiany brakuje ci surowców/); assert.doesNotMatch(w, /Wybierz, z kim/);
   g.s = say(g.s, { type: 'refuse', player: 2, offer: id }); w = p.html(); assert.equal(w.match(/Nikt się nie zgodził/g).length, 1); assert.doesNotMatch(w.split('class="mid"')[1], /p-g-/, 'no goods beside a no'); assert.deepEqual(p.faults, []); p.a.end();
 });
 test('317: "who wants what": whoever has an offer for me stands first', () => {

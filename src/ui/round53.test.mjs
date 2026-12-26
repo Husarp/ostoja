@@ -114,5 +114,5 @@ test('113: what a thief took is seen by the two it concerns and by nobody else',
 // ---- 114: nothing about what they have after a tap on a player
 test('114, 320: the row of players tells names and nothing else; a tap opens the window of that player (399)', () => {
   const p = table({ hands: [RICH, RICH, { las: 7 }], more: { awards: { droga: 1, rycerze: null, porty: null } }, set: { tales: true } }), g = p.st.game; g.s = { ...g.s, tales: g.s.tales.map(() => ({ danina: 2, kronika: 1 })) }; p.draw();
-  for (const i of [0, 1, 2]) { p.tap(`who:${i}`); assert.equal(p.st.sheet, 'player'); assert.ok(p.page.innerHTML.includes(g.names[i])); if (i) assert.doesNotMatch(p.page.innerHTML, /Kronika|danin/i); } p.tap('close'); assert.doesNotMatch(p.row.innerHTML, /towar|kart|punkt/); ok(p);
+  for (const i of [0, 1, 2]) { p.tap(`who:${i}`); assert.equal(p.st.sheet, 'player'); assert.ok(p.page.innerHTML.includes(g.names[i])); if (i) assert.doesNotMatch(p.page.innerHTML, /Kronika|danin/i); } p.tap('close'); assert.doesNotMatch(p.row.innerHTML, /surowiec|kart|punkt/); ok(p);
 });

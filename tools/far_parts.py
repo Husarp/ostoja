@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 SCALE = .6      # of the detailed picture: a field is 192 pixels wide, as much as the island seen whole ever shows
 # what the island is made of (src/ui/easel.js, needs) -> how strongly it is simplified: radii of the strokes in pixels, one layer after the other. What must stay readable (houses, harbours) keeps finer strokes; none: only smaller. Numbers, the beach and the ground of the roads have no plain picture, there the detailed one is used
-KINDS = [(r'las\d', (2, 1)), (r'zboze\d', (3, 1)), (r'(gory|owce|pust|glina)\d', (3, 2)), (r'trawa', (4, 3)), (r'(klif|skarpa|skala|tyl)\S*', (2,)), (r'port[abc](-m)?-(n|\d)', (2,)), (r'(wies|miasto)\d-\d', (1,)), (r'(port[abc]\S*|(wies|miasto)\d)-l|(pl-|rzecz)\S*', ())]
+KINDS = [(r'las\d', (2, 1)), (r'zboze\d', (3, 1)), (r'(gory|owce|pust|glina)\d', (3, 2)), (r'trawa', (4, 3)), (r'(klif|skarpa|skala|tyl)\S*', (2,)), (r'(wies|miasto)\d-\d', (1,)), (r'(wies|miasto)\d-l|(pl-|rzecz)\S*', ())]
 strength = lambda n: next((r for k, r in KINDS if re.fullmatch(k, n)), None)
 
 def box(a, r):      # the sum of the (2r+1) x (2r+1) pixels around each one
@@ -31,7 +31,7 @@ def build(parts, out):
     return names
 
 if __name__ == '__main__':
-    parts, to = sys.argv[1:]; names = ['las0', 'las1', 'las2', 'las3', 'gory0', 'gory1', 'zboze0', 'zboze1', 'owce0', 'owce1', 'owce2', 'glina0', 'pust0', 'pust1', 'pust2', 'pust3', 'wies1-0', 'wies2-1', 'wies3-2', 'miasto0-2', 'miasto3-3', 'porta-n', 'portb-1', 'portc-m-0', 'klif0', 'skala1']; sheet = Image.new('RGB', (960, 1900), (60, 110, 115)); x = y = 0
+    parts, to = sys.argv[1:]; names = ['las0', 'las1', 'las2', 'las3', 'gory0', 'gory1', 'zboze0', 'zboze1', 'owce0', 'owce1', 'owce2', 'glina0', 'pust0', 'pust1', 'pust2', 'pust3', 'wies1-0', 'wies2-1', 'wies3-2', 'miasto0-2', 'miasto3-3', 'klif0', 'skala1']; sheet = Image.new('RGB', (960, 1900), (60, 110, 115)); x = y = 0
     for n in names:
         im = Image.open(f'{parts}/parts/{n}.webp').convert('RGBA'); two = [im.resize((round(im.width * SCALE), round(im.height * SCALE)), Image.LANCZOS), plain(im, strength(n))]; w = sum(i.width for i in two) + 12
         if x + w > sheet.width: x = 0; y += 182

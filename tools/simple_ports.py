@@ -1,19 +1,20 @@
 """The harbours for the picture quality "Simple": drawn like the simple fields (tools/simple_parts.py). One look for a free harbour (a landing stage, a boat), one for a village (the same with its houses), one for a town (a stone mole with a lighthouse, a ship, walls round its houses);
-each for the three sides an island shows: a = the field lies above it, b = beside it, c = below it. A picture has the size and the hanging point of the detailed one of the same name (dock in src/board.js), so both stand in the same place.
-Paint: everything is drawn twice, with black and with white roofs; from the two come the first six colours and the two pictures for all later ones (tools/more_colours.py).
+each for the three sides an island shows: a = the field lies above it, b = beside it, c = below it. A picture has the size and the hanging point of the detailed one of the same name (PORTS in src/board.js), so both stand in the same place; every variant of a side looks the same here.
+Paint: everything is drawn twice, with black and with white roofs; from the two come the two pictures for all colours (tools/more_colours.py).
 build() also gives the outlines of the houses, the walls and the tower in tenths of the picture, for the moment they are built (src/ui/placing.js)."""
-import math
+import json, math, os, re
 import numpy as np
 from PIL import Image, ImageDraw
 import more_colours
 from simple_parts import Field, U, W, mix, curve, between, blot
 ZOOM = 372      # pixels of the detailed picture for one field: 320, drawn .86 as large (dock)
-SIDE = {'a': ((.5, .18), (-.5, .54), .72, .30), 'b': ((0, .36), (-1, 0), .84, .42), 'c': ((.5, -.18), (-.5, -.54), .66, .70)}      # along the edge of the field, away from it, and where the middle of the edge lies in the picture
+SIDE = {'a': ((.5, .18), (-.5, .54)), 'b': ((0, .36), (-1, 0)), 'c': ((.5, -.18), (-.5, -.54))}      # along the edge of the field, away from it
+PORTS = json.loads(re.search(r'const PORTS = (\{.*\});', open(f'{os.path.dirname(os.path.abspath(__file__))}/../src/board.js').read())[1])
 GRASS, EARTH, WOOD, STONE = '#929334', ('#98875a', '#5e5136'), '#b98a55', ('#c2bba9', '#8d8778', '#5f5b54')
 
 class Port(Field):      # x, y: in field widths from the middle of the edge the harbour lies on
-    def __init__(self, kind, size, town, low, paint):
-        self.e, self.n, ax, ay = SIDE[kind]; self.kind, self.town, self.size = kind, town, size; self.o = ((.614 if town and kind == 'c' else ax) * size[0] / ZOOM, (size[1] - low * (1 - ay)) / ZOOM)      # low: the height of the free one; a taller picture grows upwards
+    def __init__(self, kind, size, town, at, paint):
+        self.e, self.n = SIDE[kind]; self.kind, self.town, self.size = kind, town, size; self.o = (at[0] * size[0] / ZOOM, at[1] * size[1] / ZOOM)      # at: the hanging point, in parts of the picture
         import random; self.R = random.Random(3); self.im = Image.new('RGBA', (round(size[0] / ZOOM * U), round(size[1] / ZOOM * U))); self.d = ImageDraw.Draw(self.im); self.paint, self.windows, self.shapes = paint, [], {'houses': [], 'walls': [], 'tower': [], 'foot': []}
     def at(self, p): return ((p[0] + self.o[0]) * U, (p[1] + self.o[1]) * U)
     def P(self, s, t): return (s * self.e[0] + t * self.n[0], s * self.e[1] + t * self.n[1])      # s along the edge (-.5 .. .5), t out to sea
@@ -65,8 +66,8 @@ class Port(Field):      # x, y: in field widths from the middle of the edge the 
         k = lambda v: w * (1 - .34 * v / .74); [self.poly([(x - k(v), y - h * v), (x + k(v), y - h * v), (x + k(v + .13), y - h * (v + .13)), (x - k(v + .13), y - h * (v + .13))], '#8a7f72') for v in (.20, .47)]
         self.poly([(x - w * 1.0, y - h * .72), (x + w * 1.0, y - h * .72), (x + w * .9, y - h * .77), (x - w * .9, y - h * .77)], '#6f6a61'); self.pane([(x - w * .5, y - h * .77), (x + w * .5, y - h * .77), (x + w * .5, y - h * .90), (x - w * .5, y - h * .90)], '#f3d36a'); self.poly([(x - w * .8, y - h * .89), (x + w * .8, y - h * .89), (x, y - h * 1.04)], '#54505a')
 
-def draw(kind, size, low, who, paint):      # who: '' free, 'v' a village, 't' a town
-    town = who == 't'; f = Port(kind, size, town, low, paint); P = f.P; far = .43 if kind == 'a' else .50; RIM = ((-.49, -.005), (-.51, .06), (-.42, .20), (-.20, .27), (.05, .285), (.26, .26), (far * .84, .18), (far, .05), (far - .01, -.005)); pad = curve([P(*q) for q in RIM], 5)      # far: the picture ends there
+def draw(kind, size, at, who, paint):      # who: '' free, 'v' a village, 't' a town
+    town = who == 't'; f = Port(kind, size, town, at, paint); P = f.P; far = .43 if kind == 'a' else .50; RIM = ((-.49, -.005), (-.51, .06), (-.42, .20), (-.20, .27), (.05, .285), (.26, .26), (far * .84, .18), (far, .05), (far - .01, -.005)); pad = curve([P(*q) for q in RIM], 5)      # far: the picture ends there
     f.water(*P(0, .32), .24, .10)
     deep = (lambda: (f.solid(pad, .075, '#c3b998', STONE[1], STONE[2]) if town else f.solid(pad, .055, GRASS, *EARTH)))
     def stand():      # what lies on the ground
@@ -102,12 +103,15 @@ def town_(f, P, kind):
 def small(im): return im.convert('RGBa').resize((round(im.width * W / U), round(im.height * W / U)), Image.LANCZOS).convert('RGBA')
 def lamps(f):
     l = Image.new('RGBA', f.im.size); d = ImageDraw.Draw(l); [d.polygon([f.at(p) for p in w], fill=(255, 214, 92, 255)) for w in f.windows]; return small(l)
+def lit(f, n):      # for the light at night (src/glow.js): the middle of the houses or of the town (not the lighthouse), then n windows far from one another, in tenths of the picture
+    w = [[sum(v) / len(p) / s * 10 for v, s in zip(zip(*map(f.at, p)), f.im.size)] for p in f.windows]; got = w[:1]
+    while len(got) < min(n, len(w)): got.append(max(w, key=lambda a: min((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 for b in got)))
+    return [[round(v, 2) for v in p] for p in [[(min(c) + max(c)) / 2 for c in zip(*(q for l in f.shapes['walls'] or f.shapes['houses'] for q in l))], *got]]
 def build(sizes, out):      # sizes: of the detailed pictures, name -> (w, h). Writes the files, gives their names and the outlines
     names, shapes = [], {}; save = lambda n, im, **k: (im.save(f'{out}/{n}.webp', quality=86, method=4, **k), names.append(n))
-    for kind in 'abc':
-        low = sizes[f'port{kind}-n'][1]; free = draw(kind, sizes[f'port{kind}-n'], low, '', (0, 0, 0)); save(f'port{kind}-n', small(free.im)); save(f'port{kind}-n-l', lamps(free))
-        for who, base in (('v', f'port{kind}'), ('t', f'port{kind}-m')):
-            f, white = (draw(kind, sizes[f'{base}-n' if who == 'v' else f'{base}-0'], low, who, (c,) * 3) for c in (0, 255)); A, B = (np.asarray(small(i.im)).astype(float) for i in (f, white)); G = (B[..., 0] - A[..., 0]).clip(0) / 255; u, a = A[..., :3], A[..., 3]
-            for i, c in enumerate(more_colours.OLD): save(f'{base}-{i}', more_colours.painted(u, G, a, c))
-            bare, mask = more_colours.split(u, G, a); save(f'{base}-x', bare); save(f'{base}-xm', mask, alpha_quality=70); save(f'{base}-l', lamps(f)); s = shapes.setdefault(f'port{kind}', {}); s.update({k: v for k, v in f.shapes.items() if k in (('houses',) if who == 'v' else ('walls', 'tower', 'foot'))})
+    for l, own in PORTS.items():
+        kind = 'abc'[list(PORTS).index(l) % 3]; port = f'port{l}'; free = draw(kind, sizes[f'{port}-n'], own['n'], '', (0, 0, 0)); save(f'{port}-n', small(free.im)); save(f'{port}-n-l', lamps(free))
+        for who, base in (('v', port), ('t', f'{port}-m')):
+            f, white = (draw(kind, sizes[f'{base}-x'], own['m' if who == 't' else 'v'], who, (c,) * 3) for c in (0, 255)); A, W_ = (np.asarray(small(i.im)).astype(float) for i in (f, white)); G = (W_[..., 0] - A[..., 0]).clip(0) / 255
+            bare, mask = more_colours.split(A[..., :3], G, A[..., 3]); save(f'{base}-x', bare); save(f'{base}-xm', mask, alpha_quality=70); save(f'{base}-l', lamps(f)); shapes.setdefault(port, {}).update({k: v for k, v in f.shapes.items() if k in (('houses',) if who == 'v' else ('walls', 'tower', 'foot'))}); shapes[port].setdefault('lit', {})[who] = lit(f, 2 if who == 'v' else 3)
     return names, shapes

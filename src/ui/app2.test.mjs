@@ -26,14 +26,14 @@ const settle = async (p, ok = () => false, n = 60) => { for (let i = 0; i < n &&
 
 test('14: a seven with more than seven goods opens a window that stays until half of the rest is given away', async () => quick(async () => {
   const p = table({ hands: [{ las: 6, owce: 4 }, { las: 9 }], more: { phase: 'discard', turn: 1, dice: [3, 4], pending: [0, 1] } }), g = p.st.game; p.run(); await settle(p);
-  assert.equal(p.st.sheet, 'discard'); assert.equal(R.due(g.s, 0), 2); let html = p.html(); assert.match(html, /Siódemka/); assert.match(html, /Masz 10 towarów\. Oddaj <b>2<\/b>/); assert.doesNotMatch(html, /data-a="sheet:pause"/); assert.doesNotMatch(html, /data-a="discard"/);
+  assert.equal(p.st.sheet, 'discard'); assert.equal(R.due(g.s, 0), 2); let html = p.html(); assert.match(html, /Siódemka/); assert.match(html, /Masz 10 surowców\. Oddaj <b>2<\/b>/); assert.doesNotMatch(html, /data-a="sheet:pause"/); assert.doesNotMatch(html, /data-a="discard"/);
   p.DO.close(); assert.equal(p.st.sheet, 'discard', 'it does not close by a tap beside');
   p.tap('mark:drop:las'); p.tap('mark:drop:owce'); p.tap('unmark:drop:owce'); p.tap('mark:drop:las'); p.DO.mark('drop:las'); html = p.html(); assert.match(html, /Oddaję 2 z 2/); assert.match(html, /class="sel[^>]*><s>−2</);
   p.tap('discard'); assert.deepEqual([g.s.hands[0].las, g.s.hands[0].owce], [4, 4]); await settle(p, () => g.s.phase !== 'discard'); assert.notEqual(g.s.phase, 'discard', 'the bot has given its share too'); assert.deepEqual(p.faults, []); p.end();
 }));
 test('14: with nothing to give myself the line says who the game waits for; the rules of a seven give the numbers', () => {
   const p = table({ hands: [{ las: 3 }, { las: 9 }, { gory: 8 }], more: { phase: 'discard', turn: 1, pending: [1, 2] } }); assert.match(p.see(), /class="say"><p>Czekamy na: Jagna, Borys<\/p>/);
-  const q = table(); q.DO.go('rules'); const html = q.html(); assert.match(html, /ma więcej niż 7 towarów, oddaje połowę tego, co ma ponad 7 \(w górę\)/); p.end(); q.end();
+  const q = table(); q.DO.go('rules'); const html = q.html(); assert.match(html, /ma więcej niż 7 surowców, oddaje połowę tego, co ma ponad 7 \(w górę\)/); p.end(); q.end();
 });
 test('14: two people on one phone each give their own goods away, after the phone is handed over', async () => quick(async () => {
   const p = table({ seats: 3, people: 1, hands: [{ las: 9 }, { owce: 9 }, {}], more: { phase: 'discard', turn: 0, dice: [3, 4], pending: [0, 1] } }), g = p.st.game; assert.deepEqual(g.people, [0, 1]); assert.deepEqual(g.names, ['Gracz 1', 'Gracz 2', 'Borys']);
@@ -77,7 +77,7 @@ test('19: tale cards: bought while building, held behind the goods, played from 
   const p = table({ hands: [{ las: 1, gory: 1, zboze: 2, owce: 2 }, { gory: 3 }, { gory: 1 }] }), g = p.st.game; assert.ok(g.s.tales, 'the setup switched them on');
   p.tap('sheet:build'); let html = p.see(); assert.match(html, /Karta rozwoju/); assert.doesNotMatch(html, /rycerz|Rycerz/); const had = p.a.st.game.s.deck.length ?? p.st.game.s.deck; p.tap('buy'); assert.equal(Object.values(g.s.tales[0]).reduce((a, b) => a + b, 0), 1); assert.deepEqual(hand(g.s.hands[0]), hand({ las: 1, zboze: 1, owce: 1 }), 'paid once');
   g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { danina: 1, wozy: 1, jarmark: 1, drogowcy: 1, kronika: 1 }), fresh: g.s.fresh?.map(() => ({})), bought: undefined, played: false }; html = p.see(); assert.match(html, /data-a="sheet:tales" aria-label="Karty rozwoju: 5"/); assert.equal(html.match(/class="stack/g).length, 6); p.tap('sheet:tales'); html = p.html(); for (const k of ['danina', 'wozy', 'jarmark', 'drogowcy', 'kronika']) assert.ok(html.includes(`data-a="tale:${k}"`), k); assert.match(html, /Punkt na koniec gry/); assert.match(html, /Zagraj/);
-  p.tap('tale:danina'); assert.match(p.html(), /Który towar\?/); assert.doesNotMatch(p.html(), /data-a="tell:danina"/); p.tap('askgood:gory'); p.tap('tell:danina'); assert.equal(g.s.hands[0].gory, 2); assert.equal(g.s.hands[1].gory, 2);
+  p.tap('tale:danina'); assert.match(p.html(), /Który surowiec\?/); assert.doesNotMatch(p.html(), /data-a="tell:danina"/); p.tap('askgood:gory'); p.tap('tell:danina'); assert.equal(g.s.hands[0].gory, 2); assert.equal(g.s.hands[1].gory, 2);
   g.s = { ...g.s, played: false }; p.tap('sheet:tales'); p.tap('tale:wozy'); p.tap('mark:take:glina'); p.tap('mark:take:glina'); p.DO.mark('take:glina'); p.tap('tell:wozy'); assert.equal(g.s.hands[0].glina, 2);
   g.s = { ...g.s, played: false }; p.tap('sheet:tales'); p.tap('tale:jarmark'); p.tap('tell:jarmark'); assert.equal(R.rate(g.s, 0, 'glina'), 2);
   p.play({ type: 'build', player: 0, kind: 'droga', place: R.places(g.s, 0, 'droga')[0]?.id }); // whatever can be built

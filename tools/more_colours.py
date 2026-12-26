@@ -1,5 +1,5 @@
 """More colours (point 290) from the picked pictures, nothing painted anew. The first six colours of a piece are the same picture with another paint, R = U + colour * G, clipped at 255; from the six the unpainted part U and
-the paint G are worked out for every pixel. For the app's own pictures (houses, shields, ribbons, the cloth of the last pictures) every later colour becomes a file; a piece of the board gets only two pictures for all of
+the paint G are worked out for every pixel. For the app's own pictures (houses, shields, ribbons, the cloth of the last pictures) every later colour becomes a file; a piece of the board (the harbours: of all colours, tools/build-round85-ports.py) gets only two pictures for all of
 them: name-x (without its paint) and name-xm (two masks side by side: where paint covers, and where it shines), put together on the phone by pic() in src/board.js.
 Black became navy and white a light grey later (point 374): their pictures are made again in the same way (AGAIN), as files of their own under design/round82-light3/colours, laid over the first ones by the build. So only the other four (KEPT) still show the paint of OLD, and all is worked out from them.
 colours() -> [(letter, dye, roof)] of src/map.js"""
@@ -22,7 +22,7 @@ def board(folder, names, quality):      # writes the two pictures of every piece
     for n in names:
         bare, mask = split(*solve([f'{folder}/{n}-{i}.webp' for i in KEPT])); bare.save(f'{folder}/{n}-x.webp', quality=quality, method=6); mask.save(f'{folder}/{n}-xm.webp', quality=50, alpha_quality=70, method=6); out[f'{n}-x'] = list(bare.size); out[f'{n}-xm'] = list(mask.size)
     return out
-UI, PIECES = ('dom', 'miasto', 't-tarcza', 't-wstega', 'c-uczta'), ('miasto0', 'miasto1', 'miasto2', 'miasto3', 'porta', 'portb', 'portc', 'porta-m', 'portb-m', 'portc-m', 'wies1', 'wies2', 'wies3')
+UI, PIECES = ('dom', 'miasto', 't-tarcza', 't-wstega', 'c-uczta'), ('miasto0', 'miasto1', 'miasto2', 'miasto3', 'wies1', 'wies2', 'wies3')
 if __name__ == '__main__':      # python tools/more_colours.py <a built app> <design/round79-colours>: only after a change of the colours or of the picked pictures; the build copies what lies there
     import shutil, sys, tempfile; app, to = sys.argv[1:3]; only = os.environ.get('ONLY', 'a parts big far').split()      # ONLY='' leaves the later colours as they are
     for d in only: shutil.rmtree(f'{to}/{d}', ignore_errors=True); os.makedirs(f'{to}/{d}')
