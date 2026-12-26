@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="near_channel">Game with phones around</string>
+    <string name="near_title">A game is running on this phone</string>
+    <string name="near_text">The other phones are connected to it. Keep Ostoja open.</string>
+</resources>

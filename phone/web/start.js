@@ -23,6 +23,9 @@
   // With the simple fields the screen may take it easy (only a shell that knows how: the ones up to 0.3.0 do not).
   const calm = plugin('Calm'); if (calm) window.OstojaCalm = on => { calm.set({ on }).catch(() => {}); };
 
+  // Playing with phones side by side: only a shell that has the plugin (0.6.0 and newer); without it the way is not shown.
+  const link = plugin('Nearby'), nearby = link ? OstojaNearby.create({ link, store, fault: (place, e) => log.report(`room ${place}`, e) }) : null;
+
   // "?light" comes from the shell when the last start died: simple fields and nothing got ready ahead, for this once.
   const load = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok([n, i]); i.onerror = () => no(new Error(`picture missing: ${n}`)); i.src = `parts/${n}.webp`; });
   const el = document.getElementById('app');
@@ -32,7 +35,7 @@
 
   async function start() {
     const art = Object.fromEntries(await Promise.all(Object.keys(OSTOJA_PARTS).filter(n => !/duze|portret|mewa/.test(n)).map(load)));
-    app = window.app = OstojaApp.mount(el, art, { store, log, report: true, camera: !android, greet: true, easy: /[?&]light\b/.test(location.search), connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
+    app = window.app = OstojaApp.mount(el, art, { store, log, nearby, report: true, camera: !android, greet: true, easy: /[?&]light\b/.test(location.search), connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
     app.st.version = version; app.st.releases = releases;
     if (ota) ota.info().then(i => { lost(i.lastLoss); if (i.camera === true && OstojaScan.can()) { app.st.camera = true; app.draw(); } }).catch(() => {});      // only a shell that has the permission says so; 0.2.0 and older do not, and there the button stays away
     if (el.dataset.error) throw new Error(el.dataset.error);
