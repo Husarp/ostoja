@@ -117,7 +117,7 @@
     function ballot() {
       const g = G(), q = g.online ? c.poll() : {}, host = !g.online || c.host(); if (!q) return ''; const said = typeof q.mine === 'boolean', two = (a, b) => `<div class="two">${a}${b}</div>`;
       const island = B('2', 'island', `${ic('k-wyspa')}${W('on.island')}`), home = B('2', 'home', `${ic('k-dom')}${W('menu')}`), n = host && q.yes + q.no + q.wait > 0 ? { yes: q.yes, no: q.no, wait: q.wait } : null;
-      const count = n ? `<span class="cnts">${[['zgoda', n.yes], ['nie', n.no], ['pytanie', n.wait]].map(([i, x]) => `<s>${ic(`k-${i}`)}${x}</s>`).join('')}</span>` : '', say_ = (yes, icon, label) => B('1', `vote:${yes ? 1 : 0}`, `${ic(icon)}${W(label)}`, !said ? '' : q.mine === yes ? 'mine' : 'not_', '');
+      const count = n ? `<span class="cnts">${[['k-zgoda', n.yes], ['k-nie', n.no], ['k-pytanie', n.wait]].map(([i, x]) => `<s>${ic(i)}${x}</s>`).join('')}</span>` : '', say_ = (yes, icon, label) => B('1', `vote:${yes ? 1 : 0}`, `${ic(icon)}${W(label)}`, !said ? '' : q.mine === yes ? 'mine' : 'not_', '');
       return `<p class="nxt" role="status">${W(host || q.may && !said ? 'on.next' : q.may ? 'on.host' : 'on.rest')}</p><div class="bts">${host ? B('1', 'goon', `${ic('k-graj')}${W('on.go')}${count}`, '', n ? `${W('on.go')}. ${W('on.count', n)}` : '') + two(B('2', 'halt', `${ic('k-koniec')}${W('on.end')}`), island) + home : (q.may ? two(say_(true, 'k-graj', 'on.yes'), say_(false, 'k-nie', 'on.no')) : '') + two(island, home)}</div>`;
     }
     const actions = {
