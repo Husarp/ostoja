@@ -36,13 +36,13 @@ test('the settings are still there after the app was closed; a damaged or foreig
 });
 
 test('the new-game screen starts with what was played last', () => {
-  const p = mount(); p.DO.go('setup'); p.DO.less(); p.DO.seat('1=2'); p.DO.seat('2=open'); p.DO.nameseat('2'); p.st.nick = 'Zosia'; p.DO.named(); p.DO.size('ogromna'); p.DO.set('set.shape=zatoka'); p.DO.set('set.tales=false'); p.DO.start(); p.end();
+  const p = mount(); p.DO.go('setup'); p.DO.toroom(); p.DO.unseat(3); p.DO.seat('1=2'); p.DO.seat('2=open'); p.DO.nameseat('2'); p.st.nick = 'Zosia'; p.DO.named(); p.DO.size('ogromna'); p.DO.set('set.shape=zatoka'); p.DO.set('set.tales=false'); p.DO.start(); p.end();
   p.store.removeItem(OstojaSave.KEY); const q = mount({ store: p.store }); q.DO.go('setup'); const s = q.st.set; assert.deepEqual([s.size, s.shape, s.tales, s.awards], ['ogromna', 'zatoka', false, true]); assert.deepEqual(s.seats, [{ me: 1 }, { bot: 2 }, { open: 1, local: 1, name: 'Zosia' }]); q.end();
   const w = mount({ store: memory({ 'ostoja.setup': '{"size":"mini","seats":[{"me":1},{"bot":7}]}' }) }); assert.equal(w.st.set.size, 'duza'); assert.equal(w.st.set.seats.length, 4); assert.deepEqual(w.faults, []); w.end();
 });
 
 test('a new game over an unfinished one asks nothing: both wait in the menu', () => {
-  const p = table(), old = p.st.game; p.DO.leave(); p.tap('go:saves'); p.tap('go:setup'); p.tap('start'); assert.notEqual(p.st.game, old); assert.equal(p.st.screen, 'game'); assert.equal(p.st.sheet, null); assert.deepEqual(OstojaSave.KEYS.map(k => !!p.store.getItem(k)), [true, true, ...Array(8).fill(false)]); assert.deepEqual(p.faults, []); p.end();
+  const p = table(), old = p.st.game; p.DO.leave(); p.tap('go:saves'); p.tap('go:setup'); p.tap('toroom'); p.tap('start'); assert.notEqual(p.st.game, old); assert.equal(p.st.screen, 'game'); assert.equal(p.st.sheet, null); assert.deepEqual(OstojaSave.KEYS.map(k => !!p.store.getItem(k)), [true, true, ...Array(8).fill(false)]); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('what a roll gave me keeps its own line while the bots go on', async () => {
@@ -78,9 +78,9 @@ test('a buzz when the turn comes to me, as the switch says', () => {
   } finally { Object.defineProperty(globalThis, 'navigator', nav); }
 });
 
-test('the waiting room says for how many players the points are', () => {
-  const c = relay(), p = mount({ connect: c.connect }); p.DO.go('online'); p.draw(); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, host: true, room: ROOM }); assert.match(p.html(), new RegExp(`do ${R.target('duza', 2)} punktów przy 2 graczach`));
-  c.push('room', { room: { ...ROOM, seats: [ROOM.seats[0], { bot: 1, name: 'Jagna' }, { bot: 1, name: 'Borys' }, {}] } }); assert.match(p.html(), new RegExp(`do ${R.target('duza', 3)} punktów przy 3 graczach`)); assert.deepEqual(p.faults, []); p.end();
+test('the rules in the waiting room say for how many players the points are', () => {
+  const c = relay(), p = mount({ connect: c.connect }); p.DO.go('online'); p.draw(); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, host: true, room: ROOM }); p.st.sheet = 'terms'; assert.match(p.html(), new RegExp(`${R.target('duza', 2)} przy 2 graczach`));
+  c.push('room', { room: { ...ROOM, seats: [ROOM.seats[0], { bot: 1, name: 'Jagna' }, { bot: 1, name: 'Borys' }, {}] } }); assert.match(p.html(), new RegExp(`${R.target('duza', 3)} przy 3 graczach`)); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('leaving a room after the game is asked, by the button and by Back', () => {

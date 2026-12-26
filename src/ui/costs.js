@@ -1,12 +1,13 @@
 // What things cost, on the screen of a new game (App review 4, point 15): the choice of a set, what it costs, and the window where own costs are put together. The sets themselves are in moves.js, what is allowed in rules.js.
 // The same for how many points each thing gives (PLAN 280): the usual values, or own ones.
+// And what every setting means (PLAN 373): a tap on its name opens a small window, about; terms: the rules of a room, one line each (PLAN 378).
 (root => {
   root.OstojaCosts = c => {
     const { st, R, M, MARKS, B, btn, cot, pic, ic, cost, step, win, cards, pts } = c, say = c.words.say, THINGS = ['droga', 'wies', 'miasto', 'karta'], sum = o => Object.values(o).reduce((a, b) => a + b, 0);
     const face = k => ({ droga: '<i class="nar p-o-droga"></i>', wies: cot(st.set.hues[0]), miasto: `<i class="nar p-miasto-${MARKS[st.set.hues[0]]}"></i>`, karta: '<i class="nar p-tb-lupek"></i>' })[k];
     const own = () => st.set.own ??= Object.fromEntries(THINGS.map(k => [k, { ...M.COSTS.klasyczne[k] }]));      // begins as the usual set, so it is right from the first tap on
-    const table = () => { const p = R.prices(st.set.costs, st.set.costs === 'wlasne' ? own() : null); return THINGS.filter(k => k !== 'karta' || st.set.tales).map(k => `<span>${face(k)}${cost(p[k])}</span>`).join(''); };
-    const line = () => { st.set.costs ??= 'klasyczne'; return `<div class="ln"><p>${say('costs')}</p>${step('set:set.costs', st.set.costs, ['klasyczne', 'ostoja', 'wlasne'].map(v => [v, say(`costs.${v}`)]))}</div><div class="ct">${table()}</div>${st.set.costs === 'wlasne' ? B('on', 'sheet:costs', ic('k-zmien') + say('costs.edit'), 'wide') : ''}`; };
+    const priced = (p, tales) => THINGS.filter(k => k !== 'karta' || tales).map(k => `<span>${face(k)}${cost(p[k])}</span>`).join(''), table = () => priced(R.prices(st.set.costs, st.set.costs === 'wlasne' ? own() : null), st.set.tales);
+    const line = () => { st.set.costs ??= 'klasyczne'; return `<div class="ln"><p>${name('costs')}</p>${step('set:set.costs', st.set.costs, ['klasyczne', 'ostoja', 'wlasne'].map(v => [v, say(`costs.${v}`)]))}</div><div class="ct">${table()}</div>${st.set.costs === 'wlasne' ? B('on', 'sheet:costs', ic('k-zmien') + say('costs.edit'), 'wide') : ''}`; };
     function costs() {
       const now = st.thing ??= 'droga', o = own();
       return win(say('costs.title'), `<div class="cl2">${THINGS.map(k => btn(`thing:${k}`, `${face(k)}<p${k === 'karta' ? ' class="dev"' : ''}>${say(`thing.${k}`)}</p>${cost(o[k])}`, `li${k === now ? ' on' : ''}`, '', ` aria-pressed="${k === now}"`)).join('')}</div>${cards({ name: now, chosen: o[now], held: () => '', add: 'dearer', less: 'cheaper' })}<p class="note">${say('costs.hint', { n: R.ANY })}</p>${B('off', 'close', ic('k-zgoda') + say('costs.done'))}`, false);
@@ -15,7 +16,7 @@
     // ---- points: values are { wies, miasto, droga, porty, kronika } (rules.js: worths); awards and the Kronika are only shown when the game has them
     const badge = { wies: () => face('wies'), miasto: () => face('miasto'), droga: () => pic('aw-a-droga'), porty: () => pic('aw-a-porty'), kronika: () => pic('tk-lupek-kronika') }, named = { wies: 'thing.wies', miasto: 'thing.miasto', droga: 'award.droga', porty: 'award.porty', kronika: 'card.kronika' }, usual = () => Object.fromEntries(Object.keys(badge).map(k => [k, R.WORTH[k]]));
     const values = () => st.set.values ??= usual(), played = () => Object.keys(badge).filter(k => k === 'kronika' ? st.set.tales : ['droga', 'porty'].includes(k) ? st.set.awards : true);
-    const points = () => { st.set.scoring ??= 'zwykle'; const w = R.worths(st.set.scoring, st.set.scoring === 'wlasne' ? values() : null); return `<div class="ln"><p>${say('scoring')}</p>${step('set:set.scoring', st.set.scoring, ['zwykle', 'wlasne'].map(v => [v, say(`scoring.${v}`)]))}</div><div class="ct vals">${played().map(k => `<span role="img" aria-label="${say(named[k])}: ${pts(w[k])}">${badge[k]()}<b>${w[k]}</b></span>`).join('')}</div>${st.set.scoring === 'wlasne' ? B('on', 'sheet:scoring', ic('k-zmien') + say('scoring.edit'), 'wide') : ''}`; };
+    const points = () => { st.set.scoring ??= 'zwykle'; const w = R.worths(st.set.scoring, st.set.scoring === 'wlasne' ? values() : null); return `<div class="ln"><p>${name('scoring')}</p>${step('set:set.scoring', st.set.scoring, ['zwykle', 'wlasne'].map(v => [v, say(`scoring.${v}`)]))}</div><div class="ct vals">${played().map(k => `<span role="img" aria-label="${say(named[k])}: ${pts(w[k])}">${badge[k]()}<b>${w[k]}</b></span>`).join('')}</div>${st.set.scoring === 'wlasne' ? B('on', 'sheet:scoring', ic('k-zmien') + say('scoring.edit'), 'wide') : ''}`; };
     const least = k => ['wies', 'miasto'].includes(k) ? 1 : 0;
     function scoring() {
       const o = values(), same = Object.entries(usual()).every(([k, n]) => o[k] === n), knob = (k, a, sign, word, ok) => B('on', ok ? `${a}:${k}` : 'none', sign, `pm${ok ? '' : ' off'}`, `${say(named[k])}: ${say(word)}`);
@@ -23,6 +24,18 @@
     }
     // A town never gives less than a village: the one that is changed takes the other along.
     const value = (k, by) => { const o = { ...values() }, n = o[k] + by; if (n < least(k) || n > R.MOST) return; o[k] = n; if (k === 'wies') o.miasto = Math.max(o.miasto, n); if (k === 'miasto') o.wies = Math.min(o.wies, n); st.set.values = o; };
-    return { line, own, points, values, sheets: { costs, scoring }, actions: { better(k) { value(k, 1); }, worse(k) { value(k, -1); }, usual() { st.set.values = usual(); }, thing(k) { st.thing = k; }, dearer(v) { change(v, 1); }, cheaper(v) { change(v, -1); } } };
+    // ---- what a setting is, and each of its choices in a sentence (words: about.*). The name itself is the button, with a dotted line under it
+    const YES = ['true', 'false'], KEYS = { size: ['srednia', 'duza', 'ogromna'], goal: [], shape: ['losowa', 'wyspa', 'zatoka', 'laguna', 'dluga'], deal: ['losowy', 'rowny'], trade: ['tura', 'wszyscy'], clock: ['0', 'n'], pace: ['spokojne', 'szybkie', 'bardzo'], costs: ['klasyczne', 'ostoja', 'wlasne'], scoring: ['zwykle', 'wlasne'], early: YES, tales: YES, awards: YES, market: YES, visible: YES, even: YES };
+    const label = k => say({ size: 'setup.island', pace: 'pace.bots', market: 'market.set' }[k] || k), name = k => btn(`about:${k}`, label(k), 'abt'), called = (k, v) => KEYS[k] === YES ? say(v === 'true' ? 'about.yes' : 'about.no') : k === 'clock' && v === 'n' ? say('about.clock.some') : say(`${k}.${v}`);
+    function about() {
+      const k = st.about, s = c.inRoom().s, now = k === 'clock' && s.clock ? 'n' : String(s[k] ?? (k === 'clock' ? 0 : false));
+      return win(label(k), `<p class="note">${say(`about.${k}`)}</p>${KEYS[k].length ? `<dl class="abts">${KEYS[k].map(v => `<div class="${v === now ? 'on' : ''}"><dt>${called(k, v)}</dt><dd>${say(`about.${k}.${v}`)}</dd></div>`).join('')}</dl>` : ''}`);
+    }
+    function terms() {
+      const { s, n, host, far } = c.inRoom(), many = Math.max(2, n), val = k => k === 'goal' ? say('terms.goal', { goal: R.target(s.size, many, s.more, s), n: many }) : k === 'clock' ? say(s.clock ? 'clock.n' : 'clock.0', { n: s.clock }) : called(k, String(s[k] ?? { costs: 'klasyczne', scoring: 'zwykle', pace: 'spokojne', market: true }[k] ?? false)).toLowerCase();
+      const w = s.scoring === 'wlasne' && R.worths('wlasne', s.values), more = { costs: () => `<div class="ct">${priced(R.prices(s.costs || 'klasyczne', s.own), s.tales)}</div>`, scoring: () => w ? `<div class="ct vals">${Object.keys(badge).filter(k => k === 'kronika' ? s.tales : ['droga', 'porty'].includes(k) ? s.awards : true).map(k => `<span role="img" aria-label="${say(named[k])}: ${pts(w[k])}">${badge[k]()}<b>${w[k]}</b></span>`).join('')}</div>` : '' };
+      return `<section class="pn win pn-okno termw"><div class="hd2"><h4>${say('rules')}</h4>${c.sq('close', 'krzyzyk', say('close'))}</div><div class="roll">${Object.keys(KEYS).filter(k => k !== 'pace' || far).map(k => `<div class="ln"><p>${name(k)}</p><b>${val(k)}</b></div>${more[k]?.() || ''}`).join('')}</div>${host ? B('off', far ? 'roomset' : 'go:setup', ic('k-zmien') + say('terms.edit')) : ''}</section>`;
+    }
+    return { name, label, line, own, points, values, sheets: { costs, scoring, about, terms }, actions: { about(k) { if (KEYS[k]) { st.about = k; st.sheet = 'about'; } }, better(k) { value(k, 1); }, worse(k) { value(k, -1); }, usual() { st.set.values = usual(); }, thing(k) { st.thing = k; }, dearer(v) { change(v, 1); }, cheaper(v) { change(v, -1); } } };
   };
 })(globalThis);

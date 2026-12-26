@@ -76,7 +76,7 @@ test('30: a game given up is not offered again; a new game lies beside the saved
   const game = text => JSON.stringify({ ...JSON.parse(text), took: null });      // the time of whoever is on turn runs on until the menu opens
   const store = memory(), p = table({ store }); p.play({ type: 'end', player: 0 }); const first = store.getItem(Save.KEY); assert.ok(first);
   p.tap('sheet:pause'); assert.match(p.html(), /Wyjdź<\/button><p class="note kept">Gra sama się zapisuje<\/p>/); assert.doesNotMatch(p.html(), /Zapisz i wyjdź/); p.tap('leave'); assert.match(p.html(), WAITS); assert.equal(game(store.getItem(Save.KEY)), game(first));
-  p.tap('go:saves'); p.tap('go:setup'); p.st.set.seats = [{ me: 1 }, { bot: 0 }]; p.tap('start'); assert.equal(game(store.getItem(Save.KEY)), game(first)); assert.ok(store.getItem(Save.KEYS[1])); const q = reopen(p); assert.equal(q.st.game.s.players, 2); assert.equal(q.st.set.seats.length, 2);
+  p.tap('go:saves'); p.tap('go:setup'); p.st.set.seats = [{ me: 1 }, { bot: 0 }]; p.tap('toroom'); p.tap('start'); assert.equal(game(store.getItem(Save.KEY)), game(first)); assert.ok(store.getItem(Save.KEYS[1])); const q = reopen(p); assert.equal(q.st.game.s.players, 2); assert.equal(q.st.set.seats.length, 2);
   on(q); q.tap('sheet:pause'); q.tap('sheet:giveup'); q.tap('lose'); assert.equal(store.getItem(Save.KEYS[1]), null); assert.equal(game(store.getItem(Save.KEY)), game(first)); q.tap('home'); assert.match(q.html(), WAITS); q.end();
   const r = mount({ store }); assert.equal(r.st.game.s.players, JSON.parse(first).s.players); r.end();
 });
@@ -140,9 +140,9 @@ test('31: nothing personal goes along', async () => posting(async () => {
 
 // ---- the market day switch (point 28)
 test('28: on by default, switched off in the setup: a seven goes straight on; the rules say so', () => {
-  const p = mount(); p.tap('go:setup'); assert.match(p.html(), /aria-label="Dzień targowy po siódemce" aria-pressed="true"/); p.st.set.seats = [{ me: 1 }, { bot: 1 }]; p.tap('start'); assert.equal(R.on(p.st.game.s, 'market'), true);
+  const p = mount(); p.tap('go:setup'); assert.match(p.html(), /aria-label="Dzień targowy po siódemce" aria-pressed="true"/); p.st.set.seats = [{ me: 1 }, { bot: 1 }]; p.tap('toroom'); p.tap('start'); assert.equal(R.on(p.st.game.s, 'market'), true);
   p.tap('sheet:pause'); p.tap('go:rules'); assert.match(p.html(), /Potem dzień targowy: każdy/); p.tap('back'); p.end();
-  const q = mount(); q.tap('go:setup'); q.tap('set:set.market=false'); q.st.set.seats = [{ me: 1 }, { bot: 1 }]; q.tap('start'); assert.equal(R.on(q.st.game.s, 'market'), false); q.tap('sheet:pause'); q.tap('go:rules'); assert.doesNotMatch(q.html(), /targow/i); q.tap('back');
+  const q = mount(); q.tap('go:setup'); q.tap('set:set.market=false'); q.st.set.seats = [{ me: 1 }, { bot: 1 }]; q.tap('toroom'); q.tap('start'); assert.equal(R.on(q.st.game.s, 'market'), false); q.tap('sheet:pause'); q.tap('go:rules'); assert.doesNotMatch(q.html(), /targow/i); q.tap('back');
   const g = q.st.game; let s = g.s; for (let i = 0; i < 400; i++) { s = { ...g.s, phase: 'roll', turn: 0, rng: i, hands: [hand({ las: 2 }), hand({ gory: 2 })] }; if (R.apply(s, { type: 'roll', player: 0 }).dice.reduce((a, b) => a + b) === 7) break; }
   g.s = s; q.play({ type: 'roll', player: 0 }); assert.equal(g.s.dice[0] + g.s.dice[1], 7); assert.equal(g.s.phase, 'main'); q.end();
   const menu = mount(); menu.tap('go:rules'); assert.match(menu.html(), /Jeśli włączony jest dzień targowy, potem: każdy/); menu.end();
@@ -158,8 +158,8 @@ function phones() {
 }
 test('28 online: the host sets it, the waiting room names it, the host changes it there', async () => {
   const { relay, phone, room } = phones(), a = phone('Ola'), b = phone('Kuba'); a.tap('go:online'); a.tap('newroom'); a.tap('set:set.market=false'); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room opens');
-  assert.equal(room().data.set.market, false); assert.match(a.html(), /bez targu/); const code = /<b>(\w{6})<\/b>/.exec(a.html())[1]; b.tap('go:online'); b.tap('tojoin'); b.st.code = code; b.tap('enter'); await letIn(a); await until(() => b.st.screen === 'lobby', 'the guest is in'); assert.match(b.html(), /bez targu/);
-  a.tap('roomset'); assert.match(a.html(), /aria-label="Dzień targowy po siódemce" aria-pressed="false"/); a.tap('set:set.market=true'); a.tap('setroom'); await until(() => room().data.set.market === true && /dzień targowy/.test(b.html()), 'changed for both');
+  assert.equal(room().data.set.market, false); a.tap('sheet:terms'); assert.match(a.html(), /Dzień targowy po siódemce<\/button><\/p><b>nie</); a.tap('close'); const code = /<b>(\w{6})<\/b>/.exec(a.html())[1]; b.tap('go:online'); b.tap('tojoin'); b.st.code = code; b.tap('enter'); await letIn(a); await until(() => b.st.screen === 'lobby', 'the guest is in'); b.tap('sheet:terms'); assert.match(b.html(), /Dzień targowy po siódemce<\/button><\/p><b>nie</);
+  a.tap('sheet:terms'); a.tap('roomset'); assert.match(a.html(), /aria-label="Dzień targowy po siódemce" aria-pressed="false"/); a.tap('set:set.market=true'); a.tap('setroom'); await until(() => room().data.set.market === true && /Dzień targowy po siódemce<\/button><\/p><b>tak</.test(b.html()), 'changed for both');
   a.tap('launch'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the game starts'); assert.equal(R.on(b.st.game.s, 'market'), true); assert.deepEqual([...a.faults, ...b.faults], []); a.end(); b.end(); relay.end();
 });
 test('30 online: host and guest close the app in the middle of a game and both come back to their seats', async () => {
