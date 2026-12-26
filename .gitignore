@@ -61,6 +61,7 @@ node_modules/
 !/tools/build-round10-app.py
 !/tools/far_parts.py
 !/tools/simple_parts.py
+!/tools/simple_ports.py
 !/tools/seat_dyes.py
 !/tools/more_colours.py
 !/tools/page-relay.js
