@@ -16,7 +16,7 @@ test('197: the points to win follow the slider: the measured number in the middl
   for (const size of ['srednia', 'duza', 'ogromna']) for (let n = 2; n <= 9; n++) if (R.target(size, n)) { const l = Array.from({ length: 21 }, (_, i) => R.target(size, n, i - 10)), mid = R.target(size, n); assert.equal(l[10], mid); assert.equal(l[0], Math.round(mid * .6)); assert.equal(l[20], 2 * mid); assert.deepEqual(l, [...l].sort((a, b) => a - b)); }
 });
 test('197: new game: the slider says the points, the game is played to them, and they are there next time', () => {
-  const p = mount(); p.DO.go('setup'); p.st.set.size = 'duza'; assert.match(p.html(), /Punkty do wygranej<\/span><b class="sv">8<\/b><span class="sld" style="--v:5">/); p.st.set.more = 7; assert.match(p.html(), /gra do <b>14<\/b> punktów/); assert.match(p.html(), /<b class="sv">14<\/b>/);
+  const p = mount(); p.DO.go('setup'); p.st.set.size = 'duza'; assert.match(p.html(), /Punkty do wygranej<\/button><\/span><b class="sv">8–10<\/b><span class="sld" style="--v:5">/); p.st.set.more = 7; assert.match(p.html(), /gra do <b>14–\d+<\/b> punktów/); p.tap('toroom'); p.tap('sheet:terms'); assert.match(p.html(), /<b>14 przy 4 graczach/); p.tap('close');
   p.tap('start'); assert.equal(p.st.game.s.target, 14); clean(p); const q = mount({ store: p.store }); assert.equal(q.st.set.more, 7); assert.equal(q.st.game.s.target, 14); clean(q);
 });
 test('199: every shore comes up, the game keeps its own after a restart, an unknown one is today\'s', () => {

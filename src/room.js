@@ -130,11 +130,11 @@
       const known = data.people.find(p => p.ticket === m.ticket); if (known) return { id: known.id }; if (m.join !== true) return { bye: 'gone' }; const waits = data.door.find(k => k.ticket === m.ticket); if (waits) return { id: waits.id }; if (data.banned.includes(m.ticket)) return { bye: 'banned' }; if (data.locked && data.phase === 'lobby') return { bye: 'locked' };      // before anything is counted: knocking at a locked room costs it nothing
       if (spent() || data.lobby >= LOBBY) return { bye: 'busy' };
       if (data.phase !== 'lobby') return { bye: 'started' };
-      if (place() < 0) return { bye: 'full' }; const t = now(), asked = data.asks[m.ticket]; if (asked && (asked.n >= NAGS || t < asked.till)) return { bye: 'later' };
+      const t = now(), asked = data.asks[m.ticket]; if (asked && (asked.n >= NAGS || t < asked.till)) return { bye: 'later' };
       if (data.door.length >= WAITS || data.people.length + data.door.length >= MAX_PEOPLE) return { bye: 'busy' };
       const k = { id: data.nextId++, name: cleanName(m.name), ticket: m.ticket, hue: isHue(m.hue) ? m.hue : null, at: t }; note(m.ticket, { n: (asked?.n || 0) + 1 }); data.door.push(k); data.lobby = (data.lobby || 0) + 1; data.changes++; room.dirty = true; return { id: k.id };      // it does not count as a sign of life: nobody keeps a forgotten room open by knocking
     }
-    // The seat for the next one who comes in: a free one, else that of the last bot; -1 when a person sits on every seat.
+    // The seat for the next one who comes in: a free one, else that of the last bot; -1 when a person sits on every seat: whoever knocks then waits until the host has freed one (PLAN 376).
     const place = () => { const i = data.seats.findIndex(s => !s.who && s.bot === undefined); return i < 0 ? data.seats.findLastIndex(s => s.bot !== undefined) : i; };
     function note(ticket, more) { const old = data.asks[ticket]; delete data.asks[ticket]; data.asks[ticket] = { n: 0, no: 0, till: 0, ...old, ...more }; const all = Object.keys(data.asks); if (all.length > KEPT) delete data.asks[all[0]]; }      // the one that was heard of longest ago is forgotten first
     function ban(ticket) { data.banned = [...data.banned.filter(x => x !== ticket), ticket].slice(-KEPT); }
@@ -199,8 +199,7 @@
       let(id, m) {      // the host answers somebody at the door. A refusal alone only makes them wait a little before they may ask again
         inLobby(); hostOnly(id); need(typeof m.in === 'boolean' && (m.ban === undefined || typeof m.ban === 'boolean'), 'bad'); const k = outside(m.who); if (!k) return false;      // gone in the meantime
         if (!m.in) { const no = data.asks[k.ticket]?.no || 0; note(k.ticket, { no: no + 1, till: now() + Math.min(T.never, T.again * 2 ** no) }); if (m.ban) ban(k.ticket); away(k.id, m.ban ? 'banned' : 'refused'); return tellRoom(); }
-        const i = place(); need(i >= 0, 'full'); tongue(m); away(k.id); data.people.push({ id: k.id, name: k.name, ticket: k.ticket, done: 0, gone: null }); here.add(k.id); data.seats[i] = { who: k.id }; data.seats = dye(data.seats, i, k.hue); rename();
-        if (place() < 0) for (const x of data.door) away(x.id, 'full'); arrive(k.id);
+        const i = place(); need(i >= 0, 'full'); tongue(m); away(k.id); data.people.push({ id: k.id, name: k.name, ticket: k.ticket, done: 0, gone: null }); here.add(k.id); data.seats[i] = { who: k.id }; data.seats = dye(data.seats, i, k.hue); rename(); arrive(k.id);
       },
       set(id, m) {
         inLobby(); hostOnly(id); need(m.set && typeof m.set === 'object' && !Array.isArray(m.set), 'bad'); const next = { ...data.set };

@@ -107,9 +107,9 @@ test('3: another start picture at every start, the same one on the screens aroun
   const store = memory(), seen = []; for (let i = 0; i < 150; i++) { const p = mount({ store }); assert.notEqual(p.st.art, seen.at(-1)); seen.push(p.st.art); p.html(); assert.equal(p.page.className, `page bg-${p.st.art}`); p.DO.go('setup'); p.html(); assert.match(p.page.className, new RegExp(`bg-${p.st.art} dim`)); p.end(); }
   assert.equal(new Set(seen).size, 9);
 });
-test('new game: with nine players the way back to eight is a button of its own; people on one phone have names', () => {
-  const p = mount(); p.DO.go('setup'); for (let i = 0; i < 5; i++) p.DO.more(); assert.match(p.html(), /class="b kon x-on lt only" data-a="less"[^>]*><i class="ic i-k-usun i-k"><\/i>Usuń gracza</); p.DO.less(); assert.doesNotMatch(p.html(), /lt only/);
-  p.tap('level:1'); p.tap('seat:1=open'); assert.match(p.html(), /data-a="nameseat:1"/); p.tap('nameseat:1'); p.page.innerHTML; p.st.nick = '<b>Aleksandra Maria'; p.tap('named'); assert.match(p.html(), /&#60;b&#62;Aleksandra/); p.tap('start'); assert.deepEqual(p.st.game.people, [0, 1]); assert.doesNotMatch(p.see(), /<b>Aleksandra/); p.end();
+test('new game: the room of this phone takes nine; people on one phone have names', () => {
+  const p = mount(); p.DO.go('setup'); p.tap('toroom'); for (let i = 4; i < 9; i++) { p.tap(`add:${i}`); p.tap('seat:new=2'); } assert.doesNotMatch(p.html(), /data-a="add:/); assert.match(p.html(), /Wszystkie miejsca zajęte/); p.tap('level:8'); p.tap('unseat:8'); assert.match(p.html(), /data-a="add:8"/);
+  p.tap('level:1'); p.tap('seat:1=open'); assert.equal(p.st.sheet, 'name', 'a person is asked for a name at once'); p.page.innerHTML; p.st.nick = '<b>Aleksandra Maria'; p.tap('named'); assert.match(p.html(), /&#60;b&#62;Aleksandra/); p.tap('start'); assert.deepEqual(p.st.game.people, [0, 1]); assert.doesNotMatch(p.see(), /<b>Aleksandra/); p.end();
 });
 
 // ---- whole games by script: one person (or two on one phone) who only taps buttons, against bots
@@ -147,7 +147,7 @@ function step(p, met, random) {
 async function game({ seats, people, trade, seed }) {
   const random = seeded(seed), real_ = Math.random; Math.random = seeded(seed + 1);
   try {
-    const p = mount(), { st } = p, met = new Set(); p.DO.go('setup'); Object.assign(st.set, { size: 'srednia', trade, seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people - 1 ? { open: 1, local: 1 } : { bot: i % 3 }) }); p.tap('start'); st.viewer = 0;
+    const p = mount(), { st } = p, met = new Set(); p.DO.go('setup'); p.draw(); Object.assign(st.set, { size: 'srednia', trade, seats: Array.from({ length: seats }, (_, i) => i === 0 ? { me: 1 } : i <= people - 1 ? { open: 1, local: 1 } : { bot: i % 3 }) }); p.tap('toroom'); p.tap('start'); st.viewer = 0;
     let still = 0;
     for (let i = 0; st.screen === 'game'; i++) {
       await wait(); if (p.faults.length) throw p.faults[0]; const g = st.game; if (g.until && !st.sheet) g.until = 0;      // nobody here takes twenty seconds to look

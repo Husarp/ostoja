@@ -26,7 +26,7 @@ test('17: the market day: one good for another in a small window; then everybody
   }
 }));
 test('37: the setup has the choice of the clock; it is told in the waiting room; the line at the name runs, the last ten seconds stand out, and what happened is said', async () => {
-  const s = mount(); s.DO.go('setup'); assert.match(s.html(), /Czas na turę.*bez limitu/s); s.tap('set:set.clock=45'); assert.match(s.html(), /45 s/); s.tap('start'); assert.equal(s.st.game.s.clock, 45); ok(s);
+  const s = mount(); s.DO.go('setup'); assert.match(s.html(), /Czas na turę.*bez limitu/s); s.tap('set:set.clock=45'); assert.match(s.html(), /45 s/); s.tap('toroom'); s.tap('sheet:terms'); assert.match(s.html(), /45 s/); s.tap('close'); s.tap('start'); assert.equal(s.st.game.s.clock, 45); ok(s);
   const p = table({ set: { clock: 60 }, hands: [{ las: 9 }] }), g = p.st.game; assert.ok(p.row.cls.has('timed')); assert.equal(p.row.style.v['--t'], '1.000'); g.clock = { ...g.clock, left: 30_000, from: null }; p.draw(); assert.equal(p.row.style.v['--t'], '0.500'); assert.ok(!p.row.cls.has('late')); g.clock = { ...g.clock, left: 9_000, from: null }; p.draw(); assert.ok(p.row.cls.has('late'));
   g.clock = { ...g.clock, left: 5, from: null }; p.draw(); await new Promise(ok => real(ok, 30)); assert.match(line(p), /Czas minął: tura przeszła dalej/); p.tap('sheet:moves'); assert.match(p.html(), /aria-label="Twój czas minął"/); ok(p);
 });

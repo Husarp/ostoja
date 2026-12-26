@@ -12,14 +12,14 @@ function mount({ store = memory(), connect, camera } = {}) {
 const start = (p, seats, more = {}) => { Object.assign(p.st.set, { size: 'srednia', ...more }); if (seats) p.st.set.seats = seats; p.begin(false); p.st.game.s = { ...p.st.game.s, phase: 'main', dice: [3, 5] }; p.draw(); return p.st.game; };
 const end = p => p.play({ type: 'end', player: 0 }), clean = p => { assert.deepEqual(p.faults, []); p.end(); };
 
-test('153: offline: my house in "new game" opens all colours; the bots take what is left; the choice is remembered', () => {
-  const p = mount(); p.DO.go('setup'); p.tap('hues:0'); assert.equal((p.html().match(/data-a="dye:\d+"/g) || []).length, OstojaMap.COLOURS.length); assert.match(p.html(), /data-a="dye:0"[^>]*aria-pressed="true"/); p.tap('dye:4'); assert.equal(p.st.sheet, null);
+test('153: offline: my colour in the room opens all colours; the bots take what is left; the choice is remembered', () => {
+  const p = mount(); p.DO.go('setup'); p.tap('toroom'); p.tap('hues:0'); assert.equal((p.html().match(/data-a="dye:\d+"/g) || []).length, OstojaMap.COLOURS.length); assert.match(p.html(), /data-a="dye:0"[^>]*aria-pressed="true"/); p.tap('dye:4'); assert.equal(p.st.sheet, null);
   assert.equal(p.st.set.hues[0], 4); assert.deepEqual([...p.st.set.hues].sort((a, b) => a - b), OstojaMap.COLOURS.map((_, i) => i), 'everybody has a colour of their own'); assert.match(p.html(), /hues:0[^]*?p-dom-v/, 'my house is purple');
   const g = start(p, [{ me: 1 }, { bot: 1 }, { bot: 1 }, { bot: 1 }]); assert.equal(new Set(g.hues).size, 4); assert.equal(g.hues[0], 4); assert.ok(g.s.map.houses.some(h => h.team === 0), 'the rules know seats, not colours'); assert.ok(shown.at(-1).houses.some(h => h.team === 4) && !shown.at(-1).houses.some(h => !g.hues.includes(h.team)), 'the island is drawn in the colours'); clean(p);
   const q = mount({ store: p.store }); assert.equal(q.st.set.hues[0], 4, 'remembered on this phone'); assert.equal(q.st.game.hues[0], 4); clean(q);
 });
 test('153: offline: a colour somebody has changes places with mine; several people on one phone choose theirs beside the name', () => {
-  const p = mount(); p.DO.go('setup'); p.st.set.seats = [{ me: 1 }, { open: 1, local: 1, name: 'Zosia' }, { bot: 2 }]; p.st.name = 'Ola'; p.tap('nameseat:1'); assert.match(p.html(), /class="nick"/); p.tap('dye:0'); assert.equal(p.st.sheet, 'name', 'the name is still being typed'); p.tap('named'); assert.deepEqual(p.st.set.hues.slice(0, 3), [1, 0, 2]); assert.equal(p.store.getItem('ostoja.hue'), null, 'the colour of the phone is only what I chose for myself'); clean(p);
+  const p = mount(); p.DO.go('setup'); p.st.set.seats = [{ me: 1 }, { open: 1, local: 1, name: 'Zosia' }, { bot: 2 }]; p.st.name = 'Ola'; p.tap('toroom'); p.tap('level:1'); p.tap('nameseat:1'); assert.match(p.html(), /class="nick"/); p.tap('dye:0'); assert.equal(p.st.sheet, 'name', 'the name is still being typed'); p.tap('named'); assert.deepEqual(p.st.set.hues.slice(0, 3), [1, 0, 2]); assert.equal(p.store.getItem('ostoja.hue'), null, 'the colour of the phone is only what I chose for myself'); clean(p);
 });
 test('153: a game of 0.2.0 opens with the colours of then, whatever is chosen now', () => {
   const p = mount(); start(p, [{ me: 1 }, { bot: 1 }, { bot: 1 }]); end(p); const old = JSON.parse(p.store.getItem(Save.KEY)); p.end(); delete old.hues; delete old.at; delete old.setup.hues;
@@ -51,7 +51,7 @@ test('155: a finished game leaves the list, the others stay; after a restart the
 });
 test('191: ten games wait: the eleventh begins only when one was deleted', () => {
   const p = mount(); for (let i = 0; i < 10; i++) { start(p, [{ me: 1 }, { bot: 1 }]); p.DO.leave(); } assert.deepEqual(Save.KEYS.map(k => !!p.store.getItem(k)), Array(10).fill(true)); const was = Save.KEYS.map(k => p.store.getItem(k));
-  p.tap('go:saves'); assert.match(p.html(), /Czeka już 10 gier\. Usuń jedną/); assert.doesNotMatch(p.html(), /data-a="go:setup"/); assert.deepEqual(Save.KEYS.map(k => p.store.getItem(k)), was, 'nothing is lost'); p.tap(`unsave:${Save.KEYS[2]}`); p.tap('unsaved'); assert.equal(p.st.screen, 'saves'); p.tap('go:setup'); p.tap('start'); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.key, Save.KEYS[2]); clean(p);
+  p.tap('go:saves'); assert.match(p.html(), /Czeka już 10 gier\. Usuń jedną/); assert.doesNotMatch(p.html(), /data-a="go:setup"/); assert.deepEqual(Save.KEYS.map(k => p.store.getItem(k)), was, 'nothing is lost'); p.tap(`unsave:${Save.KEYS[2]}`); p.tap('unsaved'); assert.equal(p.st.screen, 'saves'); p.tap('go:setup'); p.tap('toroom'); p.tap('start'); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.key, Save.KEYS[2]); clean(p);
 });
 test('155: no room in the storage: it is said, the game goes on, and what was saved before stays', () => {
   const store = memory(), p = mount({ store }), a = start(p); end(p); p.DO.leave(); const was = store.getItem(a.key), set = store.setItem; store.setItem = (k, v) => { if (k.startsWith(Save.KEY)) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); set(k, v); };
@@ -59,7 +59,7 @@ test('155: no room in the storage: it is said, the game goes on, and what was sa
 });
 test('155: a game that could not be saved is written down as soon as another was deleted, and a new game does not take its place', () => {
   const store = memory(), p = mount({ store }), a = start(p); end(p); p.DO.leave(); const set = store.setItem; store.setItem = (k, v) => { if (k.startsWith(Save.KEY)) throw new Error('full'); set(k, v); }; const b = start(p, [{ me: 1 }, { bot: 1 }]); end(p); p.tap('close'); p.DO.leave(); assert.equal(store.getItem(b.key), null); p.tap('go:saves'); assert.ok(p.html().includes(`load:${b.key}`), 'in the list all the same');
-  store.setItem = set; p.tap(`unsave:${a.key}`); p.tap('unsaved'); assert.ok(store.getItem(b.key)); p.tap('go:setup'); p.tap('start'); assert.notEqual(p.st.game.key, b.key); assert.ok(store.getItem(b.key)); assert.equal(Save.KEYS.filter(k => store.getItem(k)).length, 2); p.end();
+  store.setItem = set; p.tap(`unsave:${a.key}`); p.tap('unsaved'); assert.ok(store.getItem(b.key)); p.tap('go:setup'); p.tap('toroom'); p.tap('start'); assert.notEqual(p.st.game.key, b.key); assert.ok(store.getItem(b.key)); assert.equal(Save.KEYS.filter(k => store.getItem(k)).length, 2); p.end();
 });
 test('155: the room I am still in has its own button in the menu, beside my games', async () => {
   const c = fake(); c.room = 'ACDEFG'; const p = mount({ connect: c.connect }); for (let i = 0; i < 2; i++) { start(p); p.DO.leave(); } assert.match(p.html(), /Wróć do pokoju[^]*data-a="go:saves"/); p.tap('resume'); await wait(5); assert.ok(c.calls.some(x => x[0] === 'resume')); clean(p);
@@ -67,7 +67,7 @@ test('155: the room I am still in has its own button in the menu, beside my game
 test('156: a name has room for the tails of j g y ą and the marks over Ż Ś, in the field and wherever a line is cut off', () => {
   // Measured in the browser: the lowest tail of the fonts for names goes .25 of the size under the line, the highest mark .27 over a capital; a line is as high as a capital (.72), so what clips needs 1.26 and more.
   const [, high, line] = css.match(/:is\(\.code,\.nick\)\{[^}]*height:(\d+)px[^}]*font:800 \d+px\/(\d+)px/); assert.ok(line - high >= 6, 'the field: its line is higher than the field itself, else Chrome cuts at the height of a capital');
-  const [, list, room] = css.match(/\.ost :is\(([^)]*)\)\{padding-block:([.\d]+)em;margin-block:-\.3em\}/); assert.ok(+room >= .28); for (const at of ['.face p', '.whose h4', '.rowp p>b', '.ofw .nme', '.rib .nme', '.plot .nme', '.rest p>span']) assert.ok(list.split(',').includes(at), at);
+  const [, list, room] = css.match(/\.ost :is\(([^)]*)\)\{padding-block:([.\d]+)em;margin-block:-\.3em\}/); assert.ok(+room >= .28); for (const at of ['.whose h4', '.rowp p>b', '.ofw .nme', '.rib .nme', '.plot .nme', '.rest p>span']) assert.ok(list.split(',').includes(at), at);
 });
 test('157: a tap on the code shows it on the whole screen, a tap closes it', () => {
   const c = fake(), p = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: c.connect }); p.tap('go:online'); c.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, seat: 0, host: true, room: lobby() }); p.tap('sheet:qr'); assert.match(p.html(), /class="qrall" data-a="close"[^]*class="qr"[^]*ACDEFG/); p.tap('close'); assert.equal(p.st.sheet, null); assert.match(css, /\.qrall\{[^}]*background:#fff/); clean(p);
