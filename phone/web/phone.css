@@ -9,6 +9,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #app>.page>.fr{top:calc(var(--st)/var(--u,1));right:calc(var(--sr)/var(--u,1));bottom:calc(var(--sb)/var(--u,1));left:calc(var(--sl)/var(--u,1))}
 /* what lies straight on the page, not in its free part: the doors reach under the camera hole, their button and the plates over a window do not */
 #app>.page>:is(.lesson,.nope),#app>.page .cover>.gear{margin-top:calc(var(--st)/var(--u,1))}#app>.page .cover>.gear{margin-right:calc(var(--sr)/var(--u,1))}
+/* the picture of the end reaches under the hole and the bars, as every background does */
+#app>.page>.wn>.pic{top:calc(50% + (var(--sb) - var(--st))/var(--u,1)/2);height:calc(100% + (var(--st) + var(--sb))/var(--u,1))}
 /* the update windows lie on the whole screen */
 .ost.ota-dialog{box-sizing:border-box;padding:var(--st) var(--sr) var(--sb) var(--sl)!important}
 .stop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(24px + var(--st)) 24px calc(24px + var(--sb));background:#0c2530;color:#f7ecd2;font:18px/1.45 Georgia,serif;text-align:center}
