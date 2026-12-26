@@ -1,4 +1,4 @@
-// My points (PLAN 357, 358): a village that becomes a town the nearer I am to the win, a golden bar with a ruby at every fifth point and the crown at its end, and what gave me the points. Behind the third button of the bar, never always in sight.
+// My points (PLAN 357, 358): a village that becomes a town the nearer I am to the win, a golden bar with a ruby at every fifth point and the crown at its end, what gave me the points, and how they grew (the chart is made in stats.js). Behind the third button of the bar, never always in sight.
 // Only ever my own points (R.points and R.worth on what I see); the others' are nobody's business until the end. Below: my harvest, the statistics and the moves.
 (root => {
   root.OstojaPoints = c => {
@@ -18,7 +18,7 @@
       const g = G(), more = `<div class="more_">${[['harvest', 'points.harvest'], ['stats', 'stats'], ['moves', 'moves.menu']].map(([to, name]) => B('on', `sheet:${to}`, W(name))).join('')}</div>`;
       if (g.veil) return win(W('points'), `<p class="note">${W('no.phone')}</p>`);      // several on one phone: nothing while it goes from hand to hand
       const n = R.points(g.s, me()), goal = g.s.target;
-      return win(W('points'), `<img class="ptown" src="a/mp-town${STAGE(n / goal)}.webp" alt="">${bar(n, goal)}<p class="psum"><b>${n}</b> ${W('points.of', { n: goal })}</p><div class="pfrom">${from().map(([face, k, many, p]) => `<div${p ? '' : ' class="o"'}>${face}<span>${W(`points.${k}`)}${many > 1 ? `<small>×${many}</small>` : ''}</span><b>${p}</b></div>`).join('')}</div>${more}`);
+      return win(W('points'), `<div class="pall"><img class="ptown" src="a/mp-town${STAGE(n / goal)}.webp" alt="">${bar(n, goal)}<p class="psum"><b>${n}</b> ${W('points.of', { n: goal })}</p><div class="pfrom">${from().map(([face, k, many, p]) => `<div${p ? '' : ' class="o"'}>${face}<span>${W(`points.${k}`)}${many > 1 ? `<small>×${many}</small>` : ''}</span><b>${p}</b></div>`).join('')}</div>${c.grow?.(110) || ''}</div>${more}`).replace('pn win', 'pn win mypts');      // the chart lies last and the middle scrolls where a phone has no room for all of it
     };
     return { sheets: { points } };
   };

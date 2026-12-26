@@ -36,7 +36,7 @@ test('the times are kept in the save and with the finished game; damaged ones ar
 });
 test('one window with tabs: every entrance opens its own, and the times show all and on average', () => {
   const p = table(), g = p.st.game; g.took = { rows: [[60_000, 0], [30_000, 10_000], [0, 20_000]], at: [0, 0], from: null }; p.tap('sheet:moves'); let html = page(p); assert.match(html, /Ostatnie ruchy/); for (const v of ['rolls', 'moves', 'goods', 'times']) assert.ok(html.includes(`data-a="hist:${v}"`), v);
-  p.tap('hist:times'); html = page(p); assert.equal(p.st.sheet, 'stats'); assert.match(html, /1:30<\/b>/); assert.match(html, /średnio 0:45 na turę/); assert.match(html, /0:30<\/b>/); assert.match(html, /średnio 0:15 na turę/); assert.equal((html.match(/<polyline/g) || []).length, 4); assert.match(html, /points="0\.00,33\.33 50\.00,0\.00 100\.00,0\.00"/);
+  p.tap('hist:times'); html = page(p); assert.equal(p.st.sheet, 'stats'); assert.match(html, /1:30<\/b>/); assert.match(html, /średnio 0:45 na turę/); assert.match(html, /0:30<\/b>/); assert.match(html, /średnio 0:15 na turę/); assert.doesNotMatch(html, /<polyline/, 'the chart is about points and stands elsewhere');
   p.tap('close'); p.tap('sheet:stats'); assert.match(page(p), /Czas graczy/, 'the tab is remembered'); p.tap('hist:rolls'); assert.match(page(p), /Rzuty kośćmi/);
   g.s = { ...g.s, over: { reason: 'cel', winner: 0, best: [0], points: [10, 3] } }; p.st.hist.v = 'times'; p.tap('sheet:stats'); assert.match(page(p), /Podsumowanie/, 'the end opens the summary'); assert.deepEqual(p.faults, []); p.end();
 });

@@ -19,13 +19,14 @@
   const called = names => names.every(x => typeof x === 'string' && x.length <= 100 && !/[<>"]/.test(x)), dyes = (hues, n) => Array.isArray(hues) && hues.length === n && hues.every(root.OstojaRoom.isHue) && new Set(hues).size === n, span = x => Number.isFinite(x) && x >= 0 ? x : undefined;
   const given = s => { if (s.worth === undefined) return; const { rycerze, ...own } = s.worth || {}; need(rycerze === root.OstojaRules.WORTH.rycerze && root.OstojaRules.worths('wlasne', own), 'the points'); };
   // What the fields gave (R, crops) is a nicety: damaged, it is counted anew instead of losing the game.
-  const crops = s => { const n = x => Number.isInteger(x) && x >= 0, c = s.crops; if (!(c && n(c.from) && Array.isArray(c.by) && c.by.length === s.players && c.by.every(f => f === null || typeof f === 'object' && Object.values(f).every(x => x && [x.n, x.g, x.x, x.r ?? 0].every(n))))) delete s.crops; };
+  const crops = s => { const n = x => Number.isInteger(x) && x >= 0, c = s.crops; if (!(c && n(c.from) && Array.isArray(c.by) && c.by.length === s.players && c.by.every(f => f === null || typeof f === 'object' && Object.values(f).every(x => x && [x.n, x.g, x.x, x.e ?? 0, x.r ?? 0].every(n))))) delete s.crops; };
+  const score = s => { const l = s.score?.by; if (!(Array.isArray(l) && l.length === s.players && l.every(x => Array.isArray(x) && x.length === l[0].length && x.every(n => Number.isInteger(n) && n >= 0)))) delete s.score; };      // the points round by round, the same: without them there is only no chart
   // Gives back what pack() was given; throws when the text is damaged, from another version, or a game that cannot go on.
   function unpack(text) {
     const R = root.OstojaRules, M = root.OstojaMoves; let d; try { d = JSON.parse(text); } catch { throw new Error('bad save: not readable'); }      // the reader's own message could quote the text, names and all
     need(d?.v === VERSION, 'another version'); if (d.lv === undefined) { if (Array.isArray(d.levels)) d.levels = d.levels.map(l => l + 1); if (Array.isArray(d.setup?.seats)) d.setup.seats = d.setup.seats.map(seat); d.lv = LEVELS; } need(d.lv === LEVELS, 'the levels'); const { s, names, levels, people, setup } = d, n = s?.players, sits = p => Number.isInteger(p) && p >= 0 && p < n, rows = a => Array.isArray(a) && a.length === n, marks = a => rows(a) && a.every(Number.isInteger), apart = a => Array.isArray(a) && a.length && a.every(sits) && new Set(a).size === a.length;
     need(s?.v === 1 && Number.isInteger(n) && n >= 2 && n <= 6 && PHASES.includes(s.phase) && sits(s.turn) && sits(s.first) && s.target > 0 && Number.isInteger(s.rng), 'the game');
-    const map = s.map; isle(map); root.OstojaMap.fresh(map); crops(s); need([s.offers, s.rolls, s.pending, s.knights].every(Array.isArray), 'the game');
+    const map = s.map; isle(map); root.OstojaMap.fresh(map); crops(s); score(s); need([s.offers, s.rolls, s.pending, s.knights].every(Array.isArray), 'the game');
     need(rows(s.hands) && rows(s.made) && s.hands.every(h => Object.entries(h).every(([k, x]) => M.GOODS.includes(k) && Number.isInteger(x) && x >= 0)), 'the hands'); { const { rycerz, ...cost } = R.cost(s); need(R.prices('wlasne', cost), 'the costs'); } given(s);      // a game from before the choice of costs keeps the old ones, and so does one from before the choice of points
     need(rows(names) && called(names) && rows(levels) && levels.every(l => [0, 1, 2, 3, 4].includes(l)), 'the players');
     need(Array.isArray(people) && people.length && people.every(sits) && new Set(people).size === people.length && rows(setup?.seats), 'the players');
@@ -39,7 +40,7 @@
     return d;
   }
   // The last finished game (play review of 0.2.0, point 158), in a place of its own: what its end screen, its summary and its island need, and nobody's cards. One is kept, the newest.
-  const LAST = 'ostoja.result', SHOWN = ['v', 'map', 'players', 'target', 'worth', 'on', 'awards', 'knights', 'thief', 'rolls', 'round', 'turn', 'over', 'crops'];
+  const LAST = 'ostoja.result', SHOWN = ['v', 'map', 'players', 'target', 'worth', 'on', 'awards', 'knights', 'thief', 'rolls', 'round', 'turn', 'over', 'crops', 'score'];
   // names: as the end screen says them; levels: the level of a bot, null for a person
   const packEnd = ({ s, me, names, levels, hues, spent, took, gains, part }) => JSON.stringify({ v: VERSION, at: Date.now(), s: Object.fromEntries(SHOWN.filter(k => s[k] !== undefined).map(k => [k, s[k]])), me, names, levels, hues, spent, took: took?.rows, gains, part });
   function unpackEnd(text) {
@@ -47,7 +48,7 @@
     const s = d?.s, n = s?.players, sits = p => Number.isInteger(p) && p >= 0 && p < n, whole = (l, least = 0) => Array.isArray(l) && l.length === n && l.every(x => Number.isInteger(x) && x >= least), o = s?.over;
     need(d?.v === VERSION && s?.v === 1 && Number.isInteger(n) && n >= 2 && n <= 6 && sits(d.me) && sits(s.turn) && Number.isInteger(s.round) && Array.isArray(s.rolls) && s.rolls.every(Number.isInteger) && Array.isArray(s.knights), 'the game');
     need(o && whole(o.points) && (o.winner === null ? Array.isArray(o.best) && o.best.length > 1 && o.best.every(sits) : sits(o.winner)) && (o.kronika === undefined || whole(o.kronika)) && (o.places === undefined || whole(o.places, 1)) && (s.awards == null || Object.values(s.awards).every(p => p === null || sits(p))), 'the end'); given(s);
-    need(Array.isArray(d.names) && d.names.length === n && called(d.names) && Array.isArray(d.levels) && d.levels.length === n && d.levels.every(l => l === null || [0, 1, 2, 3, 4].includes(l)) && dyes(d.hues, n), 'the players'); isle(s.map); root.OstojaMap.fresh(s.map); pieces(s.map, sits); crops(s); d.spent = span(d.spent); past(d, n);
+    need(Array.isArray(d.names) && d.names.length === n && called(d.names) && Array.isArray(d.levels) && d.levels.length === n && d.levels.every(l => l === null || [0, 1, 2, 3, 4].includes(l)) && dyes(d.hues, n), 'the players'); isle(s.map); root.OstojaMap.fresh(s.map); pieces(s.map, sits); crops(s); score(s); d.spent = span(d.spent); past(d, n);
     d.s = { ...s, phase: 'main', clock: 0, dice: null, hands: Array.from({ length: n }, () => ({})), offers: [], pending: [], last: [] }; return d;      // the rest of a game, empty: nothing is played any more
   }
   root.OstojaSave = { LAST, packEnd, unpackEnd, KEY, KEYS, VERSION, LEVELS, seat, pack, unpack };
