@@ -6,9 +6,9 @@
     { mark: 'r', dye: '#d8463c', roof: '#ce423a', path: '#d8261c', paint: '#e02d20', lift: .06, ink: '#d3261b', deep: '#5c0d08', pale: '#ff8d7c' },      // red
     { mark: 'b', dye: '#3e7cce', roof: '#3e7cce', path: '#0f62e6', paint: '#1f6ce8', lift: .06, ink: '#1c62dc', deep: '#0a2560', pale: '#8ab8ff' },      // blue
     { mark: 'y', dye: '#eeb230', roof: '#eeb230', path: '#ffc814', paint: '#ffca1a', lift: .34, ink: '#f7bd12', deep: '#6e4a02', pale: '#ffe884' },      // yellow
-    { mark: 'w', dye: '#f0f0ea', roof: '#f4f4ee', path: '#ffffff', paint: '#fffdf4', lift: .2, ink: '#fbf8ee', deep: '#2f2a22', pale: '#ffffff' },      // white
+    { mark: 'w', dye: '#cfd1cf', roof: '#cdcfcd', path: '#e2e4e1', paint: '#e4e6e3', lift: .2, ink: '#e2e4e1', deep: '#2f2c28', pale: '#ffffff' },      // white: a light grey, as pale stone
     { mark: 'v', dye: '#925cbe', roof: '#925cbe', path: '#9a3fe0', paint: '#a54cea', lift: .08, ink: '#9540e0', deep: '#3c1263', pale: '#d2a2ff' },      // purple
-    { mark: 'k', dye: '#50525f', roof: '#3a3c48', path: '#23242c', paint: '#30323f', lift: 0, ink: '#2b2d38', deep: '#07080c', pale: '#7d8194' },      // black
+    { mark: 'k', dye: '#22357c', roof: '#233a86', path: '#1a31a0', paint: '#2239a8', lift: .06, ink: '#1a31a0', deep: '#080f30', pale: '#6f86ee' },      // navy (until 0.5.0 black, so its letter; games and rooms of then show it navy). Brown was tried: on the wooden huts it looks like no colour at all
     { mark: 'o', dye: '#f0781a', roof: '#f07a1e', path: '#ff6a00', paint: '#ff7410', lift: .1, ink: '#f56a08', deep: '#5e2604', pale: '#ffc48e' },      // orange
     { mark: 'g', dye: '#1f8030', roof: '#1f8030', path: '#0a7a1e', paint: '#0f8a28', lift: .04, ink: '#007a3c', deep: '#032414', pale: '#3cc07c' },      // green
     { mark: 'p', dye: '#f787b5', roof: '#f889b7', path: '#ff7fb6', paint: '#ff8cbe', lift: .22, ink: '#fa82b4', deep: '#6b1c42', pale: '#ffd6e8' },      // pink
