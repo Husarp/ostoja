@@ -112,14 +112,13 @@
 
     // ---- after the end: the island without a game on it, and back
     const after = () => `<div class="after">${B('off', 'toresult', `${ic('k-wroc')}${W('result.back')}`)}</div>`;
-    // ---- after a win: do the others play on? In place of the points of the others, which nobody sees before that is decided. In a room everybody says yes or no on their own phone and the host decides; on one phone everybody taps beside their name and whoever holds it decides.
+    // ---- after a win: do the others play on? In place of the points of the others, which nobody sees before that is decided. In a room everybody says it on their own phone and sees only their own answer; the host's button counts them and decides (PLAN 383). On one phone whoever holds it decides.
     const further = () => { const g = G(); return (g.online ? c.poll() && c.host() : c.more(g)) ? B('1', 'goon', `${ic('k-graj')}${W('on.go')}`) : ''; };      // one person with bots: just the button
     function ballot() {
-      const g = G(), q = g.online ? c.poll() : { may: false }, host = !g.online || c.host(); if (!q) return '';
-      const yn = (t, now) => [[1, 'on.yes', 'k-zgoda'], [0, 'on.no', 'k-nie']].map(([v, l, i]) => B('on', `vote:${t}=${v}`, `${ic(i)}${W(l)}`, typeof now !== 'boolean' ? '' : now === !!v ? 'mine' : 'not_')).join('');
-      const all = g.online ? [] : g.people.filter(p => !g.s.over.best.includes(p)), votes = g.votes || {}, n = v => g.online ? q[v ? 'yes' : 'no'] : all.filter(p => votes[p] === v).length, wait = g.online ? q.wait : all.filter(p => votes[p] === undefined).length, any = n(true) + n(false) + wait;
-      return `<div class="ballot pn-okno${all.length > 5 ? ' many' : ''}"><h5>${W('on.ask')}</h5><p>${W('on.note')}</p>${all.map(p => `<div class="vt">${who(p, true)}<div class="two">${yn(p, votes[p])}</div></div>`).join('')}${q.may ? `<div class="two">${yn('', q.mine)}</div>` : ''}${any ? `<p class="cnt_" role="status">${W('on.count', { yes: n(true), no: n(false) })}${wait ? `, ${W('on.wait', { n: wait })}` : ''}</p>` : ''}${host ? '' : `<p>${W('on.host')}</p>`}</div>`
-        + `<div class="bts">${host ? `<div class="two">${B('off', 'halt', `${ic('k-koniec')}${W('on.end')}`)}${B('off', 'goon', `${ic('k-graj')}${W('on.go')}`)}</div>` : ''}<div class="two">${B('2', 'island', `${ic('k-oko')}${W('on.island')}`)}${B('2', 'home', `${ic('k-dom')}${W('menu')}`)}</div></div>`;
+      const g = G(), q = g.online ? c.poll() : {}, host = !g.online || c.host(); if (!q) return ''; const said = typeof q.mine === 'boolean', two = (a, b) => `<div class="two">${a}${b}</div>`;
+      const island = B('2', 'island', `${ic('k-wyspa')}${W('on.island')}`), home = B('2', 'home', `${ic('k-dom')}${W('menu')}`), n = host && q.yes + q.no + q.wait > 0 ? { yes: q.yes, no: q.no, wait: q.wait } : null;
+      const count = n ? `<span class="cnts">${[['k-zgoda', n.yes], ['k-nie', n.no], ['k-pytanie', n.wait]].map(([i, x]) => `<s>${ic(i)}${x}</s>`).join('')}</span>` : '', say_ = (yes, icon, label) => B('1', `vote:${yes ? 1 : 0}`, `${ic(icon)}${W(label)}`, !said ? '' : q.mine === yes ? 'mine' : 'not_', '');
+      return `<p class="nxt" role="status">${W(host || q.may && !said ? 'on.next' : q.may ? 'on.host' : 'on.rest')}</p><div class="bts">${host ? B('1', 'goon', `${ic('k-graj')}${W('on.go')}${count}`, '', n ? `${W('on.go')}. ${W('on.count', n)}` : '') + two(B('2', 'halt', `${ic('k-koniec')}${W('on.end')}`), island) + home : (q.may ? two(say_(true, 'k-graj', 'on.yes'), say_(false, 'k-nie', 'on.no')) : '') + two(island, home)}</div>`;
     }
     const actions = {
       undo() { if (!undoable()) return; const g = G(), was = g.s.phase; g.mode = null; act({ type: 'undo' }, () => { say(W('undo.done')); if (was !== 'start' && G().s.free > 0 && turn()) aim('droga'); }); },
