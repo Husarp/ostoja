@@ -107,17 +107,12 @@ def gory(v, high):      # one great mountain with its shoulders, the snow on the
     for x, y, r in ((-.30, .150, .060), (.31, .175, .066), (.225, .200, .034), (-.10, .275, .034)): f.stone(x, y, r, '#8d8a85')
     f.tufts([(-.20, .215), (.12, .265), (.02, .320), (-.38, .120), (.40, .150)], '#9a9548', .026); return f
 
-def zboze(v, high):      # 1: ripe grain in calm rows, all of it gold; 2: all of it cut, big round bales on the stubble
+def zboze(v, high):      # ripe grain in calm rows, all of it gold
     f = Field(v + 7, high); f.ground('#7e7c33', '#6f7130'); step = .102; top = lambda x, i: -.47 + i * step - .15 * x + .009 * math.sin(x * 9 + i * 1.3); xs = [-.5 + k / 80 for k in range(81)]; low = [(x, .315 - .30 * abs(x + .02) - .012 * math.sin(x * 23)) for x in xs]
-    grass = f.im; f.im = grass.copy(); f.d = ImageDraw.Draw(f.im); f.poly([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)], '#b5782a' if v == 1 else '#d3a45a')
-    if v == 1:
-        for i in range(10):      # a row: its lit back, and the shade in front of it
-            t = [top(x, i) for x in xs]; f.poly([*zip(xs, t), *[(x, y + .071 + .004 * math.sin(x * 14 + i)) for x, y in zip(xs, t)][::-1]], '#cf9438'); f.poly([*f.ears([*zip(xs, t)]), *[(x, y + .032 + .005 * math.sin(x * 11 + i * 2)) for x, y in zip(xs, t)][::-1]], '#e6b45a')
-    else:
-        for i in range(19): t = [top(x, i * .54) for x in xs]; f.poly([*f.ears([*zip(xs, t)], 60, .006), *[(x, y + .020) for x, y in zip(xs, t)][::-1]], '#e8c47e')      # short stubble
+    grass = f.im; f.im = grass.copy(); f.d = ImageDraw.Draw(f.im); f.poly([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)], '#b5782a')
+    for i in range(10):      # a row: its lit back, and the shade in front of it
+        t = [top(x, i) for x in xs]; f.poly([*zip(xs, t), *[(x, y + .071 + .004 * math.sin(x * 14 + i)) for x, y in zip(xs, t)][::-1]], '#cf9438'); f.poly([*f.ears([*zip(xs, t)]), *[(x, y + .032 + .005 * math.sin(x * 11 + i * 2)) for x, y in zip(xs, t)][::-1]], '#e6b45a')
     m = f.mask([*low, (.5, -.5), (-.5, -.5)]); grass.paste(f.im, mask=m); grass.putalpha(f.mask(HEX)); f.im = grass; f.d = ImageDraw.Draw(grass); f.glaze([*low, *[(x, y + .016) for x, y in low[::-1]]], '#2b230a', .40, .004)
-    if v == 2:
-        for x, y, s in ((-.220, -.150, .150), (-.030, -.195, .150), (.300, -.085, .140), (-.330, .060, .165), (.215, .150, .175), (.020, .205, .160)): f.bale(x, y, s)
     f.stone(-.24, .245, .036); f.tufts([(-.40, .195), (.12, .290), (.36, .200), (-.05, .325)], '#a09a48'); return f
 
 def owce(v, high):      # a meadow with a few sheep: 0 spruces behind it, 1 oaks

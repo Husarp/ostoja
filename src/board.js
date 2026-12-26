@@ -19,7 +19,7 @@
   }
   const url = (art, name) => { if (!from(name)) return `parts/${name}.webp`; const c = pic(art, name); if (!urls.has(c)) { let u; try { u = c.toDataURL('image/webp', .9); } catch { u = `parts/${name.replace(/\d+$/, '1')}.webp`; } urls.set(c, u); } return urls.get(c); };      // the sandboxed review page may not read the pixels of a file
   // Which simple picture (tools/simple_parts.py, it reads this line) stands for which of the detailed ones: one or two of a kind look good so plain, and nobody walks about on them. The map keeps its numbers.
-  const EASY = { las: [0, 3, 0, 3], gory: [0, 0, 0], glina: [0, 2, 2], zboze: [1, 1, 2, 1], owce: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1], pust: [0, 1, 1, 0] }, plain = c => `${c.t}${EASY[c.t]?.[c.v] ?? c.v}`;
+  const EASY = { las: [0, 3, 0, 3], gory: [0, 0, 0], glina: [0, 2, 2], zboze: [1, 1, 1], owce: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1], pust: [0, 1, 1, 0] }, plain = c => `${c.t}${EASY[c.t]?.[c.v] ?? c.v}`;
   // Who holds a harbour: the one whose village or town stands at either end of it.
   const holder = (spec, p) => { const ends = ENDS[p.e].map(i => corner(p, i)); return (spec.houses || []).find(h => ends.some(e => same(e, corner(h, h.c)))); }, owner = (spec, p) => holder(spec, p)?.team;
   // Where a town at a corner really stands: at the sea it moves a little inland, so it never hangs over the water. A village stands on the corner itself.

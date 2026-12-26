@@ -20,7 +20,7 @@
   const STEP = { NE: [1, -1], E: [2, 0], SE: [1, 1], SW: [-1, 1], W: [-2, 0], NW: [-1, -1] }, DIRS = Object.keys(STEP), key = (q, r) => `${q},${r}`;
   const SIZES = { srednia: { fields: 37, players: 4 }, duza: { fields: 61, players: 6 }, ogromna: { fields: 91, players: 9 } };
   const forPlayers = n => n <= 3 ? 'srednia' : n <= 5 ? 'duza' : 'ogromna';      // the suggested size
-  const SHAPES = ['losowa', 'wyspa', 'zatoka', 'laguna', 'dluga'], LOOKS = { las: 4, gory: 3, glina: 3, zboze: 4, owce: 10, pust: 4 };      // pictures per kind of field. owce: the even ones are one meadow with its sheep in other places, the odd ones are glades. zboze: 0 mowers (until 0.5.0 a field with green strips, taken for maize: older saved games show the mowers there), 1 all gold, 2 all cut, with round bales (a field with a path until 2026-12-26), 3 wheat in the wind
+  const SHAPES = ['losowa', 'wyspa', 'zatoka', 'laguna', 'dluga'], LOOKS = { las: 4, gory: 3, glina: 3, zboze: 3, owce: 10, pust: 4 };      // pictures per kind of field. owce: the even ones are one meadow with its sheep in other places, the odd ones are glades. zboze: 0 mowers (until 0.5.0 a field with green strips, taken for maize: older saved games show the mowers there), 1 all gold, 2 wheat in the wind
   const FIELDS = { las: 4, zboze: 4, owce: 4, gory: 3, glina: 3, pust: 1 }, NUMBERS = { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 };
   const pips = n => n ? 6 - Math.abs(7 - n) : 0;
   // The even deal lays its numbers in this order, round and round: strong ones stand well apart in it, and so do equal ones.
