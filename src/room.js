@@ -101,11 +101,11 @@
     }
     // Nine people do not fit on the medium island: the ninth brings the large one, so a room can always start.
     const widen = () => { if (data.phase === 'lobby' && !R.target(data.set.size, Math.max(2, data.seats.filter(s => s.who || s.bot !== undefined).length))) data.set = { ...data.set, size: 'duza' }; };
-    const tellRoom = () => { widen(); const m = lobby(); for (const id of here) send(id, playing() ? { ...m, clock: time(seatOf(id)) } : { ...m, ...(id === data.host && data.door.length ? { door: data.door.map(({ id, name }) => ({ id, name })) } : {}), ...(data.votes ? { ask: asking(id) } : {}) }); data.door.forEach(tellDoor); };      // only the host hears who waits
+    const tellRoom = only => { widen(); const m = lobby(); for (const id of here) if (!only || only.includes(id)) send(id, playing() ? { ...m, clock: time(seatOf(id)) } : { ...m, ...(id === data.host && data.door.length ? { door: data.door.map(({ id, name }) => ({ id, name })) } : {}), ...(data.votes ? { ask: asking(id) } : {}) }); data.door.forEach(tellDoor); };      // only the host hears who waits; only: these people and nobody else
     function tellDoor(k) { const h = person(data.host), m = { t: 'wait', host: h.name, here: here.has(h.id) }, text = JSON.stringify(m); if (told.get(k.id) !== text) { told.set(k.id, text); send(k.id, m); } }
-    // ---- after a win: do the others play on? data.votes: { person: true or false } while that is not decided. Everybody who has not won says what they want, the host decides (the host's own vote is that decision).
+    // ---- after a win: do the others play on? data.votes: { person: true or false } while that is not decided. Everybody who has not won says what they want, the host decides (the host's own vote is that decision). What somebody said is secret (PLAN 383): each hears only their own answer, the host also how many said what, and nobody else hears that anybody voted at all.
     const human = i => data.seats[i].who !== undefined, playingOn = () => data.seats.some((_, i) => human(i) && !R.watching(data.state, i)), losers = () => data.seats.flatMap((s, i) => human(i) && !data.state.over.best.includes(i) ? [s.who] : []);
-    function asking(id) { const l = losers().filter(x => x !== data.host), n = v => l.filter(x => data.votes[x] === v).length; return { yes: n(true), no: n(false), wait: n(undefined), may: l.includes(id), mine: data.votes[id] ?? null }; }
+    function asking(id) { const l = losers().filter(x => x !== data.host), n = v => l.filter(x => data.votes[x] === v).length; return { ...(id === data.host ? { yes: n(true), no: n(false), wait: n(undefined) } : {}), may: l.includes(id), mine: data.votes[id] ?? null }; }
     // Looked at after every move and whenever somebody has left for good. Points stay hidden until it is decided, except where only one person is at the table. Nobody left who plays: nothing to decide, and nothing to play.
     function weigh() {
       const s = data.state; if (playing() && !s.over && s.won && !playingOn()) data.state = R.stop(s);
@@ -219,7 +219,7 @@
         need(playing(), 'phase'); need(typeof m.on === 'boolean', 'bad'); const seat = seatOf(id); need(!R.watching(data.state, seat), 'phase'); const turn = turnNow(), held = data.held?.turn === turn ? data.held.seats : {};
         if (m.on ? !botAt(data.state.turn) || seat in held : !(held[seat] > now())) return false; data.held = { turn, seats: { ...held, [seat]: m.on ? now() + T.offer : 0 } }; pass();
       },
-      vote(id, m) { need(data.votes, 'phase'); need(typeof m.yes === 'boolean' && asking(id).may, 'bad'); if (data.votes[id] === m.yes) return false; data.votes = { ...data.votes, [id]: m.yes }; tellRoom(); },
+      vote(id, m) { need(data.votes, 'phase'); need(typeof m.yes === 'boolean' && asking(id).may, 'bad'); if (data.votes[id] === m.yes) return false; data.votes = { ...data.votes, [id]: m.yes }; tellRoom([id, data.host]); },
       on(id) {      // the host: the others play on
         hostOnly(id); need(data.votes, 'phase'); const state = R.proceed({ ...data.state, rng: random() | 0 }); Object.assign(data, { state, votes: null, phase: 'game', n: data.n + 1, at: now(), pause: T.show, held: null, clock: clock.follow(null, state, now()) }); weigh(); tellRoom(); for (const x of here) tellGame(x, false);
       },
