@@ -17,9 +17,9 @@
       else if (st.sheet === 'news' && st.aback) DO.sheet('settings');
       else if (['settings', 'stats'].includes(st.sheet) && st.screen === 'menu' && page?.querySelector('[data-a="sheet:mgear"]')) DO.sheet('mgear');
       else if (st.sheet === 'fault' || !playing) DO.close();
-      else if (ANSWERS.includes(st.sheet) || ['settings', 'stats', 'giveup', 'quit', 'moves', 'prices'].includes(st.sheet)) DO.sheet('pause');
+      else if (ANSWERS.includes(st.sheet) || ['settings', 'stats', 'giveup', 'quit', 'moves'].includes(st.sheet)) DO.sheet('pause');
       else if (st.sheet === 'tale') DO.sheet('tales');
-      else DO.close();      // my harvest too: it is opened from the bar, not from the menu
+      else DO.close();      // my points and my harvest too: they are opened from the bar, not from the menu
     } else if (playing && g?.s?.over) DO.toresult();      // looking at the island after the end
     else if (playing) {
       const m = g?.mode;

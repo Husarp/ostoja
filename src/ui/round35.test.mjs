@@ -33,7 +33,7 @@ test('19, 48: three signs, one place at a time; it opens at the players, whateve
 });
 test('20: several of a good on both sides; a tap adds, the plate under the card takes away, the amount stands on the card', () => {
   const p = table({ hands: [{ las: 3, gory: 1 }] }), g = p.st.game; p.tap('sheet:trade'); p.tap('tab:gracze'); plus(p, 'gracze', 'give', 'las', 'las', 'gory'); plus(p, 'gracze', 'get', 'zboze', 'owce', 'owce');
-  assert.match(p.html(), /data-a="plus:gracze:give:las"[^>]*>.*?class="sel [^>]*><s>2</s); p.tap('minus:gracze:get:owce'); p.tap('swap'); assert.deepEqual([g.s.offers[0].give, g.s.offers[0].get], [{ las: 2, gory: 1 }, { zboze: 1, owce: 1 }]);
+  assert.match(p.html(), /data-a="plus:gracze:give:las"[^>]*>.*?class="sel [^>]*><s>−2</s); p.tap('minus:gracze:get:owce'); p.tap('swap'); assert.deepEqual([g.s.offers[0].give, g.s.offers[0].get], [{ las: 2, gory: 1 }, { zboze: 1, owce: 1 }]);
   p.tap('newoffer'); for (let i = 0; i < 5; i++) p.DO.plus('gracze:give:las'); assert.equal(p.st.trade.gracze.give.las, 3, 'never more than I have'); p.DO.plus('gracze:get:las'); assert.deepEqual(p.st.trade.gracze.get, {}, 'the same good is not on both sides'); assert.deepEqual(p.faults, []); p.end();
 });
 test('20: any three: the sixth card counts, and a certain good takes its place again', () => {
@@ -117,7 +117,7 @@ test('31: whole sentences with the right gender, and without one when it is not 
   const p = table({ hands: [{}, FULL, FULL], seats: 3 }), g = p.st.game; Object.assign(g.setup.seats[1], { she: true }); Object.assign(g.setup.seats[2], { she: false }); for (const [t, who, say] of [[1, 'Jagna', 'Jagna zbudowała drogę'], [2, 'Borys', 'Borys zbudował drogę']]) { g.s = { ...g.s, turn: t }; p.play({ type: 'build', player: t, kind: 'droga', place: R.places(g.s, t, 'droga')[0].id }); assert.ok(p.see().includes(say), `${who}: ${g.say}`); } assert.deepEqual(p.faults, []); p.end();
 });
 test('31: no key is asked for that has no words, and none lies unused', () => {
-  const src = ['app.js', 'trade.js', 'costs.js', 'crib.js', 'tales.js', 'stats.js', 'harvest.js', 'fieldinfo.js', 'extras.js', 'history.js', 'hints.js', 'tutorial.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), keys = Object.keys(TEXT), said = [...src.matchAll(/(?:\bsay|\bw|\bW|W\.say)\(\s*'([\w.-]+)'/g)].map(m => m[1]).filter(k => /^[a-z]+(\.|$)/.test(k)); for (const k of said) assert.ok(keys.includes(k), `no words: ${k}`);
+  const src = ['app.js', 'trade.js', 'costs.js', 'crib.js', 'tales.js', 'stats.js', 'harvest.js', 'points.js', 'fieldinfo.js', 'extras.js', 'history.js', 'hints.js', 'tutorial.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), keys = Object.keys(TEXT), said = [...src.matchAll(/(?:\bsay|\bw|\bW|W\.say)\(\s*'([\w.-]+)'/g)].map(m => m[1]).filter(k => /^[a-z]+(\.|$)/.test(k)); for (const k of said) assert.ok(keys.includes(k), `no words: ${k}`);
   const dynamic = [...src.matchAll(/`([a-z.]+\.)\$\{/g)].map(m => m[1]).concat([...src.matchAll(/choices\('(\w+)'/g)].map(m => `${m[1]}.`)); const rep = readFileSync(new URL('report.js', import.meta.url), 'utf8'), own = [...rep.matchAll(/`([a-z.]+\.)\$\{/g)].map(m => `rep.${m[1]}`);      // the report asks for its words without their "rep."
   for (const k of keys) assert.ok(k.startsWith('rep.') && (rep.includes(`'${k.slice(4)}'`) || own.some(d => k.startsWith(d))) || src.includes(`'${k}'`) || dynamic.some(d => k.startsWith(d)), `unused: ${k}`);
 });

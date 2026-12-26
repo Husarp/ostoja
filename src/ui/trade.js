@@ -20,8 +20,8 @@
 
     // The cards for choosing goods: a tap adds, the plate under a card takes away. The number at the top is what I hold, the large one what is chosen; nothing grows or moves.
     const cards = ({ name, chosen, held = k => my()[k], none = () => false, under = () => '', add = 'mark', less = 'unmark', any }) => `<div class="gds pick${any ? ' six' : ''}">${[...GOODS, ...any ? ['any'] : []].map(k => {
-      const n = chosen[k] || 0, word = k === 'any' ? say('any') : NAMES[k], face = k === 'any' ? '<i class="kd"><i class="pc p-any"></i></i>' : card(k, held(k));
-      return `<div class="pk">${btn(`${add}:${name}:${k}`, `${face}${n ? `<b class="sel p-n-kolo-lipa"><s>${n}</s></b>` : ''}`, `gd${n ? ' on' : ''}${none(k) ? ' none' : ''}`, say('add', { good: word }))}${n ? B('on', `${less}:${name}:${k}`, '−', 'less', say('less', { good: word })) : `<span class="less">${under(k)}</span>`}</div>`;
+      const n = chosen[k] || 0, way = /(give|drop)$/.test(name) ? 'minus' : /(get|take)$/.test(name) ? 'plus' : '', word = k === 'any' ? say('any') : NAMES[k], face = k === 'any' ? '<i class="kd"><i class="pc p-any"></i></i>' : card(k, held(k));
+      return `<div class="pk">${btn(`${add}:${name}:${k}`, `${face}${n ? `<b class="sel ${way || 'p-n-kolo-lipa'}"><s>${{ minus: '−', plus: '+' }[way] || ''}${n}</s></b>` : ''}`, `gd${n ? ' on' : ''}${none(k) ? ' none' : ''}`, say('add', { good: word }))}${n ? B('on', `${less}:${name}:${k}`, '−', 'less', say('less', { good: word })) : `<span class="less">${under(k)}</span>`}</div>`;
     }).join('')}</div>`;
     const picker = (name, shown, none) => cards({ name, chosen: picks(name), held: k => shown(k, picks(name)[k] || 0), none });
 

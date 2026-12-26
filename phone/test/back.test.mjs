@@ -20,7 +20,7 @@ test('windows close first', () => {
   for (const sheet of ['settings', 'giveup', 'quit']) assert.deepEqual(run({ screen: 'game', sheet, game: {} }), [true, 'sheet:pause', 'draw']);
 });
 test('round 47: the lists of the game menu lead back to it, the island after the end to the result', () => {
-  for (const sheet of ['moves', 'prices']) assert.deepEqual(run({ screen: 'game', sheet, game: {} }), [true, 'sheet:pause', 'draw']);
+  for (const sheet of ['moves', 'stats']) assert.deepEqual(run({ screen: 'game', sheet, game: {} }), [true, 'sheet:pause', 'draw']);
   assert.deepEqual(run({ screen: 'game', game: { s: { over: {} } } }), [true, 'toresult', 'draw']);
 });
 test('Back never answers for the player', () => {

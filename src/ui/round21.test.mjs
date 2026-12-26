@@ -59,9 +59,9 @@ test('13, 22: on my turn the dice are large with their words; the hand keeps the
   } finally { delete globalThis.OstojaDice; delete globalThis.requestAnimationFrame; }
 });
 test('307, 311: the third button of the bar opens my harvest, the statistics or the moves, as the settings say, each with its own picture; no costs and no rules there', () => {
-  const p = mine({ las: 1 }), third = () => { const l = p.see().match(/<div class="dock.*$/s)[0].match(/<button.*?<\/button>/gs); assert.equal(l.length, 5); return l[2]; }, seen = new Set(), own = globalThis.OstojaHarvest; assert.equal(p.st.play.bar, 'zbiory'); if (!own) assert.match(third(), /data-a="sheet:stats"/, 'as long as there is no such window');
+  const p = mine({ las: 1 }), third = () => { const l = p.see().match(/<div class="dock.*$/s)[0].match(/<button.*?<\/button>/gs); assert.equal(l.length, 5); return l[2]; }, seen = new Set(), own = globalThis.OstojaHarvest; assert.equal(p.st.play.bar, 'punkty'); if (!own) assert.match(third(), /data-a="sheet:stats"/, 'as long as there is no such window');
   for (const [v, a, name] of [['statystyki', 'sheet:stats', 'Statystyki'], ['ruchy', 'sheet:moves', 'Ruchy'], ...own ? [['zbiory', 'sheet:harvest', 'Moje zbiory']] : []]) { p.DO.set(`play.bar=${v}`); const b = third(); assert.ok(b.includes(`data-a="${a}"`), v); assert.ok(b.includes(`aria-label="${name}"`), v); seen.add(b.match(/url\(([^)]+)\)/)[1]); } assert.equal(seen.size, own ? 3 : 2);
-  p.st.tab = 'gra'; p.DO.sheet('settings'); assert.deepEqual([...p.see().matchAll(/data-a="set:play\.bar=(\w+)"/g)].map(m => m[1]), ['zbiory', 'statystyki', 'ruchy']);
+  p.st.tab = 'gra'; p.DO.sheet('settings'); assert.deepEqual([...p.see().matchAll(/data-a="set:play\.bar=(\w+)"/g)].map(m => m[1]), ['punkty', 'zbiory', 'statystyki', 'ruchy']);
 });
 test('309: the hammer opens at any time; when I cannot build it only shows what things cost', () => {
   const p = mine({ las: 1 }), g = p.st.game, was = g.s, look = (more, extra = {}) => { Object.assign(g, { veil: false, air: null }, extra); g.s = { ...was, ...more }; p.st.sheet = null; p.DO.sheet('build'); assert.equal(p.st.sheet, 'build'); assert.ok(!g.no); return p.see().match(/<div class="scroll.*$/s)[0]; };

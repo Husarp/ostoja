@@ -28,7 +28,7 @@ test('14: a seven with more than seven goods opens a window that stays until hal
   const p = table({ hands: [{ las: 6, owce: 4 }, { las: 9 }], more: { phase: 'discard', turn: 1, dice: [3, 4], pending: [0, 1] } }), g = p.st.game; p.run(); await settle(p);
   assert.equal(p.st.sheet, 'discard'); assert.equal(R.due(g.s, 0), 2); let html = p.html(); assert.match(html, /Siódemka/); assert.match(html, /Masz 10 towarów\. Oddaj <b>2<\/b>/); assert.match(html, /data-a="sheet:pause"/); assert.doesNotMatch(html, /data-a="discard"/);
   p.DO.close(); assert.equal(p.st.sheet, 'discard', 'it does not close by a tap beside');
-  p.tap('mark:drop:las'); p.tap('mark:drop:owce'); p.tap('unmark:drop:owce'); p.tap('mark:drop:las'); p.DO.mark('drop:las'); html = p.html(); assert.match(html, /Oddaję 2 z 2/); assert.match(html, /class="sel[^>]*><s>2</);
+  p.tap('mark:drop:las'); p.tap('mark:drop:owce'); p.tap('unmark:drop:owce'); p.tap('mark:drop:las'); p.DO.mark('drop:las'); html = p.html(); assert.match(html, /Oddaję 2 z 2/); assert.match(html, /class="sel[^>]*><s>−2</);
   p.tap('discard'); assert.deepEqual([g.s.hands[0].las, g.s.hands[0].owce], [4, 4]); await settle(p, () => g.s.phase !== 'discard'); assert.notEqual(g.s.phase, 'discard', 'the bot has given its share too'); assert.deepEqual(p.faults, []); p.end();
 }));
 test('14: with nothing to give myself the line says who the game waits for; the rules of a seven give the numbers', () => {
