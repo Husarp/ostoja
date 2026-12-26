@@ -350,8 +350,8 @@
 
   function turn(v, level) {
     const trade = taken(v, level); if (trade) return trade;
-    const me = v.me, hand = vec(v.hands[me]), l = plans(v, level), end = { type: 'end', player: me }, big = level > 1 && total(hand) > R.HAND + (level > 2 ? 0 : 2), build = x => x.kind === 'karta' ? { type: 'buy', player: me } : { type: 'build', player: me, kind: x.kind, place: x.place }, rates = v.played === 'jarmark' ? GOODS.map(g => R.rate(v, me, g)) : look(v).me.rates;
-    if (v.free) { const path = freePath(v, level, l); if (path) return path; } const calm = total(hand) <= R.HAND && !danger(v, me), keeps = calm && slip(v, level, 'bank'); if (calm && slip(v, level, 'late')) return end; const card = tale(v, level, l, hand); if (card) return card;
+    const me = v.me, hand = vec(v.hands[me]), l = plans(v, level), end = { type: 'end', player: me }, big = level > 1 && !v.safe && total(hand) > R.HAND + (level > 2 ? 0 : 2), build = x => x.kind === 'karta' ? { type: 'buy', player: me } : { type: 'build', player: me, kind: x.kind, place: x.place }, rates = v.played === 'jarmark' ? GOODS.map(g => R.rate(v, me, g)) : look(v).me.rates;
+    if (v.free) { const path = freePath(v, level, l); if (path) return path; } const calm = (v.safe || total(hand) <= R.HAND) && !danger(v, me), keeps = calm && slip(v, level, 'bank'); if (calm && slip(v, level, 'late')) return end; const card = tale(v, level, l, hand); if (card) return card;
     const buy = x => { const s = step(x); if (enough(hand, s.cost)) return build(s); if (keeps) return null; const e = exchange(hand, rates, level > 1 ? x.cost : s.cost); return e?.length ? { type: 'bank', player: me, give: GOODS[e[0][0]], get: GOODS[e[0][1]] } : null; };
     if (level > 3) {
       const x = shop(v, hand, rates).best; if (x) { const s = step(x); return x.swaps?.length ? { type: 'bank', player: me, give: GOODS[x.swaps[0][0]], get: GOODS[x.swaps[0][1]] } : build(s); }

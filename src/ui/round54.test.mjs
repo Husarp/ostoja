@@ -75,7 +75,7 @@ test('118: closed before the answer, it asks again; who plays or has chosen is n
 test('172: a switch in the look settings instead of a slider: on from the start, the island hears of it and it is kept', () => {
   const real = OstojaView.create, got = []; OstojaView.create = () => ({ ...real(), set: m => got.push(m.steady) });
   try {
-    const store = memory({ 'ostoja.settings': '{"look.nums":10}' }), p = table(3, { store }); assert.equal(got.at(-1), true); p.st.sheet = 'settings'; p.st.tab = 'wyglad'; assert.doesNotMatch(p.html(), /look\.nums/); assert.match(p.html(), /look\.steady[^]*?Duże także z daleka|Duże także z daleka[^]*?look\.steady/);
+    const store = memory({ 'ostoja.settings': '{"look.nums":10}' }), p = table(3, { store }); assert.equal(got.at(-1), true); p.st.sheet = 'settings'; p.st.tab = 'wyglad'; assert.doesNotMatch(p.html(), /look\.nums/); assert.match(p.html(), /look\.steady[^]*?Duże numery z daleka|Duże numery z daleka[^]*?look\.steady/);
     p.DO.set('look.steady=false'); assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.steady'], false); const q = table(3, { store }); assert.equal(got.at(-1), false); assert.deepEqual([...p.faults, ...q.faults], []); p.end(); q.end();
   } finally { OstojaView.create = real; }
 });

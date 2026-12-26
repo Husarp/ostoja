@@ -88,3 +88,10 @@ test('283, 321: after a win nobody comes in, so nobody new gets a vote or a seat
   h.say(1, 'again'); assert.equal(h.last(1, 'room').ask, undefined); const { id } = knock(); h.room.arrive(id); const r = h.last(1, 'room'); assert.deepEqual([r.door.length, r.ask], [1, undefined]); h.restart(); assert.deepEqual(h.room.here().includes(id), true); assert.equal(h.say(1, 'let', { who: id, in: true }).t, 'ok'); assert.ok(h.seat(id) >= 0); assert.deepEqual(h.faults, []);
 });
 test('323 in a room: the switch reaches the game', () => { assert.equal(table(2, 1).room.data.state.even, undefined); const h = table(2, 1, { even: true }); assert.equal(h.room.data.state.even, true); h.win(0); assert.equal(h.room.data.phase, 'game', 'the round goes on'); h.play(); assert.ok(h.room.data.state.over.best.includes(0)); });
+test('426: with the switch off a seven takes nothing, the market day comes at once; the table and the bots know it; a normal game stays as it was', () => {
+  assert.equal('safe' in R.create({ map: OstojaMap.make({ seed: 3 }), players: 3 }), false); const h = table(2, 1, { toll: false }), h0 = table(2, 1); assert.equal(h.room.data.state.safe, true); assert.equal(h0.room.data.state.safe, undefined);
+  let seen = 0; for (let rng = 1; rng < 400 && seen < 3; rng++) for (const safe of [true, undefined]) {
+    const s = { ...main(), phase: 'roll', turn: 0, rng, safe, hands: [{ las: 12 }, { gory: 14 }, { las: 1 }] }, a = R.apply(s, { type: 'roll', player: 0 }); if (a.dice[0] + a.dice[1] !== 7) continue; seen++;
+    assert.equal(a.phase, safe ? 'market' : 'discard'); if (safe) { assert.deepEqual(a.hands.slice(0, 2), s.hands.slice(0, 2)); assert.equal(R.view(a, 1).safe, true); }
+  } assert.ok(seen >= 2);
+});

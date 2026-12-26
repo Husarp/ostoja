@@ -13,15 +13,16 @@ test('every good a field gives is counted, town double, with and without the thi
   for (const [seed, more] of [[3, {}], [4, { tales: true, awards: true }], [5, { thief: true, tales: true }]]) {
     const got = [0, 0, 0], paid = [{}, {}, {}]; let towns = 0;
     const s = on(fresh(seed, more), 700, (was, now, move) => {
-      for (const e of now.last) { if (e.type === 'harvest') e.got.forEach((x, p) => { for (const n of Object.values(x)) got[p] += n; }); if (e.type === 'play' && e.kind === 'dozynki') got[e.player] += Object.values(e.got)[0]; }
+      for (const e of now.last) { if (e.type === 'harvest') e.got.forEach((x, p) => { for (const n of Object.values(x)) got[p] += n; }); if (e.type === 'play' && e.kind === 'dozynki') { got[e.player] += Object.values(e.got)[0]; paid[e.player][move.cell] = (paid[e.player][move.cell] || 0) + 1; } }
+      if (was.phase === 'start' && move.kind === 'wies' && was.start.step >= 3) for (const c of R.board(was.map).g.corners.get(move.place).cells) if (c.t !== 'pust') paid[move.player][R.cellKey(c)] = 1;
       if (move.type === 'roll') { const v = now.dice[0] + now.dice[1]; for (const c of was.map.cells) { const k = R.cellKey(c); if (c.t === 'pust' || c.n !== v || k === was.thief) continue; const b = R.board(was.map); for (let p = 0; p < 3; p++) { const h = b.around.get(k).map(x => b.house.get(x)).filter(x => x?.team === p); if (h.length) { paid[p][k] = (paid[p][k] || 0) + 1; towns += h.filter(x => x.kind === 'miasto').length; } } } }
     });
-    assert.ok(towns > 0, 'towns were in it'); assert.deepEqual(goods(s), got, `seed ${seed}`); for (let p = 0; p < 3; p++) for (const f of list(s, p)) { assert.equal(f.paid, paid[p][f.key] || 0); assert.equal(f.rolled, s.rolls.filter(x => Math.floor(x / 10) % 10 + x % 10 === f.n).length); assert.ok(f.since >= 1); }
+    assert.ok(towns > 0, 'towns were in it'); assert.deepEqual(goods(s), got, `seed ${seed}`); for (let p = 0; p < 3; p++) for (const f of list(s, p)) { assert.equal(f.paid, paid[p][f.key] || 0); assert.ok(f.since >= 1); }
     const l = list(s, 0); assert.deepEqual(l.map(f => f.goods), l.map(f => f.goods).sort((a, b) => b - a), 'best first');
   }
 });
 test('the second village gives without a roll; a village taken back leaves nothing behind', () => {
-  let s = on(fresh(3), 12); assert.equal(s.phase, 'roll'); for (let p = 0; p < 3; p++) for (const f of list(s, p)) { assert.equal(f.paid, 0); assert.equal(f.goods, f.extra); assert.equal(f.since, 1); } assert.ok(goods(s).every(n => n > 0));
+  let s = on(fresh(3), 12); assert.equal(s.phase, 'roll'); for (let p = 0; p < 3; p++) for (const f of list(s, p)) { assert.equal(f.paid, f.goods, 'once, one good'); assert.equal(f.since, 1); } assert.ok(goods(s).every(n => n > 0));
   for (let i = 0; i < 4000; i++) { const p = s.turn, spot = s.phase === 'main' && R.places(s, p, 'wies')[0]; if (spot) { const rich = { ...s, hands: s.hands.map(() => ({ las: 9, gory: 9, glina: 9, zboze: 9, owce: 9 })) }, built = R.apply(rich, { type: 'build', player: p, kind: 'wies', place: spot.id }), back = R.apply(built, { type: 'undo', player: p }); assert.notDeepEqual(built.crops, s.crops); assert.deepEqual(back.crops, s.crops); return; } s = on(s, 1); } assert.fail('no village was possible');
 });
 test('one sees only one\'s own; a game from before is counted from its next roll and says so; damaged counts do not lose the game', () => {
@@ -33,7 +34,7 @@ test('one sees only one\'s own; a game from before is counted from its next roll
 function mount(prep) { const el = node(), kids = Array.from({ length: 5 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const m = new Map(), a = OstojaApp.mount(el, art, { store: { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } }); a.begin(false); a.st.game.s = { ...a.st.game.s, phase: 'main', dice: [3, 5] }; a.draw(); return { a, g: a.st.game, faults, html: () => { a.draw(); return kids[3].innerHTML; } }; }
 test('a tap on my field opens it once no second tap or drag follows; other fields, a held finger and a double tap open nothing', async () => {
   const { a, g, faults, html } = mount(), f = list(g.s, 0)[0], tap = c => a.tap(c.q / 2 + .5, c.r * .54 + .36, 80), open = async () => { await wait(380); const x = a.st.sheet; a.st.sheet = null; return x; };
-  tap(f); assert.equal(a.st.sheet, null, 'not at once'); assert.match(g.say, / przy /, 'what the field gives is said as before'); await wait(380); assert.equal(a.st.sheet, 'field'); const h = html(); assert.match(h, new RegExp(`Ile razy wypadło ${f.n}</p><b>${f.rolled}</b>`)); assert.match(h, /Jesteś tu od rundy 1/); a.DO.close(); a.draw();
+  tap(f); assert.equal(a.st.sheet, null, 'not at once'); assert.match(g.say, / przy /, 'what the field gives is said as before'); await wait(380); assert.equal(a.st.sheet, 'field'); const h = html(); assert.match(h, new RegExp(`Ile razy pole ci coś dało</p><b>${f.paid}</b>`)); assert.doesNotMatch(h, /wypadło|bez rzutu|od rundy 1/i); assert.equal(h.match(/<li>/g).length, 2, 'one count and the goods'); a.DO.close(); a.draw();
   tap(f); await wait(20); tap(f); assert.equal(await open(), null, 'double tap'); await wait(330); tap(f); held = true; assert.equal(await open(), null, 'a finger is down'); held = false;
   const own = new Set(list(g.s, 0).map(x => x.key)), other = g.map.cells.find(c => !own.has(R.cellKey(c)) && c.t !== 'pust'); tap(other); assert.equal(await open(), null, 'not mine'); 
   tap(f); a.aim?.('droga'); g.mode = { kind: 'droga', at: null, places: [] }; assert.equal(await open(), null, 'something is being placed'); g.mode = null;

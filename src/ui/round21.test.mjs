@@ -58,10 +58,8 @@ test('13, 22: on my turn the dice are large with their words; the hand keeps the
     assert.fail('no roll brought me anything');
   } finally { delete globalThis.OstojaDice; delete globalThis.requestAnimationFrame; }
 });
-test('307, 311: the third button of the bar opens my harvest, the statistics or the moves, as the settings say, each with its own picture; no costs and no rules there', () => {
-  const p = mine({ las: 1 }), third = () => { const l = p.see().match(/<div class="dock.*$/s)[0].match(/<button.*?<\/button>/gs); assert.equal(l.length, 5); return l[2]; }, seen = new Set(), own = globalThis.OstojaHarvest; assert.equal(p.st.play.bar, 'punkty'); if (!own) assert.match(third(), /data-a="sheet:stats"/, 'as long as there is no such window');
-  for (const [v, a, name] of [['statystyki', 'sheet:stats', 'Statystyki'], ['ruchy', 'sheet:moves', 'Ruchy'], ...own ? [['zbiory', 'sheet:harvest', 'Moje zbiory']] : []]) { p.DO.set(`play.bar=${v}`); const b = third(); assert.ok(b.includes(`data-a="${a}"`), v); assert.ok(b.includes(`aria-label="${name}"`), v); seen.add(b.match(/url\(([^)]+)\)/)[1]); } assert.equal(seen.size, own ? 3 : 2);
-  p.st.tab = 'gra'; p.DO.sheet('settings'); assert.deepEqual([...p.see().matchAll(/data-a="set:play\.bar=(\w+)"/g)].map(m => m[1]), ['punkty', 'zbiory', 'statystyki', 'ruchy']);
+test('366: the third button of the bar opens my points, always; nothing to choose in the settings, and an older choice does no harm', () => {
+  const p = mine({ las: 1 }); p.st.play.bar = 'ruchy'; const l = p.see().match(/<div class="dock.*$/s)[0].match(/<button.*?<\/button>/gs); assert.equal(l.length, 5); assert.match(l[2], /data-a="sheet:points".*aria-label="Moje punkty"/); p.st.tab = 'gra'; p.DO.sheet('settings'); assert.doesNotMatch(p.see(), /play\.bar/);
 });
 test('309: the hammer opens at any time; when I cannot build it only shows what things cost', () => {
   const p = mine({ las: 1 }), g = p.st.game, was = g.s, look = (more, extra = {}) => { Object.assign(g, { veil: false, air: null }, extra); g.s = { ...was, ...more }; p.st.sheet = null; p.DO.sheet('build'); assert.equal(p.st.sheet, 'build'); assert.ok(!g.no); return p.see().match(/<div class="scroll.*$/s)[0]; };
@@ -72,7 +70,7 @@ test('15: cards are stacks with at most five edges, one bar at the bottom ends w
   const p = mine({ las: 25, gory: 5, glina: 2, zboze: 1, owce: 0 }), html = p.see();
   const stack = k => html.match(new RegExp(`<div class="stack[^>]*data-good="${k}".*?(?=<div class="stack|<button type="button" class="stack|<div class="dock)`, 's'))[0], edges = k => (stack(k).match(/class="peek /g) || []).length;
   assert.deepEqual(['las', 'gory', 'glina', 'zboze', 'owce'].map(edges), [5, 4, 1, 0, 0]); assert.match(stack('owce'), /stack zero/);
-  const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'sheet:stats', 'end', 'sheet:pause']);
+  const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'sheet:points', 'end', 'sheet:pause']);
   p.DO.sheet('tales'); assert.match(p.see(), /Nie masz jeszcze żadnej karty rozwoju\.<br>Kupisz ją przy budowaniu: kamień, zboże, owce\.<\/p>/); const g = p.st.game, k = Object.keys(R.TALES)[0]; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { [k]: 2 }) }; assert.match(p.see(), new RegExp(`data-a="tale:${k}" aria-label="${OstojaWords.TEXT[`card.${k}`][0]} × 2".*data-tale="${k}"`));
 });
 test('20: sound goes in ten steps with its number, 0 is off; the switches are another thing', () => {

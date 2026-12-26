@@ -18,7 +18,7 @@ async function game({ trade, seats }) {
       else if (m.type === 'end') DO.end();
       else if (m.type !== 'bank' && !(m.type === 'offer' && !R.asks(m))) { met.add(m.type); a.play({ ...m, player: 0 }); a.run(); }      // no window for these yet
       else { DO.sheet('trade'); a.draw(); { const k = o => typeof o === 'string' ? { [o]: 1 } : o, tab = m.type === 'bank' ? 'port' : 'gracze'; DO.tab(tab); for (const [side, o] of [['give', m.type === 'bank' ? k(m.give) : m.give], ['get', k(m.get)]]) for (const [good, n] of Object.entries(o)) for (let i = 0; i < n; i++) DO.plus(`${tab}:${side}:${good}`); } met.add(m.type); const made = s.made[0]; DO.swap(); a.draw(); DO.close(); if (g.s === s) DO.end(); } }
-    a.draw(); if (st.screen === 'game') { assert.ok(hud.innerHTML.length > 50); assert.doesNotMatch((row.innerHTML + hud.innerHTML + page.innerHTML).replace(/Jeden punkt[^<"]*/g, ''), /punkt|pkt/, 'nobody sees points during a game'); }
+    a.draw(); if (st.screen === 'game') { assert.ok(hud.innerHTML.length > 50); assert.doesNotMatch((row.innerHTML + hud.innerHTML + page.innerHTML).replace(/Jeden punkt[^<"]*|Moje punkty/g, ''), /punkt|pkt/, 'nobody sees points during a game'); }
   }
   assert.ok(st.game.s.over); assert.match(page.innerHTML, /\d punkt/); return met;
 }

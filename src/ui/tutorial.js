@@ -52,7 +52,7 @@
       { place: SECOND, hint: 'place', done: house(2), view: put('village', { near: true }, true), after() { const g = G(), more = h => Object.fromEntries(GOODS.flatMap(k => (h[k] || 0) + (EXTRA[k] || 0) ? [[k, (h[k] || 0) + (EXTRA[k] || 0)]] : [])); g.s = { ...g.s, hands: g.s.hands.map((h, i) => i ? h : more(h)) }; } },
       { place: edge(3, 2, 'NE'), done: roads(2), view: put('road') },
       { hint: 'roll', done: s => s.phase === 'main', view: () => line('roll', ['roll']) },
-      word('goods', () => ({ signs: { fields: ISLE.filter(f => f.n === 8), goods: true }, ...st.play.bar === 'punkty' ? { more: `<p>${W('lesson.points')}</p>`, glow: ['sheet:points'] } : st.play.bar === 'zbiory' && { more: `<p>${W('lesson.harvest')}</p>`, glow: ['sheet:harvest'] } })),      // the third button may be another one by the settings
+      word('goods', () => ({ signs: { fields: ISLE.filter(f => f.n === 8), goods: true }, more: `<p>${W('lesson.points')}</p>`, glow: ['sheet:points'] })),
       word('odds', () => ({ more: odds(), signs: { fields: ISLE.filter(f => f.n === 6 || f.n === 8) } })),
       { place: edge(3, 2, 'E'), hint: 'build', done: roads(3), view: build('droga', 'build', { pick: 'build.pick' }) },
       { done: costs, view: () => st.sheet === 'build' ? line('costs.in', ['close']) : line('costs', ['sheet:build']) },
