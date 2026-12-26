@@ -426,7 +426,7 @@
     function naming(g, r) { g.seats = r.seats; g.lead = r.host; g.hues = r.seats.map(s => s.hue); g.real = r.seats.map(s => esc(s.name)); g.names = g.real.map((n, i) => i === me ? W.say('you') : n); }
     function people(r) {      // who left for good is said once. A lost connection is only a sign on the plate (turnRow), which goes when they are back
       const g = G(), { seats: old, lead } = g; naming(g, r); r.seats.forEach((s, i) => { const o = old[i]; if (!o?.who || i === me) return; if (!s.who) say(W.say('net.bot', { who: g.names[i] }), 3200); });
-      if (st.near && lead !== undefined && lead !== r.host) say(r.host === client.state.me ? W.say('near.lead.me') : W.say('near.lead', { who: esc(r.people.find(p => p.id === r.host)?.name) }), 3600);      // the host has gone, the next one leads
+      if (st.near && lead !== undefined && lead !== r.host) { say(r.host === client.state.me ? W.say('near.lead.me') : W.say('near.lead', { who: esc(r.people.find(p => p.id === r.host)?.name) }), 3600); g.tapped = true; }      // the host has gone, the next one leads. tapped: said even while I place my first village
     }
     function seen(view) {      // the game after a move of anybody, as far as I may see it
       const over = G()?.online && !!G().s.over, on = over && !view.over && !!view.won, fresh = !G()?.online || over && !view.over && !on;      // on: the others play on after a win
