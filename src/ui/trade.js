@@ -29,7 +29,7 @@
     // It opens at the players; at the harbour when one was tapped on the island, at the market when only the question I asked there has answers to take.
     const fresh = tab => { const g = G(), port = !tab && !!g.port; if (port) g.port = null; return { tab: tab || (port ? 'port' : !ready(mine()) && ready(question()) ? 'targ' : 'gracze'), port: { give: {}, get: {} }, gracze: { give: {}, get: {} }, one: {}, note: '', make: false, seen: null }; };      // one: of the goods marked on this side one kind is enough; make: a new offer is written although one stands; seen: the offer whose answers I am looking at
     const T = () => st.trade?.port ? st.trade : st.trade = fresh();
-    const signs = tab => `<div class="tb3">${TABS.map(k => btn(`tab:${k}`, `<img src="a/szyldy-${k}.webp" alt=""><span>${say(`tab.${k}`)}</span>${k === 'targ' && asked().length ? `<b class="badge p-n-kolo-lipa"><s>${asked().length}</s></b>` : ''}`, k === tab ? 'on' : '', say(`tab.${k}`), ` aria-pressed="${k === tab}"`)).join('')}</div>`;
+    const signs = tab => `<div class="tb3">${TABS.map(k => btn(`tab:${k}`, `<img src="a/szyldy-${k}.webp" alt=""><span>${say(`tab.${k}`)}</span>${k === 'targ' && asked().length ? `<b class="badge new_"><s>${asked().length}</s></b>` : ''}`, k === tab ? 'on' : '', say(`tab.${k}`), ` aria-pressed="${k === tab}"`)).join('')}</div>`;
     const counter = (html, note) => `<div class="cnt"><div>${note ? `<p class="note">${note.replace(/(\d) × /g, '$1\u00a0×\u00a0')}</p>` : html}</div></div>`, line = (a, b = '') => `<p class="note">${a}${b ? ` ${b}` : ''}</p>`, deal = (give, get, mine) => `<div class="deal">${list(give, mine)}${ic('wymiana')}${list(get)}</div>`;
     const wipe = on => on ? B('on', 'wipe', ic('krzyzyk') + say('offer.wipe'), 'drop wipe') : '', most = () => say('offers.none', { n: R.limit(G().s) });
     const go = (a, text, ok) => B('off', ok ? a : 'none', text, ok ? '' : 'off');
@@ -98,7 +98,7 @@
     // ---- a seven: more than seven goods, half of what is above goes back to the bank; the window stays until that is done
     function discard() {
       const g = G(), n = R.due(g.s, me()), chosen = sum(picks('drop')), ok = chosen === n;
-      return panel(`<div class="hd2"><h4>${say('seven')}</h4><span class="hr">${c.crib.button('discard')}${sq('sheet:pause', 'zebatka', say('game.menu'), 'gear')}</span></div><p class="note">${say('seven.how', { things: things(R.count(g.s, me())), n, hand: R.HAND })}</p>${c.left()}${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}${say('seven.go', { n: chosen, of: n })}`, `go${ok ? '' : ' off'}`)}`, 'low');
+      return panel(`<div class="hd2"><h4>${say('seven')}</h4><span class="hr">${c.crib.button('discard')}</span></div><p class="note">${say('seven.how', { things: things(R.count(g.s, me())), n, hand: R.HAND })}</p>${c.left()}${picker('drop', k => my()[k], k => !my()[k])}${B('off', ok ? 'discard' : 'none', `${ic('k-zgoda')}${say('seven.go', { n: chosen, of: n })}`, `go${ok ? '' : ' off'}`)}`, 'low');
     }
 
     const at = v => { const [tab, name, k] = v.split(':'), t = T()[tab]; return { tab, k, o: t[name], other: t[name === 'give' ? 'get' : 'give'], give: name === 'give' }; };

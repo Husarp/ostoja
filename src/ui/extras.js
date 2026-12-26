@@ -9,7 +9,7 @@
     const day = () => ({ pic: '<img class="dayp" src="a/szyldy-targ.webp" alt="">', html: `<b>${W('market.day')}</b><p>${W('market.how')}</p>`, label: `${W('market.day')}. ${W('market.how')}` });
     function market() {
       const t = st.trade || {}, ok = t.give && t.get && t.give !== t.get;
-      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4><span class="hr">${c.crib.button('market')}${sq('sheet:pause', 'zebatka', W('game.menu'), 'gear')}${sq('close', 'krzyzyk', W('close'))}</span></div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', `${ic('k-pomin')}${W('market.pass')}`, 'tight')}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>${c.crib.sheet('market')}`;
+      return `<section class="pn ofw low pn-okno mday"><div class="hd2"><h4>${W('market.day')}</h4><span class="hr">${c.crib.button('market')}${sq('close', 'krzyzyk', W('close'))}</span></div>${left()}<p class="note">${W('market.free')}</p><h5>${W('give')}</h5>${goods('give', null, k => !my()[k])}<h5>${W('get')}</h5>${goods('get', null, k => k === t.give)}<div class="two">${B('on', 'skip', `${ic('k-pomin')}${W('market.pass')}`, 'tight')}${B('off', ok ? 'fair' : 'none', `${ic('k-wymien')}${W('port.go')}`, ok ? '' : 'off')}</div></section>${c.crib.sheet('market')}`;
     }
 
     // ---- the clock. In the row of players the ring of the one on turn gets shorter, and the seconds stand under it; wherever that row is not to be seen they stand alone at the top. The last ten seconds: red.

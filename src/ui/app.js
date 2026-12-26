@@ -505,7 +505,7 @@
     // The one bar at the bottom: hammer, trade, end of turn, and the gear at the right end.
     // Grey is only what does nothing at this moment: ending a turn that is not mine or not yet begun, trading while nobody may; what things cost, my cards and the menu can always be looked at. A market day still open for me lights the trade button.
     function dock(mine, act) {
-      const no = G().air || G().veil ? 'off' : '', day = swapping(), lit = k => Hints.now() === k ? ' lit' : '', stay = !act || G().s.phase !== 'main', gear = sq(G().lesson ? 'sheet:settings' : 'sheet:pause', 'zebatka', W.say('game.menu'), 'gear'), badge = k => k ? `<b class="badge p-n-kolo-lipa"><s>${k}</s></b>` : '';
+      const no = G().air || G().veil ? 'off' : '', day = swapping(), lit = k => Hints.now() === k ? ' lit' : '', stay = !act || G().s.phase !== 'main', gear = sq(G().lesson ? 'sheet:settings' : 'sheet:pause', 'zebatka', W.say('game.menu'), 'gear'), badge = k => k ? `<b class="badge new_"><s>${k}</s></b>` : '';
       return `<div class="dock x-2${mine ? '' : ' wait'}">${sq('sheet:build', 'mlotek', W.say('game.build'), `ham${lit('build')}`)}${B('kw', 'sheet:trade', `${ic('handel')}${badge(Trade.waiting() + (G().veil ? 0 : Trade.asked().length))}`, day ? 'lit' : canTrade() ? (mine ? '' : 'live') + lit('trade') : 'off', W.say('game.trade'))}${(([to, icon, name]) => B('kw', `sheet:${to}`, `<i class="ic" style="background-image:url(a/${icon}.webp)"></i>`, 'own_', W.say(name)))(SHEETS[BAR[st.play.bar][0]] ? BAR[st.play.bar] : BAR.statystyki)}${B('on', 'end', `<span>${W.say('game.end.two')}</span>${pic('koniec')}`, `endt${stay ? ' off' : ''}${lit('end')}`, W.say('game.end'))}${gear}</div>`;
     }
     function screenGame() {

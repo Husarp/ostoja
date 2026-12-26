@@ -11,7 +11,7 @@
       return `<div class="cl2 prc">${['droga', 'wies', 'miasto', ...R.on(s, 'knights') ? ['rycerz'] : [], ...s.tales ? ['karta'] : []].map(k => `<div class="li">${face[k]}<p${k === 'karta' ? ' class="dev"' : ''}>${W(`thing.${k}`)}${M.POINTS[k] ? `<small>${c.pts(R.worth(s)[k])}</small>` : ''}</p>${cost(p[k], hand)}${hand ? `<span class="can">${M.canPay(hand, p[k]) ? ic('ptaszek') : ''}</span>` : ''}</div>`).join('')}</div>${hand ? `<p class="note">${W('prices.red')}</p>` : ''}`;
     }
 
-    const open = at => st.crib?.at === at, button = at => G().lesson ? '' : sq(`crib:${at}`, 'ksiega', W('prices'), 'cribb');      // at: the window (st.sheet) it lies on. The tutorial lets only its own buttons be tapped
+    const open = at => st.crib?.at === at, button = at => G().lesson ? '' : sq(`crib:${at}`, 'koszty', W('prices'), 'cribb');      // at: the window (st.sheet) it lies on. The tutorial lets only its own buttons be tapped
     const sheet = at => open(at) ? `<div class="veil_" data-a="uncrib"></div><section class="pn crib pn-okno"><div class="hd2"><h4>${W('prices')}</h4>${sq('uncrib', 'krzyzyk', W('close'))}</div>${['discard', 'market'].includes(at) ? c.left() : ''}${rows()}</section>` : '';
     const tick = () => { if (st.crib && (st.crib.at !== st.sheet || waits().some(id => !st.crib.seen.includes(id)))) st.crib = null; };      // before every drawing
     const back = () => { const was = !!st.crib; st.crib = null; return was; };      // Escape and the phone's Back close the crib first
