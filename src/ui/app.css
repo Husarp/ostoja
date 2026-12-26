@@ -242,7 +242,7 @@
 /* the seat of a bot stands where a person has a house, about as large */
 .ost .face i[class*="p-bt"]{width:auto;height:42px}.ost .plot.sits>i[class*="p-bt"]{position:relative;width:auto;height:66px;margin-top:-7px;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45))}.ost .plot.sits.back>i[class*="p-bt"]{height:61px}.ost .face i.p-bt-1{height:34px}.ost .plot.sits>i.p-bt-1{height:52px;margin-top:0}.ost .plot.sits::before{display:none}
 /* settings: a small line says what a setting does; the page scrolls, so every setting has room around it */
-.ost .rw>span>small,.ost .blk .sm{display:block;font:600 calc(13.5px*var(--tx,1))/1.2 var(--b);opacity:.82}.ost .rw>span>small{margin-top:3px}.ost .blk .sm{margin-top:-5px}.ost .stg .pg{gap:16px}.ost .stg .pg.full{gap:15px;justify-content:flex-start}.ost .stg .pg.full .blk{gap:8px}
+.ost .rw>span>small,.ost .blk .sm{display:block;font:600 calc(13.5px*var(--tx,1))/1.2 var(--b);opacity:.82}.ost .rw>span>small{margin-top:3px}.ost .blk .sm{margin-top:-5px}.ost .stg .pg{gap:16px}.ost .stg .pg.full{gap:15px;justify-content:flex-start}.ost .stg .pg.full .blk{gap:8px}.ost .u-dzwiek .pg{gap:14px;justify-content:flex-start}
 /* a title over a row of cards belongs to the cards under it, not to the row above */
 .ost .ofw>h5{margin:9px 0 -9px}.ost .ofw>.note+h5{margin-top:2px}.ost .mid>.hn h5{position:relative;top:6px}.ost .one .ask>h5{margin-bottom:-5px}
 /* the first start: the language and the name */

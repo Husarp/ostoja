@@ -1,30 +1,32 @@
 // Everything one hears: short effects and the music. app.js says what happens, here is how it sounds.
 // The sound starts with the first touch (a WebView plays nothing before). Without Web Audio, or when a file does not come, the game goes on in silence.
 (root => {
-  // The picked variant of every group on the listening pages (design/round29/page, design/round37/page). Another pick = another letter here, nothing else; the build takes only these files. Several letters of a piece of music are played one after the other.
+  // The picked variant of every group (made in design/round29, 37 and 82-sound3). Another pick = another letter here, nothing else; the build takes only these files. Several letters of a piece of music are played one after the other.
   const PICK = {
     menu: 'abc',    // music in the menu: every start of the menu begins with the next one
     game: 'defgh',  // music in the game: five tunes in turn
     dice: 'a',      // the dice: shake, hits, coming to rest
-    build: 'd',     // village, town, road, harbour
-    tap: 'g',       // buttons, windows, not possible
+    build: 'h',     // village, town, road, harbour
+    tap: 'j',       // buttons, windows, switches, not possible
     turn: 'a',      // my turn
     win: 'a',       // somebody wins
-    rest: 'a',      // all the others
+    rest: 'b',      // all the others
   };
   // sound: [group, takes, loudness]. File: snd/<group>-<letter>-<sound>-<take>.ogg; music: snd/<group>-<letter>.ogg. In this order they are loaded.
   const SOUNDS = {
-    tap: ['tap', 4, .8], open: ['tap', 2, .8], close: ['tap', 2, .8], no: ['tap', 2, .8],
+    tap: ['tap', 3, .55], open: ['tap', 2, .6], close: ['tap', 2, .5], flip: ['tap', 2, .55], no: ['tap', 2, .7],
     shake: ['dice', 2, .7], hit: ['dice', 4, 1], settle: ['dice', 3, .7], card: ['rest', 4, .7], away: ['rest', 3, .7],
-    village: ['build', 2, 1], hammer: ['build', 4, .9], stone: ['build', 3, .8], chip: ['build', 3, .8], tower: ['build', 2, 1], spade: ['build', 2, .8], gravel: ['build', 2, .7], pat: ['build', 3, .9], pile: ['build', 3, .9], splash: ['build', 2, .7],
-    turn: ['turn', 1, .8], offer: ['rest', 1, .8], deal: ['rest', 2, .9], market: ['rest', 1, .8], buy: ['rest', 2, .8], play: ['rest', 1, .8], award: ['rest', 1, .8], join: ['rest', 1, .8], win: ['win', 1, .9], draw: ['rest', 1, .9],
+    village: ['build', 2, 1], hammer: ['build', 4, .9], stone: ['build', 3, .8], chip: ['build', 3, .8], tower: ['build', 2, 1], spade: ['build', 2, .8], gravel: ['build', 2, .7], pat: ['build', 3, .9], pile: ['build', 3, .9], splash: ['build', 2, .7], gate: ['build', 1, .9],
+    turn: ['turn', 1, .8], offer: ['rest', 1, .8], deal: ['rest', 2, .9], market: ['rest', 1, .8], buy: ['rest', 2, .8], play: ['rest', 1, .8], award: ['rest', 1, .8], join: ['rest', 1, .8], begin: ['rest', 1, .9], win: ['win', 1, .9], draw: ['rest', 1, .9],
   };
+  const PAUSE = { tap: .09, open: .09, close: .09, flip: .09, no: .2, card: .06, hammer: .12 };      // what is heard often never rattles: the shortest time between two of a kind, in seconds (the others: GAP)
+  const kindOf = name => SOUNDS[name][0] === 'tap' ? 'ui' : 'fx';      // which slider it belongs to: buttons and windows, or everything that happens in the game
   const OVER = 2.5, VOICES = 14, FAR = 5, GAP = .03, BLOW = 160;      // how long the end of a piece of music rings into its next beginning (made so in the files); most sounds at once, and those of the others among them; two of the same kind closer than this are one; a tool strikes again after so many ms at the earliest
   const MUSIC = 1, level = v => (v / 10) ** 1.3;      // the files themselves are made as loud as they should be next to each other
   // What is heard while a piece arrives (src/ui/placing.js): [when in ms at full speed, sound, loudness, how long].
   const BEATS = {
     village: [[240, 'hammer', .7], [500, 'hammer', .85], [790, 'hammer', 1], [960, 'pile', .7], [1150, 'village', .8]], port: [[290, 'pile'], [310, 'splash'], [560, 'pile', .8], [790, 'pile', 1]], road: [[40, 'spade'], [240, 'gravel'], [460, 'pat', .8], [690, 'pat', 1]],
-    town: [[90, 'stone', .9], [300, 'chip', .8], [530, 'chip', 1], [745, 'tower'], [980, 'hammer', .8]], walls: [[80, 'stone', .9], [250, 'chip', .8], [450, 'chip', 1], [625, 'tower'], [880, 'hammer', .8]],
+    town: [[90, 'stone', .9], [300, 'chip', .8], [530, 'chip', 1], [745, 'tower'], [980, 'hammer', .8]], walls: [[80, 'stone', .9], [250, 'chip', .8], [450, 'chip', 1], [625, 'tower'], [880, 'gate']],
   };
   const file = (group, what = '', take = 0, letter = PICK[group][0]) => { const n = `${group}-${letter}${what && `-${what}-${take}`}.ogg`; return root.OSTOJA_SND?.[n] || `snd/${n}`; };      // OSTOJA_SND: the review page carries them inside
 
@@ -38,7 +40,7 @@
   };
 
   let live = null;      // one app sounds at a time (the review page has many)
-  // set(): { all, music, fx }, read anew at every sound
+  // set(): { all, music, ui, fx }, read anew at every sound
   function create({ set, log, keep }) {      // keep: where the last tune of the menu is remembered
     let ctx = null, none = false, asleep = false, over = false, told = false, bus = null, want = null, wake = 0; const ready = new Map(), last = new Map(), when = new Map(), voices = new Set(), songs = {};
     const fault = e => { if (!told) log?.report('sound', e instanceof Error ? e : new Error(String(e))); told = true; };      // said once
@@ -48,16 +50,16 @@
     function start() {
       const C = root.AudioContext || root.webkitAudioContext; if (!C) { none = true; return; } ctx = new C();
       const gain = to => { const g = ctx.createGain(); g.gain.value = 0; g.connect(to); return g; }, press = ctx.createDynamicsCompressor(), trim = ctx.createGain(); press.threshold.value = -12; press.knee.value = 6; press.ratio.value = 12; press.attack.value = .002; press.release.value = .18; trim.gain.value = .535; press.connect(trim); trim.connect(ctx.destination);      // many at once are pressed together instead of crackling; trim takes back what a browser adds by itself (measured: 1.87 times)
-      bus = { fx: gain(press), music: gain(ctx.destination) }; (async () => { for (const [k, [group, takes]] of Object.entries(SOUNDS)) for (let n = 1; n <= takes; n++) { const b = await get(file(group, k, n)); if (over) return; if (b) ready.set(k, [...ready.get(k) || [], b]); } })();      // one after the other, nothing waits for them
+      bus = { ui: gain(press), fx: gain(press), music: gain(ctx.destination) }; (async () => { for (const [k, [group, takes]] of Object.entries(SOUNDS)) for (let n = 1; n <= takes; n++) { const b = await get(file(group, k, n)); if (over) return; if (b) ready.set(k, [...ready.get(k) || [], b]); } })();      // one after the other, nothing waits for them
     }
     // ---- one effect. at: in how many ms; loud 0..1; long: cut after so many ms; far: of another player
     function fx(name, { at = 0, loud = 1, long = 0, far = false } = {}) {
-      if (!ctx || asleep || !on('fx')) return; safe(() => {
-        const takes = ready.get(name), t = ctx.currentTime + at / 1000; if (!takes || Math.abs(t - (when.get(name) ?? -9)) < GAP) return;
+      const kind = kindOf(name); if (!ctx || asleep || !on(kind)) return; safe(() => {
+        const takes = ready.get(name), t = ctx.currentTime + at / 1000; if (!takes || Math.abs(t - (when.get(name) ?? -9)) < (PAUSE[name] ?? GAP)) return;
         if (far && [...voices].filter(v => v.far).length >= FAR) return; if (voices.size >= VOICES) { const [old] = [...voices].sort((a, b) => b.far - a.far || a.t - b.t); voices.delete(old); old.s.stop(); }
         const was = last.get(name), all = takes.map((_, i) => i).filter(i => i !== was || takes.length === 1), i = all[Math.floor(Math.random() * all.length)], s = ctx.createBufferSource(), g = ctx.createGain(), v = { s, far, t }; when.set(name, t); last.set(name, i);
         const high = loud * SOUNDS[name][2] * (.88 + Math.random() * .12); s.buffer = takes[i]; s.playbackRate.value = SOUNDS[name][1] > 1 ? .96 + Math.random() * .08 : 1; g.gain.setValueAtTime(high, t); if (long) { g.gain.setValueAtTime(high, t + long / 1000 * .8); g.gain.linearRampToValueAtTime(0, t + long / 1000); }
-        s.connect(g); g.connect(bus.fx); voices.add(v); s.onended = () => { voices.delete(v); g.disconnect(); }; s.start(t); if (long) s.stop(t + long / 1000 + .02);
+        s.connect(g); g.connect(bus[kind]); voices.add(v); s.onended = () => { voices.delete(v); g.disconnect(); }; s.start(t); if (long) s.stop(t + long / 1000 + .02);
       });
     }
     function tick(left) {      // a soft wooden tick made here, no file: the last seconds of my time, the very last three a little firmer
@@ -88,7 +90,7 @@
     // What the screen is now: music = which group; wait = seconds of quiet before the music (after a win)
     let was = '', fresh = false; function scene({ music: m, wait = 0 }) { if (m !== want) fresh = true; if (ctx && wait && m !== want) { wake = ctx.currentTime + wait; const t = setTimeout(update, wait * 1000 + 60); t.unref?.(); } want = m; const now = [m, JSON.stringify(set())].join(); if (now !== was) { was = now; update(); } }
     function update() {      // the settings, heard at once
-      if (!ctx || over) return; safe(() => { const s = set(); slide(bus.fx.gain, on('fx') ? level(s.fx) : 0); slide(bus.music.gain, on('music') ? level(s.music) * MUSIC : 0); music(); });
+      if (!ctx || over) return; safe(() => { const s = set(); for (const k of ['ui', 'fx']) slide(bus[k].gain, on(k) ? level(s[k]) : 0); slide(bus.music.gain, on('music') ? level(s.music) * MUSIC : 0); music(); });
     }
     function touch() {      // a finger: from now on there may be sound
       if (over || none) return; if (live !== me) { live?.rest(true); live = me; asleep = !!root.document?.hidden; } safe(() => { if (!ctx) { try { start(); } catch (e) { none = true; throw e; } if (none) return; } else if (ctx.state === 'running') return; if (!asleep) ctx.resume?.()?.catch?.(() => {}); update(); });

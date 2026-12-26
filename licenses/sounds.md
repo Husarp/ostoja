@@ -1,6 +1,6 @@
 # Sounds
 
-All recordings below are published under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) on OpenGameArt: the page is https://opengameart.org/content/ and the name after the author. They were cut, mixed, filtered and made equally loud. Notes, bells, drums and the soft buttons were calculated for this project, without recordings.
+All recordings below are published under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) on OpenGameArt: the page is https://opengameart.org/content/ and the name after the author. Where another address stands beside the author, the recording comes from there, under the same licence. They were cut, mixed, filtered and made equally loud. Notes, bells, drums and the soft buttons were calculated for this project, without recordings.
 
 The letter in a file name is a variant. The app holds only the variants named in `PICK` in `src/ui/sound.js`.
 
@@ -283,3 +283,59 @@ The letter in a file name is a variant. The app holds only the variants named in
 | game-g.ogg | Rejoicing_0.mp3 (RandomMind, medieval-rejoicing) |
 | game-h.ogg | harvestseason_2.mp3 (RandomMind, medieval-harvest-season) |
 | game-i.ogg | apple_cider.ogg (Zane Little Music, apple-cider) |
+| tap-j-tap-1.ogg | Button - Push 2.wav (Ben Burnes (Abstraction), Keyboard Sounds (Mar 2021), https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| tap-j-tap-2.ogg | Button - Push 1.wav (Ben Burnes (Abstraction), Keyboard Sounds (Mar 2021), https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| tap-j-tap-3.ogg | Button - Push 4.wav (Ben Burnes (Abstraction), Keyboard Sounds (Mar 2021), https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| tap-j-open-1.ogg | bookFlip2.ogg (Kenney, 50-rpg-sound-effects) |
+| tap-j-open-2.ogg | bookFlip2.ogg (Kenney, 50-rpg-sound-effects) |
+| tap-j-close-1.ogg | Close Drawer 2.wav (Ben Burnes (Abstraction), Toolbox Rummaging (Sept 2021), https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| tap-j-close-2.ogg | Close Drawer 2.wav (Ben Burnes (Abstraction), Toolbox Rummaging (Sept 2021), https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| tap-j-flip-1.ogg | Spring Loaded Plastic 1.wav (Ben Burnes (Abstraction), Smol Mechanisms (May 2021), https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| tap-j-flip-2.ogg | Spring Loaded Plastic 1.wav (Ben Burnes (Abstraction), Smol Mechanisms (May 2021), https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| tap-j-no-1.ogg | die-throw-4.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
+| tap-j-no-2.ogg | die-throw-4.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
+| rest-b-away-1.ogg | Paper Flutter.wav (Ben Burnes (Abstraction), Micro Pack - Paper Cutter, https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| rest-b-away-2.ogg | Paper Flutter.wav (Ben Burnes (Abstraction), Micro Pack - Paper Cutter, https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| rest-b-away-3.ogg | Paper Flutter.wav (Ben Burnes (Abstraction), Micro Pack - Paper Cutter, https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) |
+| rest-b-offer-1.ogg | Hand Chimes/sus_C3_r01_main.wav (Versilian Studios, Versilian Community Sample Library, https://github.com/sgossner/VCSL) |
+| rest-b-deal-1.ogg | item_gem_01.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| rest-b-deal-2.ogg | item_gem_01.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| rest-b-market-1.ogg | Gong 1/gong_fff.wav (Versilian Studios, Versilian Community Sample Library, https://github.com/sgossner/VCSL) |
+| rest-b-buy-1.ogg | card-shuffle.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
+| rest-b-buy-2.ogg | card-shuffle.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
+| rest-b-play-1.ogg | Folk Harp/EWHarp_Normal_E1_v2_RR1.wav (Versilian Studios, Versilian Community Sample Library, https://github.com/sgossner/VCSL) |
+| rest-b-award-1.ogg | Concert Harp/KSHarp_D4_mf1.wav (Versilian Studios, Versilian Community Sample Library, https://github.com/sgossner/VCSL) |
+| rest-b-join-1.ogg | door_close_04.ogg (rubberduck, 100-cc0-sfx) |
+| rest-b-draw-1.ogg | Vibraphone/Soft Mallets/Vibes_soft_E3_v2_rr1_Main.wav (Versilian Studios, Versilian Community Sample Library, https://github.com/sgossner/VCSL) |
+| rest-b-begin-1.ogg | Bass Drum 1/BDrumNew_hit_v7_rr2_Sum.wav (Versilian Studios, Versilian Community Sample Library, https://github.com/sgossner/VCSL) |
+| build-h-chip-1.ogg | bfh1_rock_falling_02.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-h-chip-2.ogg | bfh1_rock_falling_02.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-h-chip-3.ogg | bfh1_rock_falling_02.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-h-tower-1.ogg | bfh1_hit_07.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-h-tower-2.ogg | bfh1_hit_07.ogg (rubberduck, 75-cc0-breaking-falling-hit-sfx) |
+| build-h-gravel-1.ogg | stones_02.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-h-gravel-2.ogg | stones_02.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-h-gate-1.ogg | doorClose_3.ogg (Kenney, 50-rpg-sound-effects) |
+| rest-b-card-1.ogg | card-slide-1.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
+| rest-b-card-2.ogg | card-slide-2.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
+| rest-b-card-3.ogg | card-place-1.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
+| rest-b-card-4.ogg | card-slide-6.ogg (Kenney, 54-casino-sound-effects-cards-dice-chips) |
+| build-h-village-1.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep03.ogg (Kenney, 50-rpg-sound-effects) |
+| build-h-village-2.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds); workshop - low hammering.wav (bart, 68-workshop-sounds); footstep08.ogg (Kenney, 50-rpg-sound-effects) |
+| build-h-hammer-1.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-h-hammer-2.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-h-hammer-3.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-h-hammer-4.ogg | workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-h-stone-1.ogg | stones_01.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-h-stone-2.ogg | stones_04.ogg (rubberduck, 80-cc0-rpg-sfx) |
+| build-h-stone-3.ogg | sfx100v2_stones_01.ogg (rubberduck, 100-cc0-sfx-2) |
+| build-h-spade-1.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-h-spade-2.ogg | shovel_0.ogg (themightyglider, shovel-sound) |
+| build-h-pat-1.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL1.flac (Fantozzi, fantozzis-footsteps-grasssand-stone) |
+| build-h-pat-2.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandR2.flac (Fantozzi, fantozzis-footsteps-grasssand-stone) |
+| build-h-pat-3.ogg | workshop - low hammering.wav (bart, 68-workshop-sounds); Fantozzi-SandL3.flac (Fantozzi, fantozzis-footsteps-grasssand-stone) |
+| build-h-pile-1.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-h-pile-2.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-h-pile-3.ogg | workshop - wood on wood thuds.wav (bart, 68-workshop-sounds); workshop - wood hammering.wav (bart, 68-workshop-sounds); workshop - metal tapping.wav (bart, 68-workshop-sounds) |
+| build-h-splash-1.ogg | splash_01.ogg (rubberduck, 100-cc0-sfx) |
+| build-h-splash-2.ogg | splash_02.ogg (rubberduck, 100-cc0-sfx) |
