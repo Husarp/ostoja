@@ -27,7 +27,7 @@ def isle():      # the island of the start picture; its sides go on as a mirror 
     return wide.resize((N, N), S), clear()
 def field():      # a field of the board with a house, in the sea
     sea = Image.open(parts + 'parts/morze.webp').convert('RGB').crop((200, 100, 900, 800)).resize((N, N), S); front = clear()
-    shadow(front, 540, 775, 560, 130, 170); put(front, piece('round10/page/big/zboze0.webp', 600), 540, 826); shadow(front, 540, 640, 330, 36, 110); put(front, piece('round14/look/a/dom-r.webp', 350), 540, 652); return sea, front
+    shadow(front, 540, 775, 560, 130, 170); put(front, piece('round10/page/big/zboze1.webp', 600), 540, 826); shadow(front, 540, 640, 330, 36, 110); put(front, piece('round14/look/a/dom-r.webp', 350), 540, 652); return sea, front
 MAKE = {1: ('dom', house), 2: ('wyspa', isle), 3: ('pole', field)}
 def cut(img, size, radius):      # as a phone shows it
     a = 4; m = Image.new('L', (size * a, size * a)); ImageDraw.Draw(m).rounded_rectangle((0, 0, size * a - 1, size * a - 1), radius * a, fill=255); o = img.resize((size, size), S).convert('RGBA'); o.putalpha(m.resize((size, size), S)); return o
