@@ -45,9 +45,9 @@ import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.google.android.gms.nearby.connection.Strategy
 
 /**
- * The link between phones side by side (src/nearby.js runs the room over it): Google's Nearby Connections, one host and the others around it.
+ * The link between phones in a game over Bluetooth (src/nearby.js runs the room over it): Google's Nearby Connections, one host and the others around it.
  * It finds phones by itself and takes Bluetooth, or the Wi-Fi the phones share or make between them, whichever works; nothing goes to the internet.
- * A room is known by its code, which a guest looks for again after a break. The page asks who may come in; here everybody who found the room is connected.
+ * A room is known by its code, which a guest looks for again after a break; when its host has gone, another phone shows the same code with a higher term. The page asks who may come in; here everybody who found the room is connected.
  * All of it runs on the main thread, where Nearby calls back, too.
  */
 @CapacitorPlugin(
@@ -61,10 +61,11 @@ import com.google.android.gms.nearby.connection.Strategy
     ]
 )
 class NearbyPlugin : Plugin() {
+    private class Seen(val endpoint: String, val term: Int)
     private class Join(val code: String, val call: PluginCall) { var endpoint: String? = null }
 
     private val main = Handler(Looper.getMainLooper())
-    private val rooms = HashMap<String, String>()          // code of a room around -> Nearby's id of its host
+    private val rooms = HashMap<String, Seen>()          // code of a room around -> its host
     private val links = HashMap<String, NearbyWire.Reader>()          // open connections by Nearby's id
     private var label: String? = null          // what this phone shows while it hosts
     private var searching = false          // the page wants to see the rooms around
@@ -137,10 +138,11 @@ class NearbyPlugin : Plugin() {
         }
     }
 
-    /** Shows this phone to the others as "CODE|name"; called again, with another name. */
+    /** Shows this phone to the others as "CODE|name|..."; called again, when that changes. A guest who takes the room over stops looking for it. */
     @PluginMethod fun host(call: PluginCall) {
         val shown = call.getString("label")?.takeIf { NearbyWire.room(it) != null } ?: return call.reject("label missing")
         main.post {
+            failed("hosting")
             val first = label == null
             label = shown
             advertise(shown) { error ->
@@ -176,12 +178,13 @@ class NearbyPlugin : Plugin() {
     private val finder = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(id: String, info: DiscoveredEndpointInfo) {
             val (code, name) = NearbyWire.room(info.endpointName) ?: return
-            rooms[code] = id
+            val term = NearbyWire.term(info.endpointName)
+            if (rooms[code]?.let { it.endpoint != id && it.term > term } != true) rooms[code] = Seen(id, term)
             if (searching) notifyListeners("found", JSObject().put("code", code).put("name", name))
             join?.takeIf { it.code == code && it.endpoint == null }?.let { connect(it, id) }
         }
         override fun onEndpointLost(id: String) {
-            val code = rooms.entries.find { it.value == id }?.key ?: return
+            val code = rooms.entries.find { it.value.endpoint == id }?.key ?: return
             rooms.remove(code)
             if (searching) notifyListeners("missing", JSObject().put("code", code))
         }
@@ -222,16 +225,20 @@ class NearbyPlugin : Plugin() {
         }
     }
 
-    /** Connects with the room `code`: at once when it was seen a moment ago, else it is looked for. */
+    /** Connects with the room `code`: at once when it was seen a moment ago, else, or with `fresh` (its host has just changed), it is looked for. */
     @PluginMethod fun join(call: PluginCall) {
         val code = call.getString("code") ?: return call.reject("code missing")
         main.post {
             failed("another one")
+            if (call.getBoolean("fresh") == true) rooms.remove(code)
             val mine = Join(code, call)
             join = mine
             main.postDelayed({ if (join === mine) failed("not found") }, PATIENCE)
             val seen = rooms[code]
-            if (seen != null) connect(mine, seen) else discover { if (it != null && join === mine) failed(it) }
+            if (seen != null) {          // a host that is gone may not answer for long: then the next try looks around
+                connect(mine, seen.endpoint)
+                main.postDelayed({ if (join === mine) failed("no answer") }, BRIEF)
+            } else discover { if (it != null && join === mine) failed(it) }
         }
     }
 
@@ -331,6 +338,7 @@ class NearbyPlugin : Plugin() {
     private companion object {
         const val SERVICE = "com.husarp.ostoja.room"
         const val PATIENCE = 25_000L
+        const val BRIEF = 10_000L
         const val LONGEST = 1 shl 20
     }
 }

@@ -102,7 +102,7 @@
     }
 
     const at = v => { const [tab, name, k] = v.split(':'), t = T()[tab]; return { tab, k, o: t[name], other: t[name === 'give' ? 'get' : 'give'], give: name === 'give' }; };
-    const ask = (give, get) => { const t = T(); if (!now()) return c.note(say('dice.first')); if (!open()) { c.note(most()); return c.nudge(); } if (R.again(G().s, me(), give, get)) { c.note(say('offers.same')); return c.nudge(); } Object.assign(t, { make: false, note: '' }); act({ type: 'offer', to: R.partners(G().s, me()), give, get }); };
+    const ask = (give, get, done) => { const t = T(); if (!now()) return c.note(say('dice.first')); if (!open()) { c.note(most()); return c.nudge(); } if (R.again(G().s, me(), give, get)) { c.note(say('offers.same')); return c.nudge(); } Object.assign(t, { make: false, note: '' }); act({ type: 'offer', to: R.partners(G().s, me()), give, get }, done); };
     const actions = {
       tab(k) { const t = T(); Object.assign(t, { tab: k, make: false, note: '', seen: null }); settle(); },
       plus(v) {
@@ -141,7 +141,7 @@
       discard(give) { const d = give && typeof give === 'object' ? give : clean(picks('drop')); st.sheet = null; st.picks = {}; act({ type: 'discard', give: d }); },
       swap() {
         const t = T(); t.note = '';
-        if (t.tab === 'gracze') { const give = marked('give'), get = marked('get'); if (!give && !get) return; const n = G().s.nextOffer; ask(give, get); if (G().s.nextOffer !== n || G().online && !t.note) Object.assign(t, { gracze: { give: {}, get: {} }, one: {} }); return; }      // refused: what is marked stays
+        if (t.tab === 'gracze') { const give = marked('give'), get = marked('get'); if (!give && !get) return; ask(give, get, () => Object.assign(t, { gracze: { give: {}, get: {} }, one: {} })); return; }      // refused, or overtaken by a break in the connection: what is marked stays
         const { give, get } = t.port; if (!sum(get) || lots() !== sum(get)) return; t.port = { give: {}, get: {} };      // several at once: one swap after the other, each when the one before is done
         const out = Object.entries(give).flatMap(([k, n]) => Array(n / rate(k)).fill(k)), back = Object.entries(get).flatMap(([k, n]) => Array(n).fill(k)), next = i => i === out.length ? c.note(say('port.done', { give: words(give), get: words(get) })) : act({ type: 'bank', give: out[i], get: back[i] }, () => next(i + 1)); next(0);
       },

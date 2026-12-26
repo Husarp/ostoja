@@ -2,15 +2,18 @@ package com.husarp.ostoja
 
 import java.io.ByteArrayOutputStream
 
-/** What the phones say to each other in a game side by side, without anything of Android's radio in it. */
+/** What the phones say to each other in a game over Bluetooth, without anything of Android's radio in it. */
 internal object NearbyWire {
     private val CODE = Regex("[A-Z0-9]{6}")
 
-    /** What a phone that looks around sees of a host: "CODE|name". Null: not one of ours. */
+    /** What a phone that looks around sees of a host: "CODE|name", the name with everything the page put behind it. Null: not one of ours. */
     fun room(label: String): Pair<String, String>? {
         val code = label.substringBefore('|', "")
         return if (CODE.matches(code)) code to label.substringAfter('|').take(40) else null
     }
+
+    /** How often the room of this label has changed hands ("CODE|name|term|..."): of two phones that show the same room, the higher one leads. */
+    fun term(label: String): Int = label.split('|').getOrNull(2)?.toIntOrNull() ?: 0
 
     /** A message as pieces of at most `most` bytes; the first byte of each says whether more comes ('m') or this was the end ('e'). */
     fun pieces(text: String, most: Int): List<ByteArray> {

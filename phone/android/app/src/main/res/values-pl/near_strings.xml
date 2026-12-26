@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="near_channel">Gra z telefonami obok</string>
+    <string name="near_channel">Gra przez Bluetooth</string>
     <string name="near_title">Na tym telefonie trwa gra</string>
     <string name="near_text">Pozostałe telefony są z nim połączone. Nie zamykaj Ostoi.</string>
 </resources>

@@ -1,5 +1,5 @@
 // One online room: who sits where, the running game, bots, the clock, lost phones. No Cloudflare, no sockets, no timers in here:
-// a host carries the messages. On the server that is AppRelay/src/ostoja.js; over Bluetooth later it is one of the phones.
+// a host carries the messages. On the server that is AppRelay/src/ostoja.js; over Bluetooth it is one of the phones (nearby.js).
 // The host calls hello() for the first message of a connection, then arrive(), receive(), lost(), also for somebody who still waits at the door until the room's host lets them in; it calls tick() at the time next() names,
 // and stores `data` (plain JSON) whenever `dirty` is set. Every phone gets only OstojaRules.view() of its own seat.
 // Needs map.js, ui/moves.js, rules.js, bots.js.
@@ -84,6 +84,12 @@
   function make({ code, name, now = Date.now() }) {      // a new room; its maker is the host and sits on the first seat
     const ticket = newTicket();
     return { ticket, data: { v: VERSION, code, host: 1, nextId: 2, people: [{ id: 1, name: cleanName(name), ticket, done: 0, gone: now }], seats: table([{ who: 1, hue: 0 }]), door: [], asks: {}, banned: [], set: { ...SET, seed: 1 + number() % 1e6 }, phase: 'lobby', n: 0, state: null, at: now, pause: 0, waited: 0, talked: '', seen: now, day: now, changes: 0 } };
+  }
+
+  // A room that goes on on another phone (nearby.js), whose clock says something else: every moment in it is moved by `by` ms. A new moment kept in data belongs in here, too.
+  function shift(d, by) {
+    const move = (o, ...keys) => { for (const k of keys) if (typeof o?.[k] === 'number' && o[k]) o[k] += by; }; move(d, 'seen', 'day', 'at'); d.people.forEach(p => move(p, 'gone')); d.door.forEach(k => move(k, 'at')); Object.values(d.asks).forEach(a => move(a, 'till'));
+    for (const o of [d.asked, d.held?.seats]) if (o) move(o, ...Object.keys(o)); move(d.clock, 'from', 'began'); move(d.took, 'from'); return d;
   }
 
   // send(personId, message), drop(personId, why): given by the host. fault(place, error): something broke inside; the text holds no player data.
@@ -304,5 +310,5 @@
     }
     return room;
   }
-  root.OstojaRoom = { MAX_SEATS, table, muse, simple, clock, took, BOTS, botNames, VERSION, HUES, isHue, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, open, read, cleanName, newCode };
+  root.OstojaRoom = { MAX_SEATS, table, muse, simple, clock, took, BOTS, botNames, VERSION, HUES, isHue, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, shift, open, read, cleanName, newCode };
 })(globalThis);
