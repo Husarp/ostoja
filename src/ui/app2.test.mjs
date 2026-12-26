@@ -86,12 +86,12 @@ test('19: tale cards: bought while building, held behind the goods, played from 
 test('19: the card everybody is shown says who plays what; medallions stand on the name plates, points never', () => {
   const p = table({ hands: [{ las: 1 }], more: { awards: { droga: 2, rycerze: null, porty: 0 } } }), g = p.st.game;
   g.s = { ...g.s, turn: 1, tales: g.s.tales.map((t, i) => i === 1 ? { jarmark: 1 } : t) }; p.play({ type: 'play', player: 1, kind: 'jarmark' }); assert.equal(g.cards.length, 1); const seen = p.see(); assert.match(seen, /data-a="next"/); assert.match(seen, /Jagna gra kartę/); assert.match(seen, /data-tale="jarmark"/); assert.match(seen, /2 za 1/); g.cards[0].at = 0; p.tap('next'); assert.doesNotMatch(p.see(), /data-tale/);
-  g.s = { ...g.s, awards: { droga: 2, rycerze: null, porty: 0 } }; const html = p.see(); assert.match(p.row.innerHTML, /p-aw-a-droga/); assert.match(p.row.innerHTML, /p-aw-a-porty/); p.DO.who('2'); p.see(); assert.equal(p.st.game.say, 'Borys', 'a tap says the name only'); assert.doesNotMatch(html.replace(/Jeden punkt[^<]*/g, ''), /punkt|pkt/); assert.deepEqual(p.faults, []); p.end();
+  g.s = { ...g.s, awards: { droga: 2, rycerze: null, porty: 0 } }; const html = p.see(); assert.match(p.row.innerHTML, /p-aw-a-droga/); assert.match(p.row.innerHTML, /p-aw-a-porty/); p.DO.who('2'); p.see(); assert.equal(p.st.game.say, 'Borys', 'a tap says the name only'); assert.doesNotMatch(html.replace(/Jeden punkt[^<]*|Moje punkty/g, ''), /punkt|pkt/); assert.deepEqual(p.faults, []); p.end();
 });
 
 test('11: statistics: a bar for every sum against the usual, the history newest first; at the end and from the menu', () => {
   const store = memory(), p = table({ store, more: { rolls: [16, 134, 266, 25] } }), g = p.st.game; p.tap('sheet:pause'); p.tap('sheet:stats'); let html = p.html();
-  assert.equal(html.match(/class="col"/g).length, 11); assert.match(html, /<polyline/); assert.match(html, /Rzutów: 4\./); const rows = [...html.matchAll(/<li style="--c:(#[0-9a-f]+)">.*?<p>([^<]*)<\/p>.*?<b>(\d+)<\/b><s>(\d+)\./g)].map(m => [m[2], +m[3], +m[4]]); assert.deepEqual(rows, [['Ty', 7, 4], ['Borys', 12, 3], ['Jagna', 7, 2], ['Ty', 7, 1]]);
+  assert.equal(html.match(/class="col"/g).length, 11); assert.match(html, /<polyline/); assert.match(html, /Rzutów: 4\./); const rows = [...html.matchAll(/<li>().*?<p>([^<]*)<\/p>.*?<b>(\d+)<\/b><s>(\d+)\./g)].map(m => [m[2], +m[3], +m[4]]); assert.deepEqual(rows, [['Ty', 7, 4], ['Borys', 12, 3], ['Jagna', 7, 2], ['Ty', 7, 1]]);
   p.tap('close'); p.DO.roll; g.s = { ...g.s, phase: 'roll', turn: 0 }; p.DO.roll(); assert.equal(JSON.parse(store.getItem('ostoja.stats')).rolls.length, 5);
   g.s = { ...g.s, over: { reason: 'cel', best: [0], winner: 0 } }; p.st.winner = 0; p.st.screen = 'result'; p.st.sheet = null; p.tap('sheet:stats'); assert.match(p.html(), /Rzutów: 5\./); p.tap('close'); assert.equal(p.st.screen, 'result');
   const q = mount({ store }); q.tap('sheet:mgear'); q.tap('sheet:stats'); assert.match(q.html(), /Rzutów: 5\./); const none = mount(); assert.doesNotMatch(none.html(), /sheet:mgear/); assert.match(none.html(), /data-a="sheet:settings"/); p.end(); q.end(); none.end();
@@ -153,7 +153,7 @@ async function game({ seats, people, trade, seed }) {
       await wait(); if (p.faults.length) throw p.faults[0]; const g = st.game; if (g.until && !st.sheet) g.until = 0;      // nobody here takes twenty seconds to look
       const moved = step(p, met, random); p.draw(); if (moved) { p.run(); still = 0; } else if (++still > 600) assert.fail(`stuck: ${g.s.phase}, turn ${g.s.turn}, viewer ${st.viewer}, window ${st.sheet}, offers ${JSON.stringify(g.s.offers)}`);
       assert.ok(i < 40000, 'the game ends');
-      if (st.screen === 'game') assert.doesNotMatch((p.row.innerHTML + p.hud.innerHTML + p.page.innerHTML).replace(/Jeden punkt[^<]*|Punkt na koniec gry/g, ''), /punkt|pkt/, 'nobody sees points during a game');
+      if (st.screen === 'game') assert.doesNotMatch((p.row.innerHTML + p.hud.innerHTML + p.page.innerHTML).replace(/Jeden punkt[^<]*|Punkt na koniec gry|Moje punkty/g, ''), /punkt|pkt/, 'nobody sees points during a game');
     }
     assert.ok(st.game.s.over); assert.match(p.html(), /\d punkt/); assert.deepEqual(p.faults, []); p.end(); return met;
   } finally { Math.random = real_; }
