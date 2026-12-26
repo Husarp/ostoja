@@ -127,10 +127,10 @@
       const quay = spec.ports.find(p => B.ENDS[p.e].some(c => same(B.corner(p, c), corner(one))));
       if (quay) {
         const big = !!old, d = B.dock(quay, one.team, big), [pw, ph] = size[d.name], ay = big ? 1 - size[`${d.base.slice(0, 5)}-n`][1] * (1 - d.ay) / ph : d.ay, v = Math.min(1.7, Math.max(1, (1 / L.steep(F.oy + d.y * W)) ** .8)), at = ([u, q]) => L.to(F.ox + (d.x + (d.flip ? -1 : 1) * (u / 10 - d.ax) * pw / 320 * d.s) * W, F.oy + (d.y + (q / 10 - ay) * ph / 320 * d.s * v) * W), o = DOCK[d.base.slice(0, 5)], z = L.small(F.oy + d.y * W) ** .8;
-        return { kind: big ? 'walls' : 'port', z, shapes: big ? { walls: o.walls.map(l => l.map(at)), tower: o.tower.map(at), foot: o.foot.map(at) } : { houses: o.houses.map(l => l.map(at)) }, box: round([...[[0, 0], [5, 0], [10, 0], [0, 10], [5, 10], [10, 10]].map(at), ...[[-.3, -.32], [.3, .2]].map(([x, y]) => { const c = B.stand(spec.cells, one); return seat(c[0] + x, c[1] + y); })], .03, .03, .03, .03) };      // the second part: what grew beside a road at that corner makes room for its owner's house
+        return { kind: big ? 'walls' : 'port', z, shapes: big ? { walls: o.walls.map(l => l.map(at)), tower: o.tower.map(at), foot: o.foot.map(at) } : { houses: o.houses.map(l => l.map(at)) }, box: round([...[[0, 0], [5, 0], [10, 0], [0, 10], [5, 10], [10, 10]].map(at), ...[[-.3, -.32], [.3, .2]].map(([x, y]) => { const c = B.stand(spec.cells, one); return seat(c[0] + x, c[1] + y); })], ...big ? [.12, .03, .12, .03] : [.03, .03, .03, .03]) };      // the second part: what grew beside a road at that corner makes room for its owner's house
       }
-      const h = house(one), was = old && house(old), near = old ? .36 : .24;
-      return { kind: old ? 'town' : 'village', house: h, was, box: round([[h.x - h.w / 2, h.y - h.h], [h.x + h.w / 2, h.y], [h.x - near * W * h.z, h.y - .4 * W * h.z], [h.x + near * W * h.z, h.y], ...was ? [[was.x - was.w / 2, was.y - was.h], [was.x + was.w / 2, was.y]] : []], .02, .03, .02, .06) };
+      const h = house(one), was = old && house(old), near = old ? .47 : .28;      // as wide as its light at night (src/glow.js)
+      return { kind: old ? 'town' : 'village', house: h, was, box: round([[h.x - h.w / 2, h.y - h.h], [h.x + h.w / 2, h.y], [h.x - near * W * h.z, h.y - .4 * W * h.z], [h.x + near * W * h.z, h.y + (old ? .07 : 0) * W * h.z], ...was ? [[was.x - was.w / 2, was.y - was.h], [was.x + was.w / 2, was.y]] : []], .02, .03, .02, .06) };
     }
 
     const edit = (c, draw) => root.OstojaEasel ? root.OstojaEasel.edit(c, draw) : draw(c.getContext('2d'));
@@ -193,14 +193,9 @@
     // the piece has arrived: into the picture of the island, and into its sharp pieces if there are any
     function settle(o) {
       list.splice(list.indexOf(o), 1); const n = env.now(), { s0, land, lights, tiles } = n, at = snap(o.box, s0), same0 = o.d && Math.abs(o.view.s - s0) < 1e-9, d = same0 ? o.d : o.got?.whole || crop(undo(n.spec, list), at, n.art), [x, y, w, h] = [at.x, at.y, at.w, at.h].map(v => Math.round(v * s0)), l = lights.getContext('2d');
-      edit(land, g => { g.clearRect(x, y, w, h); g.drawImage(d.land, x, y); }); l.clearRect(x / 2, y / 2, w / 2, h / 2); l.drawImage(d.lights, x / 2, y / 2, w / 2, h / 2); if (o.one.kind && !o.old) spill(o, n, [x, y, w, h].map(v => v / 2)); const b = o.view ?? at;
+      edit(land, g => { g.clearRect(x, y, w, h); g.drawImage(d.land, x, y); }); l.clearRect(x / 2, y / 2, w / 2, h / 2); l.drawImage(d.lights, x / 2, y / 2, w / 2, h / 2); const b = o.view ?? at;
       for (const [k, c] of [...tiles]) { if (!meet(b, { x: c.at[0], y: c.at[1], w: c.width / c.S, h: c.height / c.S })) continue; if (!o.d || same0 || c.S !== b.s) { env.drop(k); continue; } const u = Math.round((b.x - c.at[0]) * b.s), v = Math.round((b.y - c.at[1]) * b.s); edit(c, q => { q.clearRect(u, v, o.d.land.width, o.d.land.height); q.drawImage(o.d.land, u, v); }); }
       if (d !== o.d) zero(d.land, d.lights); clean(o); env.over?.(o);
-    }
-    // The light of a new village reaches a little farther than its box: there it is added to what lies there already
-    function spill({ one }, { spec, F, L, W, s0, land, lights }, box) {
-      if (!root.OstojaGlow || !lights.width) return; const l = lights.getContext('2d'); l.save(); l.beginPath(); l.rect(0, 0, lights.width, lights.height); l.rect(...box); l.clip('evenodd');
-      B.run(root.OstojaGlow.lay(lights, { land, H: .5, W: W * s0, seat: (x, y) => { const [a, b] = L.to(F.ox + x * W, F.oy + y * W); return [a * s0, b * s0, L.small(F.oy + y * W) ** .8]; }, houses: [corner(one)], roads: root.OstojaRoadLine({ spec, houses: [], roads: spec.roads.map(r => { const [a, b] = B.ENDS[r.e].map(i => B.corner(r, i)); return { ...r, a, b }; }) }), bare: true })); l.restore();
     }
     function clean(o) { o.asked?.stop?.(); o.canvas?.remove(); for (const d of o.got || []) zero(d.land, d.lights); zero(o.canvas, o.solid, o.d?.land, o.d?.lights, o.bare, o.mask, o.rest, o.lamps?.was, o.lamps?.sheet); }
     function* guarded(o) { try { yield* begin(o); } catch (e) { setTimeout(() => { throw e; }); if (list.includes(o)) settle(o); } }
