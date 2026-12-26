@@ -6,7 +6,7 @@ A board game for the phone about settling a misty island: gather goods from the 
 
 ## The game
 
-- 2-6 players: against bots (five levels), online with a room code, on phones side by side without the internet, or together on one phone.
+- 2-6 players: against bots (five levels), online with a room code, over Bluetooth without the internet, or together on one phone.
 - Every island is new: the outline, the fields and their numbers. Normal, large and huge maps.
 - Five goods: wood, stone, clay, grain, sheep. Trade with players, the bank or through harbours.
 - Development cards and awards, both can be switched off.
@@ -16,7 +16,7 @@ A board game for the phone about settling a misty island: gather goods from the 
 
 ## What it sends
 
-Offline games stay on the phone. Online games go through the game's server, which runs the rules; a room is deleted when it is no longer used. A game on phones side by side sends nothing to the internet: the host's phone runs it and holds the whole game, everybody's cards too, though its screen shows only the host's own. The app can send anonymous error reports (no names, chat or room codes); switch it off in Settings, on the last tab. A report you write yourself (Settings, *Send a report*) goes only when you tap Send, and shows first what goes along: your text, the picture you add, the phone's model and the last errors, under a random number instead of a name. Pictures are deleted after 30 days, texts after 180.
+Offline games stay on the phone. Online games go through the game's server, which runs the rules; a room is deleted when it is no longer used. A game over Bluetooth sends nothing to the internet: the host's phone runs it and holds the whole game, everybody's cards too, and the phone of the next in line keeps a copy, so that the game goes on when the host leaves; the screens show only their own. The app can send anonymous error reports (no names, chat or room codes); switch it off in Settings, on the last tab. A report you write yourself (Settings, *Send a report*) goes only when you tap Send, and shows first what goes along: your text, the picture you add, the phone's model and the last errors, under a random number instead of a name. Pictures are deleted after 30 days, texts after 180.
 
 ## How it is made
 

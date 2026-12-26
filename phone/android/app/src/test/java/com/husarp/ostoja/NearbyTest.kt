@@ -32,6 +32,13 @@ class NearbyTest {
         for (other in listOf("", "Ola", "ACDEF|Ola", "acdefg|Ola", "ACDEFGH|Ola")) assertNull(other, NearbyWire.room(other))
     }
 
+    @Test fun theTermOfARoomIsReadFromItsLabel() {
+        assertEquals("ACDEFG" to "Ola|3|2|0a1b2c3d", NearbyWire.room("ACDEFG|Ola|3|2|0a1b2c3d"))
+        assertEquals("ACDEFG" to "Szesnaście znakó|1000|999|0a1b2c3d", NearbyWire.room("ACDEFG|Szesnaście znakó|1000|999|0a1b2c3d"))
+        assertEquals(3, NearbyWire.term("ACDEFG|Ola|3|2|0a1b2c3d"))
+        for (none in listOf("ACDEFG|Ola", "ACDEFG|Ola|x|2", "ACDEFG|Ola|99999999999|2", "")) assertEquals(none, 0, NearbyWire.term(none))
+    }
+
     @Test fun aLongMessageArrivesWholeWhereverItIsCut() {
         val text = "zażółć gęślą jaźń ".repeat(40)
         for (most in listOf(2, 3, 7, 64, 100_000)) {
