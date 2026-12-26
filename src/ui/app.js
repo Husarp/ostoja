@@ -680,8 +680,11 @@
     // ---- errors go to the server, only with `report` and while the switch is on: at start, when the net is back, and every few minutes for what is new
     function hide(list) {      // the log takes no names or codes itself; should an error's own text quote one, it is cut out here
       const kept = box0(() => JSON.parse(keep.getItem('ostoja.online'))) || {}, seats = [...st.set.seats, ...G()?.setup?.seats || [], ...G()?.seats || [], ...client?.state.room?.people || []];
-      const own = [st.name, kept.name, kept.code, kept.ticket, client?.state.code, ...seats.map(p => p.name)].filter(Boolean).sort((a, b) => b.length - a.length), re = own.length && new RegExp(`(?<![\\p{L}\\p{N}])(${own.map(x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
-      const cut = t => { const x = String(t).replace(/"[^]*"(\.\.\.)? is not valid JSON/g, '"…" is not valid JSON').replace(/[0-9a-f]{32}/gi, '…').replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '…'); return re ? x.replace(re, '…') : x; };
+      const own = [st.name, kept.name, kept.code, kept.ticket, client?.state.code, ...seats.map(p => p.name)].filter(Boolean).sort((a, b) => b.length - a.length);
+      const names = own.map(x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+      const separator = /[^\p{L}\p{N}]/u.source, word = /[\p{L}\p{N}]/u.source;
+      const re = names && new RegExp(`(^|${separator})(?:${names})(?!${word})`, 'giu');
+      const cut = t => { const x = String(t).replace(/"[^]*"(\.\.\.)? is not valid JSON/g, '"…" is not valid JSON').replace(/[0-9a-f]{32}/gi, '…').replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '…'); return re ? x.replace(re, '$1…') : x; };
       return list.map(e => ({ ...e, what: cut(e.what), stack: e.stack.split('\n').map(l => /^\s+at /.test(l) ? l : cut(l)).join('\n'), steps: e.steps.map(cut) }));      // the places in the code stay whole
     }
     const mail = () => { Report.mail(); if (report && st.send) log?.flush?.(list => OstojaOnline.report(SERVER)(hide(list))); }, post = report ? setInterval(mail, MAIL) : 0; post?.unref?.();

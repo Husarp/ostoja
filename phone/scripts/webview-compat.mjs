@@ -2,6 +2,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Script } from 'node:vm';
+import { transformSync as babelTransform } from '@babel/core';
+import unicodePropertyRegex from '@babel/plugin-transform-unicode-property-regex';
 import { transformSync } from 'esbuild';
 import { JSDOM } from 'jsdom';
 
@@ -27,7 +29,14 @@ export async function checkWebView(root, { compile = false } = {}) {
   const dom = new JSDOM(html, { includeNodeLocations: true, url: localOrigin });
   const changes = [];
   const check = (source, name, canCompile = false) => {
-    const output = compileScript(source, name);
+    // esbuild leaves Unicode property escapes in runtime RegExp constructors on older WebViews.
+    const compatible = canCompile && /\\[pP]\{/.test(source)
+      ? babelTransform(source, {
+        configFile: false, babelrc: false, sourceType: 'script',
+        plugins: [[unicodePropertyRegex, { useUnicodeFlag: true }]],
+      }).code
+      : source;
+    const output = compileScript(compatible, name);
     if (output !== source && !canCompile) throw new Error(`${name} must run as written on ${webViewTarget}`);
     new Script(output, { filename: name });
     return output;
