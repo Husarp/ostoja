@@ -18,7 +18,7 @@
   ];
   const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const STEP = { NE: [1, -1], E: [2, 0], SE: [1, 1], SW: [-1, 1], W: [-2, 0], NW: [-1, -1] }, DIRS = Object.keys(STEP), key = (q, r) => `${q},${r}`;
-  const SIZES = { srednia: { fields: 37, players: 4 }, duza: { fields: 61, players: 6 }, ogromna: { fields: 91, players: 6 } };
+  const SIZES = { srednia: { fields: 37, players: 4 }, duza: { fields: 61, players: 6 }, ogromna: { fields: 91, players: 9 } };
   const forPlayers = n => n <= 3 ? 'srednia' : n <= 5 ? 'duza' : 'ogromna';      // the suggested size
   const SHAPES = ['losowa', 'wyspa', 'zatoka', 'laguna', 'dluga'], LOOKS = { las: 4, gory: 3, glina: 3, zboze: 2, owce: 10, pust: 4 };      // pictures per kind of field. owce: the even ones are one meadow with its sheep in other places, the odd ones are glades
   const FIELDS = { las: 4, zboze: 4, owce: 4, gory: 3, glina: 3, pust: 1 }, NUMBERS = { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 };

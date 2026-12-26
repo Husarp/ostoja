@@ -12,8 +12,10 @@
     // Why a card cannot be played now; '' when it can.
     const why = k => { const s = G().s; if (k === 'kronika') return chronicle() === 1 ? say('tale.why.kronika') : say('tale.why.kronika.n', { n: chronicle() }); if (s.turn !== me()) return say('tale.why.turn'); if (!R.acting(s)) return say('tale.why.roll'); if (s.played) return say('tale.why.one'); if (!R.ready(s, me(), k)) return say('tale.why.next'); return moves(k).length ? '' : say('tale.why.no'); };
 
+    // The cards of somebody else, for whoever has won and only watches: to look at, nothing to play.
+    const others = p => { const l = Object.entries(G().s.tales[p] || {}).filter(x => x[1]); return `<section class="tlist"><div class="hd2"><h4>${G().names[p]}</h4>${sq('close', 'krzyzyk', say('close'))}</div>${l.length ? `<div class="own">${l.map(([k, n]) => `<div class="own1">${tc(k, 'up')}${n > 1 ? `<b class="badge p-n-kolo-lipa"><s>${n}</s></b>` : ''}</div>`).join('')}</div>` : `<p class="note">${say('tales.held', { n: 0 })}</p>`}</section>`; };
     function tales() {
-      const l = held();
+      if (c.peeked() !== null) return others(c.peeked()); const l = held();
       return `<section class="tlist"><div class="hd2"><h4>${say('tales')}</h4>${sq('close', 'krzyzyk', say('close'))}</div>${l.length ? `<div class="own">${l.map(([k, n]) => btn(`tale:${k}`, `${tc(k, why(k) ? 'fresh' : 'up')}${n > 1 ? `<b class="badge p-n-kolo-lipa"><s>${n}</s></b>` : ''}${why(k) ? `<span class="why">${why(k)}</span>` : `<span class="b kon x-on lt tag">${ic('k-graj')}${say('play')}</span>`}`, 'own1', `${say(`card.${k}`)}${n > 1 ? ` × ${n}` : ''}`)).join('')}</div>` : `<p class="note">${say('tales.none', { goods: Object.keys(R.cost(G().s).karta).map(k => NAMES[k]).join(', ') })}</p>`}</section>`;
     }
     // One card large, with what it asks for under it.
@@ -35,8 +37,8 @@
       return btn(ready ? 'buy' : 'cant:karta', `<i class="nar p-tb-lupek"></i><p class="dev">${say('thing.karta')}</p>${cost(R.cost(G().s).karta, my())}${ic('wprawo')}`, `li${ready ? '' : ' poor'}${can && deck() ? '' : ' short'}`);
     };
     // The sixth card of the hand: all my tale cards as one pile with their number. It is there from the start, grey like goods I have none of, so nothing moves when the first one comes.
-    const slot = () => {
-      if (!G().s.tales) return ''; const n = total(me()), under = Math.min(5, Math.max(0, n - 1));
+    const slot = (p = me()) => {
+      if (!G().s.tales) return ''; const n = total(p), under = Math.min(5, Math.max(0, n - 1));
       return btn('sheet:tales', `${Array.from({ length: under }, (_, i) => `<i class="peek p-tb-lupek" style="--d:${under - i}"></i>`).join('')}<i class="kd"><i class="pc p-tb-lupek"></i><b class="p-n-kolo-lipa"><s>${n}</s></b></i>`, `stack tale${n ? '' : ' zero'}`, say('tales.held', { n }));
     };
     const medals = p => Object.keys(R.AWARDS).filter(k => G().s.awards?.[k] === p).map(k => `<i class="p-aw-a-${k}" title="${say(`award.${k}`)}"></i>`).join('');

@@ -13,7 +13,7 @@ const start = (p, seats, more = {}) => { Object.assign(p.st.set, { size: 'sredni
 const end = p => p.play({ type: 'end', player: 0 }), clean = p => { assert.deepEqual(p.faults, []); p.end(); };
 
 test('197: the points to win follow the slider: the measured number in the middle, six tenths on the left, twice as many on the right', () => {
-  for (const size of ['srednia', 'duza', 'ogromna']) for (let n = 2; n <= 6; n++) { const l = Array.from({ length: 21 }, (_, i) => R.target(size, n, i - 10)), mid = R.target(size, n); assert.equal(l[10], mid); assert.equal(l[0], Math.round(mid * .6)); assert.equal(l[20], 2 * mid); assert.deepEqual(l, [...l].sort((a, b) => a - b)); }
+  for (const size of ['srednia', 'duza', 'ogromna']) for (let n = 2; n <= 9; n++) if (R.target(size, n)) { const l = Array.from({ length: 21 }, (_, i) => R.target(size, n, i - 10)), mid = R.target(size, n); assert.equal(l[10], mid); assert.equal(l[0], Math.round(mid * .6)); assert.equal(l[20], 2 * mid); assert.deepEqual(l, [...l].sort((a, b) => a - b)); }
 });
 test('197: new game: the slider says the points, the game is played to them, and they are there next time', () => {
   const p = mount(); p.DO.go('setup'); p.st.set.size = 'duza'; assert.match(p.html(), /Punkty do wygranej<\/span><b class="sv">8<\/b><span class="sld" style="--v:5">/); p.st.set.more = 7; assert.match(p.html(), /gra do <b>14<\/b> punktów/); assert.match(p.html(), /<b class="sv">14<\/b>/);

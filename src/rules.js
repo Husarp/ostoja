@@ -2,8 +2,8 @@
 // Needs src/map.js and src/ui/moves.js. A state is plain JSON and is never changed, only replaced.
 (root => {
   const M = root.OstojaMoves, STEP = root.OstojaMap.STEP, GOODS = M.GOODS, HAND = 7, OFFERS = 10, TWICE = 2, FLOOD = 30, ANY = 7, WAYS = 3, SWAPS = 1, WISHES = 5, CLOCKS = [0, 45, 60, 90, 120], STANDSTILL = 30;      // goods a seven lets a player keep whole; offers one player may make in one turn (only the newest stays open, and beside it the question "what are you looking for?"), see limit(), and how often the same one, see again(); the most in "for so many of anything"; how many ways to pay one offer may name; goods one may swap on the market day; wishes one player may say in one turn; seconds a turn may last, 0 = no clock; rounds without any point before the game is called off
-  // Points to win, [players 2, 3, 4, 5, 6]; the same with and without tale cards and awards. Measured with tools/simulate.mjs. null = too crowded, not allowed.
-  const TARGETS = { srednia: [9, 8, 7, 7, 7], duza: [10, 9, 8, 8, 8], ogromna: [11, 10, 9, 9, 9] };
+  // Points to win, [players 2 to 9]; the same with and without tale cards and awards. Measured with tools/simulate.mjs. null = too crowded, not allowed: nine on the medium map often have no room for a third village (tools/simulate.mjs --players 9 --target 14 --size srednia ends without a winner in one game of ten).
+  const TARGETS = { srednia: [9, 8, 7, 7, 7, 7, 7, null], duza: [10, 9, 8, 8, 8, 8, 8, 8], ogromna: [11, 10, 9, 9, 9, 9, 9, 9] };
   // more: the slider of a new game, -10 to 10, 0 = as measured. To the right up to twice as many: with up to 2.4 times as many the bots still got there in every one of 1200 games, without cards and awards too, in about half as many rounds again (tools/simulate.mjs --target); to the left down to six tenths.
   // set: { scoring, values, tales, awards } of the game. With own values the number grows or shrinks as much as what a winner usually has at the end, so that a game stays about as long.
   // haul: those points. Measured, large map, 4 players: the more a town gives beside a village, the more of about five houses become towns; an award takes goods from the houses, so its points hardly change anything; the dearer the Kronika, the more of them are bought.
@@ -12,15 +12,15 @@
     const n = TARGETS[size]?.[players - 2]; if (!n) return null; const w = worths(set.scoring ?? 'zwykle', set.values) || WORTH;
     return Math.max(2 * w.wies + 1, Math.round(n * (haul(w, set) / haul(WORTH, set)) * (1 + more * (more > 0 ? .1 : .04))));      // two villages stand before the first turn
   }
-  // Tale cards: how many of each kind are in the deck, [players 2, 3, 4, 5, 6].
+  // Tale cards: how many of each kind are in the deck, [players 2 to 9].
   const TALES = {
-    danina: { deck: [2, 3, 3, 4, 4] },
-    zaciag: { deck: [4, 5, 6, 7, 8] },
-    drogowcy: { deck: [3, 3, 4, 5, 6] },
-    wozy: { deck: [3, 3, 4, 5, 6] },
-    jarmark: { deck: [2, 2, 3, 3, 4] },
-    dozynki: { deck: [3, 3, 4, 5, 6] },
-    kronika: { deck: [2, 3, 3, 4, 4] },
+    danina: { deck: [2, 3, 3, 4, 4, 5, 5, 6] },
+    zaciag: { deck: [4, 5, 6, 7, 8, 9, 10, 11] },
+    drogowcy: { deck: [3, 3, 4, 5, 6, 7, 8, 9] },
+    wozy: { deck: [3, 3, 4, 5, 6, 7, 8, 9] },
+    jarmark: { deck: [2, 2, 3, 3, 4, 4, 5, 5] },
+    dozynki: { deck: [3, 3, 4, 5, 6, 7, 8, 9] },
+    kronika: { deck: [2, 3, 3, 4, 4, 5, 5, 6] },
   };
   const AWARDS = { droga: { least: 5 }, rycerze: { least: 3 }, porty: { least: 2 } };
   const must = (ok, why) => { if (!ok) throw new Error('Illegal move: ' + why); }, cellKey = c => `${c.q},${c.r}`, sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0), clean = o => Object.fromEntries(Object.entries(o).filter(x => x[1]));
@@ -116,11 +116,11 @@
   const hopeless = (s, out = p => watching(s, p)) => !Array.from({ length: s.players }, (_, i) => i).some(i => !out(i) && hope(s, i) >= s.target);
 
   // --- Playing on after a win. `won` in the state: who has won so far, in order: [{ player, place, points }]; missing until somebody has won and the others play on. Whoever is in it only watches: no turn, no harvest, no goods, no trade.
-  // Their buildings stay and block, and an award they hold stays theirs until somebody beats it. Their points are those they won with. SEES: may a watcher see everybody's goods and cards? No: they could help somebody.
-  const SEES = false, watching = (s, p) => !!s.won?.some(w => w.player === p);
+  // Their buildings stay and block, and an award they hold stays theirs until somebody beats it. Their points are those they won with. SEES: may a watcher see everybody's goods and cards? Yes (PLAN 353); whoever still plays never does.
+  const SEES = true, watching = (s, p) => !!s.won?.some(w => w.player === p);
 
   function create({ map, players, target: goal, tradeRule = 'tura', seed = 1, first = 0, tales = false, awards = false, thief = false, knights = false, market: fair = true, early = false, costs = 'klasyczne', own = null, scoring = 'zwykle', values = null, clock = 0, loose = false, visible = false, even = false }) {      // even: whoever reaches the points does not end the game at once: the round is played to its end, and all who have the points then share the win; first: who starts; the first seat wins a little more often, so the app draws it. thief, knights: paused parts of the game, off unless asked for; market: the market day after a seven; early: cards, trade and building before the roll too; costs: a set of M.COSTS, or 'wlasne' with the table in `own`; scoring: 'zwykle' or 'wlasne' with the points of each thing in `values`; clock: one of CLOCKS. The rules know no time: whoever runs the game (src/room.js, the app) keeps it; loose: only one person plays, the others are bots, so offers are not counted; visible: everybody sees what two players swap (what goes to the bank nobody ever sees)
-    if (!(players >= 2 && players <= 6)) throw new Error('2 to 6 players');
+    if (!(players >= 2 && players <= 9)) throw new Error('2 to 9 players');
     if (!['tura', 'wszyscy'].includes(tradeRule)) throw new Error('Unknown trade rule');
     if (!CLOCKS.includes(clock)) throw new Error('Unknown clock'); const table = prices(costs, own); if (!table) throw new Error('Unknown costs'); const gives = worths(scoring, values); if (!gives) throw new Error('Unknown points');
     const points = goal ?? target(map.size, players, 0, { scoring, values, tales, awards }); if (!(points > 0)) throw new Error('No target for this map and number of players');
