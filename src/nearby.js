@@ -86,7 +86,7 @@
       if (old && h.all.has(old.peer) && !old.peer.over) old.peer.tell(OFF); h.heir = next ? { peer, i: 0, was: null } : null; if (!next) return;
       if (h.last && h.last !== next.id && !h.peers.has(h.last)) { d.term += 2; h.room.dirty = true; } h.last = next.id; if (!d.knew.includes(next.id)) { d.knew.push(next.id); h.room.dirty = true; }
     }
-    function share(h, over) { const x = h.heir; if (!x) return; const now = JSON.parse(h.text); for (const p of now.people) if (!now.keys[p.id]?.sure) p.ticket = null;      // until a phone has a chain its ticket alone would let anybody in: the next in line gets it only then
+    function share(h, over) { const x = h.heir; if (!x) return; const now = JSON.parse(h.text); for (const p of now.people) if (!now.keys[p.id]?.sure) p.ticket = null; now.door = []; now.asks = {};      // whoever waits at the door knocks again at the next host's; until a phone has a chain its ticket alone would let anybody in: the next in line gets it only then
       const d = x.was && diff(x.was, now); if (x.was && !d && !over) return; const m = JSON.stringify({ t: 'copy', i: ++x.i, now: Date.now(), ...(x.was ? { d } : { all: now }), over }); x.was = now; if (over) bye(h, x.peer, '', m); else x.peer.tell(m); }
     const OFF = '{"t":"copy","off":true}', MOVED = '{"t":"moved"}';      // OFF: you are not the next in line (any more); MOVED, to the others: somebody else leads now, look for the room again
     function goodbye(h, p, raw) {      // the host leaves for good
