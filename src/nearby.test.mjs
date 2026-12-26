@@ -53,9 +53,47 @@ test('the door: asked, refused, banned, let in', async () => {
   const jb = b.o.join(code, 'Bolek'); await until('Bolek at the door', () => host.state.room.door?.length); await host.o.let(host.state.room.door[0].id, true); assert.equal((await jb).ok, true); await until('no links are left of those who were sent away', () => host.radio.links.size === 1); assert.equal((await b.o.start()).why, 'host'); [host, a, b].forEach(p => p.end());
 });
 const some = async (all, much) => { let k = 0; await play(all, { each: m => { k = m; }, stop: () => k >= much }); await sleep(60); }, held = p => JSON.parse(p.store.getItem('ostoja.near.room')), led = (all, by) => until('one leads all', () => all.every(p => ['playing', 'waiting'].includes(p.state.status) && p.state.room.host === by.state.me && p.state.room.people.filter(x => x.here).length === all.length && p.state.n === by.state.n));
-test('the host leaves: the next one leads at once, a bot takes the seat, and the game goes on to its end', { timeout: 120_000 }, async () => {
-  const radio = nearRadio({ delay: 1 }), all = await table(radio, 4), [a, b, c, d] = all, me = a.state.seat; await b.o.name('Basia'); assert.ok((await a.o.start()).ok); await some(all, 25); const { n } = b.state, t = Date.now(); await a.o.leave(); await led([b, c, d], b); assert.ok(Date.now() - t < 390, 'no waiting');
-  assert.ok(b.state.n >= n && b.state.host && !c.state.host); assert.equal(b.state.room.seats[me].bot, 2); assert.equal(b.radio.label.split('|').slice(1, 3).join(), 'Basia,2'); assert.equal(held(a), null); assert.equal(a.o.saved(), null); await until('the old one shows nothing', () => !a.radio.label && !a.radio.links.size); assert.ok(await play([b, c, d]) > 5); calm(all); all.forEach(p => p.end());
+test('463: an explicitly departing Bluetooth host hands off immediately and can return', { timeout: 120_000 }, async () => {
+  const radio = nearRadio({ delay: 1 }), all = await table(radio, 4), [a, b, c, d] = all;
+  const seat = a.state.seat, { code, me } = a.state;
+  try {
+    await b.o.name('Basia'); assert.ok((await a.o.start()).ok); await some(all, 25);
+    const hand = a.state.view.hands[seat], n = b.state.n, t = Date.now();
+    await a.o.leave(); await led([b, c, d], b);
+    assert.ok(Date.now() - t < 480, 'no waiting for the ordinary disconnect timer');
+    assert.ok(b.state.n > n && b.state.host && !c.state.host);
+    assert.equal(b.state.room.seats[seat].away, true); assert.equal(b.state.room.seats[seat].bot, undefined);
+    assert.ok(Rules.absent(b.state.view, seat)); assert.equal(held(a), null); assert.equal(a.o.saved(), code);
+    await until('the old one shows nothing', () => !a.radio.label && !a.radio.links.size);
+    await some([b, c, d], 5);
+    assert.equal((await a.o.resume()).ok, true); await led(all, b);
+    assert.equal(a.state.me, me); assert.equal(a.state.seat, seat); assert.deepEqual(a.state.view.hands[seat], hand);
+    assert.equal(b.state.room.seats[seat].away, undefined); assert.equal(held(a), null);
+    calm(all);
+  } finally { all.forEach(p => p.end()); }
+});
+
+test('463: Bluetooth guests can return, and the last hosting phone retains an empty room', async () => {
+  const radio = nearRadio({ delay: 1 }), [a, b] = await table(radio, 2);
+  const code = a.state.code;
+  try {
+    assert.equal((await a.o.start()).ok, true);
+    await until('the first placement arrives', () => a.state.view && b.state.view);
+    const seat = b.state.seat, hostSeat = a.state.seat;
+    await b.o.leave();
+    await until('one seat is away', () => a.state.room.seats[seat].away && Rules.paused(a.state.view));
+    assert.equal(b.o.saved(), code);
+    const old = held(a).state;
+    await a.o.leave();
+    await until('the last host is off air', () => !a.radio.label);
+    assert.equal(a.o.saved(), code); assert.ok(held(a).state.absent.includes(hostSeat));
+    assert.equal((await a.o.resume()).ok, true);
+    await until('the same island is hosted again', () => a.state.view && a.state.host);
+    assert.deepEqual(a.state.view.map.cells, old.map.cells); assert.ok(Rules.paused(a.state.view));
+    assert.equal((await b.o.resume()).ok, true);
+    await led([a, b], a); assert.equal(b.state.seat, seat); assert.equal(Rules.paused(a.state.view), false);
+    calm([a, b]);
+  } finally { [a, b].forEach(p => p.end()); }
 });
 test('the host is gone without a word: the next one leads after a while; twice in a row, and the last one alone keeps the room; the old host comes back as a guest with the old seat', { timeout: 120_000 }, async () => {
   const radio = nearRadio({ delay: 1 }), all = await table(radio, 4), [a, b, c, d] = all, seat = a.state.seat; assert.ok((await a.o.start()).ok); await some(all, 20); const { n } = b.state, t = Date.now(), store = a.kill(); await led([b, c, d], b); assert.ok(Date.now() - t >= 390, 'a short break changes nothing'); assert.ok(b.state.n >= n); assert.equal(held(b).term, 2);
@@ -65,7 +103,7 @@ test('the host is gone without a word: the next one leads after a while; twice i
 for (const how of ['leaves', 'is gone']) test(`the host ${how} in the middle of a seven: everybody still gives back what they owe`, { timeout: 120_000 }, async () => {
   for (let i = 0; ; i++) {
     const radio = nearRadio(), all = await table(radio, 3), [a, b, c] = all, seven = () => a.state.view?.phase === 'discard' && a.state.view.pending.some(x => x !== a.state.seat); assert.ok((await a.o.start()).ok); await play(all, { stop: seven }); await sleep(30); if (!seven()) { all.forEach(p => p.end()); assert.ok(i < 20); continue; }
-    const { n, view: { pending } } = a.state, { seat } = a.state; if (how === 'leaves') await a.o.leave(); else a.kill(); await led([b, c], b); if (b.state.n === n) assert.deepEqual(b.state.view.pending, pending); const rest = [b, c]; await play(rest, { stop: () => b.state.view.phase !== 'discard' }); await until('it goes on, a bot or the clock gives back for the old host', () => b.state.view.phase !== 'discard'); assert.ok(!pending.includes(seat) || b.state.n > n); await some(rest, 5); calm(all); return all.forEach(p => p.end());
+    const { n, view: { pending } } = a.state, { seat } = a.state; if (how === 'leaves') await a.o.leave(); else a.kill(); await led([b, c], b); if (b.state.n === n) assert.deepEqual(b.state.view.pending, pending); const rest = [b, c]; await play(rest, { stop: () => b.state.view.phase !== 'discard' }); await until('it goes on, departure settlement or the clock gives back for the old host', () => b.state.view.phase !== 'discard'); assert.ok(!pending.includes(seat) || b.state.n > n); await some(rest, 5); calm(all); return all.forEach(p => p.end());
   }
 });
 test('lost messages while the lead changes: nobody stays behind', { timeout: 120_000 }, async () => {
@@ -82,8 +120,13 @@ test('a guest who only walks away for a while takes nothing from the others', as
   const radio = nearRadio(), all = await table(radio, 3), [a, b, c] = all; assert.ok((await a.o.start()).ok); radio.apart = (p, q) => (p === b.radio) !== (q === b.radio); b.radio.cut(); await until('b leads alone', () => b.state.host); await some([a, c], 3); const { n } = a.state; radio.apart = () => false; await led(all, a); assert.ok(b.state.n >= n); calm(all); all.forEach(p => p.end());
 });
 test('only the next in line holds a copy, it is the same as the room, and a move sends only what changed', { timeout: 60_000 }, async () => {
-  const radio = nearRadio(), sent = [], all = await table(radio, 4), [a, b] = all; radio.lose = text => { if (text.startsWith('{"t":"copy"')) sent.push(text); return false; }; assert.ok((await a.o.start()).ok); await some(all, 60); assert.ok(sent.length > 30); assert.ok(!sent.some(x => x.includes('"all"')), 'whole only once'); const long = sent.map(x => x.length).sort((x, y) => x - y); console.log(`copy per change: median ${long[long.length >> 1]}, longest ${long.at(-1)}, whole ${a.store.getItem('ostoja.near.room').length}`); assert.ok(long[long.length >> 1] < 4000);
-  for (const p of all.slice(1)) assert.ok(![...p.store.m.values()].some(v => v.includes(held(a).secret)), 'never stored'); const was = held(a), only = d => Object.values(d.keys).map(k => k.k); await a.kill(); await led(all.slice(1), b); const now = held(b); assert.deepEqual([now.state, now.seats, now.set, only(now)], [was.state, was.seats, was.set, only(was)]); assert.deepEqual(all.slice(2).map(p => held(p)), [null, null]); all.forEach(p => p.end());
+  const radio = nearRadio(), sent = [], all = await table(radio, 4), [a, b] = all;
+  try { radio.lose = text => { if (text.startsWith('{"t":"copy"')) sent.push(text); return false; }; assert.ok((await a.o.start()).ok); await some(all, 60); assert.ok(sent.length > 30); assert.ok(!sent.some(x => x.includes('"all"')), 'whole only once'); const long = sent.map(x => x.length).sort((x, y) => x - y); console.log(`copy per change: median ${long[long.length >> 1]}, longest ${long.at(-1)}, whole ${a.store.getItem('ostoja.near.room').length}`); assert.ok(long[long.length >> 1] < 4000);
+  const quietTurn = () => { const s = held(a).state; return !!s.over || s.phase === 'roll' && s.turn !== a.state.seat; };
+  if (!quietTurn()) await play(all, { stop: quietTurn });
+  await until('the next phone sees the same revision', () => b.state.n === held(a).n); await sleep(60);
+  for (const p of all.slice(1)) assert.ok(![...p.store.m.values()].some(v => v.includes(held(a).secret)), 'never stored'); const was = held(a), only = d => Object.values(d.keys).map(k => k.k); await a.kill(); await led(all.slice(1), b); const now = held(b); assert.deepEqual([now.state, now.seats, now.set, only(now)], [was.state, was.seats, was.set, only(was)]); assert.deepEqual(all.slice(2).map(p => held(p)), [null, null]);
+  } finally { all.forEach(p => p.end()); }
 });
 test('a locked room and who was banned: all as it was for the next one', async () => {
   const radio = nearRadio(), all = await table(radio, 3), [a, b, c] = all, y = phone(radio), { code } = a.state; await a.o.out(c.state.me, true); await until('out', () => c.state.status === 'off'); await a.o.lock(true); await a.o.leave(); await until('b leads', () => b.state.host && b.state.status === 'waiting'); assert.equal(b.state.room.locked, true); assert.deepEqual(await y.o.join(code, 'Nowy'), { ok: false, why: 'locked' }); assert.deepEqual(await c.o.join(code, 'Znowu'), { ok: false, why: 'banned' }); [...all, y].forEach(p => p.end());
@@ -156,4 +199,25 @@ test('a false room cannot put markup on the screen of a guest', async () => {
   const radio = nearRadio(), bad = radio.phone(), guest = phone(radio); await bad.link.host({ label: 'ABCDEF Ola' }); const seen = [];
   bad.link.addListener('message', ({ id }) => { bad.link.send({ id, text: JSON.stringify({ t: 'wait', host: '<img src=x onerror="a">', here: true, 'x"<b>': 1 }) }).catch(() => {}); }); const code = OstojaRoom.newCode(); await bad.link.host({ label: `${code} Ola` });
   void guest.o.join(code, 'Ela'); await until('the false host is heard', () => { seen.push(JSON.stringify(guest.state)); return seen.at(-1).includes('img'); }); assert.ok(!/[<>`']|\\"/.test(seen.at(-1)), seen.at(-1)); guest.end(); bad.die();
+});
+
+test('440, 441: over Bluetooth the host can skip a turn or remove a player without a bot replacement', async () => {
+  const radio = nearRadio(), all = await table(radio, 3), [host, guest, other] = all;
+  try {
+    assert.equal((await host.o.start()).ok, true);
+    await until('everybody sees the game', () => all.every(p => p.state.view));
+    const { turn, round, start } = host.state.view, n = host.state.n;
+    assert.equal((await guest.o.skip(turn, round, start.step)).why, 'host');
+    assert.equal((await host.o.skip(turn, round, start.step)).ok, true);
+    await until('both guests see the next placement', () => [guest, other].every(p => p.state.n > n));
+    const { me, seat } = guest.state, code = host.state.code;
+    assert.equal((await host.o.out(me)).ok, true);
+    await until('the removed seat is known', () => guest.state.status === 'off' && other.state.room.seats[seat].removed);
+    assert.equal(guest.state.error, 'removed');
+    assert.equal(guest.o.saved(), null);
+    assert.equal(other.state.room.seats[seat].bot, undefined);
+    assert.ok(other.state.view.removed.includes(seat));
+    assert.deepEqual(await guest.o.join(code, 'Gość 1'), { ok: false, why: 'started' });
+    calm(all);
+  } finally { all.forEach(p => p.end()); }
 });

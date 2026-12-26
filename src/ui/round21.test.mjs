@@ -73,6 +73,31 @@ test('15: cards are stacks with at most five edges, one bar at the bottom ends w
   const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'sheet:points', 'end', 'sheet:pause']);
   p.DO.sheet('tales'); assert.match(p.see(), /Nie masz jeszcze żadnej karty rozwoju\.<br>Kupisz ją przy budowaniu: kamień, zboże, owce\.<\/p>/); const g = p.st.game, k = Object.keys(R.TALES)[0]; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { [k]: 2 }) }; assert.match(p.see(), new RegExp(`data-a="tale:${k}" aria-label="${OstojaWords.TEXT[`card.${k}`][0]} × 2".*data-tale="${k}"`));
 });
+test('486, 487: the optional leather is remembered and caps both types of stack at two cards', () => {
+  const values = new Map([['ostoja.settings', '{"look.steady":false}']]);
+  const store = { getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, v), removeItem: k => values.delete(k) };
+  const full = () => {
+    const p = mine({ las: 10 }, { store }), g = p.st.game;
+    g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { wozy: 8 }) };
+    return p;
+  };
+  const check = (p, leather) => {
+    const html = p.see(), edges = pattern => [...html.matchAll(pattern)].length;
+    assert.equal(html.includes('leather-hand'), leather);
+    assert.equal(html.includes('leather-dock'), leather);
+    assert.equal(edges(/class="peek p-k-lipa-las"/g), leather ? 1 : 5);
+    assert.equal(edges(/class="peek p-tb-lupek"/g), leather ? 1 : 5);
+    assert.match(html, /data-good="las" role="img" aria-label="Drewno: 10"/i);
+    assert.match(html, /data-a="sheet:tales" aria-label="Karty rozwoju: 8"/);
+  };
+  const p = full(); assert.equal(p.st.look.leather, false); check(p, false);
+  p.DO.sheet('settings'); p.DO.set('tab=wyglad');
+  assert.match(p.see(), /data-a="set:look\.leather=true" aria-label="Skórzana oprawa kart" aria-pressed="false"/);
+  p.DO.set('look.leather=true'); p.DO.close(); check(p, true); p.a.end();
+  const next = full(); assert.equal(next.st.look.leather, true); check(next, true);
+  next.DO.set('look.leather=false'); check(next, false); next.a.end();
+  assert.equal(JSON.parse(values.get('ostoja.settings'))['look.leather'], false);
+});
 test('20: sound goes in ten steps with its number, 0 is off; the switches are another thing', () => {
   const p = mount(); p.st.tab = 'dzwiek'; p.DO.sheet('settings'); let html = p.see();
   assert.equal(html.match(/type="range" min="0" max="10" step="1"/g).length, 3); assert.match(html, /class="tgl"/); p.st.sound.music = 0; assert.match(p.see(), /class="sv">wył\.</);

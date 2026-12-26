@@ -51,7 +51,8 @@ test('299: what a bot swaps with the bank or on a market day is nowhere on my sc
 for (const visible of [false, true]) test(`300: two others swap: ${visible ? 'with the switch everybody sees the goods' : 'I hear that they did, not what'}`, () => {
   const p = table({ seats: 3, hands: [{}, { las: 1 }, { gory: 1 }], more: { turn: 1, visible } }), g = p.st.game; g.log = [];
   g.s = say(say(g.s, { type: 'offer', player: 1, to: [2], give: { las: 1 }, get: { gory: 1 } }), { type: 'accept', player: 2, offer: g.s.nextOffer }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 2 });
-  p.st.sheet = 'moves'; const w = p.html(); assert.match(w, visible ? /Jagna i Borys wymieniają się: / : /Jagna i Borys wymieniają się surowcami/); assert[visible ? 'match' : 'doesNotMatch'](w, /p-g-(las|gory)/); assert[visible ? 'match' : 'doesNotMatch'](g.feed.map(x => x.html + x.label).join(), /p-g-|1 × /); assert.deepEqual(p.faults, []); p.a.end();
+  assert.match(p.see(), /class="evs moves-frame moves-parchment"[^]*class="exchange"[^]*class="sw_"/);
+  p.st.sheet = 'moves'; const w = p.html(); assert.match(w, visible ? /Jagna i Borys wymieniają się: / : /Jagna i Borys wymieniają się surowcami/); const rows = w.slice(w.indexOf('class="chronicle-turn"')); assert[visible ? 'match' : 'doesNotMatch'](rows, /p-g-(las|gory)/); assert[visible ? 'match' : 'doesNotMatch'](g.feed.map(x => x.html + x.label).join(), /p-g-|1 × /); assert.deepEqual(p.faults, []); p.a.end();
 });
 test('299: one phone for several: the next one to hold it reads nothing of the swap before', async () => {
   const p = table({ seats: 3, people: 1, hands: [{ las: 4 }, { gory: 2 }, {}] }), g = p.st.game; g.veil = false; g.log = []; p.draw(); p.play({ type: 'bank', player: 0, give: 'las', get: 'owce' }); assert.deepEqual(g.feed, []);

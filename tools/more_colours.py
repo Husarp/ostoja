@@ -1,7 +1,7 @@
 """More colours (point 290) from the picked pictures, nothing painted anew. The first six colours of a piece are the same picture with another paint, R = U + colour * G, clipped at 255; from the six the unpainted part U and
 the paint G are worked out for every pixel. For the app's own pictures (houses, shields, ribbons, the cloth of the last pictures) every later colour becomes a file; a piece of the board (the harbours: of all colours, tools/build-round85-ports.py) gets only two pictures for all of
 them: name-x (without its paint) and name-xm (two masks side by side: where paint covers, and where it shines), put together on the phone by pic() in src/board.js.
-Black became navy and white a light grey later (point 374): their pictures are made again in the same way (AGAIN), as files of their own under design/round82-light3/colours, laid over the first ones by the build. So only the other four (KEPT) still show the paint of OLD, and all is worked out from them.
+Black became brown and white a light grey later (points 374 and 432): their pictures are made again in the same way (AGAIN), as files of their own under design/round82-light3/colours, laid over the first ones by the build. So only the other four (KEPT) still show the paint of OLD, and all is worked out from them.
 colours() -> [(letter, dye, roof)] of src/map.js"""
 import os, re
 import numpy as np

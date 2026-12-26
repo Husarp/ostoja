@@ -19,8 +19,22 @@ test('321: the winner keeps the first place and watches; the turn goes on to the
 test('321: a watcher harvests nothing, and nobody waits for them after a seven', () => {
   let s = R.proceed(town(main())); for (let i = 0; i < 40; i++) { s = act(s, 'roll', s.turn); const h = s.last.find(e => e.type === 'harvest'); assert.deepEqual(h.got[0], {}); assert.ok(!s.pending.includes(0)); assert.deepEqual(s.hands[0], {}); s = { ...s, phase: 'main', pending: [], hands: [{}, RICH, RICH] }; s = act(s, 'end', s.turn); }
 });
-test('321: 353: a watcher sees everything, also the goods and cards of the others; whoever plays sees only their own', () => {
-  const s = R.proceed(town(main({ tales: true, awards: true }))), v = R.view(s, 0); assert.deepEqual(v.hands, s.hands); assert.deepEqual(v.tales, s.tales); for (const p of [1, 2]) { const o = R.view(s, p); assert.ok(o.hands.every((h, i) => (h === null) === (i !== p))); assert.ok(o.tales.every((h, i) => (h === null) === (i !== p))); } assert.equal(v.counts[1], 45); assert.ok(v.map.houses.length); assert.equal(v.turn, 1); assert.ok(!('rng' in v));
+test('427: a watcher sees only the current hand as turns change; whoever plays sees only their own', () => {
+  const started = R.proceed(town(main({ tales: true, awards: true })));
+  const s = { ...started, tales: [{}, { wozy: 2 }, { kronika: 1 }] };
+  const v = R.view(s, 0);
+  assert.deepEqual(v.hands, [s.hands[0], s.hands[1], null]);
+  assert.deepEqual(v.tales, [{}, { wozy: 2 }, null]);
+  const next = R.view({ ...s, turn: 2 }, 0);
+  assert.deepEqual(next.hands, [s.hands[0], null, s.hands[2]]);
+  assert.deepEqual(next.tales, [{}, null, { kronika: 1 }]);
+  assert.deepEqual(R.view(R.stop(s), 0).hands, [s.hands[0], null, null]);
+  for (const p of [1, 2]) {
+    const own = R.view(s, p);
+    assert.ok(own.hands.every((h, i) => (h === null) === (i !== p)));
+    assert.ok(own.tales.every((h, i) => (h === null) === (i !== p)));
+  }
+  assert.equal(v.counts[1], 45); assert.ok(v.map.houses.length); assert.equal(v.turn, 1); assert.ok(!('rng' in v));
 });
 test('321: the second one ends a game of three, the places are final; a game of two cannot go on', () => {
   const s = R.proceed(town(main())), end = town({ ...s, phase: 'main', turn: 2 }); assert.equal(end.over.reason, 'cel'); assert.deepEqual(end.over.places, [1, 3, 2]); assert.deepEqual([end.over.winner, end.over.best, end.over.draw], [0, [0], false]); assert.ok(!R.goesOn(end));
@@ -68,7 +82,7 @@ test('321 in a room: the others vote, the host sees how many and decides; the wi
   assert.deepEqual(ask(1), { yes: 0, no: 0, wait: 1, may: false, mine: null }); assert.deepEqual(ask(b), { may: false, mine: null }, 'the winner has no vote'); assert.deepEqual(ask(c), { may: true, mine: null }); for (const id of h.ids_) assert.deepEqual(h.last(id, 'view').view.over.points.map(x => x === null), [true, false, true, true]);
   assert.equal(h.say(b, 'vote', { yes: true }).why, 'bad'); assert.equal(h.say(c, 'vote', { yes: 1 }).why, 'bad'); assert.equal(h.say(c, 'vote', { yes: false }).t, 'ok'); assert.equal(ask(1).no, 1); assert.equal(h.say(c, 'vote', { yes: true }).t, 'ok'); assert.deepEqual([ask(1).yes, ask(1).no, ask(1).wait, ask(c).mine], [1, 0, 0, true]);
   for (const t of ['on', 'stop']) assert.equal(h.say(c, t).why, 'host'); h.restart(); h.room.lost(c); h.room.arrive(c); assert.equal(h.last(c, 'room').ask.mine, true, 'back after a break: the vote stands'); assert.equal(h.last(c, 'view').view.over.open, true);
-  assert.equal(h.say(1, 'on').t, 'ok'); assert.equal(h.room.data.phase, 'game'); assert.equal(ask(1), undefined); const v = h.last(b, 'view').view; assert.equal(v.over, null); assert.equal(v.won[0].player, 1); assert.deepEqual(v.hands, h.room.data.state.hands, 'the winner sees all hands'); assert.deepEqual(h.last(c, 'view').view.hands.map(Boolean), [false, false, true, false], 'whoever plays only their own'); assert.equal(h.say(b, 'hold', { on: true }).why, 'phase'); assert.equal(h.say(b, 'vote', { yes: true }).why, 'phase');
+  assert.equal(h.say(1, 'on').t, 'ok'); assert.equal(h.room.data.phase, 'game'); assert.equal(ask(1), undefined); const v = h.last(b, 'view').view; assert.equal(v.over, null); assert.equal(v.won[0].player, 1); assert.deepEqual(v.hands, h.room.data.state.hands.map((hand, i) => i === 1 || i === v.turn ? hand : null), 'the winner sees the active hand'); assert.deepEqual(h.last(c, 'view').view.hands.map(Boolean), [false, false, true, false], 'whoever plays only their own'); assert.equal(h.say(b, 'hold', { on: true }).why, 'phase'); assert.equal(h.say(b, 'vote', { yes: true }).why, 'phase');
   h.room.data.state = { ...h.room.data.state, target: 6 }; h.play(); const { over } = h.room.data.state; assert.equal(over.places[1], 1); assert.equal(over.winner, 1); assert.ok(over.points.every(Number.isInteger)); assert.equal(h.last(c, 'view').view.over.points.includes(null), false); assert.equal(h.say(1, 'again').t, 'ok'); assert.deepEqual(h.faults, []);
 });
 test('383: what somebody said is secret in the data too: the host gets only counts, the others nothing at all, not even that somebody voted; bots do not count', () => {
@@ -81,10 +95,10 @@ test('321 in a room: the host says it is over, at once or later; then everybody 
   const h = table(2, 2); h.win(1); assert.equal(h.say(1, 'stop').t, 'ok'); assert.equal(h.room.data.phase, 'over'); assert.ok(h.last(2, 'view').view.over.points.every(Number.isInteger)); assert.equal(h.last(1, 'room').ask, undefined); assert.equal(h.say(1, 'on').why, 'phase');
   const k = table(2, 2); assert.equal(k.say(1, 'stop').why, 'phase', 'not in a game nobody has won'); k.win(1); k.say(1, 'on'); assert.equal(k.say(2, 'stop').why, 'host'); assert.equal(k.say(1, 'stop').t, 'ok'); assert.equal(k.room.data.phase, 'over'); assert.equal(k.room.data.state.over.reason, 'koniec'); assert.equal(k.room.data.state.over.places[1], 1); assert.deepEqual([...h.faults, ...k.faults], []);
 });
-test('321 in a room: somebody leaves; only bots would play on: that was it; alone with bots there is nothing to vote about', () => {
+test('321, 463 in a room: leaving a vote still finishes it; if only bots would play on the game waits', () => {
   const h = table(2, 2); h.win(1); h.say(1, 'leave'); assert.equal(h.last(2, 'room').ask, undefined, 'only the winner is left'); assert.ok(h.last(2, 'view').view.over.points.every(Number.isInteger));
-  const k = table(2, 2); k.win(1); k.say(1, 'on'); k.say(1, 'leave'); assert.equal(k.room.data.phase, 'over'); assert.equal(k.last(2, 'view').view.over.reason, 'koniec');
-  const w = table(2, 2); w.win(0); assert.equal(w.last(2, 'room').ask.may, true); w.say(2, 'vote', { yes: true }); w.say(1, 'on'); assert.equal(w.room.data.phase, 'game', 'the host has won and lets the others play'); w.say(2, 'leave'); assert.equal(w.room.data.phase, 'over');
+  const k = table(2, 2); k.win(1); k.say(1, 'on'); k.say(1, 'leave'); assert.equal(k.room.data.phase, 'game'); assert.equal(k.last(2, 'room').paused, true); k.room.arrive(1); assert.equal(k.last(2, 'room').paused, undefined);
+  const w = table(2, 2); w.win(0); assert.equal(w.last(2, 'room').ask.may, true); w.say(2, 'vote', { yes: true }); w.say(1, 'on'); assert.equal(w.room.data.phase, 'game', 'the host has won and lets the others play'); w.say(2, 'leave'); assert.equal(w.room.data.phase, 'game'); assert.equal(w.last(1, 'room').paused, true); w.room.arrive(2); assert.equal(w.last(1, 'room').paused, undefined);
   const one = table(1, 3); one.win(0); assert.equal(one.last(1, 'room').ask, undefined, 'won against bots'); assert.ok(one.last(1, 'view').view.over.points.every(Number.isInteger)); assert.deepEqual([...h.faults, ...k.faults, ...w.faults, ...one.faults], []);
 });
 test('283, 321: after a win nobody comes in, so nobody new gets a vote or a seat; the vote and the ones who left survive a restart', () => {

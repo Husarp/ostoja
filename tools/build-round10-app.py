@@ -7,6 +7,7 @@ PARTS = next(p for p in (f'{D}round10/page/', f'{D}round9/page/') if os.path.exi
 shutil.rmtree(P + 'ui', ignore_errors=True); os.makedirs(P + 'ui'); shutil.rmtree(P + 'parts', ignore_errors=True)
 shutil.copytree(PARTS + 'parts', P + 'parts', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa', 'wies'))]); shutil.copy(PARTS + 'parts.js', P)
 for n, f in (('zlodziej', 'zlodziej-x0'), ('rycerz', 'rycerz-x0')): im = Image.open(f'{D}round6/page/{f}.webp'); im.thumbnail((120, 200)); im.save(f'{P}ui/{n}.webp', quality=90)
+for n in ('waiting-oak.svg', 'player-palette.png', 'moves-frame.webp', 'history-hourglass.webp', 'build-hammer.webp', 'hand-leather.webp'): shutil.copy(f'{S}ui/{n}', f'{P}ui/{n}')
 # ---- the island (src/ui/view.js): the new sky's pictures beside the board parts, and the twice as large ones for the closest zoom (big/, loaded when asked for)
 sky = {f[:-5]: Image.open(f'{D}round17/sky-parts/{f}').size for f in sorted(os.listdir(f'{D}round17/sky-parts')) if f.endswith('.webp')}
 for n in sky: shutil.copy(f'{D}round17/sky-parts/{n}.webp', P + 'parts')
@@ -17,7 +18,7 @@ for f in sorted(os.listdir(f'{D}round28/parts')):
 shutil.rmtree(P + 'big', ignore_errors=True); shutil.copytree(PARTS + 'big', P + 'big', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa', 'wies'))])
 village = {}      # the picked village (round 39), in place of the first one: on grass, on a mountain, in the forest
 for f in sorted(os.listdir(f'{D}round39/parts')): village[f[:-5]] = Image.open(f'{D}round39/parts/{f}').size; shutil.copy(f'{D}round39/parts/{f}', P + 'parts'); shutil.copy(f'{D}round39/big/{f}', P + 'big')
-R82 = f'{D}round82-light3/colours/'; [shutil.copy(f'{R82}{d}/{f}', P + d) for d in ('parts', 'big') for f in os.listdir(R82 + d)]      # the white and the navy of today (tools/more_colours.py), in place of the first white and black
+R82 = f'{D}round82-light3/colours/'; [shutil.copy(f'{R82}{d}/{f}', P + d) for d in ('parts', 'big') for f in os.listdir(R82 + d)]      # the light grey and brown of today (tools/more_colours.py), in place of the first white and black
 shutil.rmtree(P + 'far', ignore_errors=True); far = far_parts.build(P + 'parts', P + 'far')      # the plain ones for the island seen from far
 # the later colours of houses, towns and harbours: two pictures a piece for all of them (tools/more_colours.py); their sizes are known by name, but not listed: nothing of that name is there to load
 R79 = f'{D}round79-colours/'; dyed = {f[:-5]: list(Image.open(f'{R79}parts/{f}').size) for f in sorted(os.listdir(R79 + 'parts'))}; [shutil.copy(f'{R79}{d}/{n}.webp', P + d) for d in ('parts', 'big', 'far') for n in dyed]; far += list(dyed); later = {f'{n[:-2]}-{i}': dyed[n] for n in dyed if n.endswith('-x') for i in range(6, len(more_colours.colours()))}
@@ -83,7 +84,8 @@ for f in sorted(os.listdir(R79 + 'a')): shutil.copy(R79 + 'a/' + f, P + 'a'); w,
 for n in ('c-uczta',): x, y, w, h = meta[n]; css += f'.ost .at-{n}{{left:{x * 100:.2f}%;top:{y * 100:.2f}%;width:{w * 100:.2f}%}}\n'
 for n, cap in (('1', 110), ('2', 110), ('on', 90), ('off', 90), ('row', 45), ('kw', 0), ('gal', 0)):      # --h is the height of the solid body, uneven ends hang outside the box; cap = how much of each end keeps its shape
     W, H1, x0, y0, x1, y1 = take(f'kamien-{n}'); bh = y1 - y0; q = lambda v: f'calc(var(--h)*{v / bh:.4f})'; pos = f"content:'';position:absolute;z-index:-1;pointer-events:none;inset:{q(-y0)} {q(x1 - W)} {q(y1 - H1)} {q(-x0)}"; pic = f'url(a/kamien-{n}.webp)'
-    css += f'.ost .x-{n}::before{{{pos};border:solid transparent;border-width:0 {q(cap)};border-image:{pic} 0 {cap} fill stretch}}\n' if cap else f'.ost .x-{n}{{--bw:{(x1 - x0) / bh:.4f}}}.ost .x-{n}::before{{{pos};background:{pic} center/100% 100% no-repeat}}\n'
+    width_targets = f'.ost .x-{n}' + (',.ost .hand.leather-hand' if n == 'kw' else '')
+    css += f'.ost .x-{n}::before{{{pos};border:solid transparent;border-width:0 {q(cap)};border-image:{pic} 0 {cap} fill stretch}}\n' if cap else f'{width_targets}{{--bw:{(x1 - x0) / bh:.4f}}}.ost .x-{n}::before{{{pos};background:{pic} center/100% 100% no-repeat}}\n'
 for cls, n, t, r, k in (('pn-okno', 'p-kamien', 110, 110, .4), ('pn-maly', 'p-kamien', 110, 110, .26), ('pn-zwoj', 'p-zwoj', 72, 70, .4)):
     take(n); css += f".ost .{cls}{{position:relative;isolation:isolate}}.ost .{cls}::before{{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border:solid transparent;border-width:{t * k:.1f}px {r * k:.1f}px;border-image:url(a/{n}.webp) {t} {r} fill stretch}}\n"
 open(P + 'app.css', 'w').write(css + open(f'{S}ui/app.css').read() + open(f'{S}ui/view.css').read() + open(f'{S}ui/dice3d.css').read() + open(L21 + 'icons-painted.css').read())

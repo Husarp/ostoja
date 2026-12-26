@@ -31,7 +31,7 @@
     };
     const nick = n => `<p${wide(n) ? ' class="long"' : ''}>${n}</p>`, time = ms => { const m = Math.max(1, Math.round(ms / 60_000)), h = Math.floor(m / 60); return h ? say('sum.hours', { h, m: m % 60 }) : say('sum.minutes', { n: m }); };
     // Everybody in order: { t: seat, p: points, place }. The winner first; the same points are the same place.
-    const ranks = () => { const all = each(G()), w = G().s.over?.winner, key = t => (t === w ? 1e6 : 0) + all[t]; return all.map((p, t) => ({ t, p, place: G().s.over?.places?.[t] ?? 1 + all.filter((_, q) => key(q) > key(t)).length })).sort((a, b) => a.place - b.place || a.t - b.t); };
+    const ranks = () => { const all = each(G()), w = G().s.over?.winner, key = t => (t === w ? 1e6 : 0) + all[t]; return all.map((p, t) => ({ t, p, place: G().s.over?.places?.[t] ?? 1 + all.filter((_, q) => key(q) > key(t)).length })).filter(({ t }) => !R.removed(G().s, t)).sort((a, b) => a.place - b.place || a.t - b.t); };
     function summary() {
       const g = G(), s = g.s, names = g.real || g.names;
       const why = { zasieg: 'end.reach', zastoj: 'end.still', poddanie: 'end.gaveup' }[s.over.reason], rounds = Math.max(1, s.round - 1);

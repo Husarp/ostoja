@@ -11,12 +11,35 @@ function app(radio, name, { store = memory({ 'ostoja.name': name }), why = null,
 }
 test('without the plugin (a browser, an older app) the way is not shown', () => { const a = app(null, 'Ola'); a.tap('go:online'); assert.doesNotMatch(a.html(), /Bluetooth|linkby/); a.stop(); });
 test('a room for phones around: created, found by the name of its host, the door, the game, the way back after a restart, the host leaves and the other one leads', async () => {
-  const radio = nearRadio(), a = app(radio, 'Ola'); let b = app(radio, '<b>Kuba'); a.tap('go:online'); assert.equal(a.radio.asked.length, 0, 'no question before somebody starts to play this way'); a.tap('linkby:near'); for (const x of ['newroom', 'tojoin', 'rename', 'linkby:web']) assert.ok(a.html().includes(`data-a="${x}"`)); assert.doesNotMatch(a.html(), /obok siebie|Wi-|hotspot/i); a.tap('newroom'); assert.equal(a.radio.asked.length, 0); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room');
+  const radio = nearRadio(), a = app(radio, 'Ola'); let b = app(radio, '<b>Kuba'); try { a.tap('go:online'); assert.equal(a.radio.asked.length, 0, 'no question before somebody starts to play this way'); a.tap('linkby:near'); for (const x of ['newroom', 'tojoin', 'rename', 'linkby:web']) assert.ok(a.html().includes(`data-a="${x}"`)); assert.doesNotMatch(a.html(), /obok siebie|Wi-|hotspot/i); a.tap('newroom'); assert.equal(a.radio.asked.length, 0); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room');
   assert.match(a.html(), /Pokój prowadzi<\/small><b class="nme">Ola/); assert.doesNotMatch(a.html(), /Kod pokoju|class="qr"|copycode/); const { code } = JSON.parse(a.store.getItem('ostoja.near.room'));
-  b.tap('go:online'); b.tap('linkby:near'); b.tap('tojoin'); assert.match(b.html(), /Szukam pokoi/); await until(() => b.html().includes(`data-a="goin:${code}"`), 'the room is seen'); assert.match(b.html(), /Ola/); b.tap(`goin:${code}`); await until(() => /Czekasz, aż Ola/.test(b.html()), 'he waits at the door'); assert.equal(b.radio.looking, false);
-  await until(() => /data-a="letin:/.test(a.html()), 'the door'); assert.match(a.html(), /&#60;b&#62;Kuba|chce dołączyć/); await letIn(a); await until(() => b.st.screen === 'lobby', 'he is in'); assert.doesNotMatch(b.html(), /Na innych telefonach/); await until(() => /data-a="launch"/.test(a.html()), 'two are enough'); a.tap('launch'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the game');
+  b.tap('go:online'); b.tap('linkby:near'); b.tap('tojoin'); assert.match(b.html(), /Pokoje w pobliżu/); assert.match(b.html(), /role="status">Szukam pokoi/); assert.doesNotMatch(b.html(), /class="code"/); await until(() => b.html().includes(`data-a="goin:${code}"`), 'the room is seen'); assert.match(b.html(), /Ola/); assert.doesNotMatch(b.html(), /U kogo grasz/); b.tap(`goin:${code}`); await until(() => /Czekasz, aż Ola/.test(b.html()), 'he waits at the door'); assert.equal(b.radio.looking, false);
+  await until(() => /data-a="letin:/.test(a.html()), 'the door'); assert.match(a.html(), /&#60;b&#62;Kuba|chce dołączyć/); await letIn(a); await until(() => b.st.screen === 'lobby', 'he is in'); assert.doesNotMatch(b.html(), /Na innych telefonach|Pokoje w pobliżu|class="code"/); assert.equal((b.html().match(/class="plot /g) || []).length, 9); await until(() => /data-a="launch"/.test(a.html()), 'two are enough'); a.tap('launch'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the game');
   const { store } = b, seat = b.st.game.s.me; b.stop(); b = app(radio, '', { store }); assert.match(b.html(), /Wróć do pokoju/); b.tap('resume'); await until(() => b.st.screen === 'game', 'back in the game'); assert.equal(b.st.game.s.me, seat);
-  a.DO.sheet('quit'); a.draw(); assert.match(a.html(), /gospodarzem zostanie &#60;b&#62;Kuba|gospodarzem zostanie .*Kuba/); assert.match(a.html(), /Gra potoczy się dalej/); a.tap('quit'); await until(() => /Teraz ty jesteś gospodarzem/.test(b.st.game.say), 'he hears that he leads'); assert.equal(b.st.screen, 'game'); assert.equal(b.st.sheet, null); assert.equal(a.st.screen, 'menu'); await until(() => !a.radio.label, 'nothing is shown any more'); b.DO.sheet('quit'); b.draw(); assert.match(b.html(), /Nikogo innego nie ma/); assert.deepEqual([...a.faults, ...b.faults], []); a.stop(); b.stop();
+  a.DO.sheet('quit'); a.draw(); assert.match(a.html(), /Gospodarzem zostanie .*Kuba/); assert.match(a.html(), /Zachowasz swoje miejsce i budowle/); a.tap('quit');
+  await until(() => /Teraz ty jesteś gospodarzem/.test(b.st.game.say), 'he hears that he leads'); assert.equal(b.st.screen, 'game'); assert.equal(b.st.sheet, null); assert.equal(a.st.screen, 'menu');
+  await until(() => !a.radio.label, 'the first phone stops hosting');
+  await until(() => /Wróć do pokoju/.test(a.html()), 'the original host can return');
+  a.tap('resume'); await until(() => a.st.screen === 'game' && !b.st.game.seats[0].away, 'the host returned to the original seat');
+  assert.equal(a.st.game.s.me, 0); assert.deepEqual([...a.faults, ...b.faults], []);
+  } finally { a.stop(); b.stop(); }
+});
+test('462: two Bluetooth hosts can be nearby and only the selected host gets a request', async () => {
+  const radio = nearRadio(), a = app(radio, 'Ola'), b = app(radio, 'Kuba'), guest = app(radio, 'Iga');
+  try {
+    for (const host of [a, b]) for (const action of ['go:online', 'linkby:near', 'newroom', 'host']) host.tap(action);
+    await until(() => [a, b].every(host => host.st.screen === 'lobby'), 'both rooms are open');
+    const codes = [a, b].map(host => JSON.parse(host.store.getItem('ostoja.near.room')).code);
+    for (const action of ['go:online', 'linkby:near', 'tojoin']) guest.tap(action);
+    await until(() => codes.every(code => guest.html().includes(`data-a="goin:${code}"`)), 'both rooms are found');
+    assert.doesNotMatch(guest.html(), /class="code"/);
+    assert.deepEqual([a, b].map(host => /data-a="letin:/.test(host.html())), [false, false]);
+    guest.tap(`goin:${codes[1]}`);
+    await until(() => /data-a="letin:/.test(b.html()), 'only Kuba is asked');
+    assert.doesNotMatch(a.html(), /data-a="letin:/);
+    await letIn(b);
+    await until(() => guest.st.screen === 'lobby', 'the guest is in the shared lobby');
+  } finally { a.stop(); b.stop(); guest.stop(); }
 });
 test('no permission: said in plain words where it is needed, asked again only by a button', async () => {
   const radio = nearRadio(), a = app(radio, 'Ola', { why: 'denied' }); a.tap('go:online'); a.tap('linkby:near'); a.tap('tojoin'); await until(() => /Urządzenia w pobliżu/.test(a.html()), 'the words'); const n = a.radio.asked.length; a.draw(); a.draw(); await sleep(5); assert.equal(a.radio.asked.length, n); a.radio.why = null; a.tap('lookagain'); await until(() => a.radio.looking, 'it looks');

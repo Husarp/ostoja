@@ -20,11 +20,40 @@ test('282: a new room asks for the rules only; how many points it takes is a spa
 });
 test('282, 288: the waiting room shows every seat, bots come and go, the points follow who is there, my colour has a button with words', async () => {
   const p = mount(), code = await host(p); assert.match(p.html(), /8 wolnych miejsc/); assert.equal(p.html().match(/data-a="addbot:/g).length, 8); p.tap('sheet:terms'); assert.match(p.html(), /10 przy 2 graczach/); p.tap('close'); await addBots(p, 1, 2, 3); assert.match(p.html(), /5 wolnych miejsc/); p.tap('sheet:terms'); assert.match(p.html(), /8 przy 4 graczach/); p.tap('close'); assert.equal(relay.rooms.get(code).room.data.seats.length, 9);
-  assert.equal(p.html().match(/data-a="hues:0"/g).length, 1, 'one button for it'); assert.doesNotMatch(p.html(), /i-pedzel/); assert.match(p.html(), /data-a="hues:0"[^>]*><i class="p-dom-r"><\/i><span>Mój kolor/); p.tap('hues:0'); p.tap('dye:4'); await until(() => relay.rooms.get(code).room.data.seats[0].hue === 4, 'the colour'); const q = mount(); q.tap('go:setup'); q.tap('toroom'); assert.match(q.html(), /data-a="hues:0"[^>]*><i class="p-dom-\w+"><\/i><span>Mój kolor/);
+  assert.equal(p.html().match(/data-a="hues:0"/g).length, 1, 'one button for it'); assert.doesNotMatch(p.html(), /i-pedzel/); assert.match(p.html(), /data-a="hues:0"[^>]*><i class="p-player-palette" aria-hidden="true"><\/i><span>Mój kolor/); p.tap('hues:0'); p.tap('dye:4'); await until(() => relay.rooms.get(code).room.data.seats[0].hue === 4, 'the colour'); const q = mount(); q.tap('go:setup'); q.tap('toroom'); assert.match(q.html(), /data-a="hues:0"[^>]*><i class="p-player-palette" aria-hidden="true"><\/i><span>Mój kolor/);
+});
+test('438, 439: the host adds and colours a bot, and a guest knocks before claiming its colour', async () => {
+  const a = mount(), code = await host(a), b = guest('Kuba'), data = () => relay.rooms.get(code).room.data;
+  await addBots(a, 2);
+  a.tap('pick:2'); a.tap('hues:2');
+  assert.match(a.html(), /Kolor bota/);
+  assert.doesNotMatch(a.html(), /data-a="dye:0"/, 'the host keeps their colour');
+  a.tap('dye:5');
+  await until(() => data().seats[2].hue === 5, 'the bot changed colour');
+  assert.equal(a.store.getItem('ostoja.hue'), null, 'the bot choice does not change the host preference');
+  knock(b, code);
+  await until(() => data().door.length === 1, 'the guest is waiting');
+  assert.equal(data().people.length, 1);
+  await letIn(a);
+  await until(() => b.st.screen === 'lobby', 'the guest was admitted');
+  assert.doesNotMatch(b.html(), /data-a="addbot:/, 'only the host adds bots');
+  const oldHue = data().seats[1].hue;
+  b.tap('hues:1'); b.tap('dye:5');
+  await until(() => data().seats[1].hue === 5, 'the guest got the bot colour');
+  assert.equal(data().seats[2].hue, oldHue, 'the bot got the colour the guest freed');
+});
+test('439: on one phone the host can also choose a bot colour', () => {
+  const p = mount();
+  p.tap('go:setup'); p.tap('toroom'); p.tap('level:1'); p.tap('hues:1');
+  assert.doesNotMatch(p.html(), /data-a="dye:0"/);
+  p.tap('dye:5');
+  assert.deepEqual(p.st.set.hues.slice(0, 2), [0, 5]);
+  p.tap('hues:0'); p.tap('dye:5');
+  assert.deepEqual(p.st.set.hues.slice(0, 2), [5, 0]);
 });
 test('283: the host is asked over whatever lies open, one after the other; a tap that comes too early decides nothing', async () => {
   const a = mount(), code = await host(a), b = guest('<b>Kuba'), c = guest('Zosia'); a.tap('rename'); a.st.nick = 'Olga'; knock(b, code); await until(() => /letin:/.test(a.html()), 'the question'); knock(c, code); await until(() => /Czeka jeszcze: 1/.test(a.html()), 'both'); assert.match(a.html(), /class="nick"/, 'the name is still being typed'); assert.match(a.html(), /&#60;b&#62;?Kuba|b Kuba/);
-  assert.match(b.html(), /Czekasz, aż Ola cię wpuści/); const id = /letin:(\d+)/.exec(a.html())[1]; a.tap(`letin:${id}`); await sleep(20); assert.equal(b.st.screen, 'join', 'too early'); await letIn(a, false); await until(() => /nie wpuścił cię/.test(b.html()), 'refused'); assert.equal(b.st.screen, 'join');
+  assert.match(b.html(), /Czekasz, aż Ola cię wpuści/); assert.match(b.html(), /<img class="waiting-oak" src="ui\/waiting-oak.svg" width="78" height="78" alt="">/); const id = /letin:(\d+)/.exec(a.html())[1]; a.tap(`letin:${id}`); await sleep(20); assert.equal(b.st.screen, 'join', 'too early'); await letIn(a, false); await until(() => /nie wpuścił cię/.test(b.html()), 'refused'); assert.equal(b.st.screen, 'join');
   assert.match(a.html(), /Zosia/); a.tap(/data-a="(letin:\d+)"/.exec(a.html())[1]); assert.equal(c.st.screen, 'join', 'a second tap does not let the next one in'); await letIn(a); await until(() => c.st.screen === 'lobby', 'in'); assert.doesNotMatch(a.html(), /letin:/); assert.equal(a.st.sheet, 'name'); a.tap('named');
   b.tap('close'); b.tap('enter'); await until(() => /Niedawno była odmowa/.test(b.html()), 'a little later'); b.tap('close');
   // removed with the tick: banned, also for the next question
@@ -34,7 +63,7 @@ test('375, 376: nobody is let in while the ban is ticked; with nine at the table
   const a = mount(), code = await host(a), b = guest('Kuba'), c = guest('Zosia'), d = guest('Iga'), data = () => relay.rooms.get(code).room.data; knock(b, code); await until(() => /letin:/.test(a.html()), 'the question');
   assert.doesNotMatch(a.html(), /Zwolnij miejsce/); a.tap('set:ban=true'); assert.doesNotMatch(a.html(), /data-a="letin:/); assert.match(a.html(), /data-a="none"[^>]*>(<i[^>]*><\/i>)?Wpuść/); a.tap('set:ban=false'); await letIn(a); await until(() => b.st.screen === 'lobby', 'in');
   a.tap('pick:1'); assert.match(a.html(), /Usuń z pokoju/); assert.doesNotMatch(a.html(), /Zwolnij miejsce/); a.tap('close'); await addBots(a, 2, 3, 4, 5, 6, 7, 8); a.tap('pick:2'); assert.match(a.html(), /Usuń bota/); a.tap('close');
-  knock(c, code); await until(() => /data-a="freeing"/.test(a.html()), 'nine and one more'); assert.doesNotMatch(a.html(), /data-a="letin:/); a.tap('freeing'); assert.equal(a.html().match(/data-a="vacate:/g).length, 8, 'everybody but the host'); a.tap('unfree'); a.tap('freeing'); await sleep(420); a.tap('vacate:b4'); await until(() => /letin:/.test(a.html()), 'a free seat'); await letIn(a); await until(() => c.st.screen === 'lobby', 'in'); assert.equal(data().seats[4].who, data().people[2].id, 'on the seat of that bot');
+  knock(c, code); await until(() => /data-a="freeing"/.test(a.html()), 'nine and one more'); assert.doesNotMatch(a.html(), /data-a="letin:/); a.tap('freeing'); assert.equal(a.html().match(/data-a="vacate:/g).length, 8, 'everybody but the host'); assert.doesNotMatch(a.html(), /data-a="vacate:p1"/); a.tap('unfree'); a.tap('freeing'); await sleep(420); a.tap('vacate:b4'); await until(() => /letin:/.test(a.html()), 'a free seat'); await letIn(a); await until(() => c.st.screen === 'lobby', 'in'); assert.equal(data().seats[4].who, data().people[2].id, 'on the seat of that bot');
   knock(d, code); await until(() => /data-a="freeing"/.test(a.html()), 'full again'); a.tap('freeing'); await sleep(420); a.tap(`vacate:p${data().people[1].id}`); await until(() => /Gospodarz zwolnił/.test(b.html()), 'he is out'); await letIn(a); await until(() => d.st.screen === 'lobby', 'in'); assert.equal(data().seats[1].who, data().people[2].id); for (const p of [a, c, d]) assert.deepEqual(p.faults, []);
 });
 test('372, 380: a game on this phone: people and bots take their places in the room, each where the finger was', () => {

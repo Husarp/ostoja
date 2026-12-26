@@ -104,7 +104,7 @@
     const at = v => { const [tab, name, k] = v.split(':'), t = T()[tab]; return { tab, k, o: t[name], other: t[name === 'give' ? 'get' : 'give'], give: name === 'give' }; };
     const ask = (give, get, done) => { const t = T(); if (!now()) return c.note(say('dice.first')); if (!open()) { c.note(most()); return c.nudge(); } if (R.again(G().s, me(), give, get)) { c.note(say('offers.same')); return c.nudge(); } Object.assign(t, { make: false, note: '' }); act({ type: 'offer', to: R.partners(G().s, me()), give, get }, done); };
     const actions = {
-      tab(k) { const t = T(); Object.assign(t, { tab: k, make: false, note: '', seen: null }); settle(); },
+      tab(k) { const t = T(); Object.assign(t, { tab: k, make: false, note: '', seen: null }); if (!G().lesson) settle(); },
       plus(v) {
         const { tab, k, o, other, give } = at(v), hand = my(), n = o[k] || 0, no = (key, more) => { c.note(say(key, { good: NAMES[k], ...more })); c.nudge(); }; T().note = '';
         if (k === 'any') { if (n < Math.min(R.ANY, give ? sum(hand) : R.ANY)) { for (const x of GOODS) delete o[x]; o.any = n + 1; } else no('no.more'); return; }

@@ -30,7 +30,7 @@ test('the pictures of the fields: all of them are used, evenly, and never the sa
   for (const [t, n] of Object.entries(LOOKS)) { const l = Object.values(seen[t]), mean = l.reduce((x, y) => x + y) / n; assert.equal(l.length, n, t); for (const x of l) assert.ok(Math.abs(x / mean - 1) < .25, `${t} ${l}`); } assert.ok(Math.abs(glades / ground - 1) < .15, `${glades} glades, ${ground} meadows`);
 });
 test('every field an island may name has its picture, small and twice as large; an older saved game keeps its fields', async () => {
-  const { existsSync } = await import('node:fs'), page = new URL('../design/round10/page/', import.meta.url); await import('../design/round10/page/parts.js'); await import('../design/round85-ports5/app/sizes.js'); const names = new Set(); every(o => { for (const c of make(o).cells) names.add(c.t + c.v); }); assert.ok(names.has('zboze2') && !names.has('zboze3'));
+  const { existsSync } = await import('node:fs'), page = new URL('../design/round10/page/', import.meta.url); await import('../design/round10/page/parts.js'); await import('./test-fixtures/harbour-sizes.js'); const names = new Set(); every(o => { for (const c of make(o).cells) names.add(c.t + c.v); }); assert.ok(names.has('zboze2') && !names.has('zboze3'));
   for (const n of names) { assert.ok(OSTOJA_PARTS[n], n); for (const d of ['parts', 'big']) assert.ok(existsSync(new URL(`${d}/${n}.webp`, page)), `${d}/${n}`); }
   const old = { cells: [0, 1].map(v => ({ t: 'zboze', v })) }; assert.deepEqual(OstojaMap.fresh(old).cells.map(c => c.v), [0, 1]);
 });

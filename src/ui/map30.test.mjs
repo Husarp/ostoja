@@ -1,5 +1,5 @@
 // Review 4, points 1 to 9: the map (only a new town may move it: src/ui/round58.test.mjs). First the app's part of it (taps, signs, what shines, that nothing moves by itself) on a view that only writes down what it is told; then the view itself (src/ui/view.js) on an empty screen.
-import test from 'node:test'; import assert from 'node:assert/strict'; import './in-polish.mjs'; import { readFileSync, readdirSync } from 'node:fs'; import '../map.js'; import '../roads.js'; import '../glow.js'; import '../board.js'; import '../scene.js'; import '../sea.js'; import '../sky.js'; import '../../design/round10/page/parts.js'; import '../../design/round85-ports5/app/sizes.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import './in-polish.mjs'; import { readFileSync, readdirSync } from 'node:fs'; import '../map.js'; import '../roads.js'; import '../glow.js'; import '../board.js'; import '../scene.js'; import '../sea.js'; import '../sky.js'; import '../../design/round10/page/parts.js'; import '../test-fixtures/harbour-sizes.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 const quiet = canvas => new Proxy({ canvas }, { get: (t, k) => k in t ? t[k] : /^create.*(Gradient|Pattern)$/.test(k) ? () => ({ addColorStop() {} }) : /ImageData$/.test(k) ? (a, b, c, d) => ({ data: new Uint8ClampedArray((c ?? a) * (d ?? b) * 4) }) : k === 'measureText' ? () => ({ width: 1 }) : () => {} });
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, children: [], on: {}, width: 300, height: 150, innerHTML: '', offsetWidth: 314, offsetHeight: 620, getContext() { return this.g ??= quiet(this); }, addEventListener(k, f) { this.on[k] = f; }, append(...c) { for (const x of c) { x.parent = this; this.children.push(x); } }, appendChild() {}, replaceChildren(...c) { this.children = []; this.append(...c); }, insertBefore(c) { (this.put ??= []).push(c); }, remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); }, setPointerCapture() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 0 }), contains: () => true, get firstChild() { return this.children[0]; } });
 for (const n of [1, 2, 3]) for (const t of '012345l') OSTOJA_PARTS[`wies${n}-${t}`] = [136, 90];      // the village of round 39
@@ -210,6 +210,90 @@ test('103: sun and moon glide on canvases of their own, moved and not painted; t
 test('103: after a new game the pictures are loaded a few at a time, and with a Worker none of the large ones on the page', () => withWorker(async () => {
   const made = [], were = globalThis.Image; globalThis.Image = class { constructor() { made.push(this); } set src(v) { this.name = v; setTimeout(() => this.onload(), 1); } }; globalThis.OSTOJA_BIG = Array.from({ length: 185 }, (_, i) => `gross${i}`); globalThis.OSTOJA_FAR = Array.from({ length: 40 }, (_, i) => `fern${i}`);
   try { const s = screen(); s.V.set(isle(9, 'duza')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); let most = 0; for (let i = 0, n = 0; i < 90; i++) { await tick(10); most = Math.max(most, made.length - n); n = made.length; } assert.ok(most <= 8, `${most} at once`); assert.ok(!made.some(i => i.name.startsWith('big/')), 'the Worker has those'); s.off.abort(); } finally { globalThis.Image = were; delete globalThis.OSTOJA_BIG; delete globalThis.OSTOJA_FAR; }
+}));
+
+// An image distinct from its base-size copy, so tests can see which atlas
+// supplied the real drawing and which paths never ask for the large image.
+async function withLargeArt(run) {
+  const prior = globalThis.Image, priorBig = globalThis.OSTOJA_BIG, requested = [];
+  globalThis.OSTOJA_BIG = ['las0', 'las1', 'las2', 'las3', 'glina2', 'wies1-0', 'wies2-0', 'wies3-0', 'miasto0-0', 'not-used'];
+  globalThis.Image = class {
+    set src(url) {
+      this.name = url;
+      if (url.startsWith('big/')) requested.push(url);
+      const n = url.split('/')[1].replace(/\.webp$/, '');
+      const [w, h] = OSTOJA_PARTS[n] || [60, 60];
+      this.width = w * 2; this.height = h * 2;
+      queueMicrotask(() => this.onload?.());
+    }
+  };
+  try { await run(requested); }
+  finally { globalThis.Image = prior; globalThis.OSTOJA_BIG = priorBig; }
+}
+const nearAndFar = () => {
+  const map = isle(43, 'ogromna', 'dluga');
+  const left = map.cells.reduce((a, b) => a.q < b.q ? a : b), right = map.cells.reduce((a, b) => a.q > b.q ? a : b);
+  for (const cell of map.cells) if (cell.t === 'las') cell.v = 1;
+  Object.assign(left, { t: 'las', v: 0 }); Object.assign(right, { t: 'las', v: 2 });
+  return { map, left, right };
+};
+const waitZoom = async ready => {
+  for (let i = 0; i < 80 && !ready(); i++) await tick(8);
+  assert.ok(ready(), 'the sharp region is ready');
+};
+test('497: a healthy Worker handles close zoom without loading large images on the page, then construction loads only its patch', () => withWorker(() => withLargeArt(async got => {
+  let env;
+  const prior = globalThis.OstojaPlacing;
+  globalThis.OstojaPlacing = { board(o) { env = o; return { shown: s => s, stop: () => [] }; } };
+  const s = screen(), { V } = s, { map, left } = nearAndFar();
+  const neighbour = map.cells.find(c => Object.values(OstojaMap.STEP).some(([q, r]) => c.q === left.q + q && c.r === left.r + r));
+  Object.assign(neighbour, { t: 'glina', v: 2 });
+  try {
+    V.set(map);
+    const w = workers.at(-1), sharp = () => w.jobs.find(o => o.kind === 'pieces' && o.big);
+    w.say({ ready: true }); w.answer(w.jobs[0]);
+    V.look(...B.centre(left), 2.8);
+    await waitZoom(sharp);
+    const piece = sharp(); w.answer(piece);
+    await tick(60);
+    assert.deepEqual(got, [], 'the island Worker has the large zoom art');
+
+    const { W, L, F, spec } = env.now(), [x, y] = B.centre(left), [px, py] = L.to(F.ox + x * W, F.oy + y * W);
+    const house = { q: left.q, r: left.r, c: 2, kind: 'wies', team: 0 };
+    const after = { ...spec, houses: [house] }, area = { s: 640 / W, x: px - 10, y: py - 10, w: 20, h: 20 };
+    let done;
+    assert.ok(env.away([[after, area, false]], out => { done = out; }));
+    const patch = w.jobs.find(o => o.kind === 'patches'), bit = () => ({ width: 4, height: 4, close() {} });
+    assert.ok(patch?.big);
+    w.say({ id: patch.id, out: [['0a', bit()], ['0b', bit()]] });
+    await waitZoom(() => done);
+    assert.equal(done[0].land.width, 4);
+    assert.equal(done[0].lights.height, 4);
+    assert.ok(got.includes('big/las0.webp'));
+    assert.ok(got.includes('big/glina2.webp'), 'the neighbour can overlap the edge of the small patch');
+    assert.ok(got.includes('big/wies1-0.webp'), 'the local construction image is also available');
+    assert.ok(!got.includes('big/las2.webp'), 'the far end is never loaded for this patch');
+    assert.ok(!got.includes('big/not-used.webp'));
+  } finally { s.off.abort(); globalThis.OstojaPlacing = prior; }
+})));
+test('497: without the Worker the view loads large art only as each area comes into close view', () => withLargeArt(async got => {
+  const prior = globalThis.OstojaPlacing;
+  globalThis.OstojaPlacing = undefined;
+  const s = screen(), { V } = s, { map, left, right } = nearAndFar(); left.v = 3;
+  try {
+    V.set(map); V.flush();
+    await tick(770);
+    assert.ok(!got.includes('big/las2.webp'), 'no fallback atlas prefetch after the overview');
+    V.look(...B.centre(right), 2.8);
+    await waitZoom(() => got.includes('big/las2.webp'));
+    assert.ok(!got.includes('big/not-used.webp'));
+    assert.ok(!got.includes('big/las3.webp'), 'the unseen end is left out');
+    V.look(...B.centre(left), 2.8);
+    await waitZoom(() => got.includes('big/las3.webp'));
+    V.look(...B.centre(right), 2.8);
+    await tick(120);
+    assert.equal(got.filter(name => name === 'big/las2.webp').length, 1, 'nearby tiles share and retain the same request');
+  } finally { s.off.abort(); globalThis.OstojaPlacing = prior; }
 }));
 
 test('111: a quick tap whose finger rolls a little is a tap; a drag, or a finger that stays and moves, is not', async () => {

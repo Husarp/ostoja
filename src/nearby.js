@@ -64,7 +64,7 @@
     function open(data) {
       data.term ??= 1; data.secret ??= ROOM.newTicket(); data.keys ??= {}; data.knew = [...new Set([...data.knew ?? [], data.host])];      // keys: { person: { k, old, sure, last } }, sure: their phone has one; last: the link of their chain that was shown last; old: earlier ones, until the phone has said that it holds the newest. They stay when somebody is sent away: so that phone can believe it. knew: who has held the whole room, so also the secret and all keys
       const h = { peers: new Map(), all: new Set(), timer: 0, at: Date.now(), own: data.host, idle: 0, label: '', heir: null, last: 0, scout: null };      // own: the person of this very phone, always the host: their phone holds the room; heir: { peer, i, was }, who holds the copy, and what was sent; last: who had it last
-      h.room = ROOM.open(data, { send: (id, m) => h.peers.get(id)?.tell(JSON.stringify(m)), drop: (id, why) => bye(h, h.peers.get(id), why), fault, times: { ...pace, host: Infinity } });
+      h.room = ROOM.open(data, { send: (id, m) => h.peers.get(id)?.tell(JSON.stringify(m)), drop: (id, why) => bye(h, h.peers.get(id), why), fault, times: { ...pace, host: Infinity }, localHost: true });
       for (const id of h.room.here()) h.room.lost(id); hub = h; lonely(h); return h;
     }
     const lonely = h => { clearTimeout(h.idle); h.idle = wait(() => { if (hub === h && !h.peers.has(h.own)) sleep(); }, T.idle); };
@@ -89,8 +89,15 @@
     function share(h, over) { const x = h.heir; if (!x) return; const now = JSON.parse(h.text); for (const p of now.people) if (!now.keys[p.id]?.sure) p.ticket = null; now.door = []; now.asks = {};      // whoever waits at the door knocks again at the next host's; until a phone has a chain its ticket alone would let anybody in: the next in line gets it only then
       const d = x.was && diff(x.was, now); if (x.was && !d && !over) return; const m = JSON.stringify({ t: 'copy', i: ++x.i, now: Date.now(), ...(x.was ? { d } : { all: now }), over }); x.was = now; if (over) bye(h, x.peer, '', m); else x.peer.tell(m); }
     const OFF = '{"t":"copy","off":true}', MOVED = '{"t":"moved"}';      // OFF: you are not the next in line (any more); MOVED, to the others: somebody else leads now, look for the room again
-    function goodbye(h, p, raw) {      // the host leaves for good
-      h.room.receive(p.id, raw); const d = h.room.data; if (h.room.closed || d.people.some(x => x.id === h.own) || !h.peers.has(d.host)) return end('gone');
+    function goodbye(h, p, raw) {
+      h.room.receive(p.id, raw);
+      const d = h.room.data, leaving = d.people.find(x => x.id === h.own);
+      if (h.room.closed) return end('gone');
+      if (leaving && !leaving.away) return settle(h);
+      if (d.host === h.own || !h.peers.has(d.host)) {      // no phone can take over; the last host retains the room on this phone
+        if (!leaving) return end('gone');
+        d.host = h.own; return sleep();
+      }
       inherit(h); h.text = JSON.stringify(d); share(h, true); part(h); box(() => store.removeItem(SAVED));
     }
     function part(h) { for (const x of [...h.all]) bye(h, x, '', x.own ? '' : MOVED); stop(h); }

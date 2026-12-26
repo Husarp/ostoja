@@ -40,9 +40,25 @@ test('153: everybody has a colour of their own; a taken one stays closed, a bot 
   // whoever comes in brings the colour they like: they get it when it is free or a bot has it
   for (const [want, got] of [[5, 5], [2, 1], [0, 0], ['x', 1]]) { const k = table(); k.say(1, 'hue', { hue: 2 }); k.say(1, 'seat', { seat: 1, bot: 1 }); assert.equal(k.last(1, 'room').seats[1].hue, 0); k.join('Ala', { hue: want }); const l = k.last(1, 'room').seats; assert.equal(l[2].hue, got, `asked for ${want}`); assert.equal(new Set(l.map(s => s.hue).filter(x => x !== undefined)).size, 3); }
 });
+test('439: only the host colours bots, and a person can claim that colour', () => {
+  const h = table(), guest = h.join('Kuba'), seats = () => h.last(guest, 'room').seats;
+  assert.equal(h.say(1, 'seat', { seat: 2, bot: 2 }).t, 'ok');
+  assert.equal(h.say(guest, 'botHue', { seat: 2, hue: 5 }).why, 'host');
+  assert.equal(h.say(1, 'botHue', { seat: 0, hue: 5 }).why, 'seat');
+  assert.equal(h.say(1, 'botHue', { seat: 2, hue: 1 }).why, 'hue');
+  assert.equal(h.say(1, 'botHue', { seat: 2, hue: 5 }).t, 'ok');
+  assert.deepEqual(seats().slice(0, 3).map(s => s.hue), [0, 1, 5]);
+  assert.equal(h.say(guest, 'hue', { hue: 5 }).t, 'ok');
+  assert.deepEqual(seats().slice(0, 3).map(s => s.hue), [0, 5, 1]);
+  assert.equal(h.say(1, 'start').t, 'ok');
+  assert.equal(h.say(1, 'botHue', { seat: 2, hue: 4 }).why, 'started');
+});
 test('153: the colours go into the game with their seats, stay when somebody leaves, and into the next one', () => {
   const h = table(), b = h.join('Kuba'); h.say(b, 'sit', { seat: 3 }); h.say(1, 'hue', { hue: 5 }); h.say(b, 'hue', { hue: 2 }); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); const hues = () => h.last(1, 'room').seats.map(s => s.hue ?? null); assert.deepEqual(hues(), [5, 0, 2], 'the empty seat is gone, nobody changes colour');
-  assert.equal(h.say(1, 'hue', { hue: 1 }).why, 'started'); h.say(b, 'leave'); assert.deepEqual(hues(), [5, 0, 2]); assert.equal(h.last(1, 'room').seats[2].bot, 2); playOn(h, [1]); assert.equal(h.say(1, 'again').t, 'ok'); assert.deepEqual(hues(), [5, 0, ...Array(7).fill(null)], 'every seat is offered again');
+  assert.equal(h.say(1, 'hue', { hue: 1 }).why, 'started'); h.say(b, 'leave'); assert.deepEqual(hues(), [5, 0, 2]);
+  assert.equal(h.last(1, 'room').seats[2].away, true); assert.equal(h.last(1, 'room').seats[2].bot, undefined);
+  h.room.arrive(b); assert.equal(h.last(1, 'room').seats[2].away, undefined);
+  playOn(h, [1, b]); assert.equal(h.say(1, 'again').t, 'ok'); assert.deepEqual(hues(), [5, 0, 2, ...Array(6).fill(null)], 'the returning player keeps their colour next game');
   const k = table(); const ids = [1, ...Array.from({ length: 8 }, (_, i) => k.join(`G${i}`))]; assert.deepEqual(k.last(1, 'room').seats.map(s => s.hue), [0, 1, 2, 3, 4, 5, 6, 7, 8]); for (const id of ids) for (let hue = 0; hue < 9; hue++) if (hue !== ids.indexOf(id)) assert.equal(k.say(id, 'hue', { hue }).why, 'hue');
 });
 test('lobby: seats, names, bots and settings; only the host decides', () => {
@@ -58,7 +74,7 @@ test('lobby: seats, names, bots and settings; only the host decides', () => {
 test('lobby: the room fills up, the host can remove somebody, and the next one becomes host', () => {
   const h = table(), b = h.join('B'), c = h.join('C'), d = h.join('D'); for (const x of 'EFHIJ') h.join(x); const g = h.knock('G'); assert.equal(h.say(1, 'let', { who: g, in: true }).why, 'full', 'nine people: a seat has to be freed first');
   assert.equal(h.say(1, 'out', { who: b }).t, 'ok'); assert.deepEqual(h.byes, [[b, 'removed']]); assert.ok(!h.room.data.people.some(p => p.id === b)); assert.equal(h.say(1, 'let', { who: g, in: true }).t, 'ok');
-  assert.equal(h.say(1, 'seat', { seat: 0, bot: 1 }).why, 'taken'); assert.equal(h.say(1, 'out', { who: 1 }).why, 'seat'); h.say(1, 'leave'); assert.equal(h.room.data.host, c); assert.equal(h.last(d, 'room').host, c);
+  assert.equal(h.say(1, 'seat', { seat: 0, bot: 1 }).why, 'taken'); assert.equal(h.say(1, 'seat', { seat: 0, bot: null }).why, 'taken'); assert.equal(h.say(1, 'out', { who: 1 }).why, 'seat'); h.say(1, 'leave'); assert.equal(h.room.data.host, c); assert.equal(h.last(d, 'room').host, c);
   h.room.lost(c); h.pass(T.host - 1); assert.equal(h.room.data.host, c, 'five minutes for writing the code to friends'); h.pass(1); assert.notEqual(h.room.data.host, c);
 });
 
@@ -177,9 +193,41 @@ test('one person cannot use up the changes of a room for all', () => {
   const h = table(), b = h.join('B'); h.room.data.people.find(p => p.id === b).used = 2499; assert.equal(h.say(1, 'start').t, 'ok'); for (let i = 0; i < 9 && h.room.here().includes(b); i++) { h.t += 300; h.say(b, 'hold', { on: i % 2 === 0 }); if (i === 0) h.room.data.people.find(p => p.id === b).used = 2500; } assert.deepEqual(h.byes, [[b, 'busy']]); h.room.arrive(b); h.say(b, 'hold', { on: true }); assert.ok(!h.room.here().includes(b)); assert.ok(h.room.here().includes(1)); h.t += 86_400_001; h.say(1, 'hold', { on: true }); h.room.arrive(b); assert.equal(h.say(b, 'hold', { on: true }).t, 'ok');
 });
 
-test('leaving a game for good gives the seat to a bot; the last one closes the room', () => {
-  const h = table(), ids = h.game(2, 0); h.say(1, 'leave'); assert.deepEqual(h.byes.at(-1), [1, 'left']); assert.equal(h.last(ids[1], 'room').seats[0].name, 'Ola'); assert.equal(h.last(ids[1], 'room').seats[0].bot, 2); assert.equal(h.room.data.host, ids[1]); assert.equal(h.hello('', { ticket: h.ticket, join: undefined }).bye, 'gone');
-  playOn(h, [ids[1]]); assert.equal(h.room.data.phase, 'over'); assert.equal(h.say(ids[1], 'again').t, 'ok'); assert.deepEqual(h.last(ids[1], 'room').seats[0], {}); h.say(ids[1], 'leave'); assert.equal(h.room.closed, true);
+test('463: a two-person game pauses without its host and either player can return to the same seat', () => {
+  const { h, a, b, seat } = clocked(60), before = state(h), bTicket = h.room.data.people.find(p => p.id === b).ticket;
+  h.t += 7 * SEC; h.say(a, 'leave');
+  assert.deepEqual(h.byes.at(-1), [a, 'leftgame']); assert.equal(h.room.data.host, b);
+  assert.deepEqual(h.last(b, 'room').seats[seat], { who: a, name: 'Ola', hue: 0, here: false, away: true });
+  assert.equal(h.hello('', { ticket: h.ticket, join: undefined }).id, a);
+  assert.ok(R.paused(state(h))); assert.equal(state(h).map, before.map); assert.deepEqual(state(h).hands, before.hands);
+  assert.equal(h.room.data.clock.left, 53 * SEC); assert.equal(h.room.data.clock.from, null);
+  const n = h.room.data.n; h.pass(600 * SEC); assert.equal(h.room.data.n, n);
+  h.say(b, 'leave'); assert.equal(h.room.closed, false); h.restart();
+  assert.equal(h.hello('', { ticket: bTicket, join: undefined }).id, b);
+  h.room.arrive(a); assert.equal(h.room.data.host, a); assert.ok(R.paused(state(h)));
+  h.room.arrive(b); assert.equal(R.paused(state(h)), false);
+  assert.equal(h.last(a, 'view').clock.left, 53 * SEC);
+  assert.equal(turnOf(h), a); assert.deepEqual(state(h).hands, before.hands); assert.deepEqual(h.faults, []);
+});
+
+test('463: an away seat keeps its hand but skips turns, harvests and trades until it returns', () => {
+  const h = table(), ids = h.game(3, 0), [host, guest, other] = ids;
+  guestTurn(h, guest);
+  const p = seatOf(h, guest), initial = state(h), resources = initial.hands[p];
+  h.say(guest, 'leave');
+  const current = state(h);
+  assert.equal(turnOf(h), other); assert.equal(current.phase, 'roll'); assert.equal(R.paused(current), false);
+  assert.ok(R.absent(current, p)); assert.equal(current.map, initial.map); assert.deepEqual(current.hands[p], resources);
+  assert.ok(!R.partners(current, current.turn).includes(p)); assert.deepEqual(R.legal(current, p), []);
+  const crops = current.map.cells.find(c => R.yields(initial, c.n)[p][c.t]);
+  assert.ok(crops); assert.deepEqual(R.yields(current, crops.n)[p], {});
+  const move = R.legal(current, current.turn)[0];
+  assert.equal(send(h, other, move).t, 'ok');
+  assert.deepEqual(state(h).hands[p], resources);
+  h.room.arrive(guest); assert.equal(R.absent(state(h), p), false);
+  assert.deepEqual(h.last(guest, 'view').view.hands[p], resources);
+  h.say(guest, 'leave'); assert.equal(h.say(host, 'out', { who: guest }).t, 'ok');
+  assert.ok(R.removed(state(h), p)); assert.equal(R.absent(state(h), p), false); assert.deepEqual(h.faults, []);
 });
 
 test('a bot waits a while for answers to its offer, then goes on without them', () => {
@@ -403,3 +451,158 @@ test('283: a locked room: nobody new may knock, those who are in come back; it h
   h.say(1, 'leave'); assert.equal(h.room.data.host, b); assert.equal(h.hello('N').bye, 'locked'); assert.equal(h.say(b, 'lock', { on: false }).t, 'ok'); assert.ok(h.hello('N').id); assert.deepEqual(h.faults, []);
 });
 test('284: a new room has no time limit', () => { const h = table(); assert.equal(h.last(1, 'room').set.clock, 0); });
+
+const placeUntil = (h, step = Infinity) => {
+  while (state(h).phase === 'start' && state(h).start.step < step) {
+    const s = state(h), move = R.legal(s, s.turn)[0];
+    assert.equal(send(h, turnOf(h), move).t, 'ok');
+  }
+};
+const guestTurn = (h, id) => {
+  placeUntil(h);
+  set(h, { turn: seatOf(h, id) });
+};
+
+test('440: only the host removes a player, whose pieces stay and seat never plays or reconnects', () => {
+  const h = table(), ids = h.game(4, 0), [host, guest, other, last] = ids;
+  placeUntil(h);
+  const a = seatOf(h, guest), b = seatOf(h, other), initial = state(h), turn = initial.turn;
+  const target = turn === a ? b : a, who = ids[target], ticket = h.room.data.people.find(p => p.id === who).ticket;
+  assert.ok(initial.map.houses.some(x => x.team === target));
+  assert.equal(h.say(other, 'out', { who: guest }).why, 'host');
+  assert.equal(h.say(host, 'out', { who: host }).why, 'seat');
+  assert.equal(state(h), initial);
+  h.room.lost(who);
+  assert.equal(h.hello('', { ticket, join: undefined }).id, who, 'an ordinary disconnect keeps the seat');
+  assert.equal(h.say(host, 'out', { who }).t, 'ok');
+  assert.equal(state(h).turn, turn, 'removing somebody else does not change the turn');
+  assert.equal(state(h).map, initial.map);
+  assert.deepEqual(h.byes.at(-1), [who, 'removed']);
+  const gone = h.last(host, 'room').seats[target];
+  assert.equal(gone.removed, true); assert.equal(gone.bot, undefined); assert.equal(gone.who, undefined);
+  assert.ok(!h.room.here().includes(who)); assert.deepEqual(R.legal(state(h), target), []);
+  assert.ok(!R.partners(state(h), turn).includes(target));
+  assert.equal(h.hello('', { ticket, join: undefined }).bye, 'gone');
+  assert.equal(h.hello('', { ticket }).bye, 'started');
+  assert.equal(h.say(who, 'move', { move: { type: 'roll' } }), undefined);
+  h.restart();
+  assert.ok(R.removed(state(h), target));
+  assert.equal(h.hello('', { ticket, join: undefined }).bye, 'gone');
+  playOn(h, ids.filter(id => id !== who), { until: s => s.round > initial.round });
+  assert.notEqual(state(h).turn, target);
+  assert.ok(h.last(last, 'view').view.removed.includes(target));
+  assert.deepEqual(h.faults, []);
+});
+
+test('440: removing the current player advances, and removing the last opponent ends the game', () => {
+  const h = table(), ids = h.game(3, 0), [host, guest, other] = ids;
+  guestTurn(h, guest);
+  const first = state(h);
+  assert.equal(h.say(host, 'out', { who: guest }).t, 'ok');
+  assert.equal(turnOf(h), other);
+  assert.equal(state(h).phase, 'roll');
+  assert.equal(h.say(host, 'out', { who: other }).t, 'ok');
+  assert.equal(h.room.data.phase, 'over');
+  assert.equal(state(h).over.winner, 0);
+  assert.deepEqual(state(h).over.best, [0]);
+  assert.equal(state(h).map, first.map);
+  assert.equal(h.say(host, 'skip', { seat: 0, round: 1 }).why, 'phase');
+  assert.equal(h.say(host, 'again').t, 'ok');
+  assert.deepEqual(h.last(host, 'room').seats.slice(1, 3), [{}, {}]);
+  assert.deepEqual(h.faults, []);
+});
+
+test('441: only the host skips the expected turn and the same player keeps their seat, cards and pieces', () => {
+  const h = table(), ids = h.game(3, 0), [host, guest] = ids;
+  guestTurn(h, guest);
+  const { turn, round, map, hands } = state(h);
+  assert.equal(h.say(guest, 'skip', { seat: turn, round }).why, 'host');
+  assert.equal(h.say(guest, 'move', { move: { type: 'skip' } }).why, 'move');
+  assert.equal(h.say(host, 'skip', { seat: turn, round: round - 1 }).t, 'ok');
+  assert.equal(state(h).turn, turn, 'a stale command cannot skip a new round');
+  assert.equal(h.say(host, 'skip', { seat: turn, round }).t, 'ok');
+  assert.equal(state(h).phase, 'roll');
+  assert.equal(state(h).turn, (turn + 1) % ids.length);
+  assert.deepEqual(state(h).hands, hands);
+  assert.equal(state(h).map, map);
+  assert.equal(seatOf(h, guest), turn);
+  assert.deepEqual(h.byes, []);
+  while (state(h).turn !== turn) {
+    const s = state(h); assert.equal(h.say(host, 'skip', { seat: s.turn, round: s.round }).t, 'ok');
+  }
+  assert.ok(R.legal(state(h), turn).some(x => x.type === 'roll'));
+  assert.deepEqual(h.faults, []);
+});
+
+test('440, 441: initial placement can skip a turn or remove a seat without blocking the snake order', () => {
+  const h = table(), ids = h.game(4, 0), [host] = ids;
+  placeUntil(h, 3);
+  const { turn, round } = state(h), before = state(h).map;
+  assert.equal(h.say(host, 'skip', { seat: turn, round, step: 3 }).t, 'ok');
+  assert.equal(state(h).turn, turn, 'the same seat opens the return leg');
+  assert.equal(state(h).start.step, 4);
+  assert.equal(h.say(host, 'skip', { seat: turn, round, step: 3 }).t, 'ok');
+  assert.equal(state(h).start.step, 4, 'the old command cannot skip its second placement');
+  const removed = ids.find((id, p) => id !== host && p !== turn);
+  assert.equal(h.say(host, 'out', { who: removed }).t, 'ok');
+  assert.equal(state(h).map, before);
+  placeUntil(h);
+  assert.ok(!R.removed(state(h), state(h).turn));
+  assert.deepEqual(h.faults, []);
+});
+
+test('440, 441: moderation clears only the affected discard and market choices before advancing', () => {
+  for (const action of ['skip current', 'remove current', 'remove other']) {
+    const h = table(), ids = h.game(3, 0), [host, guest, other] = ids;
+    guestTurn(h, guest);
+    const turn = state(h).turn, target = action === 'remove other' ? other : guest;
+    set(h, { hands: ids.map(() => ({ las: 10 })) }); forceSeven(h);
+    assert.equal(send(h, guest, { type: 'roll' }).t, 'ok');
+    assert.equal(state(h).phase, 'discard');
+    const acted = action.startsWith('skip') ? h.say(host, 'skip', { seat: turn, round: state(h).round }) : h.say(host, 'out', { who: target });
+    assert.equal(acted.t, 'ok');
+    assert.deepEqual(state(h).pending, [turn, (turn + 1) % ids.length, (turn + 2) % ids.length].filter(p => p !== ids.indexOf(target)));
+    if (action.startsWith('skip')) assert.deepEqual(state(h).hands[turn], { las: 8 });
+    h.restart();
+    for (const player of [...state(h).pending]) assert.equal(send(h, ids[player], { type: 'discard', give: { las: 2 } }).t, 'ok');
+    assert.equal(state(h).phase, 'market');
+    assert.equal(state(h).pending.includes(ids.indexOf(target)), false);
+    for (const player of [...state(h).pending]) assert.equal(send(h, ids[player], { type: 'market', give: null, get: null }).t, 'ok');
+    if (action === 'remove other') { assert.equal(state(h).turn, turn); assert.equal(state(h).phase, 'main'); }
+    else { assert.equal(turnOf(h), other); assert.equal(state(h).phase, 'roll'); assert.equal(state(h).skipped, undefined); }
+    assert.deepEqual(h.faults, []);
+  }
+});
+
+test('463: leaving during a seven settles the departing seat and preserves other players’ choices', () => {
+  const h = table(), ids = h.game(3, 0), [host, guest, other] = ids;
+  guestTurn(h, guest);
+  set(h, { hands: ids.map(() => ({ las: 10 })) }); forceSeven(h);
+  assert.equal(send(h, guest, { type: 'roll' }).t, 'ok');
+  assert.equal(state(h).phase, 'discard');
+  h.say(guest, 'leave');
+  assert.deepEqual(state(h).pending, [seatOf(h, other), seatOf(h, host)]);
+  assert.deepEqual(state(h).hands[seatOf(h, guest)], { las: 8 });
+  for (const p of [...state(h).pending]) assert.equal(send(h, ids[p], { type: 'discard', give: { las: 2 } }).t, 'ok');
+  assert.equal(state(h).phase, 'market');
+  assert.deepEqual(state(h).pending, [seatOf(h, other), seatOf(h, host)]);
+  for (const p of [...state(h).pending]) assert.equal(send(h, ids[p], { type: 'market', give: null, get: null }).t, 'ok');
+  assert.equal(turnOf(h), other); assert.equal(state(h).phase, 'roll');
+  h.room.arrive(guest);
+  assert.deepEqual(h.last(guest, 'view').view.hands[seatOf(h, guest)], { las: 8 });
+  assert.deepEqual(h.faults, []);
+});
+
+test('463: an opening placement waits for its returning player', () => {
+  const h = table(), ids = h.game(3, 0), id = turnOf(h), before = state(h);
+  h.say(id, 'leave');
+  assert.ok(R.paused(state(h)));
+  assert.equal(state(h).start, before.start); assert.equal(state(h).turn, before.turn);
+  assert.deepEqual(R.waiting(state(h)), []);
+  h.room.arrive(id);
+  assert.equal(R.paused(state(h)), false);
+  assert.equal(send(h, id, R.legal(state(h), before.turn)[0]).t, 'ok');
+  placeUntil(h);
+  assert.deepEqual(ids.map((_, p) => state(h).map.houses.filter(x => x.team === p).length), [2, 2, 2]);
+  assert.deepEqual(h.faults, []);
+});

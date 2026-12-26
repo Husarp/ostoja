@@ -78,16 +78,49 @@
       const { g, W, k, X, Y } = api, small = Math.min(1, Math.max(0, (150 - W) / 90)), a = half * (1 + .45 * small), b = rim * (1 + 1.15 * small), all = lie(api), body = a + b, near = api.bounds(); for (const r of all) for (const p of [r.a, r.b]) near.add(X(p[0]), Y(p[1]), (body + .16) * W); const part = api.area(near, 2); if (!part) return;      // nothing is painted outside of part
       const c = api.within(api.make(), part), q = c.getContext('2d'), N = 14, px = (r, t, off) => { const p = r.on(t, off); return [X(p[0]), Y(p[1])]; };
       const meets = new Map(); for (const r of all) for (const id of r.id) meets.set(id, (meets.get(id) || 0) + 1);
-      const pen = (q, half, col, { off = 0, up = 0, rough = 0, some = all, salt = 0, open = false } = {}) => { q.save(); q.scale(1, TILT); q.lineCap = q.lineJoin = 'round'; for (const r of some) { q.strokeStyle = typeof col === 'function' ? col(r) : col; const R = rng(r.seed + salt), at = i => { const [x, y] = px(r, i / N, off); return [x, (y - up) / TILT]; }; q.lineWidth = half * 2 * W; const e = open ? (a + b) * 1.15 / r.len : 0, l = meets.get(spot(r.a)) > 1 ? e : 0, h = meets.get(spot(r.b)) > 1 ? 1 - e : 1; q.beginPath(); for (let i = 0; i <= N; i++) q.lineTo(...at((l + (h - l) * i / N) * N)); q.stroke(); if (rough && !api.spec.plain) for (let i = 0; i < N * 2; i++) { const t = R(), [x, y] = px(r, t, (R() < .5 ? -1 : 1) * half * .82), u = W * rough * (.4 + R() * .9); q.fillStyle = q.strokeStyle; q.beginPath(); q.ellipse(x, (y - up) / TILT, u * 1.6, u, R() * 3, 0, 7); q.fill(); } } q.restore(); };      // the pen is as flat as the ground, so a road across is thinner than one that runs away; open: it stops before a crossing; rough: small bites and bumps, as from a brush
+      const timber = edge === 'logs';
+      const pen = (q, half, col, { off = 0, up = 0, rough = 0, some = all, salt = 0, open = false } = {}) => {
+        q.save(); q.scale(1, TILT); q.lineJoin = 'round'; q.lineCap = timber ? 'butt' : 'round';
+        for (const r of some) {
+          q.strokeStyle = typeof col === 'function' ? col(r) : col;
+          const R = rng(r.seed + salt), at = t => { const [x, y] = px(r, t, off); return [x, (y - up) / TILT]; };
+          const joinsStart = meets.get(spot(r.a)) > 1, joinsEnd = meets.get(spot(r.b)) > 1;
+          const gap = open ? (a + b) * 1.15 / r.len : 0, l = joinsStart ? gap : 0, h = joinsEnd ? 1 - gap : 1;
+          q.lineWidth = half * 2 * W;
+          q.beginPath();
+          for (let i = 0; i <= N; i++) q.lineTo(...at(l + (h - l) * i / N));
+          q.stroke();
+          // Fill joined corners, leaving loose ends square so the soil and rails end together.
+          if (timber && !open) {
+            q.fillStyle = q.strokeStyle;
+            for (const t of [...joinsStart ? [0] : [], ...joinsEnd ? [1] : []]) {
+              q.beginPath(); q.arc(...at(t), half * W, 0, 7); q.fill();
+            }
+          }
+          if (rough && !api.spec.plain) for (let i = 0; i < N * 2; i++) {
+            const t = R(), [x, y] = px(r, t, (R() < .5 ? -1 : 1) * half * .82), u = W * rough * (.4 + R() * .9);
+            q.fillStyle = q.strokeStyle;
+            q.beginPath(); q.ellipse(x, (y - up) / TILT, u * 1.6, u, R() * 3, 0, 7); q.fill();
+          }
+        }
+        q.restore();
+      };
       // 1. the edge: one band per owner, later the path is laid over its middle
-      const tall = edge === 'belka' ? .013 : edge === 'sznur' ? .008 : 0, dark = r => DEEP[r.team], ink = r => tint ? blend(INK[r.team], DEEP[r.team], r.team === 3 ? .04 : .22) : INK[r.team], white = tint ? all.filter(r => r.team === 3) : [];      // white: between white lines, on sand, snow and ripe grain only a dark rim twice as wide and a path without the brown of its ground stand out
+      const tall = timber || edge === 'belka' ? .013 : edge === 'sznur' ? .008 : 0, dark = r => DEEP[r.team], ink = r => tint ? blend(INK[r.team], DEEP[r.team], r.team === 3 ? .04 : .22) : INK[r.team], white = tint ? all.filter(r => r.team === 3) : [];      // white: between white lines, on sand, snow and ripe grain only a dark rim twice as wide and a path without the brown of its ground stand out
       pen(q, body + .013, 'rgba(44,38,14,.26)', { up: -.012 * W, rough: .012, salt: 1 });
-      if (edge === 'kamien') pen(q, body + .003, 'rgba(74,64,34,.55)', { rough: .008, salt: 2 });
+      if (timber) {      // continuous rounded timber, with the path cut out of its middle at every junction
+        pen(q, body + b * .13, dark, { up: -tall * .55 * W });
+        pen(q, body, ink);
+        pen(q, body - b * .21, r => blend(INK[r.team], PALE[r.team], .63), { up: b * .11 * W });
+        pen(q, body - b * .49, ink);
+      }
+      else if (edge === 'kamien') pen(q, body + .003, 'rgba(74,64,34,.55)', { rough: .008, salt: 2 });
       else { pen(q, body + b * .22, dark, { rough: b * .22, salt: 3 }); if (white.length) pen(q, body + b * .62, DEEP[3], { rough: b * .22, salt: 3, some: white }); yield c; if (tall) pen(q, body, dark, { up: -tall * .6 * W }); pen(q, body, ink, { rough: b * .20, salt: 4 }); yield c;
         if (!tint) { pen(q, body - b * .28, r => blend(INK[r.team], PALE[r.team], .62), { up: .2 * b * W, rough: b * .12, salt: 5 }); pen(q, body - b * .56, ink); } }
       if (!tall && edge !== 'kamien' && !api.spec.plain) { q.save(); q.globalCompositeOperation = 'source-atop'; let done = 0; for (const r of all) { if (++done % 12 === 0) yield c; const R = rng(r.seed + 6); for (let i = 0; i < 46; i++) { const [x, y] = px(r, R(), (R() < .5 ? -1 : 1) * (a + b * R())), u = b * W * (.16 + R() * .3); q.globalAlpha = .22 + R() * .3; q.fillStyle = [DEEP[r.team], PALE[r.team], '#cdae78'][Math.floor(R() * 3)]; q.beginPath(); q.ellipse(x, y, u * 1.8, u * .7, 0, 0, 7); q.fill(); } } q.restore(); }      // worn paint
-      // 2. the trodden ground between the edges, one piece for all owners: crossings stay open, and a loose end runs out into the grass instead of closing like a pill
-      yield c; const mask = api.within(api.make(), part), m = mask.getContext('2d'); pen(m, a, '#000', { rough: a * .13, salt: 7 }); for (const r of all) for (const [p, n, t] of [[r.a, 0, -1], [r.b, 1, 1]]) { const loose = meets.get(spot(p)) < 2, R = rng(r.seed + n + 20), ux = (r.b[0] - r.a[0]) * t, uy = (r.b[1] - r.a[1]) * t; for (let i = 0; i < (loose ? 12 : 1); i++) { const d = loose ? i / 11 * .045 : 0, z = loose ? body * (1.08 - i * .07) * (.75 + R() * .4) : a * 1.1, w = loose ? (R() - .5) * .016 : 0; m.beginPath(); m.ellipse(X(p[0] + ux / r.len * d + w), Y(p[1] + uy / r.len * d + w * .5), z * W, z * W * TILT, 0, 0, 7); m.fill(); } }
+      // 2. The trodden ground stays open at junctions. Loose timber ends share the rails' cut; the other trails taper into the grass.
+      yield c; const mask = api.within(api.make(), part), m = mask.getContext('2d'); pen(m, a, '#000', { rough: a * .13, salt: 7 });
+      if (!timber) for (const r of all) for (const [p, n, t] of [[r.a, 0, -1], [r.b, 1, 1]]) { const loose = meets.get(spot(p)) < 2, R = rng(r.seed + n + 20), ux = (r.b[0] - r.a[0]) * t, uy = (r.b[1] - r.a[1]) * t; for (let i = 0; i < (loose ? 12 : 1); i++) { const d = loose ? i / 11 * .045 : 0, z = loose ? body * (1.08 - i * .07) * (.75 + R() * .4) : a * 1.1, w = loose ? (R() - .5) * .016 : 0; m.beginPath(); m.ellipse(X(p[0] + ux / r.len * d + w), Y(p[1] + uy / r.len * d + w * .5), z * W, z * W * TILT, 0, 0, 7); m.fill(); } }
       yield mask; const soil = api.within(api.make(), part), s = soil.getContext('2d'); s.drawImage(mask, 0, 0); yield soil; s.globalCompositeOperation = 'source-in'; if (api.art['droga-ziemia']) { const ax = api.ax || 0, ay = api.ay || 0, z = k * .8 * api.size['droga-ziemia'][0] / api.art['droga-ziemia'].width; yield* api.banded(soil, () => { s.save(); s.translate(ax, ay); s.scale(z, z); s.fillStyle = s.createPattern(api.art['droga-ziemia'], 'repeat'); s.fillRect(-ax / z, -ay / z, c.width / z, c.height / z); s.restore(); }, part); } else { s.fillStyle = '#d2b482'; s.fillRect(0, 0, c.width, c.height); } s.globalCompositeOperation = 'source-atop';
       if (tint) { const dye = api.within(api.make(), part), e = dye.getContext('2d'); pen(e, body, r => blend(INK[r.team], PALE[r.team], .30)); yield dye; e.globalCompositeOperation = 'multiply'; e.globalAlpha = .55; e.drawImage(soil, 0, 0); yield dye; s.globalAlpha = tint; s.drawImage(dye, 0, 0); s.globalAlpha = 1; if (white.length) { s.globalAlpha = .62; pen(s, body, INK[3], { some: white }); s.globalAlpha = 1; } yield soil; dye.width = dye.height = 0; }
       const specks = tint ? r => [DEEP[r.team], PALE[r.team], INK[r.team], '#cdae78'] : () => ['#7a5a30', '#f6e3b8', '#8d6c3e', '#a89a84']; let specked = 0; if (!api.spec.plain) for (const r of all) { if (++specked % 12 === 0) yield soil; const R = rng(r.seed + 9), set = specks(r); for (let i = 0; i < (tint ? 60 : 34); i++) { const [x, y] = px(r, R(), (R() - .5) * 1.9 * a), u = W * a * (.05 + R() * .16); s.fillStyle = set[Math.floor(R() * 4)]; s.globalAlpha = .2 + R() * .3; s.beginPath(); s.ellipse(x, y, u * 2, u * .8, (R() - .5) * .6, 0, 7); s.fill(); } } s.globalAlpha = 1;
@@ -105,6 +138,6 @@
     things: api => api.size['droga-pobocze'] ? beside(api, half + rim + .012, 1) : [],
   });
   root.OstojaRoads = { kreska, aleja, kwiaty: built('kwiaty', .055, .022), platki, kryty: built('kryty', .04), deski: built('deski', .04), belka: built('belka', .035), kamienie: built('kamienie', .04), lampiony,
-    piasek: path({ half: .025, rim: .010 }), kamyki: path({ half: .024, rim: .014, edge: 'kamien' }), sznur: path({ half: .024, rim: .012, edge: 'sznur' }), belki: path({ half: .024, rim: .014, edge: 'belka' }), barwa: path({ half: .019, rim: .008, edge: 'plama', tint: .70 }), barwa2: path({ half: .028, rim: .010, edge: 'plama', tint: .70 }) };
+    piasek: path({ half: .025, rim: .010 }), kamyki: path({ half: .024, rim: .014, edge: 'kamien' }), sznur: path({ half: .024, rim: .012, edge: 'sznur' }), belki: path({ half: .024, rim: .014, edge: 'belka' }), logs: path({ half: .028, rim: .021, edge: 'logs' }), barwa: path({ half: .019, rim: .008, edge: 'plama', tint: .70 }), barwa2: path({ half: .028, rim: .010, edge: 'plama', tint: .70 }) };
   root.OstojaRoadLine = lie;      // the line a road runs along, for src/ui/placing.js
 })(globalThis);

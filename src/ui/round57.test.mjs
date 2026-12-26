@@ -14,7 +14,7 @@ const end = p => p.play({ type: 'end', player: 0 }), clean = p => { assert.deepE
 
 test('153: offline: my colour in the room opens all colours; the bots take what is left; the choice is remembered', () => {
   const p = mount(); p.DO.go('setup'); p.tap('toroom'); p.tap('hues:0'); assert.equal((p.html().match(/data-a="dye:\d+"/g) || []).length, OstojaMap.COLOURS.length); assert.match(p.html(), /data-a="dye:0"[^>]*aria-pressed="true"/); p.tap('dye:4'); assert.equal(p.st.sheet, null);
-  assert.equal(p.st.set.hues[0], 4); assert.deepEqual([...p.st.set.hues].sort((a, b) => a - b), OstojaMap.COLOURS.map((_, i) => i), 'everybody has a colour of their own'); assert.match(p.html(), /hues:0[^]*?p-dom-v/, 'my house is purple');
+  assert.equal(p.st.set.hues[0], 4); assert.deepEqual([...p.st.set.hues].sort((a, b) => a - b), OstojaMap.COLOURS.map((_, i) => i), 'everybody has a colour of their own'); assert.match(p.html(), /p-dom-v[^]*?data-a="nameseat:0"/, 'my house is purple and the colour button is separate');
   const g = start(p, [{ me: 1 }, { bot: 1 }, { bot: 1 }, { bot: 1 }]); assert.equal(new Set(g.hues).size, 4); assert.equal(g.hues[0], 4); assert.ok(g.s.map.houses.some(h => h.team === 0), 'the rules know seats, not colours'); assert.ok(shown.at(-1).houses.some(h => h.team === 4) && !shown.at(-1).houses.some(h => !g.hues.includes(h.team)), 'the island is drawn in the colours'); clean(p);
   const q = mount({ store: p.store }); assert.equal(q.st.set.hues[0], 4, 'remembered on this phone'); assert.equal(q.st.game.hues[0], 4); clean(q);
 });

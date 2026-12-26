@@ -55,8 +55,20 @@
 ${r.pic ? `<div class="picq"><img src="${r.pic}" alt="${say('pic.mine')}">${B('on', 'rnopic', say('pic.off'))}</div>` : `<div class="picq">${B('on', 'rpic', say(r.busy ? 'pic.busy' : 'pic'))}</div>`}<input class="rfile" type="file" accept="image/*" aria-label="${say('pic')}" hidden>${r.note ? `<p class="nope_" role="alert">${say(`no.${r.note}`)}</p>` : ''}${B('1', 'rsend', say('send'))}${btn('rpop:what', say('what'), 'whq')}${r.pop ? POPS[r.pop](r) : ''}</section>`; };
     // The text is never part of the drawn page, so typing does not draw it anew and the keyboard stays open.
     const count = t => { const n = t.parentNode?.querySelector?.('.rcnt'); if (n) n.textContent = `${t.value.length} / ${MAX}`; };
-    function after() { const t = st.sheet === 'report' && page.querySelector?.('.rtx'); if (t && t.value !== rep().text) t.value = rep().text; if (t) count(t); }
-    function typed(t) { rep().text = t.value.slice(0, MAX); box(() => keep.setItem(DRAFT, rep().text)); count(t); }
+    const size = t => {
+      if (!t.style) return;
+      t.style.height = '0px';
+      t.style.height = `${t.scrollHeight}px`;
+    };
+    function after() {
+      const t = st.sheet === 'report' && page.querySelector?.('.rtx');
+      if (!t) return;
+      const text = rep().text;
+      if (t.value !== text) { t.value = text; size(t); }
+      else if (!t.style?.height) size(t);
+      count(t);
+    }
+    function typed(t) { rep().text = t.value.slice(0, MAX); box(() => keep.setItem(DRAFT, rep().text)); size(t); count(t); }
     async function picked(file) { const r = rep(); if (!file) return; r.busy = true; r.note = ''; draw(); try { r.pic = await (c.shrink || shrink)(file); } catch { r.note = 'pic'; } r.busy = false; draw(); }
 
     // ---- the way to the server

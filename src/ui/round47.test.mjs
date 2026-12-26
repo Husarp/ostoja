@@ -60,6 +60,64 @@ test('58: the last moves: pictures with the names, each with its whole sentence 
   const q = mount({ store }); assert.deepEqual(q.faults, []); q.tap('go:saves'); q.tap(`load:${q.st.game.key}`); q.tap('sheet:pause'); q.tap('sheet:moves'); assert.match(q.html(), /zbudowała drogę/); ok(q);
   const d = JSON.parse(store.getItem(OstojaSave.KEY)); d.log = [{ type: 'discard', player: 0, n: '<b>' }]; const w = mount({ store: memory({ [OstojaSave.KEY]: JSON.stringify(d) }) }); w.tap('go:saves'); w.tap(`load:${w.st.game.key}`); w.tap('sheet:pause'); w.tap('sheet:moves'); assert.match(w.html(), /Jeszcze nic/); w.end();
 });
+test('478, 479: Chronicle opens one harvest dialog and preserves its scroll and focus', t => {
+  const p = table(), g = p.st.game, dice = globalThis.OstojaDice;
+  t.after(() => { globalThis.OstojaDice = dice; });
+  globalThis.OstojaDice = { face: (skin, value) => `<i data-die="${skin}-${value}"></i>` };
+  p.st.look.dice = 'sea';
+  g.log = [
+    { round: 1, turn: 0, player: 0, type: 'roll', dice: [2, 4], got: [{ las: 3 }, { zboze: 1 }] },
+    { round: 1, turn: 0, player: 0, type: 'build', kind: 'droga' },
+    { round: 1, turn: 0, player: 0, type: 'buy' },
+    { round: 2, turn: 1, player: 1, type: 'roll', dice: [1, 2] },
+    { round: 2, turn: 1, player: 1, type: 'discard', n: 3 },
+  ];
+  p.DO.sheet('moves'); p.draw();
+  const html = p.html();
+  assert.ok(html.indexOf('Runda 2') < html.indexOf('Runda 1'), 'newest round first');
+  assert.equal((html.match(/class="chronicle-turn"/g) || []).length, 2);
+  assert.deepEqual([...html.matchAll(/data-die="([^"]+)"/g)].map(x => x[1]), ['plain-1', 'plain-2', 'plain-2', 'plain-4']);
+  assert.match(html, /build-hammer[^>]*><i class="p-tb-lupek cd"/);
+  assert.equal((html.match(/class="build-hammer"/g) || []).length, 2);
+  assert.match(html, /harvest-none[^>]*>Nikt nic nie dostał/);
+  assert.match(html, /class="g discard-loss"><s>−3<\/s>/);
+  const trigger = html.match(/data-a="(moveharvest:\d+)"/)?.[1];
+  assert.ok(trigger, 'only a roll with recipients has a trigger');
+  assert.equal((html.match(/data-a="moveharvest:/g) || []).length, 1);
+  assert.match(html, /aria-haspopup="dialog">Zbiory<\/button>/);
+  assert.doesNotMatch(html, /<dialog|harvest-fan/); assert.doesNotMatch(html.slice(html.indexOf('class="chronicle-turn"')), /p-g-las/);
+  const position = { scrollTop: 140 };
+  let markup = p.page.innerHTML, focused = false, drawDialog;
+  Object.defineProperty(p.page, 'innerHTML', { get: () => markup, set: value => { markup = value; position.scrollTop = 0; drawDialog = null; } });
+  p.page.querySelectorAll = query => query.includes('.roll') ? [position] : [];
+  p.page.querySelector = query => {
+    if (query === '.move-harvest-popup' && markup.includes('class="move-harvest-popup"')) {
+      drawDialog ??= { open: false, isConnected: true, addEventListener(event, callback) { this[event] = callback; }, showModal() { this.open = true; } };
+      return drawDialog;
+    }
+    if (query === `[data-a="${trigger}"]`) return { focus(options) { focused = options.preventScroll; } };
+    return null;
+  };
+  p.tap(trigger);
+  const harvest = p.html().match(/<dialog.*?<\/dialog>/)?.[0];
+  assert.ok(drawDialog.open, 'the harvest opens as a modal');
+  assert.match(harvest, /aria-label="Kto dostał surowce"/);
+  assert.equal((harvest.match(/<li>/g) || []).length, g.names.length, 'one row per player');
+  assert.match(harvest, /Jagna/); assert.match(harvest, /Borys.*aria-label="Bez surowców"/);
+  assert.match(harvest, /\+3<\/s><i class="p-g-las"/);
+  assert.match(harvest, /\+1<\/s><i class="p-g-zboze"/);
+  assert.equal(position.scrollTop, 140);
+  // A move arriving while the dialog is open does not change the selected harvest.
+  g.log.push({ round: 3, turn: 1, player: 1, type: 'roll', dice: [4, 4], got: [{}, {}, { gory: 2 }] });
+  assert.doesNotMatch(p.html().match(/<dialog.*?<\/dialog>/)?.[0], /p-g-gory/);
+  p.tap('closemoveharvest');
+  assert.equal(p.st.sheet, 'moves'); assert.doesNotMatch(p.html(), /<dialog/);
+  assert.equal(position.scrollTop, 140); assert.equal(focused, true);
+  p.tap(trigger);
+  drawDialog.close();      // the phone's Back button calls the native dialog close
+  assert.doesNotMatch(p.html(), /<dialog/);
+  assert.equal(position.scrollTop, 140);  ok(p);
+});
 test('58: what the bots do is on the list too', async () => quick(async () => { const p = table({ more: { turn: 1, phase: 'roll', dice: null, rolls: [] } }), g = p.st.game; p.run(); await settle(() => g.log?.some(e => e.player === 1 && e.type === 'roll')); assert.ok(g.log.some(e => e.player === 1 && e.type === 'roll')); p.end(); }));
 test('59, 60: after the end the island can be looked at and the result opened again; "jeszcze raz" begins at once with the same people and settings', async () => {
   const p = table({ people: 1, set: { early: true, clock: 120 } }), g = p.st.game; g.veil = false; p.DO.lose(); p.draw(); assert.equal(p.st.screen, 'result'); p.tap('island'); assert.equal(p.st.screen, 'game'); assert.ok(p.row.hidden); assert.doesNotMatch(p.see(), /data-a="(end|roll|sheet:build)"/); p.tap('toresult'); assert.equal(p.st.screen, 'result');

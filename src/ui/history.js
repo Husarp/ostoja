@@ -8,7 +8,12 @@
     const tab = () => inGame() && st.hist?.g === G() && st.hist.over === over() ? st.hist.v : 'rolls', name = v => W({ moves: 'moves', rolls: over() && inGame() ? 'sum' : 'sum.dice', goods: 'goods', times: 'times' }[v]);
     // The top of the window. A game that is only known by its rolls (from the main menu) has no tabs, and a finished one from the menu no list of moves: that was not kept.
     function head(v) {
-      const l = ['rolls', 'moves', 'goods', 'times'].filter(x => x !== 'moves' || v === x || !G()?.past || G().log?.length), icon = { rolls: ic(over() ? 'statystyki' : 'kostka'), moves: ic('ksiega'), goods: pic('g-zboze'), times: ic('klepsydra') };
+      const l = ['rolls', 'moves', 'goods', 'times'].filter(x => x !== 'moves' || v === x || !G()?.past || G().log?.length);
+      const icon = {
+        rolls: ic(over() ? 'statystyki' : 'kostka'), moves: ic('ksiega'),
+        goods: `<span class="history-mixed" aria-hidden="true">${pic('g-las')}${pic('g-gory')}${pic('g-owce')}</span>`,
+        times: '<img class="history-hourglass" src="ui/history-hourglass.webp" alt="">',
+      };
       return `<div class="hd2"><h4>${name(v)}</h4>${sq('close', 'krzyzyk', W('close'))}</div>${inGame() ? `<div class="tabs">${l.map(x => btn(`hist:${x}`, `<u class="x-on"></u><u class="x-off"></u>${icon[x]}`, `tbk${x === v ? ' on' : ''}`, name(x), x === v ? ' aria-current="true"' : '')).join('')}</div>` : ''}`;
     }
     const page = (v, html) => `<section class="pn sts pn-okno">${head(v)}<div class="hist roll his">${html}</div></section>`, none = key => `<p class="note">${W(key)}</p>`, nick = (p, max) => `<p${wide(G().names[p], max) ? ' class="long"' : ''}>${G().names[p]}</p>`, who = p => `<span class="wh" style="--c:${TEAM[p]}">${face(p)}</span>`;

@@ -100,9 +100,9 @@ test('108: in a game with a clock the seconds are on every window: in the row wh
 const rows = p => [...p.seen().matchAll(/<div class="(ev[^"]*)" role="img" aria-label="(.*?)">(.*?)<\/div>/g)].map(m => ({ mine: / mine/.test(m[1]), label: m[2].replace(/\u00a0/g, ' '), html: m[3], text: m[3].replace(/<[^>]+>/g, ' ').trim() }));
 test('113: trades, buildings, the bank and gains are pictures with numbers and no words, each with its sentence to be read aloud; mine come first and are larger', () => {
   const p = table({ seats: 4, hands: [{ owce: 3 }, RICH, RICH, RICH], more: { turn: 1, visible: true } }), g = p.st.game; p.play({ type: 'offer', player: 1, to: [2], give: { las: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 2, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 2 }); p.draw(); let l = rows(p);
-  const deal = l.find(x => /wymieniają/.test(x.label)); assert.ok(!deal.mine); assert.match(deal.html, /--c:#3e7cce.*<s>2<\/s><i class="p-g-las".*i-wymiana.*<s>1<\/s><i class="p-g-owce".*--c:#eeb230/, 'house, goods, arrows, goods, house'); assert.doesNotMatch(deal.text, /[a-zń]/i, 'no words');
+  const deal = l.find(x => /wymieniają/.test(x.label)); assert.ok(!deal.mine); assert.match(deal.html, /--c:#3e7cce.*<s>2<\/s><i class="p-g-las".*i-wymiana.*--c:#eeb230.*<s>1<\/s><i class="p-g-owce"/, 'two player-and-goods groups separated by the arrows'); assert.doesNotMatch(deal.text, /[a-zń]/i, 'no words');
   p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id }); p.play({ type: 'bank', player: 1, give: 'glina', get: 'gory' }); p.draw(); l = rows(p); assert.ok(l.some(x => /p-o-droga/.test(x.html) && x.label === 'Jagna: nowa droga' || /drog/.test(x.label))); assert.ok(!l.some(x => /p-g-glina|bank/.test(x.html + x.label)), 'what a neighbour does with the bank is nobody\'s business'); assert.ok(l.length <= 3, 'never more than three');
-  p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 0, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 0 }); p.draw(); l = rows(p); assert.ok(l[0].mine); assert.match(l[0].html, /--c:#d8463c.*p-g-owce.*i-wymiana.*p-g-zboze.*--c:#3e7cce/, 'what I give stands beside me'); assert.equal(l.filter(x => x.mine).length, 1); ok(p);
+  p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 0, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 0 }); p.draw(); l = rows(p); assert.ok(l[0].mine); assert.match(l[0].html, /--c:#d8463c.*p-g-owce.*i-wymiana.*--c:#3e7cce.*p-g-zboze/, 'what I give stands beside me'); assert.equal(l.filter(x => x.mine).length, 1); ok(p);
 });
 test('113: what a thief took is seen by the two it concerns and by nobody else', () => {
   for (const [from, seen] of [[0, true], [2, false]]) {
@@ -115,4 +115,12 @@ test('113: what a thief took is seen by the two it concerns and by nobody else',
 test('114, 320: the row of players tells names and nothing else; a tap opens the window of that player (399)', () => {
   const p = table({ hands: [RICH, RICH, { las: 7 }], more: { awards: { droga: 1, rycerze: null, porty: null } }, set: { tales: true } }), g = p.st.game; g.s = { ...g.s, tales: g.s.tales.map(() => ({ danina: 2, kronika: 1 })) }; p.draw();
   for (const i of [0, 1, 2]) { p.tap(`who:${i}`); assert.equal(p.st.sheet, 'player'); assert.ok(p.page.innerHTML.includes(g.names[i])); if (i) assert.doesNotMatch(p.page.innerHTML, /Kronika|danin/i); } p.tap('close'); assert.doesNotMatch(p.row.innerHTML, /surowiec|kart|punkt/); ok(p);
+});
+
+test('495: the player popup shows road length with awards off', () => {
+  const p = table(), g = p.st.game;
+  g.s = { ...g.s, awards: undefined };
+  p.tap('who:1');
+  assert.match(p.page.innerHTML, new RegExp(`<span>Droga</span><b>${R.tally.droga(g.s.map, g.s.knights, 1)}</b>`));
+  ok(p);
 });

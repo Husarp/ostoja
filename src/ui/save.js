@@ -40,13 +40,14 @@
     return d;
   }
   // The last finished game (play review of 0.2.0, point 158), in a place of its own: what its end screen, its summary and its island need, and nobody's cards. One is kept, the newest.
-  const LAST = 'ostoja.result', SHOWN = ['v', 'map', 'players', 'target', 'worth', 'on', 'awards', 'knights', 'thief', 'rolls', 'round', 'turn', 'over', 'crops', 'score'];
+  const LAST = 'ostoja.result', SHOWN = ['v', 'map', 'players', 'target', 'worth', 'on', 'awards', 'knights', 'thief', 'rolls', 'round', 'turn', 'over', 'crops', 'score', 'removed'];
   // names: as the end screen says them; levels: the level of a bot, null for a person
   const packEnd = ({ s, me, names, levels, hues, spent, took, gains, part }) => JSON.stringify({ v: VERSION, at: Date.now(), s: Object.fromEntries(SHOWN.filter(k => s[k] !== undefined).map(k => [k, s[k]])), me, names, levels, hues, spent, took: took?.rows, gains, part });
   function unpackEnd(text) {
     let d; try { d = JSON.parse(text); } catch { throw new Error('bad result: not readable'); }
     const s = d?.s, n = s?.players, sits = p => Number.isInteger(p) && p >= 0 && p < n, whole = (l, least = 0) => Array.isArray(l) && l.length === n && l.every(x => Number.isInteger(x) && x >= least), o = s?.over;
     need(d?.v === VERSION && s?.v === 1 && Number.isInteger(n) && n >= 2 && n <= OstojaRoom.MAX_SEATS && sits(d.me) && sits(s.turn) && Number.isInteger(s.round) && Array.isArray(s.rolls) && s.rolls.every(Number.isInteger) && Array.isArray(s.knights), 'the game');
+    need(s.removed === undefined || Array.isArray(s.removed) && s.removed.every(sits) && new Set(s.removed).size === s.removed.length && !s.removed.includes(d.me), 'the removed players');
     need(o && whole(o.points) && (o.winner === null ? Array.isArray(o.best) && o.best.length > 1 && o.best.every(sits) : sits(o.winner)) && (o.kronika === undefined || whole(o.kronika)) && (o.places === undefined || whole(o.places, 1)) && (s.awards == null || Object.values(s.awards).every(p => p === null || sits(p))), 'the end'); given(s);
     need(Array.isArray(d.names) && d.names.length === n && called(d.names) && Array.isArray(d.levels) && d.levels.length === n && d.levels.every(l => l === null || [0, 1, 2, 3, 4].includes(l)) && dyes(d.hues, n), 'the players'); isle(s.map); root.OstojaMap.fresh(s.map); pieces(s.map, sits); crops(s); score(s); d.spent = span(d.spent); past(d, n);
     d.s = { ...s, phase: 'main', clock: 0, dice: null, hands: Array.from({ length: n }, () => ({})), offers: [], pending: [], last: [] }; return d;      // the rest of a game, empty: nothing is played any more

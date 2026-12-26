@@ -3,7 +3,7 @@
 // Every point goes through the same lens as the picture, forwards (pos, along) and back (tap). Signs above it keep their size.
 // All drawing comes in steps (OstojaBoard.drawing), a few milliseconds at a time, so the screen answers in between; what is on the screen stays until the new picture is complete.
 (root => {
-  const LOOK = { tilt: .12, bend: 0, roll: 0, high: 1.20, road: 'barwa', beach: 2, sand: 'jasna', plain: true }, SKY = { moon: 'a', stars: 'milky', glow: 'gold', clouds: 'lofty' };      // the picked look; a map may say otherwise (map.sky for the sky)
+  const LOOK = { tilt: .12, bend: 0, roll: 0, high: 1.20, road: 'logs', beach: 2, sand: 'jasna', plain: true }, SKY = { moon: 'a', stars: 'milky', glow: 'gold', clouds: 'lofty' };      // the picked look; a map may say otherwise (map.sky for the sky)
   const tone = L => OstojaScene.tone(L);
   const dusk = hour => { const L = OstojaScene.light(hour); return { tint: `rgb(${tone(L)})`, lamps: OstojaScene.lamps(L) }; };      // the same as css, and how bright the windows are
   // the sky's own size (it is stretched to the screen): all of it, so that it reaches past the screen wherever the island is moved to, and the middle part one sees with the whole island; the height of its hills, of the water under them. A sharp piece in canvas pixels a side (drawn here: small, so one piece never holds a finger up for long; by the Worker), how many pixels of them are kept, and how many at most the pieces of the double tap have, which stay for the whole island
@@ -21,7 +21,9 @@
     const turn = (j, all) => { if (j !== job) return; const t = performance.now(); let r; if (!all && t < calm) { setTimeout(() => turn(j), 60).unref?.(); return; } try { do { r = j.steps.next(); if (!r.done && !all) flush(r.value); } while (!r.done && (all || performance.now() - t < turnOf)); } catch (e) { job = null; throw e; } if (r.done) { job = null; j.done(r.value); } else if (!all) soonest(() => turn(j)); };
     const stop = () => { const j = job; job = null; j?.far?.stop(); j?.steps.return(); };
     return { get job() { return job; }, stop, give() { const j = job; job = null; return j; }, finish() { while (job) { job.far?.stop(); job.far = null; turn(job, true); } },
-      run(kind, steps, done, want, far) { stop(); const j = job = { kind, steps, done, want, far: far || null }; if (far) far.then(out => { if (j !== job) return; job = null; done(out); }, () => { j.far = null; turn(j); }); else turn(j); } };
+      run(kind, steps, done, want, far, failed) { stop(); const j = job = { kind, steps, done, want, far: far || null }; if (far) far.then(out => { if (j !== job) return; job = null; done(out); }, () => {
+        if (j !== job) return; j.far = null; if (failed) { stop(); failed(); } else turn(j);
+      }); else turn(j); } };
   }
   // ---- how much this phone can take. 'ladna': as fine as it goes; 'lekka': coarser pieces, the plain picture longer, clouds more seldom, dice from pictures, and simple pictures of the fields (simple/, made by tools/simple_parts.py) at every zoom.
   // 'auto': what the app says (tired): 0 as fine as it goes, 1 all of the second but the simple fields, 2 all of it. meter (src/ui/meter.js) hears how long the frames take while something moves
@@ -31,9 +33,31 @@
   const able = f => desk().waiting ? desk().when(f) : f();      // f once it is known whether there is one: while it only starts, nothing big is painted here
   // Further pictures of the same things, loaded into a list a few at a time: all at once hold a weak phone up for half a second. The browser decodes them only when they are drawn
   const load = async (dir, names, into) => { names = [...names || []]; while (names.length) { await Promise.all(names.splice(0, 4).map(n => new Promise(ok => { const i = new Image(); i.onload = () => { into[n] = i; ok(); }; i.onerror = ok; i.src = `${dir}/${n}.webp`; }))); await new Promise(ok => { setTimeout(ok, 20); }); } };
-  // the twice as large ones (big/) for the closest zoom, here only for what is painted here: without a Worker loaded in a quiet moment after the island is there, else when it is that close
-  let bigLoad, bigIn = false; const loadBig = () => bigLoad ??= load('big', root.OSTOJA_BIG, BIG).then(() => { bigIn = true; });
-  const close = new WeakMap(), closer = art => { if (!bigIn) return art; if (!close.has(art)) close.set(art, { ...art, ...BIG }); return close.get(art); };      // the pictures for the closest zoom; one list, so that what is made from them (src/roads.js) is kept
+  // The page needs the large pictures only for local sharp tiles or a small construction patch.
+  // Keep the list stable until another batch has arrived, so the road textures can be reused.
+  const bigDone = new Set(), bigPending = new Map(); let bigQueue = Promise.resolve(), close = new WeakMap();
+  function loadBig(want, W, F, areas) {
+    const atlas = root.OSTOJA_BIG;
+    if (!atlas?.length) return null;
+    const part = OstojaEasel.shown(want, W, F, areas);
+    if (want.simple) {
+      const plain = new Set(root.OSTOJA_SIMPLE);
+      part.cells = part.cells.filter(c => !plain.has(OstojaBoard.plain(c)));
+      part.ports = [];
+    }
+    const names = atlas.filter(OstojaEasel.large(part));
+    const fresh = names.filter(n => !bigDone.has(n) && !bigPending.has(n));
+    if (fresh.length) {
+      bigQueue = bigQueue.then(() => load('big', fresh, BIG)).then(() => {
+        for (const n of fresh) { bigDone.add(n); bigPending.delete(n); }
+        close = new WeakMap();
+      });
+      for (const n of fresh) bigPending.set(n, bigQueue);
+    }
+    const jobs = new Set(names.map(n => bigPending.get(n)).filter(Boolean));
+    return jobs.size ? Promise.all(jobs) : null;
+  }
+  const closer = art => { if (!bigDone.size) return art; if (!close.has(art)) close.set(art, { ...art, ...BIG }); return close.get(art); };
   // The plain ones (far/, made by tools/far_parts.py): the whole island is painted with them by the Worker, so a new piece of it is too. One not there yet is the detailed one; without a Worker everything is painted with those
   const flats = new WeakMap(), flatter = art => { if (!desk().ready) return art; let l = flats.get(art); if (!l) { flats.set(art, l = { ...art }); load('far', root.OSTOJA_FAR, l); } return l; };
   // The simple fields, here only for what is painted here. dressed(want, art): the pictures this map is painted with
@@ -74,10 +98,33 @@
     // ---- the picture
     const ready = worker(soon, 28), P = root.OstojaPlacing?.board({      // pieces on their way to the board (src/ui/placing.js); until one has arrived, the picture is drawn without it
       world, draw: (o, view, pics) => OstojaBoard.draw(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), drawing: (o, view, pics) => OstojaBoard.drawing(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), prepare: steps => steps ? ready.run('piece', steps, () => {}) : ready.stop(), away, drop: id => drop(id), done: () => later(0), hold: o => !!trip && trip.line.includes(o) && trip.there !== o, over: o => seenOff(o),
-      now: () => { const S = trip?.line.length ? level(trip.z) : shown, big = S * V.W > 360; return { spec, F, L, W: V.W, s0, S: big && !bigIn ? 0 : S, land, lights, tiles, art: whole(), pics: dressed(spec, big ? closer(art) : S ? art : whole()) }; },
+      now: () => { const S = trip?.line.length ? level(trip.z) : shown, big = S * V.W > 360; return { spec, F, L, W: V.W, s0, S, land, lights, tiles, art: whole(), pics: dressed(spec, big ? closer(art) : S ? art : whole()) }; },
     });
-    function away(list, done) {      // for the pieces on their way: parts of the island painted by the Worker, [{ land, lights }]; done(null): it has failed. false: there is none
-      if (!desk().ready) return false; const got = []; let lost = false; const jobs = list.map(([want, { s, x, y, w, h }, far], i) => { const j = desk().ask('patches', { want, W: V.W, F, s, rects: [[x * s, y * s, w * s, h * s].map(Math.round)], fine: !far, big: !far && s * V.W > 360, first: true }); j.then(o => { got[i] = { land: o['0a'], lights: o['0b'] }; if (got.filter(Boolean).length === list.length) done(got); }, () => { if (!lost) { lost = true; done(null); } }); return j; }); return { stop: () => jobs.forEach(j => j.stop()) };
+    function away(list, done) {
+      const W = V.W, F0 = F, worker = desk().ready, got = [];
+      const pictures = list.flatMap(([want, { s, x, y, w, h }, far]) => {
+        const pending = !far && s * W > 360 && loadBig(want, W, F0, [[x, y, w, h]]);
+        return pending ? [pending] : [];
+      });
+      if (!worker && !pictures.length) return false;
+      let stopped = false, lost = false;
+      const clean = () => { for (const d of got) if (d) zero(d.land, d.lights); got.length = 0; };
+      const finish = out => {
+        const show = () => { if (!stopped) { got.length = 0; done(out); } };
+        if (pictures.length) Promise.all(pictures).then(show); else show();
+      };
+      const jobs = worker ? list.map(([want, { s, x, y, w, h }, far], i) => {
+        const job = desk().ask('patches', { want, W, F: F0, s, rects: [[x * s, y * s, w * s, h * s].map(Math.round)], fine: !far, big: !far && s * W > 360, first: true });
+        job.then(out => {
+          const land = out['0a'], lights = out['0b'];
+          if (stopped || lost) { zero(land, lights); return; }
+          got[i] = { land, lights };
+          if (got.filter(Boolean).length === list.length) finish([...got]);
+        }, () => { if (!stopped && !lost) { lost = true; clean(); finish(null); } });
+        return job;
+      }) : [];
+      if (!worker) finish(null);
+      return { stop() { stopped = true; jobs.forEach(job => job.stop()); clean(); } };
     }
     const whole = () => dressed(spec, spec?.plain ? flatter(art) : art);      // the pictures the whole island is painted with
     const bare = s => P ? P.shown(s) : s;      // without the pieces that are still on their way
@@ -88,7 +135,7 @@
     function arrive(out, want, s) {      // the finished island takes the place of the old one in one go
       zero(...soft); drop(); s0 = s; painted = want; land = out.land; bright = out.bright; out.dark.style.opacity = want.simple ? 1 : .62; bright.style.display = want.simple ? 'none' : ''; soft = [out.dark, bright, land]; world.replaceChildren(...soft, under, sharp);
       sized(out.lamps.width, out.lamps.height, lights).getContext('2d').drawImage(out.lamps, 0, 0); zero(out.lamps); dim([world, top, lit, land]); for (const e of [lights, ...soft.slice(0, 2)]) { e.style.width = `${e.width * 2 / s}px`; e.style.height = `${e.height * 2 / s}px`; }      // half as large, to the pixel
-      box.classList.toggle('v-new', false); V.time(hour); go(); setTimeout(() => { if (!signal?.aborted) whole(); }, 300).unref?.(); if (dpr() > 1.4 && !bigLoad && !desk().ready) setTimeout(() => { if (!signal?.aborted) loadBig(); }, 700).unref?.();
+      box.classList.toggle('v-new', false); V.time(hour); go(); setTimeout(() => { if (!signal?.aborted) whole(); }, 300).unref?.();
     }
     // ---- a new house or road: only the ground around it is drawn again, nothing farther off changes
     function around(list) {      // the rectangles of the picture that pieces can change, on whole and even canvas pixels (the lights are half as large)
@@ -172,12 +219,13 @@
       if (ahead) { cover(); release(); hand(); if (idle) { next = lack(more).filter(k => keep.includes(k.id)); if (!next.length) next = lack(isle).slice(0, Math.max(0, most - tiles.size)); } if (!next.length) return; }
       let cut = null; if (far && !old.length) { next = next.filter(k => k.S === next[0].S); if (!ahead && list.length === next.length) next = next.slice(0, 1); else { const groups = []; for (let l = next; l.length;) { const b = block(l[0], l); groups.push(b); l = l.filter(k => !b.includes(k)); } next = groups.flat(); cut = groups.map(b => b.length); } }      // nothing of the screen is there: the middle one alone, it waits for no picture the others need. Then the Worker gets all the rest at once, in blocks of up to four neighbours; each comes back as soon as it is done
       else if (!old.length) next = next.slice(0, 1);
-      const big = next[0].S * V.W > 360; if (big && !bigIn) { const l = loadBig(); if (!far) return l.then(() => later(0)); }      // the soft picture waits a moment for them
-      const want = bare(far ? spec : painted), late = () => far && changed(want, bare(spec)).length > 0;      // something was built meanwhile: they do not have it
+      const big = next[0].S * V.W > 360, want = bare(far ? spec : painted), late = () => far && changed(want, bare(spec)).length > 0;
+      const pending = big && !far && loadBig(want, V.W, F, next.map(({ x, y, t }) => [x, y, t, t]));
+      if (pending) return pending.then(() => { if (!signal?.aborted) later(0); });
       const lay = ({ id, S, x, y, t }, c) => { const old = tiles.has(id); drop(id); Object.assign(c, { S, at: [x, y], side: t, of: want, fresh: !old, unknown: true, on: false, since: 0 }); c.style.cssText = `left:0;top:0;width:${c.width}px;height:${c.height}px;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${1 / S})`; c.low = S === S0; tiles.set(id, c); (c.low ? under : sharp).append(c); };      // placed by a transform: left and top would be rounded to whole pixels, and the lines of two pieces would not meet
       const tidy = () => { const rank = id => { const i = keep.indexOf(id); return i < 0 ? 1 / 0 : i; }; for (const id of [...tiles.keys()].sort((a, b) => rank(b) - rank(a)).slice(0, Math.max(0, tiles.size - most))) drop(id); cover(); release(); hand(); };      // too many: those of another sharpness go first, then the farthest
       const job = ask('pieces', { want, W: V.W, F, list: next, ...cut ? { cut } : {}, fine: true, big, first: list.includes(next[0]) && !list.some(k => tiles.has(k.id)) });      // only the very first one goes ahead of a new house
-      cuts.run('tiles', OstojaEasel.pieces(want, V.W, F, dressed(want, big && !far ? closer(art) : art), next), made => { if (late()) { zero(...made); return later(0); } for (const [i, c] of made.entries()) lay(next[i], c); tidy(); later(0); }, want, job);
+      cuts.run('tiles', OstojaEasel.pieces(want, V.W, F, dressed(want, big && !far ? closer(art) : art), next), made => { if (late()) { zero(...made); return later(0); } for (const [i, c] of made.entries()) lay(next[i], c); tidy(); later(0); }, want, job, big ? () => later(0) : null);
       if (cut && job) { const j = cuts.job; j.left = new Set(next.map(k => k.id)); j.ahead = ahead; job.each = (i, c, last) => { if (cuts.job !== j) return zero(c); if (late()) { zero(c); cuts.stop(); return later(0); } j.left.delete(next[i].id); lay(next[i], c); if (last) tidy(); }; }
     }
     let due = false; function later(ms = 150) { if (ms && due && desk().ready) return; clearTimeout(timer); due = true; timer = setTimeout(() => { due = false; pump(); }, ms); timer.unref?.(); }      // the Worker is asked every now and then, also while the view moves; without it: once the view stands still

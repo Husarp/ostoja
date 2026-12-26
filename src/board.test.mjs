@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { readdirSync, readFileSync } from 'node:fs'; import './errors.js'; import './map.js'; import './roads.js'; import './beach.js'; import './glow.js'; import './board.js'; import './scene.js'; import '../design/round10/page/parts.js'; import '../design/round85-ports5/app/sizes.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { readdirSync, readFileSync } from 'node:fs'; import './errors.js'; import './map.js'; import './roads.js'; import './beach.js'; import './glow.js'; import './board.js'; import './scene.js'; import '../design/round10/page/parts.js'; import './test-fixtures/harbour-sizes.js';
 const all = Array.from({ length: 60 }, (_, i) => OstojaBoard.settle(OstojaMap.make({ seed: i + 1, size: ['srednia', 'duza', 'ogromna'][i % 3] }), 4)), { corner, ENDS } = OstojaBoard, near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 test('light: day is bright, night is dark, no jumps', () => { const L = OstojaScene.light; assert.equal(L(12).night, 0); assert.equal(L(1).night, 1); for (let h = 0; h < 24; h += .05) assert.ok(Math.abs(L(h).night - L(h + .05).night) < .06 && Math.abs(L(h).glow - L(h + .05).glow) < .06); });
 test('sun by day, moon by night', () => { const { bodies } = OstojaScene; assert.equal(bodies(12).sun.seen, 1); assert.equal(bodies(1).sun.seen, 0); assert.equal(bodies(1).moon.seen, 1); assert.equal(bodies(12).moon.seen, 0); });
@@ -94,6 +94,26 @@ test('172: seen from far a number stops shrinking: at 28 points across, or .6 of
   assert.match(readFileSync(new URL('./ui/view.css', import.meta.url), 'utf8'), /\.num\{[^}]*scale\(max\(var\(--ns\)\*var\(--k,1\),var\(--nf,0\)\)\)/);
 });
 
+test('469: both timber rails reach the last pixels of a loose road end', { skip }, () => {
+  const W = 200, start = 25, middle = 25, width = W + 2 * start, height = 50;
+  const make = () => napi.createCanvas(width, height), land = make(), g = land.getContext('2d');
+  const road = { a: [0, 0], b: [1, 0], id: ['0,0', '100,0'], q: 0, r: 0, e: 'E', team: 0 };
+  OstojaBoard.run(OstojaRoads.logs.lay({
+    g, W, k: W / 320, X: x => start + x * W, Y: y => middle + y * W,
+    spec: { cells: [], plain: true }, roads: [road], houses: [], art: {},
+    bounds: () => ({ add() {} }), area: () => [0, 0, width, height], within: c => c, make,
+  }));
+  const isTimber = (x, y) => {
+    const [red, green, , alpha] = g.getImageData(x, y, 1, 1).data;
+    return alpha > 200 && red > 150 && red > green * 1.6;
+  };
+  for (const x of [start + 1, start + W - 2]) {
+    assert.ok([3, 4, 5, 6, 7].some(y => isTimber(x, middle - y)), `upper rail at ${x}`);
+    assert.ok([3, 4, 5, 6, 7].some(y => isTimber(x, middle + y)), `lower rail at ${x}`);
+    assert.ok(!isTimber(x, middle), `open road at ${x}`);
+  }
+});
+
 test('138: a white road is as light as pale stone on every ground, and has a dark rim beside it', { skip }, async () => {
   const { art } = await pictures(), M = OstojaMoves, base = { ...OstojaView.LOOK, ...OstojaMap.make({ seed: 5, size: 'srednia' }), harbour: 'nic', houses: [], roads: [] }, F = { ox: 60, oy: 40, w: 660, h: 430 }, W = 60, s = 2.5, light = d => Array.from({ length: d.length / 4 }, (_, i) => d[4 * i] * .3 + d[4 * i + 1] * .59 + d[4 * i + 2] * .11);
   for (const t of ['glina', 'gory', 'owce', 'zboze', 'pust', 'las']) {
@@ -104,10 +124,11 @@ test('138: a white road is as light as pale stone on every ground, and has a dar
 });
 
 test('330, 331: the hour lights the villages: not by day, a little in the evening, nearly all at night', () => { const at = h => OstojaScene.lamps(OstojaScene.light(h)); assert.equal(at(12), 0); assert.ok(at(19) > .3 && at(19) < .6); assert.ok(at(23) > .9 && at(23) <= 1); for (let h = 17; h < 22; h += .1) assert.ok(at(h + .1) >= at(h) - .02, `${h}`); });
-test('330, 331: light lies over every village in warm colours, more of it over a town, none on roads, empty harbours and open country; and it stays inside the part that is painted anew for a house', { skip }, async () => {
+test('431: faint warm light lies over the villages and towns without bright windows; distant roads and fields stay dark and local repaints preserve the light', { skip }, async () => {
   const { art } = await pictures(), W = 150, spec = { tilt: .12, high: 1.2, road: 'barwa', beach: 2, sand: 'jasna', plain: true, ...built()[3] }, F = OstojaBoard.frame(spec, W); spec.half = F.half; const G = OstojaBoard.lens(spec, W, F.ox, F.oy, F.w, F.h, spec.cells), seat = (x, y) => [...G.to(F.ox + x * W, F.oy + y * W), G.small(F.oy + y * W) ** .8];
   const paint = s => OstojaBoard.draw(s, W, F.ox, F.oy, F.w, F.h, art, { s: 1, x: 0, y: 0, w: F.w, h: F.h, whole: true, half: true }), full = paint(spec), all = pixels(full.lights), w = full.lights.width, dot = (x, y) => { const [a, b] = seat(x, y), i = (Math.round(b / 2) * w + Math.round(a / 2)) * 4; return [...all.slice(i, i + 4)]; }, homes = spec.houses.map(h => corner(h, h.c)), ways = spec.roads.map(r => { const [a, b] = ENDS[r.e].map(i => corner(r, i)); return { ...r, a, b }; }), port = p => spec.ports.some(o => ENDS[o.e].some(i => near(corner(o, i), p) < .05));
-  const inside = p => spec.cells.filter(c => [0, 1, 2, 3, 4, 5].some(i => near(corner(c, i), p) < .05)).length === 3; const over = { wies: [], miasto: [] }; for (const o of spec.houses) { const p = corner(o, o.c); if (!port(p) && inside(p)) { const [r, , b, a] = dot(p[0], p[1] - .02); over[o.kind].push(a); assert.ok(a > 90 && a < 235, `over a ${o.kind}: ${a}`); assert.ok(r > b, 'warm'); } } assert.ok(over.wies.length && over.miasto.length && Math.min(...over.miasto) > Math.max(...over.wies), JSON.stringify(over));
+  const inside = p => spec.cells.filter(c => [0, 1, 2, 3, 4, 5].some(i => near(corner(c, i), p) < .05)).length === 3; const over = { wies: [], miasto: [] }; for (const o of spec.houses) { const p = corner(o, o.c); if (!port(p) && inside(p)) { const [r, , b, a] = dot(p[0], p[1] - .02); over[o.kind].push(a); assert.ok(a > 35 && a <= (o.kind === 'wies' ? 87 : 118), `over a ${o.kind}: ${a}`); assert.ok(r > b, 'warm'); } } assert.ok(over.wies.length && over.miasto.length && Math.min(...over.miasto) > Math.max(...over.wies), JSON.stringify(over));
+  assert.ok(!all.some((value, i) => i % 4 === 3 && value > 118), 'no bright window overlay');
   for (const r of ways) { const p = [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]; if (homes.every(h => near(h, p) > .8)) assert.equal(dot(...p)[3], 0, 'a road stays dark'); }
   for (const c of spec.cells) { const p = OstojaBoard.centre(c); if (homes.every(h => near(h, p) > 1)) assert.equal(dot(...p)[3], 0, 'open country stays dark'); }
   const h = spec.houses.at(-1), p = corner(h, h.c), bare = paint({ ...spec, houses: spec.houses.filter(o => o !== h) }).lights, g = bare.getContext('2d'), [x, y] = seat(...p), box = [x / 2 - W * .24, y / 2 - W * .40, W * .48, W * .60].map(Math.round);
@@ -119,7 +140,7 @@ test('391: every number is drawn with the same strokes, 6 and 8 only in another 
   for (const mark of ['plotno', 'glaz', 'plyta']) { const seen = {}; try { for (const k in own) P[k] = function (n, ...a) { const m = this.getTransform(); (seen[n] ??= { strokes: 0, dye: '' }); if (k === 'fillText') { seen[n].dye = this.fillStyle; seen[n].tall = m.d / m.a; } else seen[n].strokes++; return own[k].call(this, n, ...a); }; OstojaBoard.draw({ ...spec, mark }, W, F.ox, F.oy, F.w, F.h, art); } finally { Object.assign(P, own); }
     assert.ok(seen[6] && seen[8] && seen[5]); assert.deepEqual(new Set(Object.values(seen).map(o => o.strokes / spec.cells.filter(c => c.n && seen[c.n] === o).length)).size, 1); assert.notEqual(seen[6].dye, seen[5].dye); assert.equal(seen[6].dye, seen[8].dye); for (const o of Object.values(seen)) assert.ok(o.tall >= 1, mark); }
 });
-test('374: no black any more, the white is a light grey, and no two colours of cloth or roof come close', () => {
+test('432: brown and light grey keep their slots and all player colours are distinct', () => {
   const lab = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), [l, m, s] = [.4122 * r + .5363 * g + .0514 * b, .2119 * r + .6807 * g + .1074 * b, .0883 * r + .2817 * g + .63 * b].map(Math.cbrt); return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s]; }, C = OstojaMap.COLOURS, far = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
-  assert.equal(C.map(c => c.mark).join(''), 'rbywvkogptln', 'saved games keep their places in the list'); for (const k of ['dye', 'roof']) for (const [i, a] of C.entries()) for (const b of C.slice(i + 1)) assert.ok(far(a[k], b[k]) > .1, `${k}: ${a.mark} ${b.mark} ${far(a[k], b[k])}`); const [, u, v] = lab(C[5].roof); assert.ok(Math.hypot(u, v) > .1, 'a real colour'); assert.ok(lab(C[3].roof)[0] > .82 && lab(C[3].roof)[0] < .9);
+  assert.equal(C.map(c => c.mark).join(''), 'rbywvkogptln', 'saved games keep their places in the list'); for (const k of ['dye', 'roof']) for (const [i, a] of C.entries()) for (const b of C.slice(i + 1)) assert.ok(far(a[k], b[k]) > .1, `${k}: ${a.mark} ${b.mark} ${far(a[k], b[k])}`); assert.deepEqual([C[3].dye, C[3].roof, C[5].dye, C[5].roof], ['#cfd1cf', '#cdcfcd', '#7a4420', '#6b3a16']);
 });

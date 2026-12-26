@@ -5,7 +5,7 @@
   "channels": { "bundle": "channel", "shell": "shell-channel" },
   "artifacts": { "manifest": "manifest.json", "shellManifest": "shell.json", "apk": "OstojaShell-{code}.apk", "asset": "f-{sha256}.bin" },
   "updateUrls": { "bundle": null, "shell": null, "releases": null },
-  "build": { "versionCode": 5, "shellApi": 2, "minShellApi": 2 },
+  "build": { "versionCode": 6, "shellApi": 2, "minShellApi": 2 },
   "signing": {
     "privateKey": "~/.keystores/ostoja-ota/ota-private.pem",
     "publicKey": "keys/public-key.b64",

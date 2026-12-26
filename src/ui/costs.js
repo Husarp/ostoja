@@ -1,6 +1,6 @@
 // What things cost, on the screen of a new game (App review 4, point 15): the choice of a set, what it costs, and the window where own costs are put together. The sets themselves are in moves.js, what is allowed in rules.js.
 // The same for how many points each thing gives (PLAN 280): the usual values, or own ones.
-// And what every setting means (PLAN 373): a tap on its name opens a small window, about; terms: the rules of a room, one line each (PLAN 378).
+// A tap on a setting name shows what it means. The room's rules group the settings and list the building costs.
 (root => {
   root.OstojaCosts = c => {
     const { st, R, M, MARKS, B, btn, cot, pic, ic, cost, step, win, cards, pts } = c, say = c.words.say, THINGS = ['droga', 'wies', 'miasto', 'karta'], sum = o => Object.values(o).reduce((a, b) => a + b, 0);
@@ -33,8 +33,16 @@
     }
     function terms() {
       const { s, n, host, far } = c.inRoom(), many = Math.max(2, n), val = k => k === 'goal' ? say('terms.goal', { goal: R.target(s.size, many, s.more, s), n: many }) : k === 'clock' ? say(s.clock ? 'clock.n' : 'clock.0', { n: s.clock }) : called(k, String(s[k] ?? { costs: 'klasyczne', scoring: 'zwykle', pace: 'spokojne', market: true }[k] ?? false)).toLowerCase();
-      const w = s.scoring === 'wlasne' && R.worths('wlasne', s.values), more = { costs: () => `<div class="ct">${priced(R.prices(s.costs || 'klasyczne', s.own), s.tales)}</div>`, scoring: () => w ? `<div class="ct vals">${Object.keys(badge).filter(k => k === 'kronika' ? s.tales : ['droga', 'porty'].includes(k) ? s.awards : true).map(k => `<span role="img" aria-label="${say(named[k])}: ${pts(w[k])}">${badge[k]()}<b>${w[k]}</b></span>`).join('')}</div>` : '' };
-      return `<section class="pn win pn-okno termw"><div class="hd2"><h4>${say('rules')}</h4>${c.sq('close', 'krzyzyk', say('close'))}</div><div class="roll">${Object.keys(KEYS).filter(k => k !== 'pace' || far).map(k => `<div class="ln"><p>${name(k)}</p><b>${val(k)}</b></div>${more[k]?.() || ''}`).join('')}</div>${host ? B('off', far ? 'roomset' : 'go:setup', ic('k-zmien') + say('terms.edit')) : ''}</section>`;
+      const prices = R.prices(s.costs || 'klasyczne', s.own);
+      const priceRows = THINGS.filter(k => k !== 'karta' || s.tales).map(k => `<li>${face(k)}<span>${say(`thing.${k}`)}</span>${cost(prices[k])}</li>`).join('');
+      const w = s.scoring === 'wlasne' && R.worths('wlasne', s.values);
+      const pointRows = w ? `<div class="ct vals">${Object.keys(badge).filter(k => k === 'kronika' ? s.tales : ['droga', 'porty'].includes(k) ? s.awards : true).map(k => `<span role="img" aria-label="${say(named[k])}: ${pts(w[k])}">${badge[k]()}<b>${w[k]}</b></span>`).join('')}</div>` : '';
+      const row = k => `<div class="ln"><p>${name(k)}</p><b>${val(k)}</b></div>`;
+      const scroll = (title, icon, html, open = false) => `<details class="zw room-scroll"${open ? ' open' : ''}><summary class="rol">${ic(icon)}<b>${say(title)}</b></summary><div class="sheet_">${html}</div></details>`;
+      const island = scroll('setup.island', 'k-wyspa', ['size', 'goal', 'shape', 'deal'].map(row).join(''), true);
+      const play = scroll('terms.play', 'k-graj', ['trade', 'clock', ...(far ? ['pace'] : []), 'early', 'tales', 'awards', 'toll', 'market', 'visible', 'even'].map(row).join(''));
+      const building = scroll('terms.costs', 'mlotek', `${row('costs')}<ul class="term-costs">${priceRows}</ul>${row('scoring')}${pointRows}`, true);
+      return `<section class="pn win pn-okno termw"><div class="hd2"><h4>${say('rules')}</h4>${c.sq('close', 'krzyzyk', say('close'))}</div><div class="roll">${island}${play}${building}</div>${host ? B('off', far ? 'roomset' : 'go:setup', ic('k-zmien') + say('terms.edit')) : ''}</section>`;
     }
     return { name, label, line, own, points, values, sheets: { costs, scoring, about, terms }, actions: { about(k) { if (KEYS[k]) { st.about = k; st.sheet = 'about'; } }, better(k) { value(k, 1); }, worse(k) { value(k, -1); }, usual() { st.set.values = usual(); }, thing(k) { st.thing = k; }, dearer(v) { change(v, 1); }, cheaper(v) { change(v, -1); } } };
   };

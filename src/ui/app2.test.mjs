@@ -178,12 +178,12 @@ async function pair() {
   const set = async f => { const e = room().data; e.state = { ...e.state, ...f(e.state) }; room().dirty = true; const was = [a.st.game.s, b.st.game.s]; relay.cut(); await until(() => a.st.game.s !== was[0] && b.st.game.s !== was[1], 'the new table arrives'); };
   return { relay, a, b, room, set };
 }
-test('online 14: after a seven both phones give goods away; who waits is told who is missing; a bot takes over for who leaves', async () => {
+test('online 14: after a seven both phones give goods away; who waits is told who is missing; the due discard is settled if someone leaves', async () => {
   const { relay, a, b, room, set } = await pair();
   await set(s => ({ phase: 'discard', turn: 0, dice: [3, 4], offers: [], pending: [0, 1], hands: s.hands.map((h, i) => hand([{ las: 10 }, { gory: 12 }, {}][i])) }));
   await until(() => a.st.sheet === 'discard' && b.st.sheet === 'discard', 'both windows'); assert.match(a.html(), /Oddaj <b>2<\/b>/); assert.match(b.html(), /Oddaj <b>3<\/b>/);
   a.DO.mark('drop:las'); a.DO.mark('drop:las'); a.tap('discard'); await until(() => a.st.game.s.hands[0].las === 8, 'the server took them'); assert.match(a.see(), /Czekamy na: Aleksandrowiczka/); assert.equal(a.st.sheet, null); assert.equal(b.st.sheet, 'discard');
-  b.DO.sheet('pause'); b.draw?.(); b.tap('sheet:quit'); b.tap('quit'); await until(() => a.st.game.s.phase !== 'discard', 'the bot gives them away'); assert.equal(Object.values(room().data.state.hands[1]).reduce((x, y) => x + y, 0), 9);
+  b.DO.sheet('pause'); b.draw?.(); b.tap('sheet:quit'); b.tap('quit'); await until(() => a.st.game.s.phase !== 'discard', 'the required discard is settled'); assert.equal(Object.values(room().data.state.hands[1]).reduce((x, y) => x + y, 0), 9); assert.equal(room().data.seats[1].bot, undefined); assert.ok(OstojaRules.absent(room().data.state, 1));
   assert.deepEqual([...a.faults, ...b.faults], []); a.end(); b.end(); relay.end();
 });
 test('online 16, 21: an offer with answers: asked in a small window, a yes only waits, one tap takes; the next offer asks again', async () => {

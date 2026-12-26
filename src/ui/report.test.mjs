@@ -16,6 +16,16 @@ test('a report goes with its kind, place, text and picture; the draft goes, the 
   assert.deepEqual(p.box(), []); assert.equal(p.store.has('ostoja.draft'), false); assert.match(p.html(), /rep\.thanks/); p.r.actions.rend(); assert.equal(p.st.sheet, 'settings');
   p.later(61_000); p.st.sheet = 'report'; await p.send('Again'); assert.equal(p.calls.filter(c => c[0] === 'feedback').at(-1)[1].phone, b.phone);
 });
+test('493: report text grows as it is typed and keeps the draft', () => {
+  const p = make(), text = { value: 'A short report', style: {}, scrollHeight: 65 };
+  p.r.typed(text);
+  assert.equal(text.style.height, '65px');
+  text.value += '\nMore detail';
+  text.scrollHeight = 145;
+  p.r.typed(text);
+  assert.equal(text.style.height, '145px');
+  assert.equal(p.store.get('ostoja.draft'), text.value);
+});
 test('without the internet it waits on the phone and goes later, once', async () => {
   let net = false; const p = make({ answer: () => net && { ok: true, status: 200 } }); await p.send(); assert.match(p.html(), /rep\.wait/); assert.equal(p.box().length, 1);
   net = true; assert.equal(await p.r.flush(), 'ok'); assert.deepEqual(p.box(), []); const n = p.calls.length; await p.r.flush(); assert.equal(p.calls.length, n);

@@ -93,17 +93,19 @@
   }
 
   // send(personId, message), drop(personId, why): given by the host. fault(place, error): something broke inside; the text holds no player data.
-  function open(data, { send, drop = () => {}, fault = () => {}, now = Date.now, random = number, times = {} }) {
+  function open(data, { send, drop = () => {}, fault = () => {}, now = Date.now, random = number, times = {}, localHost = false }) {
     const T = { ...TIMES, ...times }, frames = new Map(), here = new Set(data.people.filter(p => p.gone === null).map(p => p.id));
     const room = { data, dirty: false, closed: false, hello, arrive, receive, lost, tick, next, here: () => [...here, ...data.door.map(k => k.id)] };
     const outside = id => data.door.find(k => k.id === id), told = new Map();      // outside: who waits at the door; told: what each of them heard last
     const person = id => data.people.find(p => p.id === id), seatOf = id => data.seats.findIndex(s => s.who === id), touch = () => { data.seen = now(); room.dirty = true; };
     const botAt = i => data.seats[i].bot !== undefined, quick = () => PACE[data.set.pace] || PACE.spokojne, alone = seats => seats.filter(s => s.who).length < 2, playing = () => data.phase === 'game';
 
+    const activeAlone = s => data.seats.filter((seat, i) => seat.who && !R.absent(s, i)).length < 2;
+
     // ---- what the phones are told
     function lobby() {      // public things only: no tickets
-      return { t: 'room', code: data.code, phase: data.phase, host: data.host, ...(data.locked ? { locked: true } : {}), set: data.set, people: data.people.map(p => ({ id: p.id, name: p.name, here: here.has(p.id) })),
-        seats: data.seats.map(s => { if (s.bot !== undefined) return { bot: s.bot, name: s.name, hue: s.hue, ...(s.she === undefined ? {} : { she: s.she }) }; if (!s.who) return {}; const p = person(s.who); return { who: p.id, name: p.name, hue: s.hue, here: here.has(p.id) }; }) };
+      return { t: 'room', code: data.code, phase: data.phase, host: data.host, ...(playing() && needsPlayers(data.state) ? { paused: true } : {}), ...(data.locked ? { locked: true } : {}), set: data.set, people: data.people.map(p => ({ id: p.id, name: p.name, here: here.has(p.id), ...(p.away ? { away: true } : {}) })),
+        seats: data.seats.map(s => { if (s.removed) return { removed: true, name: s.name, hue: s.hue }; if (s.bot !== undefined) return { bot: s.bot, name: s.name, hue: s.hue, ...(s.she === undefined ? {} : { she: s.she }) }; if (!s.who) return {}; const p = person(s.who); return { who: p.id, name: p.name, hue: s.hue, here: here.has(p.id), ...(p.away ? { away: true } : {}) }; }) };
     }
     // Nine people do not fit on the medium island: the ninth brings the large one, so a room can always start.
     const widen = () => { if (data.phase === 'lobby' && !R.target(data.set.size, Math.max(2, data.seats.filter(s => s.who || s.bot !== undefined).length))) data.set = { ...data.set, size: 'duza' }; };
@@ -111,6 +113,7 @@
     function tellDoor(k) { const h = person(data.host), m = { t: 'wait', host: h.name, here: here.has(h.id) }, text = JSON.stringify(m); if (told.get(k.id) !== text) { told.set(k.id, text); send(k.id, m); } }
     // ---- after a win: do the others play on? data.votes: { person: true or false } while that is not decided. Everybody who has not won says what they want, the host decides (the host's own vote is that decision). What somebody said is secret (PLAN 383): each hears only their own answer, the host also how many said what, and nobody else hears that anybody voted at all.
     const human = i => data.seats[i].who !== undefined, playingOn = () => data.seats.some((_, i) => human(i) && !R.watching(data.state, i)), losers = () => data.seats.flatMap((s, i) => human(i) && !data.state.over.best.includes(i) ? [s.who] : []);
+    const needsPlayers = s => R.paused(s) || !!s.absent?.length && !data.seats.some((_, i) => human(i) && !R.watching(s, i) && !R.absent(s, i));
     function asking(id) { const l = losers().filter(x => x !== data.host), n = v => l.filter(x => data.votes[x] === v).length; return { ...(id === data.host ? { yes: n(true), no: n(false), wait: n(undefined) } : {}), may: l.includes(id), mine: data.votes[id] ?? null }; }
     // Looked at after every move and whenever somebody has left for good. Points stay hidden until it is decided, except where only one person is at the table. Nobody left who plays: nothing to decide, and nothing to play.
     function weigh() {
@@ -147,13 +150,28 @@
     function away(id, why) { data.door = data.door.filter(k => k.id !== id); told.delete(id); room.dirty = true; if (why) drop(id, why); }      // from the door
     function arrive(id) {      // the connection of this person is up
       if (outside(id)) { told.delete(id); return tellRoom(); } const p = person(id), t = now(); if (!p) return;
+      if (!here.size && !localHost && person(data.host)?.away) data.host = id;
       if (!here.size) { for (const o of data.people) if (o !== p) o.gone = t; data.at = t; if (data.clock) data.clock = clock.go(data.clock, t); }      // everybody was away: the others get their full time to come back, too
-      here.add(id); p.gone = null; pass(); const s = data.seats[seatOf(id)]; if (s) delete s.missed; touch();
+      here.add(id); p.gone = null;
+      const i = seatOf(id), seat = data.seats[i], returned = playing() && p.away && i >= 0;
+      delete p.away; if (seat) delete seat.missed;
+      if (returned) { const s = R.setAbsent(data.state, i, false); rememberGame({ ...s, loose: activeAlone(s) }); weigh(); }
+      if (playing()) syncClock(data.state);
+      pass(); touch();
       send(id, { t: 'welcome', v: VERSION, code: data.code, me: id, n: data.n, done: p.done }); tellRoom(); tellGame(id, true);
+      if (returned) for (const other of here) if (other !== id) tellGame(other, false);
     }
     function lost(id) { if (outside(id)) { away(id); return tellRoom(); } const p = person(id); if (!here.delete(id) || !p) return; p.gone = now(); empty(); pass(); touch(); tellRoom(); }
     function empty() { if (!here.size && data.clock) data.clock = clock.stop(data.clock, now()); }      // nobody looks on: time stands still
-    function remove(id) {      // for good; in a running game a bot keeps the seat
+    function suspend(id) {
+      const i = seatOf(id), p = person(id), old = data.state;
+      const s = R.setAbsent({ ...old, rng: random() | 0 }, i, true);
+      here.delete(id); frames.delete(id); p.gone = now(); p.away = true;
+      if (data.host === id) data.host = data.people.find(x => here.has(x.id))?.id ?? id;
+      updateGame(old, { ...s, loose: activeAlone(s) }, 'away', i, true);
+      drop(id, 'leftgame');
+    }
+    function remove(id) {      // permanent exit outside a running match; no return via the old ticket
       const i = seatOf(id), p = person(id); here.delete(id); empty(); frames.delete(id); data.people = data.people.filter(x => x !== p);
       if (i >= 0) { data.seats[i] = data.phase === 'lobby' ? {} : { bot: 2, name: p.name, hue: data.seats[i].hue, left: true }; if (data.state) { data.state = { ...data.state, loose: alone(data.seats) }; const { state } = data; weigh(); if (data.state !== state) { data.n++; for (const x of here) tellGame(x, false); } } }
       pass();
@@ -182,6 +200,10 @@
       if (here.has(id)) send(id, { t: 'ok', id: m.id });
     }
     const inLobby = () => need(data.phase === 'lobby', 'started'), hostOnly = id => need(data.host === id, 'host'), seatNo = i => { need(Number.isInteger(i) && i >= 0 && i < data.seats.length, 'bad'); return data.seats[i]; };
+    function colour(i, hue) {
+      need(isHue(hue), 'bad'); if (data.seats[i].hue === hue) return false;
+      const next = dye(data.seats, i, hue); need(next[i].hue === hue, 'hue'); data.seats = next; tellRoom();
+    }
     const names = () => [...data.people.map(p => p.name), ...data.seats.filter(s => s.bot !== undefined).map(s => s.name)], drawn = () => botNames(1, names(), random, data.lang)[0];
     function rename() { const has = new Set(data.people.map(p => p.name.toLowerCase())); data.seats = data.seats.map(s => s.bot !== undefined && has.has(s.name.toLowerCase()) ? { ...s, ...drawn() } : s); }      // a person came with the name of a bot: the bot gets another one
     // The bots get names in the language of the host's phone, which comes with the messages that may draw one (seat, again). A phone from before that sends none: Polish, as it was.
@@ -190,7 +212,10 @@
       name(id, m, p) { inLobby(); if (cleanName(m.name) === p.name) return false; p.name = cleanName(m.name); rename(); tellRoom(); },
       sit(id, m) { inLobby(); const s = seatNo(m.seat); need(!s.who && s.bot === undefined, 'taken'); const old = seatOf(id), { hue } = data.seats[old] || {}; if (old >= 0) data.seats[old] = {}; data.seats[m.seat] = { who: id }; data.seats = dye(data.seats, m.seat, hue); tellRoom(); },
       hue(id, m) {      // everybody chooses their own colour, from those no other person has; of two who want the same one the first gets it
-        inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); need(isHue(m.hue), 'bad'); if (data.seats[i].hue === m.hue) return false; const next = dye(data.seats, i, m.hue); need(next[i].hue === m.hue, 'hue'); data.seats = next; tellRoom();
+        inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); return colour(i, m.hue);
+      },
+      botHue(id, m) {
+        inLobby(); hostOnly(id); const s = seatNo(m.seat); need(s.bot !== undefined, 'seat'); return colour(m.seat, m.hue);
       },
       stand(id) { inLobby(); const i = seatOf(id); need(i >= 0, 'seat'); data.seats[i] = {}; tellRoom(); },
       seat(id, m) {      // the host puts a bot on a seat or takes it away. A seat a person has taken in the meantime stays theirs: people are removed by name, see out
@@ -198,8 +223,24 @@
         tongue(m); data.seats[m.seat] = {}; if (m.bot !== null) { data.seats[m.seat] = { ...(s.bot === undefined ? drawn() : s), bot: m.bot }; data.seats = dye(data.seats, m.seat); } tellRoom();
       },
       out(id, m) {      // the host removes this very person from the room, on whatever seat or on none; with ban for good
-        inLobby(); hostOnly(id); need(Number.isInteger(m.who) && (m.ban === undefined || typeof m.ban === 'boolean'), 'bad'); need(m.who !== id, 'seat'); const p = person(m.who); if (!p) return false;      // has left in the meantime
+        if (!playing()) inLobby();
+        hostOnly(id); need(Number.isInteger(m.who) && (m.ban === undefined || typeof m.ban === 'boolean'), 'bad'); need(m.who !== id, 'seat'); const p = person(m.who); if (!p) return false;      // has left in the meantime
+        if (playing()) {
+          const i = seatOf(p.id); need(i >= 0 && !R.watching(data.state, i), 'seat');
+          const old = data.state, s = R.removePlayer({ ...old, rng: random() | 0 }, i);
+          const { hue } = data.seats[i]; data.seats[i] = { removed: true, name: p.name, hue, left: true };
+          here.delete(p.id); frames.delete(p.id); data.people = data.people.filter(x => x !== p);
+          if (m.ban) ban(p.ticket); drop(p.id, m.ban ? 'banned' : 'removed');
+          updateGame(old, { ...s, loose: activeAlone(s) }, 'removed', i, true);
+          return;
+        }
         if (m.ban) ban(p.ticket); drop(p.id, m.ban ? 'banned' : 'removed'); remove(p.id); tellRoom();
+      },
+      skip(id, m) {
+        hostOnly(id); need(playing(), 'phase'); seatNo(m.seat); need(Number.isInteger(m.round), 'bad');
+        const old = data.state;
+        if (m.seat !== old.turn || m.round !== old.round || m.step !== old.start?.step || old.skipped) return false;
+        updateGame(old, R.skipTurn({ ...old, rng: random() | 0 }, old.turn), 'skip', old.turn);
       },
       lock(id, m) { inLobby(); hostOnly(id); need(typeof m.on === 'boolean', 'bad'); if (!!data.locked === m.on) return false; data.locked = m.on; if (m.on) for (const k of data.door) away(k.id, 'locked'); tellRoom(); },      // nobody new may knock, not even in the next game, until the host unlocks it; who is in the room may come back
       let(id, m) {      // the host answers somebody at the door. A refusal alone only makes them wait a little before they may ask again
@@ -232,7 +273,10 @@
         hostOnly(id); if (data.votes) closed(); else { need(playing() && data.state.won, 'phase'); data.state = R.stop(data.state); weigh(); } data.n++; for (const x of here) tellGame(x, false); tellRoom();
       },
       again(id, m) { hostOnly(id); need(data.phase === 'over', 'phase'); tongue(m); data.phase = 'lobby'; data.state = data.clock = data.took = data.votes = null; for (const s of data.seats) delete s.missed; data.seats = table(data.seats.map(s => s.left ? {} : s)); for (const s of data.seats) if (s.bot !== undefined) delete s.name; data.seats = data.seats.map(s => s.bot === undefined ? s : { ...drawn(), bot: s.bot, hue: s.hue }); tellRoom(); },      // a new game, new bots
-      leave(id) { drop(id, 'left'); remove(id); tellRoom(); },
+      leave(id) {
+        if (playing() && seatOf(id) >= 0) return suspend(id);
+        drop(id, 'left'); remove(id); tellRoom();
+      },
     };
 
     // ---- the game
@@ -240,14 +284,27 @@
     const pondered = (o, seat) => (data.asked?.[o.id] ?? data.at) + muse(o, seat, o.to.some(p => !botAt(p)), T, quick()[0]);
     const heldTill = () => data.held?.turn === turnNow() ? Math.max(0, ...Object.entries(data.held.seats).map(([i, t]) => here.has(data.seats[i].who) ? t : 0)) : 0;
     // How long everybody takes is counted here, not on the phones: a phone in a pocket sees nothing of the others' turns. It runs while the one on turn is there (and somebody looks on), not while a bot waits for an offer a person puts together.
-    function pass(air = 0) { const s = data.state; if (!s) return; const bot = botAt(s.turn); data.took = took.step(data.took, s, now(), playing() && here.size > 0 && (bot ? heldTill() <= now() : here.has(data.seats[s.turn].who)) && took.counts(s, bot), air); }
+    function pass(air = 0) { const s = data.state; if (!s) return; const bot = botAt(s.turn); data.took = took.step(data.took, s, now(), playing() && !needsPlayers(s) && here.size > 0 && (bot ? heldTill() <= now() : here.has(data.seats[s.turn].who)) && took.counts(s, bot), air); }
     function play(seat, move) {      // throws when the rules forbid it, and then nothing has changed
       const old = data.state;
       // New chance for every move: the engine's own numbers follow from 32 bits, which a patient player could work out from the dice seen so far.
-      const s = R.apply({ ...old, rng: random() | 0 }, { ...move, player: seat });
-      data.state = s; data.n++; data.changes++; if (move.type !== 'wish') { data.at = now(); data.pause = Math.round(['roll', 'thief', 'take'].includes(move.type) ? T.show * (botAt(seat) ? quick()[1] : 1) : T.pause * quick()[0]); } data.asked = Object.fromEntries(s.offers.map(o => [o.id, data.asked?.[o.id] ?? now()])); room.dirty = true;      // asked: since when each offer lies there. A wish is only words: the bots do not wait because of it
-      if (!s.over) data.clock = clock.follow(data.clock, s, now(), move.type === 'roll' ? T.show : 0);
-      weigh(); pass(move.type === 'roll' ? T.show : 0); for (const id of here) tellGame(id, false, s.map !== old.map); if (!playing()) tellRoom();
+      updateGame(old, R.apply({ ...old, rng: random() | 0 }, { ...move, player: seat }), move.type, seat);
+    }
+    function syncClock(s, air = 0) {
+      const t = now(), c = clock.follow(data.clock, s, t, air);
+      data.clock = here.size && !needsPlayers(s) ? clock.go(c, t) : clock.stop(c, t);
+    }
+    function rememberGame(s, air = 0) {
+      data.state = s; data.n++;
+      data.asked = Object.fromEntries(s.offers.map(o => [o.id, data.asked?.[o.id] ?? now()]));
+      if (!s.over) syncClock(s, air);
+      room.dirty = true;
+    }
+    function updateGame(old, s, type, seat, seatsChanged = false) {
+      const air = type === 'roll' ? T.show : 0;
+      rememberGame(s, air); data.changes++;
+      if (type !== 'wish') { data.at = now(); data.pause = Math.round(['roll', 'thief', 'take'].includes(type) ? T.show * (botAt(seat) ? quick()[1] : 1) : T.pause * quick()[0]); }
+      weigh(); pass(air); for (const id of here) tellGame(id, false, s.map !== old.map); if (seatsChanged || !playing()) tellRoom();
     }
     function think(seat, sure = true) {      // a bot's move; if the bot fails, any simple legal move keeps the game going
       let m = null; const v = R.view(data.state, seat); try { m = B.choose(v, data.seats[seat].bot ?? 2); if (m || !sure) return m; } catch (e) { fault('bot', e); if (!sure) return null; }
@@ -256,7 +313,7 @@
     function byBot(seat, move) { try { play(seat, move); } catch (e) { fault('bot move', e); play(seat, simple(R.legal(R.view(data.state, seat), seat))); } }
     // Whom the game waits for, and when it goes on without them: at the end of their time; for somebody without a connection sooner, but no bot ever plays for them. Whoever comes back has all the time again that the clock still shows.
     function due() {
-      if (!playing() || !here.size) return []; const s = data.state, c = data.clock, side = sided(s);
+      if (!playing() || !here.size || needsPlayers(data.state)) return []; const s = data.state, c = data.clock, side = sided(s);
       return (side ? s.pending : [s.turn]).filter(i => !botAt(i)).map(i => {
         const { gone } = person(data.seats[i].who), end = clock.ends(c), since = Math.max(c.began, gone); if (gone === null) return { i, at: end };
         return { i, at: Math.max(c.from, Math.min(end, side ? Math.max(c.began, gone + T.brief) + T.quick : data.seats[i].missed >= 2 ? since + T.quick : s.clock ? Infinity : since + T.away)) };
@@ -265,7 +322,7 @@
     // An offer to somebody who is away counts as a no.
     function deaf() { const l = data.state.offers.flatMap(o => o.to.flatMap(i => { const p = !o.answers[i] && !botAt(i) && person(data.seats[i].who); return p && p.gone !== null ? [{ at: Math.max(data.at + data.pause, p.gone + T.brief), seat: i, deaf: o.id }] : []; })); return R.acting(data.state) ? l : []; }
     function job() {      // what has to happen next without anybody's message, and when
-      if (!playing() || !here.size) return null;      // nobody looks on: the game waits
+      if (!playing() || !here.size || needsPlayers(data.state)) return null;      // nobody looks on, or too few seats can play
       const over = Math.min(...due().map(x => x.at)); return [bots(), ...deaf(), over < Infinity ? { at: over, late: true } : null].reduce((a, x) => x && (!a || x.at < a.at) ? x : a, null);
     }
     const owes = i => data.state.offers.some(o => o.to.includes(i) && !o.answers[i]);

@@ -1,5 +1,5 @@
 // After a win on the screen (PLAN 321, 323): "Play on?" on one phone and in a room, the watcher's screen, saving, and the switch "Draw possible".
-import test from 'node:test'; import assert from 'node:assert/strict'; import './in-polish.mjs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../errors.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import './in-polish.mjs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../errors.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js'; import './player.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, append() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 620, offsetWidth: 314 });
 globalThis.OstojaBoard = { stand: (cells, h) => h.at, home: (cells, h) => ({ name: h.kind === 'wies' ? 'wies1' : 'miasto0', x: h.at[0], y: h.at[1], ax: .5, ay: .5 }), dock: () => ({ name: 'dock', x: 0, y: 0, s: 1, ax: .5, ay: .5, flip: false }) };
 globalThis.OstojaView = { create: () => ({ W: 125, x: 0, y: 0, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: (x, y) => `left:${x}px;top:${y}px` }) };
@@ -55,8 +55,30 @@ test('321 online: a guest votes, the winner waits, the host decides; then the wi
   push('room', { status: 'playing', me: 2, room: room(null, 'game') }); push('view', { view: R.view(s, 1) }); const won = R.hold(R.apply(s, { type: 'build', player: 0, kind: 'miasto', place: R.places(s, 0, 'miasto')[0].id }));
   push('view', { view: R.view(won, 1) }); await sleep(5); p.st.screen = 'result'; push('room', { room: room({ may: true, mine: null }) }); assert.match(p.html(), /data-a="vote:0"/); assert.doesNotMatch(p.html(), /goon|"halt|<div class="rest|cnts|undefined/); p.tap('vote:1'); assert.deepEqual(calls.at(-1), ['vote', true]);
   push('room', { room: room({ may: true, mine: true }) }); assert.match(p.html(), /Teraz decyduje gospodarz/); assert.match(p.html(), /class="[^"]*mine[^"]*"[^>]*data-a="vote:1"|data-a="vote:1"[^>]*mine/); push('room', { room: room({ may: false, mine: null }) }); assert.match(p.html(), /Gospodarz decyduje/); assert.doesNotMatch(p.html(), /vote:/);
-  push('room', { host: true, room: room({ yes: 0, no: 0, wait: 0, may: false, mine: null }) }); assert.match(p.html(), /goon/); assert.doesNotMatch(p.html(), /cnts/, 'nobody else to ask'); push('room', { host: true, room: room({ yes: 1, no: 0, wait: 1, may: false, mine: null }) }); assert.match(p.html(), /Za: 1, przeciw: 0, niezdecydowani: 1/); assert.match(p.html(), /k-zgoda[^>]*><\/i>1<\/s>.*k-nie[^>]*><\/i>0<\/s>.*k-pytanie[^>]*><\/i>1<\/s>/); p.tap('goon'); assert.deepEqual(calls.at(-1), ['on']); p.tap('halt'); assert.deepEqual(calls.at(-1), ['stop']);
+  const poll = (yes, no, wait) => push('room', { host: true, room: room({ yes, no, wait, may: false, mine: null }) });
+  const marks = () => [...(p.html().match(/<span class="cnts" aria-hidden="true">(.*?)<\/span>/)?.[1] || '').matchAll(/i-k-(zgoda|nie|pytanie)/g)].map(([, mark]) => mark);
+  poll(0, 0, 0); assert.match(p.html(), /goon/); assert.doesNotMatch(p.html(), /cnts/, 'nobody else to ask');
+  poll(0, 0, 4); assert.deepEqual(marks(), Array(4).fill('pytanie'));
+  poll(1, 0, 3); assert.deepEqual(marks(), ['zgoda', 'pytanie', 'pytanie', 'pytanie']);
+  poll(1, 1, 2); assert.deepEqual(marks(), ['zgoda', 'nie', 'pytanie', 'pytanie']);
+  assert.match(p.html(), /Za: 1, przeciw: 1, niezdecydowani: 2/);
+  poll(0, 0, 8); assert.deepEqual(marks(), Array(8).fill('pytanie'));
+  p.tap('goon'); assert.deepEqual(calls.at(-1), ['on']); p.tap('halt'); assert.deepEqual(calls.at(-1), ['stop']);
   const old = p.st.game; push('room', { room: room(null, 'game') }); push('view', { view: R.view(R.proceed(won), 1) }); assert.equal(p.st.game, old, 'the same game goes on'); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.s.over, null); assert.deepEqual(p.faults, []);
-  // and as the one who has won
+  // The spectator sees the current hand without tapping, and a popup never changes it.
+  const playing = R.proceed(won);
+  const watching = (turn) => R.view({
+    ...playing, turn, hands: [hand(), hand({ gory: 2 }), hand({ gory: 7 })],
+    tales: [{}, { wozy: 2 }, { kronika: 1 }], deck: [],
+  }, 0);
+  push('view', { view: watching(1) });
+  const ore = () => p.hud.innerHTML.match(/data-good="gory"[^>]+aria-label="[^"]+: (\d+)"/)?.[1];
+  assert.equal(ore(), '2'); assert.doesNotMatch(p.hud.innerHTML, /data-a="sheet:tales"/);
+  p.tap('who:2'); assert.equal(ore(), '2'); assert.match(p.page.innerHTML, /Iga/);
+  assert.match(p.page.innerHTML, /punkty zwycięstwa/); assert.match(p.page.innerHTML, /punkty zwycięstwa mogą być ukryte w kartach/);
+  push('view', { view: watching(2) });
+  assert.equal(ore(), '7'); assert.doesNotMatch(p.hud.innerHTML, /data-a="sheet:tales"/);
+  p.tap('close');
+  // The win notice can still be dismissed.
   push('view', { view: R.view(R.proceed(won), 0) }); assert.match(p.see(), /class="watch"><p>Kończysz na 1\. miejscu\.<br>Jesteś widzem\./); assert.doesNotMatch(p.see(), /data-a="who:0"/); p.tap('unwatch'); assert.doesNotMatch(p.see(), /class="watch"/, 'closed and gone'); push('view', { view: R.view(R.proceed(won), 0) }); assert.doesNotMatch(p.see(), /class="watch"/); p.DO.sheet('trade'); assert.notEqual(p.st.sheet, 'trade'); assert.match(p.st.game.no, /oglądasz/); push('view', { view: R.view(R.stop(R.proceed(won)), 0) }); assert.ok(p.store.getItem(Save.LAST)); assert.deepEqual(p.faults, []); p.end();
 });
