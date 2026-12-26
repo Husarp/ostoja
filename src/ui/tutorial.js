@@ -1,6 +1,6 @@
 // The tutorial (PLAN 183): a small island on the real game screen, with the real rules, but with the dice and the two bots settled beforehand, so that every step works out. The player does everything; what is meant now is lit up,
 // anything else only points back to the plate with the sentence. One thing at a time: the step that is on is read from the game itself (done), so nothing can fall out of step with it.
-// At the end two pages: the ways to play, and the settings worth knowing. It starts by itself at the very first start (once more if the app was closed in the middle), later from the rules. It is never saved, and what lay on the table before comes back.
+// At the end two pages: with whom one can play, and the settings worth knowing. It starts by itself at the very first start (once more if the app was closed in the middle), later from the rules. It is never saved, and what lay on the table before comes back.
 (root => {
   root.OstojaTutorial = c => {
     const { st, G, my, me, R, M, B, ic, btn, win, keep } = c, W = c.words.say, KEY = 'ostoja.lesson', GOODS = M.GOODS;
@@ -8,9 +8,9 @@
     const CELLS = [[1, 0, 'owce', 10, 0, 'plaza'], [3, 0, 'gory', 5, 0, 'klif'], [5, 0, 'zboze', 6, 0, 'skarpa'], [0, 1, 'zboze', 4, 1, 'plaza'], [2, 1, 'las', 8, 1], [4, 1, 'glina', 9, 0], [6, 1, 'pust', 0, 0, 'klif'], [1, 2, 'gory', 11, 1, 'klif'], [3, 2, 'owce', 3, 1], [5, 2, 'zboze', 10, 0, 'skarpa'], [2, 3, 'glina', 6, 0, 'skarpa'], [4, 3, 'las', 5, 3, 'klif']];
     const isle = () => ({ seed: 1, size: 'srednia', shape: 'wyspa', deal: 'rowny', cells: CELLS.map(([q, r, t, n, v, shore]) => ({ q, r, t, n, v, ...shore ? { shore } : {} })), ports: [{ q: 1, r: 0, e: 'NW', good: 'zboze', rate: 2 }, { q: 5, r: 2, e: 'E', good: null, rate: 3 }, { q: 2, r: 3, e: 'SW', good: null, rate: 3 }], roads: [], houses: [] });
     const corner = (q, r, i) => M.cornerId({ q, r }, i), edge = (q, r, e) => M.edgeId({ q, r }, e);
-    const STAND = [corner(2, 1, 5), edge(0, 1, 'NE'), corner(3, 0, 1), edge(5, 0, 'NW'), corner(6, 1, 1), edge(6, 1, 'E'), corner(0, 1, 4), edge(0, 1, 'W'), corner(1, 2, 3), edge(1, 2, 'SW')], EXTRA = { zboze: 1, owce: 1 }, HANDS = [{}, { glina: 2, owce: 1 }, { gory: 1, zboze: 1 }];
-    // EXTRA: comes with the first goods of the second village, so that everything after it can be paid. LATER: my goods when "a few turns have passed": a town and a card. SHOWN: the cards told about; the first is the one on top of the deck.
-    const LATER = { gory: 4, zboze: 3, owce: 1, las: 1 }, SHOWN = ['wozy', 'drogowcy', 'danina'], ISLE = CELLS.map(([q, r, t, n]) => ({ q, r, t, n })), OWN = corner(2, 1, 5), SECOND = corner(2, 1, 2);
+    const STAND = [corner(2, 1, 5), edge(0, 1, 'NE'), corner(3, 0, 1), edge(5, 0, 'NW'), corner(6, 1, 1), edge(6, 1, 'E'), corner(0, 1, 4), edge(0, 1, 'W'), corner(1, 2, 3), edge(1, 2, 'SW')], EXTRA = { glina: 1, owce: 1 }, HANDS = [{}, { zboze: 2, owce: 1 }, { gory: 1, glina: 1 }];
+    // EXTRA: comes with the first goods of the second village, so that everything after it can be paid, but for the grain of the third one: that is what the trade is for. LATER: my goods when "a few turns have passed": a town and a card. SHOWN: the cards told about; the first is the one on top of the deck.
+    const LATER = { gory: 4, zboze: 3, owce: 1, las: 1 }, SHOWN = ['wozy', 'drogowcy', 'danina'], ISLE = CELLS.map(([q, r, t, n]) => ({ q, r, t, n })), OWN = corner(2, 1, 5), SECOND = corner(2, 1, 1);      // SECOND: between 8, 9 and 5
     const FRIEND = 1, MINE = [3, 5], SEVEN = [3, 4];      // the bot that agrees to the trade and has the next turn; what I roll, what that bot rolls
 
     // ---- the steps. place: the only place to build on; hint: the hint of the first game (hints.js) that is learnt with it; done: is it over; view: { say, lit: the buttons that are meant (and nothing else answers), ok: more that may be tapped, next: only read, with a button to go on, more: a picture under the sentence, signs: what is shown on the island, glow: lit up without being a button to tap now }
@@ -19,22 +19,28 @@
     const house = n => s => s.map.houses.filter(h => h.team === 0).length >= n, roads = n => s => s.map.roads.filter(r => r.team === 0).length >= n;
     // A place is tapped, then Build; that button has a sentence of its own only the first time. A thing from the list: hammer and row under one sentence, but for the first thing built (pick).
     const put = (key, signs, first) => () => G().mode?.at ? line(first ? 'put' : key, ['put']) : { ...line(key), signs }, build = (kind, key, { signs, pick = key } = {}) => () => G().mode ? put(`${key}.where`, signs)() : st.sheet === 'build' ? line(pick, [kind === 'karta' ? 'buy' : `aim:${kind}`]) : line(key, ['sheet:build']);
-    // ---- what a step shows on the island: { fields: fields that shine, goods: with the picture of what they give, n: how many of it, home: a corner, ringed unless there is n, that the pictures keep clear of, near: crosses where no village may stand }
+    // ---- what a step shows on the island: { fields: fields that shine, goods: with the picture of what they give, nums: with their number, large, n: how many of it, home: a corner, ringed unless there is n, that the pictures keep clear of, near: crosses where no village may stand }
     const touching = id => ISLE.filter(f => [0, 1, 2, 3, 4, 5].some(i => M.cornerId(f, i) === id)), victory = () => ({ n: R.points(G().s, 0), v: M.POINTS.wies });
     // How many of the 36 pairs of two dice give each sum: the wooden bars of the statistics.
     const odds = () => { const l = Array.from({ length: 11 }, (_, i) => i + 2), ways = v => 6 - Math.abs(7 - v); return `<div class="lodds" aria-hidden="true"><div class="chart">${l.map((v, i) => `<div class="col"><i class="bar" style="height:${ways(v) / 6 * 100}%;--at:${i * 37}px"></i></div>`).join('')}</div><div class="nums">${l.map(v => `<div><b class="${v === 6 || v === 8 ? 'hot' : ''}">${v}</b></div>`).join('')}</div></div>`; };
     const tale = l => `<ul class="lways lcards">${l.map(k => `<li><div class="tc mini"><i class="p-tk-lupek-${k}"></i></div><p><b>${W(`card.${k}`)}</b>${W(`card.${k}.text`)}</p></li>`).join('')}</ul>`;
     function signs(V) {
       if (!on() || aside() || G().air || G().rolling) return ''; const w = view().signs; if (!w) return ''; const out = [], { corners, edges } = M.graph(G().s.map), h = corners.get(w.home), at = p => `style="${V.pos(p.x, p.y)}"`;
-      for (const f of w.fields || []) { const x = f.q / 2 + .5, y = f.r * .54 + .36; out.push(`<i class="hexa lhex" style="${V.pos(x, y)};width:${V.W}px;height:${V.W * .72}px"></i>`); if (w.goods && f.t !== 'pust') out.push(`<div class="sign lgood" ${at(h ? { x: x + (x - h.x) * .3, y: y + (y - h.y) * .3 } : { x, y: y - .17 })}>${c.pic(`g-${f.t}`)}${w.n ? `<b>×${w.n}</b>` : ''}</div>`); }
+      for (const f of w.fields || []) { const x = f.q / 2 + .5, y = f.r * .54 + .36; out.push(`<i class="hexa lhex" style="${V.pos(x, y)};width:${V.W}px;height:${V.W * .72}px"></i>`); if (w.nums) out.push(`<div class="sign lnum" ${at({ x: x + (x - h.x) * .2, y: y + (y - h.y) * .2 })}>${f.n}</div>`); if (w.goods && f.t !== 'pust') out.push(`<div class="sign lgood" ${at(h ? { x: x + (x - h.x) * .3, y: y + (y - h.y) * .3 } : { x, y: y - .17 })}>${c.pic(`g-${f.t}`)}${w.n ? `<b>×${w.n}</b>` : ''}</div>`); }
       if (h && !w.n) out.push(`<i class="hole miasto still here" ${at(h)}><i></i></i>`);
       if (w.near) { const taken = new Set(G().s.map.houses.map(h => M.cornerId(h, h.c))); for (const p of corners.values()) if (!taken.has(p.id) && p.edges.some(k => { const e = edges.get(k); return taken.has(e.a === p.id ? e.b : e.a); })) out.push(`<div class="sign lnear" ${at(p)}>${ic('krzyzyk')}</div>`); }
       return out.join('');
     }
-    const offer = () => G().s.offers.find(o => o.from === 0);
+    const offer = () => G().s.offers.find(o => o.from === 0), refused = o => !!o && o.to.every(p => o.answers[p] === 'nie');
+    // The one trade that is meant: a wood for a grain. Anything else may be put on the counter and offered too; the bots say no and the stall is laid open again (tick).
+    const GIVE = 'las', GET = 'zboze', one = (o, k) => Object.entries(o || {}).filter(x => x[1]).join() === `${k},1`, meant = o => one(o.give, GIVE) && one(o.get, GET);
     function trade() {
-      const o = offer(), t = st.trade?.gracze; if (st.sheet !== 'trade') return line('trade', ['sheet:trade']);
-      if (!o) return !t?.give.las ? line('give', ['plus:gracze:give:las']) : !t.get.glina ? line('want', ['plus:gracze:get:glina']) : line('offer', ['swap']);
+      const o = offer(), t = st.trade?.gracze || { give: {}, get: {} }; if (st.sheet !== 'trade') return line('trade', ['sheet:trade']);
+      if (!o || refused(o)) {
+        const over = side => Object.entries(t[side]).filter(([k, n]) => n > (k === { give: GIVE, get: GET }[side] ? 1 : 0)).map(([k]) => `minus:gracze:${side}:${k}`), ok = ['give', 'get'].flatMap(side => [...GOODS, 'any'].flatMap(k => [`plus:gracze:${side}:${k}`, `minus:gracze:${side}:${k}`])), bare = ![t.give, t.get].some(x => Object.keys(x).length);
+        const v = t.get[GIVE] ? line('less', [`minus:gracze:get:${GIVE}`]) : !t.give[GIVE] ? line(o && bare ? 'no' : 'give', [`plus:gracze:give:${GIVE}`], { who: G().names[FRIEND] }) : !t.get[GET] ? line('want', [`plus:gracze:get:${GET}`]) : meant(t) ? line('offer', ['swap']) : line('less', [...over('give'), ...over('get')]);
+        return { ...v, ok: [...ok, 'swap', 'wipe'] };
+      }
       return R.named(o.answers[FRIEND]?.give) ? line('take', [`take:${o.id}:${FRIEND}`], { who: G().names[FRIEND] }) : line('wait');
     }
     function swap() {
@@ -49,15 +55,16 @@
       word('goal'),
       word('fields', () => ({ signs: { fields: ISLE, goods: true } })),
       word('corner', () => ({ signs: { fields: touching(OWN), goods: true, home: OWN } })),
+      word('why', () => { const [a, b, c] = touching(SECOND).map(f => f.n).sort((x, y) => Math.abs(7 - x) - Math.abs(7 - y) || y - x); return { say: { a, b, c }, signs: { fields: touching(SECOND), nums: true, home: SECOND } }; }),
       { place: SECOND, hint: 'place', done: house(2), view: put('village', { near: true }, true), after() { const g = G(), more = h => Object.fromEntries(GOODS.flatMap(k => (h[k] || 0) + (EXTRA[k] || 0) ? [[k, (h[k] || 0) + (EXTRA[k] || 0)]] : [])); g.s = { ...g.s, hands: g.s.hands.map((h, i) => i ? h : more(h)) }; } },
-      { place: edge(3, 2, 'NE'), done: roads(2), view: put('road') },
+      { place: edge(2, 1, 'E'), done: roads(2), view: put('road') },
       { hint: 'roll', done: s => s.phase === 'main', view: () => line('roll', ['roll']) },
       word('goods', () => ({ signs: { fields: ISLE.filter(f => f.n === 8), goods: true }, ...st.play.bar === 'punkty' ? { more: `<p>${W('lesson.points')}</p>`, glow: ['sheet:points'] } : st.play.bar === 'zbiory' && { more: `<p>${W('lesson.harvest')}</p>`, glow: ['sheet:harvest'] } })),      // the third button may be another one by the settings
       word('odds', () => ({ more: odds(), signs: { fields: ISLE.filter(f => f.n === 6 || f.n === 8) } })),
-      { place: edge(3, 2, 'E'), hint: 'build', done: roads(3), view: build('droga', 'build', { pick: 'build.pick' }) },
+      { place: edge(3, 2, 'NE'), hint: 'build', done: roads(3), view: build('droga', 'build', { pick: 'build.pick' }) },
       { done: costs, view: () => st.sheet === 'build' ? line('costs.in', ['close']) : line('costs', ['sheet:build']) },
-      { hint: 'trade', done: s => !!s.hands[0].glina, view: trade, after() { st.sheet = null; st.trade = undefined; } },
-      { place: corner(3, 2, 2), done: house(3), view: build('wies', 'second', { signs: { near: true } }) },
+      { hint: 'trade', done: s => !!s.hands[0][GET], view: trade, after() { st.sheet = null; st.trade = undefined; } },
+      { place: corner(3, 2, 1), done: house(3), view: build('wies', 'second', { signs: { near: true } }) },
       { hint: 'end', done: s => s.turn !== 0, view: () => line('end', ['end'], victory()) },
       { done: s => s.phase === 'market' && s.pending.join() === '0', view: () => line('others', [], { who: G().names[G().turn] }) },
       word('seven', () => ({ say: { n: R.HAND } })),
@@ -73,7 +80,7 @@
     const on = () => !!G()?.lesson && st.screen === 'game', step = () => STEPS[G().lesson.at], view = () => step()?.view() ?? { say: '', lit: [] }, aside = () => ['unlearn', 'lesson'].includes(st.sheet);
     // Goes on when the game has got there; not while dice or goods are in the air.
     function tick() {
-      if (!on() || aside()) return; const g = G(), l = g.lesson; if (g.air || g.rolling) return;
+      if (!on() || aside()) return; const g = G(), l = g.lesson; if (g.air || g.rolling) return; if (step()?.view === trade && st.trade && refused(offer())) st.trade.make = true;
       while (step()?.done(g.s, l.at)) { const { hint, after } = step(); if (hint) c.learnt(hint); after?.(); l.at++; } if (!step()) { st.sheet = 'lesson'; l.page = 0; }
     }
     const waits = () => { if (!on()) return false; tick(); return aside() || !!view().next; };      // the game stands still: something is to be read
@@ -89,7 +96,7 @@
     // ---- the others and the dice
     function think(p) {
       const { phase, offers } = G().s, o = offers.find(x => x.to.includes(p) && !x.answers[p]);
-      return { player: p, ...phase === 'roll' ? { type: 'roll' } : phase === 'market' ? { type: 'market', give: null, get: null } : o ? { type: p === FRIEND ? 'accept' : 'refuse', offer: o.id } : { type: 'end' } };
+      return { player: p, ...phase === 'roll' ? { type: 'roll' } : phase === 'market' ? { type: 'market', give: null, get: null } : o ? { type: p === FRIEND && meant(o) ? 'accept' : 'refuse', offer: o.id } : { type: 'end' } };
     }
     function fate(s, move) {      // the state from which this roll falls as it should; every other move as it is
       if (!on() || move.type !== 'roll') return s; const want = (move.player === 0 ? MINE : SEVEN).join();
@@ -105,7 +112,7 @@
     }
     const row = (icon, title, text) => `<li>${ic(icon)}<p><b>${title}</b>${text}</p></li>`;
     const PAGES = [
-      () => win(W('lesson.ways'), `<ul class="lways">${row('k-graj', W('lesson.bots'), W('lesson.bots.how'))}${row('ludzie', W('lesson.phone'), W('lesson.phone.how'))}${row('k-online', W('lesson.online'), W('lesson.online.how'))}</ul>${B('off', 'page:1', W('next'))}${skip()}`, false),
+      () => win(W('lesson.ways'), `<p class="note">${W('lesson.ways.how')}</p>${B('off', 'page:1', W('next'))}${skip()}`, false),
       () => win(W('lesson.sets'), `<p class="note">${W('lesson.sets.where')}</p><ul class="lways">${row('zasady', W('pace'), W('lesson.pace'))}${row('zasady', W('listed'), W('lesson.listed'))}${row('zasady', W('text'), W('lesson.text'))}${row('pedzel', W('quality'), W('lesson.quality'))}${row('nuta', W('set.sound'), W('lesson.sound'))}</ul>${B('off', 'learnt:setup', `${ic('k-nowa')}${W('menu.new')}`)}${btn('learnt:menu', W('menu'), 'lskip')}`, false),
     ];
     const sheets = {
