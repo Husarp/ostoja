@@ -18,6 +18,8 @@
     g.globalCompositeOperation = 'source-over'; t.width = t.height = 0; return all[name] = c;
   }
   const url = (art, name) => { if (!from(name)) return `parts/${name}.webp`; const c = pic(art, name); if (!urls.has(c)) { let u; try { u = c.toDataURL('image/webp', .9); } catch { u = `parts/${name.replace(/\d+$/, '1')}.webp`; } urls.set(c, u); } return urls.get(c); };      // the sandboxed review page may not read the pixels of a file
+  // Which simple picture (tools/simple_parts.py, it reads this line) stands for which of the detailed ones: one or two of a kind look good so plain, and nobody walks about on them. The map keeps its numbers.
+  const EASY = { las: [0, 3, 0, 3], gory: [0, 0, 0], glina: [0, 2, 2], zboze: [1, 1, 2, 1], owce: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1], pust: [0, 1, 1, 0] }, plain = c => `${c.t}${EASY[c.t]?.[c.v] ?? c.v}`;
   // Who holds a harbour: the one whose village or town stands at either end of it.
   const holder = (spec, p) => { const ends = ENDS[p.e].map(i => corner(p, i)); return (spec.houses || []).find(h => ends.some(e => same(e, corner(h, h.c)))); }, owner = (spec, p) => holder(spec, p)?.team;
   // Where a town at a corner really stands: at the sea it moves a little inland, so it never hangs over the water. A village stands on the corner itself.
@@ -164,8 +166,8 @@
     // A field drawn lower would end short of its far edges, and a strip of the meadow under all fields would show there: its own picture in full height lies behind it, only on its own ground
     const behind = (name, x, y) => { g.save(); g.beginPath(); for (const [u, v] of CORNER) g.lineTo(X(x + u * .989), Y(y + v * .987)); g.closePath(); g.clip(); put(name, x, y + .404); g.restore(); };
     let stood = 0;
-    for (const c of [...spec.cells].sort((a, b) => a.r - b.r || a.q - b.q)) { if (stood >= (W > 200 ? 2 : 4)) { stood = 0; yield land; } const [x, y] = centre(c); if (part && off(x, y, .75, .95)) continue; stood++; const bows = TALL[c.t], quay = !bows ? [] : (spec.ports || []).filter(p => p.q === c.q && p.r === c.r && p.e[0] === 'N').map(p => p.e), grow = bows ? rise(y, 1.4, c.t === 'gory' ? 1 : .88) : 1; if (grow < .96 && !quay.length && !spec.simple) behind(`${c.t}${c.v}`, x, y); if (quay.length || Math.abs(grow - 1) > .04) lower(c, `${c.t}${c.v}`, x, y, quay, grow);      // only a harbour's place, there from the start: nothing on the land moves when somebody builds (2026-12-24)
-      else put(`${c.t}${c.v}`, x, y + .36 + .05 - .006); }
+    for (const c of [...spec.cells].sort((a, b) => a.r - b.r || a.q - b.q)) { if (stood >= (W > 200 ? 2 : 4)) { stood = 0; yield land; } const [x, y] = centre(c); if (part && off(x, y, .75, .95)) continue; stood++; const face = spec.simple ? plain(c) : `${c.t}${c.v}`, bows = TALL[c.t], quay = !bows ? [] : (spec.ports || []).filter(p => p.q === c.q && p.r === c.r && p.e[0] === 'N').map(p => p.e), grow = bows ? rise(y, 1.4, c.t === 'gory' ? 1 : .88) : 1; if (grow < .96 && !quay.length && !spec.simple) behind(face, x, y); if (quay.length || Math.abs(grow - 1) > .04) lower(c, face, x, y, quay, grow);      // only a harbour's place, there from the start: nothing on the land moves when somebody builds (2026-12-24)
+      else put(face, x, y + .36 + .05 - .006); }
     yield land; const through = spec.through ?? .22; lines(through); for (const f of crowns) f(); yield land;      // a harbour where somebody lives is laid down only now, in front of its field, as every village and town does: no line or tree shines through it (2026-12-26)
     const more = style.cover?.(api, through); if (more?.next) yield* more; if (!glass) for (const f of crowns) f(true); yield land;
     // f(true): a road along the harbour's own edge, and what grows beside it, lies on its ground but behind its houses
@@ -225,5 +227,5 @@
     const at = spec.cells.flatMap(c => [0, 1, 2, 3, 4, 5].map(i => { const [x, y] = corner(c, i); return L.to(ox + x * W, y * W); })), min = i => Math.min(...at.map(p => p[i])), max = i => Math.max(...at.map(p => p[i])), oy = Math.round(W * 1.1 - min(1));      // room above for trees, towers and peaks, below for cliffs and rocks
     return { w, h: Math.round(max(1) + oy + W * .9), ox, oy, half, box: [min(0), min(1) + oy, max(0), max(1) + oy] };
   }
-  root.OstojaBoard = { WALLS, pic, from, url, PAINTED, lens, frame, holder, stand, home, dock, settle, draw, drawing, run, strips, signAt, harbourSign, owner, TEAMS, ENDS, rng, corner, centre };
+  root.OstojaBoard = { WALLS, plain, pic, from, url, PAINTED, lens, frame, holder, stand, home, dock, settle, draw, drawing, run, strips, signAt, harbourSign, owner, TEAMS, ENDS, rng, corner, centre };
 })(globalThis);
