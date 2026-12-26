@@ -26,7 +26,7 @@ const settle = async (p, ok = () => false, n = 60) => { for (let i = 0; i < n &&
 
 test('14: a seven with more than seven goods opens a window that stays until half of the rest is given away', async () => quick(async () => {
   const p = table({ hands: [{ las: 6, owce: 4 }, { las: 9 }], more: { phase: 'discard', turn: 1, dice: [3, 4], pending: [0, 1] } }), g = p.st.game; p.run(); await settle(p);
-  assert.equal(p.st.sheet, 'discard'); assert.equal(R.due(g.s, 0), 2); let html = p.html(); assert.match(html, /Siódemka/); assert.match(html, /Masz 10 towarów\. Oddaj <b>2<\/b>/); assert.match(html, /data-a="sheet:pause"/); assert.doesNotMatch(html, /data-a="discard"/);
+  assert.equal(p.st.sheet, 'discard'); assert.equal(R.due(g.s, 0), 2); let html = p.html(); assert.match(html, /Siódemka/); assert.match(html, /Masz 10 towarów\. Oddaj <b>2<\/b>/); assert.doesNotMatch(html, /data-a="sheet:pause"/); assert.doesNotMatch(html, /data-a="discard"/);
   p.DO.close(); assert.equal(p.st.sheet, 'discard', 'it does not close by a tap beside');
   p.tap('mark:drop:las'); p.tap('mark:drop:owce'); p.tap('unmark:drop:owce'); p.tap('mark:drop:las'); p.DO.mark('drop:las'); html = p.html(); assert.match(html, /Oddaję 2 z 2/); assert.match(html, /class="sel[^>]*><s>−2</);
   p.tap('discard'); assert.deepEqual([g.s.hands[0].las, g.s.hands[0].owce], [4, 4]); await settle(p, () => g.s.phase !== 'discard'); assert.notEqual(g.s.phase, 'discard', 'the bot has given its share too'); assert.deepEqual(p.faults, []); p.end();
@@ -107,8 +107,8 @@ test('3: another start picture at every start, the same one on the screens aroun
   const store = memory(), seen = []; for (let i = 0; i < 150; i++) { const p = mount({ store }); assert.notEqual(p.st.art, seen.at(-1)); seen.push(p.st.art); p.html(); assert.equal(p.page.className, `page bg-${p.st.art}`); p.DO.go('setup'); p.html(); assert.match(p.page.className, new RegExp(`bg-${p.st.art} dim`)); p.end(); }
   assert.equal(new Set(seen).size, 9);
 });
-test('new game: with six players the way back to five is a button of its own; people on one phone have names', () => {
-  const p = mount(); p.DO.go('setup'); for (let i = 0; i < 2; i++) p.DO.more(); assert.match(p.html(), /class="b kon x-on lt only" data-a="less"[^>]*><i class="ic i-k-usun i-k"><\/i>Usuń gracza</); p.DO.less(); assert.doesNotMatch(p.html(), /lt only/);
+test('new game: with nine players the way back to eight is a button of its own; people on one phone have names', () => {
+  const p = mount(); p.DO.go('setup'); for (let i = 0; i < 5; i++) p.DO.more(); assert.match(p.html(), /class="b kon x-on lt only" data-a="less"[^>]*><i class="ic i-k-usun i-k"><\/i>Usuń gracza</); p.DO.less(); assert.doesNotMatch(p.html(), /lt only/);
   p.tap('level:1'); p.tap('seat:1=open'); assert.match(p.html(), /data-a="nameseat:1"/); p.tap('nameseat:1'); p.page.innerHTML; p.st.nick = '<b>Aleksandra Maria'; p.tap('named'); assert.match(p.html(), /&#60;b&#62;Aleksandra/); p.tap('start'); assert.deepEqual(p.st.game.people, [0, 1]); assert.doesNotMatch(p.see(), /<b>Aleksandra/); p.end();
 });
 

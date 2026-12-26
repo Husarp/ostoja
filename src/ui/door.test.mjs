@@ -19,7 +19,7 @@ test('282: a new room asks for the rules only; how many points it takes is a spa
   p.DO.go('menu'); p.draw(); p.tap('go:setup'); assert.match(p.html(), /data-a="level:1".*data-a="more"/s); assert.equal(p.st.set.size, 'duza', 'the other setup is as it was');
 });
 test('282, 288: the waiting room shows every seat, bots come and go, the points follow who is there, my colour has a button with words', async () => {
-  const p = mount(), code = await host(p); assert.match(p.html(), /5 wolnych miejsc/); assert.equal(p.html().match(/data-a="addbot:/g).length, 5); assert.match(p.html(), /do 10 punktów przy 2 graczach/); await addBots(p, 1, 2, 3); assert.match(p.html(), /2 wolne miejsca/); assert.match(p.html(), /do 8 punktów przy 4 graczach/); assert.equal(relay.rooms.get(code).room.data.seats.length, 6);
+  const p = mount(), code = await host(p); assert.match(p.html(), /8 wolnych miejsc/); assert.equal(p.html().match(/data-a="addbot:/g).length, 5); assert.match(p.html(), /do 10 punktów przy 2 graczach/); await addBots(p, 1, 2, 3); assert.match(p.html(), /5 wolnych miejsc/); assert.match(p.html(), /do 8 punktów przy 4 graczach/); assert.equal(relay.rooms.get(code).room.data.seats.length, 9);
   assert.match(p.html(), /data-a="hues:0"[^>]*><i class="ic i-pedzel"><\/i>Zmień kolor/); p.tap('hues:0'); p.tap('dye:4'); await until(() => relay.rooms.get(code).room.data.seats[0].hue === 4, 'the colour'); const q = mount(); q.tap('go:setup'); assert.match(q.html(), /data-a="hues:0"[^>]*><i class="ic i-pedzel"><\/i><span>Zmień kolor/);
 });
 test('283: the host is asked over whatever lies open, one after the other; a tap that comes too early decides nothing', async () => {
@@ -49,5 +49,5 @@ test('285: both setups come back as they were left, each its own; the island is 
 test('the next game in a room begins at once while everybody is there, and opens the room when somebody has left', async () => {
   const a = mount(), code = await host(a), b = guest('Kuba'); knock(b, code); await letIn(a); await until(() => b.st.screen === 'lobby', 'in'); const room = relay.rooms.get(code).room, over = () => { room.data.phase = 'over'; room.data.state = { ...room.data.state, over: { reason: 'cel', winner: 0, best: [0], points: [1, 1] } }; relay.cut(); };
   a.tap('launch'); await until(() => a.st.screen === 'game' && b.st.screen === 'game', 'the game'); over(); await until(() => a.st.screen === 'result' && room.here().length === 2, 'the end'); a.DO.again(); await until(() => room.data.phase === 'game' && a.st.screen === 'game', 'the next one');
-  over(); await until(() => a.st.screen === 'result' && room.here().length === 2, 'the end'); b.end(); await until(() => room.here().length === 1, 'gone'); a.DO.again(); await until(() => a.st.screen === 'lobby', 'the room'); assert.equal(room.data.seats.length, 6);
+  over(); await until(() => a.st.screen === 'result' && room.here().length === 2, 'the end'); b.end(); await until(() => room.here().length === 1, 'gone'); a.DO.again(); await until(() => a.st.screen === 'lobby', 'the room'); assert.equal(room.data.seats.length, 9);
 });
