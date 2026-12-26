@@ -180,7 +180,7 @@ def build(parts, out):
     os.makedirs(out); names = fields(parts); load = lambda n: Image.open(f'{parts}/{n}.webp').convert('RGBA')
     for n in names:
         like = load(n); im = picture(n, like); want = tone(n, like); far = 0 if want is None else np.abs(mean(im) - want).max(); assert far < 3, f'{n}: its mean colour is {far:.1f} away from the detailed picture'; im.save(f'{out}/{n}.webp', quality=86, method=4)
-    grass(load('trawa')).save(f'{out}/trawa.webp', quality=80); import simple_ports; ports, docks = simple_ports.build({n: load(n).size for n in (f'port{k}{x}' for k in 'abc' for x in ('-n', '-m-0'))}, out); return [*names, 'trawa', *ports], docks
+    grass(load('trawa')).save(f'{out}/trawa.webp', quality=80); import simple_ports; ports, docks = simple_ports.build({n: load(n).size for n in (f'port{k}{x}' for k in simple_ports.PORTS for x in ('-n', '-x', '-m-x'))}, out); return [*names, 'trawa', *ports], docks
 
 if __name__ == '__main__':
     parts, to = sys.argv[1:]; names = fields(f'{parts}/parts'); sheet = Image.new('RGB', (6 * 400, -(-len(names) // 3) * 306), (148, 148, 51))

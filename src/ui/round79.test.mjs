@@ -9,11 +9,12 @@ test('290: twelve colours, each with everything it needs; the first six are wher
 });
 test('290: every later colour has its pictures in the app, every piece of the board its two', () => {
   for (const c of COLOURS.slice(B.PAINTED)) for (const n of ['dom', 'miasto', 't-tarcza', 't-wstega', 'c-uczta']) assert.ok(existsSync(new URL(`round79-colours/a/${n}-${c.mark}.webp`, D)), `${n}-${c.mark}`);
-  for (const d of ['parts', 'big', 'far']) for (const n of ['wies1', 'wies2', 'wies3', 'miasto0', 'miasto1', 'miasto2', 'miasto3', 'porta', 'portb', 'portc', 'porta-m', 'portb-m', 'portc-m']) for (const k of ['x', 'xm']) assert.ok(existsSync(new URL(`round79-colours/${d}/${n}-${k}.webp`, D)), `${d} ${n}-${k}`);
+  for (const d of ['parts', 'big', 'far']) for (const n of ['wies1', 'wies2', 'wies3', 'miasto0', 'miasto1', 'miasto2', 'miasto3']) for (const k of ['x', 'xm']) assert.ok(existsSync(new URL(`round79-colours/${d}/${n}-${k}.webp`, D)), `${d} ${n}-${k}`);
+  for (const d of ['parts', 'big', 'far']) for (const l of Object.keys(B.PORTS)) for (const k of ['n', 'n-l', 'x', 'xm', 'l', 'm-x', 'm-xm', 'm-l']) assert.ok(existsSync(new URL(`round85-ports5/app/${d}/port${l}-${k}.webp`, D)), `${d} port${l}-${k}`);
 });
 test('290: only the colours at the table are loaded', () => {
   const at = teams => ({ cells: [{ q: 0, r: 0, t: 'las', v: 0 }], houses: teams.map(team => ({ q: 0, r: 0, c: 0, kind: 'wies', v: 1, team })), ports: [] }), old = OstojaEasel.needs(at([0, 3])), late = OstojaEasel.needs(at([1, 10]));
-  assert.ok(old('wies1-0') && old('porta-m-3') && !old('wies1-1') && !old('wies1-x') && !old('porta-m-xm'), 'nothing of the later colours without one of them'); assert.ok(late('wies1-1') && late('wies1-x') && late('porta-m-xm') && !late('wies1-0'), '10 is not 1 and 0');
+  assert.ok(old('wies1-0') && !old('wies1-1') && !old('wies1-x'), 'nothing of the later colours without one of them'); assert.ok(late('wies1-1') && late('wies1-x') && late('porta-m-xm') && !late('wies1-0'), '10 is not 1 and 0');
   const near = OstojaEasel.large({ ...at([10]), all: [] }); assert.ok(near('wies1-x') && near('wies1-xm') && !near('wies1-1') && !near('miasto0-x'));
 });
 test('290: a colour is laid on once a piece, and only when it is asked for', () => {

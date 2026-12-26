@@ -96,8 +96,8 @@
       for (const o of list) {
         const ends = (o.e ? B.ENDS[o.e] : [o.c]).map(i => B.corner(o, i)), at = o.e ? ends : [...ends, B.stand(spec.cells, o)], [l, r, u, d] = o.e ? [.35, .35, .45, .3] : [.5, .5, .85, .4], reach = at.flatMap(p => { const [x, y] = bent(...p); return [[x - l * W, y - u * W], [x + r * W, y + d * W]]; });
         if (!o.e) for (const p of spec.ports) { if (!B.ENDS[p.e].some(i => Math.hypot(...B.corner(p, i).map((v, k) => v - ends[0][k])) < .05)) continue; for (const [team, town] of [[o.team, false], [o.team, true], [null, false], [null, true]]) {      // a harbour's picture is large: as it is with houses and without, village or town
-          const q = B.dock(p, team, town); if (!size[q.name]) continue; const [pw, ph] = size[q.name], ay = town ? 1 - size[q.base.slice(0, 5) + '-n'][1] * (1 - q.ay) / ph : q.ay, tall = V.tall(q.y);
-          for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) reach.push(bent(q.x + (q.flip ? -1 : 1) * (i - q.ax) * pw / 320 * q.s, q.y + (j - ay) * ph / 320 * q.s * tall)); } }
+          const q = B.dock(p, team, town); if (!size[q.name]) continue; const [pw, ph] = size[q.name], tall = V.tall(q.y);
+          for (const [i, j] of [[-.03, -.03], [1.03, -.03], [-.03, 1.03], [1.03, 1.03]]) reach.push(bent(q.x + (q.flip ? -1 : 1) * (i - q.ax) * pw / 320 * q.s, q.y + (j - q.ay) * ph / 320 * q.s * tall)); } }
         const xs = reach.map(p => p[0]), ys = reach.map(p => p[1]); let a = [even(Math.min(...xs), -1, W0), even(Math.min(...ys), -1, H0), even(Math.max(...xs), 1, W0), even(Math.max(...ys), 1, H0)];
         for (let i = out.length; i--;) { const b = out[i]; if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) { out.splice(i, 1); a = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; i = out.length; } }      // those that touch become one
         out.push(a);
@@ -183,7 +183,7 @@
     let due = false; function later(ms = 150) { if (ms && due && desk().ready) return; clearTimeout(timer); due = true; timer = setTimeout(() => { due = false; pump(); }, ms); timer.unref?.(); }      // the Worker is asked every now and then, also while the view moves; without it: once the view stands still
     // ---- moving
     const closest = () => Math.max(1.7, 2.4 * (near?.() ?? 126 / V.W));      // two fingers zoom in until a field is 2.4 times as large as after a double tap, on every size of island: about three quarters of a phone's width
-    const fit = () => { const [bw, bh] = size(), s = rim(), B = F.box; return Math.min(bw / (B[2] - B[0] + V.W * .8), (bh - s.top - s.bottom) / (B[3] - B[1] + V.W * 2.1)); };
+    const fit = () => { const [bw, bh] = size(), s = rim(), B = F.box, R = F.reach; return Math.min(bw / Math.max(B[2] - B[0] + V.W * .8, R[2] - R[0] + V.W * .12), (bh - s.top - s.bottom) / Math.max(B[3] - B[1] + V.W * 2.1, R[3] - R[1] + V.W * .8)); };
     function bound({ x, y, z }, [ex, ey] = [0, 0]) {      // the nearest place where the island still lies well on the screen; ex, ey: how far out the view may be already
       const [bw, bh] = size(), s = rim(), B = F.box, W = V.W, room = 60, avail = bh - s.top - s.bottom, y0 = B[1] - W * .9, y1 = B[3] + W * .8;
       const keep = (v, a, b, lo, hi, e) => { const c = (b - a) * z, m = c <= hi - lo ? [lo - room, hi - c + room] : [hi - c - room, lo + room]; return Math.min(m[1] + Math.max(0, e), Math.max(m[0] + Math.min(0, e), v + a * z)) - a * z; };
@@ -283,7 +283,7 @@
     // for tests and tools: is something still being drawn; flush(): draw it all now
     Object.defineProperty(V, 'busy', { get: () => !!(work.job || cuts.job || skies.job || aloft) }); V.flush = () => { while (work.job || cuts.job || skies.job) { work.finish(); cuts.finish(); skies.finish(); } };
     // ---- the places the app asks for; x, y in field widths, the answers in pixels of the world layer
-    let wide = 0; V.whole = glide => { if (!F) return; const [bw, bh] = size(), s = rim(), B = F.box, z = fit(), [x, y] = bound({ x: (bw - (B[0] + B[2]) * z) / 2, y: s.top + (bh - s.top - s.bottom) / 2 - (B[1] + B[3] - V.W * .5) / 2 * z + 8, z }); wide = bw; travel({ x, y, z }, glide); };
+    let wide = 0; V.whole = glide => { if (!F) return; const [bw, bh] = size(), s = rim(), B = F.box, z = fit(), [x, y] = bound({ x: (bw - (F.reach[0] + F.reach[2]) * z) / 2, y: s.top + (bh - s.top - s.bottom) / 2 - (B[1] + B[3] - V.W * .5) / 2 * z + 8, z }); wide = bw; travel({ x, y, z }, glide); };
     V.look = (px, py, z = V.z, glide) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(px, py), [x, y] = bound({ x: bw / 2 - u * z, y: s.top + (bh - s.top - s.bottom) / 2 - v * z, z }); travel({ x, y, z }, glide); };
     V.show = (x, y) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(x, y), px = V.x + u * V.z, py = V.y + v * V.z, dx = Math.max(95 - px, 0) + Math.min(bw - 95 - px, 0), dy = Math.max(s.top + 160 - py, 0) + Math.min(bh - s.bottom - 40 - py, 0); if (dx || dy) travel({ x: V.x + dx, y: V.y + dy, z: V.z }, true); };      // something the player has just tapped slides out from under the edge, no farther than needed
     V.zoom = (k, px, py) => { if (!F) return; const [bw, bh] = size(); px ??= bw / 2; py ??= bh / 2; halt(); trip = null; move(() => { const z = Math.min(closest(), Math.max(Math.min(fit(), 46 / V.W), V.z * k)), f = z / V.z; V.x = px - (px - V.x) * f; V.y = py - (py - V.y) * f; V.z = z; }); };
