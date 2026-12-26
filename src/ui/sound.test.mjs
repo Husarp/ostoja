@@ -19,24 +19,24 @@ function browser({ broken = false, state = 'running' } = {}) {
   w.effects = () => w.played.map(p => p.src.slice(4, -4)); w.on = () => w.songs.filter(a => !a.paused).map(a => a.src); return w;
 }
 const bare = () => { for (const k of ['AudioContext', 'webkitAudioContext', 'fetch', 'Audio']) delete globalThis[k]; };
-async function engine(o = {}, set = { all: true, music: 4, fx: 7 }) { const w = browser(o), faults = [], snd = Sound.create({ set: () => set, log: { report: (k, e) => faults.push(`${k}: ${e.message}`) } }); snd.scene({ music: 'menu' }); snd.touch(); await wait(20); return { w, snd, set, faults }; }
+async function engine(o = {}, set = { all: true, music: 4, ui: 7, fx: 7 }) { const w = browser(o), faults = [], snd = Sound.create({ set: () => set, log: { report: (k, e) => faults.push(`${k}: ${e.message}`) } }); snd.scene({ music: 'menu' }); snd.touch(); await wait(20); return { w, snd, set, faults }; }
 
 test('nothing sounds before the first touch; then the music plays and every effect of the app is loaded', async () => {
-  const w = browser(), snd = Sound.create({ set: () => ({ all: true, music: 4, fx: 7 }) }); snd.scene({ music: 'menu' }); snd.fx('tap'); assert.equal(w.ctx, null); snd.touch(); await wait(20);
-  assert.equal(snd.state().ready, Object.keys(Sound.SOUNDS).length); assert.deepEqual(w.on(), [Sound.file('menu')]); snd.fx('tap'); assert.match(w.effects()[0], /^tap-\w-tap-[1-4]$/); snd.end(); assert.equal(w.ctx.state, 'closed'); assert.deepEqual(w.on(), []); snd.fx('tap'); assert.equal(w.effects().length, 1);
+  const w = browser(), snd = Sound.create({ set: () => ({ all: true, music: 4, ui: 7, fx: 7 }) }); snd.scene({ music: 'menu' }); snd.fx('tap'); assert.equal(w.ctx, null); snd.touch(); await wait(20);
+  assert.equal(snd.state().ready, Object.keys(Sound.SOUNDS).length); assert.deepEqual(w.on(), [Sound.file('menu')]); snd.fx('tap'); assert.match(w.effects()[0], /^tap-\w-tap-[1-3]$/); snd.end(); assert.equal(w.ctx.state, 'closed'); assert.deepEqual(w.on(), []); snd.fx('tap'); assert.equal(w.effects().length, 1);
 });
 
 test('the settings are obeyed at once: off, the music, the effects', async () => {
-  const { w, snd, set } = await engine(), [fx, music] = [w.nodes[1], w.nodes[2]]; assert.ok(fx.gain.value > .5 && music.gain.value < fx.gain.value, 'the music is quieter than the effects');
-  set.fx = 2; snd.update(); assert.ok(fx.gain.value < .2); set.fx = 0; snd.update(); snd.fx('tap'); assert.equal(fx.gain.value, 0); assert.equal(w.effects().length, 0); assert.equal(w.on().length, 1, 'the music goes on');
+  const { w, snd, set } = await engine(), [ui, fx, music] = w.nodes.slice(1, 4); assert.ok(fx.gain.value > .5 && music.gain.value < fx.gain.value, 'the music is quieter than the effects');
+  set.fx = 2; snd.update(); assert.ok(fx.gain.value < .2); set.fx = 0; snd.update(); snd.fx('hammer'); assert.equal(fx.gain.value, 0); assert.equal(w.effects().length, 0); snd.fx('tap'); assert.equal(w.effects().length, 1, 'the buttons have a slider of their own'); assert.ok(ui.gain.value > .5); set.ui = 0; set.fx = 7; snd.update(); w.ctx.currentTime += 1; snd.fx('tap'); snd.fx('open'); assert.equal(w.effects().length, 1); snd.fx('hammer'); assert.equal(w.effects().length, 2); assert.equal(ui.gain.value, 0); assert.equal(w.on().length, 1, 'the music goes on'); w.played.length = 0; set.ui = 7;
   set.fx = 7; set.music = 10; snd.update(); assert.equal(music.gain.value, 1); set.music = 0; snd.update(); assert.equal(music.gain.value, 0); await wait(1700); assert.deepEqual(w.on(), []); set.music = 4; snd.update(); assert.equal(w.on().length, 1);
-  set.all = false; snd.scene({ music: 'menu' }); snd.fx('tap'); assert.deepEqual([fx.gain.value, music.gain.value, w.effects().length], [0, 0, 0]); snd.end();
+  set.all = false; snd.scene({ music: 'menu' }); snd.fx('tap'); assert.deepEqual([ui.gain.value, fx.gain.value, music.gain.value, w.effects().length], [0, 0, 0, 0]); snd.end();
 });
 
 test('without Web Audio, or without the files, everything stays silent and nothing throws; a fault is told once', async () => {
-  bare(); const faults = [], s = Sound.create({ set: () => ({ all: true, music: 4, fx: 7 }), log: { report: k => faults.push(k) } }); s.touch(); s.scene({ music: 'game' }); s.fx('tap'); s.beats('town'); s.dice({ f: [] }); s.update(); s.rest(true); s.rest(false); s.end(); assert.deepEqual(faults, []); assert.equal(s.state().on, false);
+  bare(); const faults = [], s = Sound.create({ set: () => ({ all: true, music: 4, ui: 7, fx: 7 }), log: { report: k => faults.push(k) } }); s.touch(); s.scene({ music: 'game' }); s.fx('tap'); s.beats('town'); s.dice({ f: [] }); s.update(); s.rest(true); s.rest(false); s.end(); assert.deepEqual(faults, []); assert.equal(s.state().on, false);
   const { snd, faults: f, w } = await engine({ broken: true }); snd.scene({ music: 'game' }); snd.fx('hit'); snd.beats('village'); await wait(5); assert.equal(w.effects().length, 0); assert.equal(f.length, 1); assert.match(f[0], /404/); snd.end();
-  browser(); globalThis.AudioContext = class { constructor() { throw new Error('no device'); } }; const l = [], q = Sound.create({ set: () => ({ all: true, music: 4, fx: 7 }), log: { report: (k, e) => l.push(e.message) } }); q.touch(); q.touch(); q.fx('tap'); q.end(); assert.deepEqual(l, ['no device']);
+  browser(); globalThis.AudioContext = class { constructor() { throw new Error('no device'); } }; const l = [], q = Sound.create({ set: () => ({ all: true, music: 4, ui: 7, fx: 7 }), log: { report: (k, e) => l.push(e.message) } }); q.touch(); q.touch(); q.fx('tap'); q.end(); assert.deepEqual(l, ['no device']);
 });
 
 test('in the background it is silent, and it goes on when the app comes back', async () => {
@@ -62,7 +62,7 @@ test('dice and pieces are heard when they are seen: every blow of a baked throw,
 });
 
 test('the menu has three tunes: another one at every start of the menu, also of the app, and one after the other', async () => {
-  const kept = new Map(), keep = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) }, open = async () => { const w = browser(), snd = Sound.create({ set: () => ({ all: true, music: 4, fx: 7 }), keep }); snd.scene({ music: 'menu' }); snd.touch(); await wait(20); return { w, snd }; }, tune = l => `snd/menu-${l}.ogg`;
+  const kept = new Map(), keep = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) }, open = async () => { const w = browser(), snd = Sound.create({ set: () => ({ all: true, music: 4, ui: 7, fx: 7 }), keep }); snd.scene({ music: 'menu' }); snd.touch(); await wait(20); return { w, snd }; }, tune = l => `snd/menu-${l}.ogg`;
   const { w, snd } = await open(); assert.equal(Sound.PICK.menu, 'abc'); assert.equal(Sound.PICK.game, 'defgh', 'five tunes in the game, in the same way'); assert.deepEqual(w.on(), [tune('a')]); snd.update(); snd.scene({ music: 'menu' }); assert.deepEqual(w.on(), [tune('a')], 'the settings change nothing');
   const end = async () => { const a = w.songs.find(x => !x.paused); a.currentTime = 99.98; a.on.timeupdate(); a.paused = a.ended = true; await wait(60); }; await end(); assert.deepEqual(w.on(), [tune('b')]); await end(); assert.deepEqual(w.on(), [tune('c')]);
   const c = w.songs.find(x => !x.paused); c.duration = Infinity; c.on.timeupdate(); c.paused = c.ended = true; c.on.ended(); assert.deepEqual(w.on(), [tune('a')], 'also when the length is not known'); c.duration = 100;
@@ -99,9 +99,14 @@ function table(hands = [], more = {}) {
   const p = mount(); Object.assign(p.st.set, { size: 'srednia', seats: [{ me: 1 }, { bot: 1 }, { bot: 1 }] }); p.begin(false); const g = p.st.game; g.s = { ...g.s, phase: 'main', dice: [3, 5], rolls: [35], hands: g.s.hands.map((h, i) => hand(hands[i])), ...more }; p.draw(); p.take(); return p;
 }
 
+test('the click is the quietest of all and never rattles', async () => {
+  const S = Sound.SOUNDS, { w, snd } = await engine(); assert.ok(Object.entries(S).every(([k, [g, , v]]) => g === 'tap' || v > S.tap[2])); w.played.length = 0;
+  for (let i = 0; i < 20; i++) { snd.fx('tap'); w.ctx.currentTime += .03; } assert.ok(w.effects().length <= 7, 'twenty in .6 s'); const l = w.effects(); assert.ok(l.every((x, i) => !i || x !== l[i - 1])); snd.end();
+});
+
 test('a button sounds like what it did', () => {
   const p = table(); p.press('sheet:pause'); p.press('sheet:settings'); p.press('set:tab=dzwiek'); p.press('close'); p.press('cant:wies'); p.press('none'); assert.deepEqual(p.take(), ['open', 'open', 'tap', 'close', 'no']); assert.ok(p.calls.includes('touch'));
-  p.calls.length = 0; p.send('input', { dataset: { range: 'sound.fx' }, value: '3', classList: { contains: () => false }, parentNode: { style: { setProperty() {} } } }); assert.ok(p.calls.includes('update')); assert.equal(p.set().fx, 3); assert.deepEqual(p.take(), ['tap']); p.end(); assert.ok(p.calls.includes('end')); assert.deepEqual(p.faults, []);
+  p.calls.length = 0; p.send('input', { dataset: { range: 'sound.fx' }, value: '3', classList: { contains: () => false }, parentNode: { style: { setProperty() {} } } }); assert.ok(p.calls.includes('update')); assert.equal(p.set().fx, 3); assert.equal(p.set().ui, 7); assert.deepEqual(p.take(), ['hammer']); p.send('input', { dataset: { range: 'sound.ui' }, value: '2', classList: { contains: () => false }, parentNode: { style: { setProperty() {} } } }); assert.equal(p.set().ui, 2); assert.deepEqual(p.take(), ['tap']); p.press('set:sound.tick=false'); p.press('set:look.line=mocne'); assert.deepEqual(p.take(), ['flip', 'tap']); p.end(); assert.ok(p.calls.includes('end')); assert.deepEqual(p.faults, []);
 });
 
 test('moves are heard, mine at full loudness and the others from afar', () => {
@@ -117,6 +122,8 @@ test('a seven: what is given back, and one bell for the market day', async () =>
   p.play({ type: 'market', player: 1, give: null, get: null }); p.play({ type: 'market', player: 0, give: { las: 1 }, get: { owce: 1 } }); await wait(5); assert.deepEqual(p.take(), ['card']); p.end();
 });
 const R = () => OstojaRules;
+
+test('a game begins with one drum, not again when I come back to it', () => { const p = mount(); p.begin(); p.draw(); p.draw(); assert.equal(p.take().filter(x => x === 'begin').length, 1); p.press('go:menu'); p.st.screen = 'game'; p.draw(); assert.ok(!p.take().includes('begin')); p.end(); });
 
 test('a piece is heard from the moment it moves, the music follows the screen, the end has its own sound', () => {
   const p = table(); assert.equal(typeof speed.heard, 'function'); speed.heard({ kind: 'town', rate: 1, one: { team: 0 } }); speed.heard({ kind: 'road', rate: 2, one: { team: 1 } }); assert.deepEqual(p.take(), ['beats town', 'beats road far']); assert.deepEqual(p.scenes.at(-1), { music: 'game', wait: 0 });

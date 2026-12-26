@@ -77,7 +77,7 @@ test('15: cards are stacks with at most five edges, one bar at the bottom ends w
 });
 test('20: sound goes in ten steps with its number, 0 is off; the switches are another thing', () => {
   const p = mount(); p.st.tab = 'dzwiek'; p.DO.sheet('settings'); let html = p.see();
-  assert.equal(html.match(/type="range" min="0" max="10" step="1"/g).length, 2); assert.match(html, /class="tgl"/); p.st.sound.music = 0; assert.match(p.see(), /class="sv">wył\.</);
+  assert.equal(html.match(/type="range" min="0" max="10" step="1"/g).length, 3); assert.match(html, /class="tgl"/); p.st.sound.music = 0; assert.match(p.see(), /class="sv">wył\.</);
 });
 test('26, 27: road places lie along the road; all stay lit, a tap elsewhere moves the piece, a tap beside does nothing', () => {
   const p = mine({ las: 9, glina: 9 }); p.a.aim('droga'); p.draw(); const g = p.st.game, list = g.mode.places; assert.ok(list.length > 1);
