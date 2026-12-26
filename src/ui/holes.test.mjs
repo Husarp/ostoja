@@ -13,8 +13,21 @@ test('whatever the shape, the row stands right under the hole and never lower th
   for (const [name, s] of Object.entries(SHAPES)) { const r = row(s), low = Math.max(...s.holes.map(h => h.bottom)); assert.ok(r.y >= low + 6 || r.y === s.top + 8, name); assert.ok(r.y <= s.top + 8 && r.lift === s.top + 8 - r.y, name); }
   assert.ok(row(SHAPES.centre).lift > 0);
 });
+// As real phones have them, in dp: the same camera on a small and on a large phone. [width, height, distance from the top], and where: the middle, or how far from the edge.
+test('394: every camera, in the middle, on the left and on the right, small and large, on 360 and 412: the row is clear of it, and as high as it can be', () => {
+  const HOLES = { round24: [24, 24, 10], round40: [40, 40, 6], two: [70, 30, 8], pill: [126, 37, 11], notch: [200, 30, 0], drop: [28, 44, 0] };
+  for (const W of [360, 412]) for (const [name, [w, h, t]] of Object.entries(HOLES)) for (const at of ['middle', ...w <= 70 ? [30, 60].flatMap(d => [d, -d]) : []]) for (const bar of [24, 30, 36, 44, 50]) {
+    const u = W / 314, mid = at === 'middle' ? W / 2 : at > 0 ? Math.max(at, w / 2) : W + Math.min(at, -w / 2), top = Math.max(bar, t + h), r = row({ top: top / u, holes: [{ left: (mid - w / 2) / u, right: (mid + w / 2) / u, top: t / u, bottom: (t + h) / u }] }), what = `${name} ${at} ${W} ${bar}`;
+    assert.ok(r.y * u >= t + h + 6, what); assert.ok(r.y * u <= t + h + 8, `${what}: no lower than it must be`); assert.ok(r.lift >= 2 - 1e-9, what); assert.ok(Math.abs(r.y + r.lift - top / u - 8) < 1e-9, what);
+  }
+});
+test('394: two holes: the lower one counts; a hole that reaches lower than the phone says still covers nothing; status bars alone', () => {
+  assert.equal(row({ top: 40, holes: [{ left: 10, right: 30, top: 8, bottom: 28 }, { left: 280, right: 304, top: 8, bottom: 34 }] }).y, 40);
+  assert.deepEqual(row({ top: 24, holes: [{ left: 140, right: 170, top: 6, bottom: 36 }] }), { y: 42, lift: -10 }); assert.deepEqual(row({ top: 0, holes: [{ left: 140, right: 170, top: 0, bottom: 30 }] }), { y: 36, lift: -28 });
+  for (const top of [24, 36, 50]) assert.deepEqual(row({ top }), { y: top + 8, lift: 0 });
+});
 test('on the phone nothing that is tapped or read lies outside the free part', () => {
-  const css = String(readFileSync(new URL('../../phone/web/phone.css', import.meta.url))); assert.match(css, /:is\(\.lesson,\.nope\)[^}]*margin-top:calc\(var\(--st\)/); assert.match(css, /\.cover>\.gear/); assert.match(css, /ota-dialog\{[^}]*padding:var\(--st\)/); assert.match(css, /\.stop\{[^}]*var\(--st\)/);
+  const css = String(readFileSync(new URL('../../phone/web/phone.css', import.meta.url))); assert.match(css, /:is\(\.lesson,\.nope\)[^}]*margin-top:calc\(var\(--st\)/); assert.match(css, /\.cover>\.gear/); assert.match(css, /\.wn>\.pic\{top:[^}]*height:calc\(100% \+/, 'the picture of the end runs under the hole'); assert.match(css, /ota-dialog\{[^}]*padding:var\(--st\)/); assert.match(css, /\.stop\{[^}]*var\(--st\)/);
   assert.match(css, /--st:var\(--safe-area-inset-top,env\(safe-area-inset-top,0px\)\)/, 'a shell that tells nothing: what the browser knows');
 });
 
