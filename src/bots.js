@@ -3,9 +3,8 @@
 // Idea: every plan (a town, or a village with the paths to it) has a time: how many rounds until its goods are there, from dice odds, the hand and the exchange rates.
 // Very easy follows a vague plan and spends the goods on whatever it can build at once; easy takes a roughly good plan, normal the best next plan, hard plays the rest of the game through in its head for each plan and takes the one that wins soonest.
 // Master looks at the whole table after each thing it could buy, swap or give away, guesses everybody's chance to win from it, and does what helps itself most, which can be holding somebody else up.
-// Below the master every level also makes slips (SLIPS). Measured with tools/strength.mjs (medium map, cards and awards on, 120 games a line): one person who knows such games fairly well (tools/person.mjs) wins against very easy, easy, normal, hard, master
-// with three at the table 75 / 64 / 33 / 13 / 3 % (even is 33), with four 66 / 53 / 23 / 10 / 4 % (even is 25). Before there were slips: 64 / 39 / 14 / 1 / 1 % and 51 / 31 / 4 / 8 / 4 %. Two against two each level beats the one below in 65 to 80 % of the games.
-// Again with a town at 2 points and so shorter ways to win, 900 games a line over all three maps: normal beats easy 74 %, hard beats normal 58 % (65 before), master beats hard 68 % (60 before).
+// Below the master every level also makes slips (SLIPS). Medium looks at fewer starting corners and is more willing than Hard to wait a turn or keep goods for a later bank swap.
+// With tools/strength.mjs (medium map, cards and awards on, 120 games per matchup, seed 701), the human proxy beat Medium in 41% of three-seat and 32% of four-seat games. Two against two, Medium beat Easy in 66% and Hard beat Medium in 68%.
 // Trading: a swap is worth the time it saves. Very easy never asks, and says yes to a fair swap it needs. Easy asks for what it lacks and takes what looks about fair. Normal weighs every swap against its plan and keeps away from whoever is about to win.
 // Hard and master also work out what the others are after and what they hold from the goods everybody saw (`known` in the view, never a hidden hand), and swap only where they gain more than they give.
 (root => {
@@ -22,7 +21,7 @@
   // What makes the lower levels beatable: slips a person makes, never a silly move and never anything on the screen that looks broken. By level, how often: `late` a whole turn goes by without seeing what could be built,
   // `ask` nobody is asked for a swap, `bank` the goods for the bank are kept and the hand grows, `card` a tale card stays in the hand. SEES: how many corners it compares for its first villages, so the place is good but not the best.
   // The two lowest do not aim at awards before one would win the game. Never with a hand a seven would halve, and never right before winning. The master makes none.
-  const SLIPS = { late: [.45, .35, .15, .03, 0], ask: [1, .5, .35, .1, 0], bank: [.6, .5, .2, 0, 0], card: [.6, .45, .25, .05, 0] }, SEES = [4, 6, 10, 40, 999];
+  const SLIPS = { late: [.45, .35, .22, .03, 0], ask: [1, .5, .35, .1, 0], bank: [.6, .5, .32, 0, 0], card: [.6, .45, .25, .05, 0] }, SEES = [4, 6, 8, 40, 999];
   const slip = (v, level, what) => !SHARP && noise(v.me, v.round, v.turn, what) < SLIPS[what][level];
 
   // Rounds until this cost can be paid; what is left over is exchanged at the player's rates.
@@ -279,7 +278,11 @@
   // The best answer to an own offer, if one is good enough.
   function taken(v, level) {
     const hand = vec(v.hands[v.me]); let best = null;
-    for (const o of v.offers) if (o.from === v.me) for (const [from, a] of Object.entries(o.answers)) { if (a === 'nie' || level > 1 && dearer(v, a)) continue; const s = worth(v, level, hand, vec(a.get), vec(a.give), +from, o.id); const p = R.points(v, +from); if (s > 0 && (!best || s > best.s + 1e-9 || s > best.s - 1e-9 && p < best.p)) best = { s, p, m: { type: 'take', player: v.me, offer: o.id, from: +from } }; }      // among equals the one who is furthest behind
+    for (const o of v.offers) if (o.from === v.me) for (const [from, answer] of Object.entries(o.answers)) for (const a of R.answerWays(answer)) {
+      if (level > 1 && dearer(v, a)) continue;
+      const s = worth(v, level, hand, vec(a.get), vec(a.give), +from, o.id), p = R.points(v, +from);
+      if (s > 0 && (!best || s > best.s + 1e-9 || s > best.s - 1e-9 && p < best.p)) best = { s, p, m: { type: 'take', player: v.me, offer: o.id, from: +from, ...a.choice } };      // among equals the one who is furthest behind
+    }
     return best?.m || null;
   }
 

@@ -18,6 +18,24 @@ test('even deal: the numbers are one run of the fixed sequence, and along the st
   assert.ok(runs / pairs > .5, `${(runs / pairs).toFixed(2)} of the neighbours on the shore follow each other in the sequence`);
 });
 test('random deal keeps the same tiles but corrects nothing', () => { let touch = 0; for (let seed = 1; seed < 20; seed++) { const m = make({ seed, deal: 'losowy' }), e = make({ seed, deal: 'rowny' }); const count = x => x.cells.map(c => c.t).sort().join(); assert.equal(count(m), count(e)); touch += m.cells.some(c => [6, 8].includes(c.n) && next(m, c).some(x => [6, 8].includes(x.n))); } assert.ok(touch > 15); });
+test('515: number placement changes only tokens, and the old seeded recipes still match', () => {
+  const land = m => m.cells.map(({ n, ...cell }) => cell), numbers = m => m.cells.map(c => c.n);
+  for (const size of Object.keys(SIZES)) for (const deal of ['rowny', 'losowy']) {
+    const set = { size, deal, seed: 493, shape: 'dluga' }, legacy = make(set);
+    const original = OstojaMap.numberPlacement(set), other = original === 'spirala' ? 'losowe' : 'spirala';
+    const { numbers: choice, ...same } = make({ ...set, numbers: original });
+    assert.equal(choice, original);
+    assert.deepEqual(same, legacy);
+    const changed = make({ ...set, numbers: other });
+    assert.deepEqual(changed, make({ ...set, numbers: other }));
+    assert.deepEqual(land(changed), land(legacy));
+    assert.deepEqual(changed.ports, legacy.ports);
+    assert.notDeepEqual(numbers(changed), numbers(legacy));
+    assert.ok(changed.cells.every(c => c.t === 'pust' ? c.n === 0 : c.n >= 2 && c.n <= 12 && c.n !== 7));
+    if (other === 'losowe') assert.deepEqual(numbers(changed).sort(), numbers(legacy).sort());
+    else { const cells = at(changed); assert.ok(changed.cells.every(c => !c.n || next(changed, c, cells).every(o => o.n !== c.n && !([6, 8].includes(c.n) && [6, 8].includes(o.n))))); }
+  }
+});
 test('barren fields have no number, all others do, never a seven', () => every(o => make(o).cells.forEach(c => assert.ok(c.t === 'pust' ? c.n === 0 : c.n >= 2 && c.n <= 12 && c.n !== 7))));
 test('few harbours, at open sea, both kinds, no good twice before all five', () => every(o => { const m = make(o), a = at(m), n = m.ports.length, own = m.ports.map(p => p.good).filter(Boolean); assert.ok(n >= 5 && n <= m.cells.length / 6, `${JSON.stringify(o)} ${n}`); for (const p of m.ports) { assert.ok(!a.has(`${p.q + STEP[p.e][0]},${p.r + STEP[p.e][1]}`)); assert.equal(p.rate, p.good ? 2 : 3); } assert.ok(own.length < n && new Set(own).size === Math.min(5, own.length)); }));
 test('islands differ: other outline and field count from game to game', () => { for (const size of Object.keys(SIZES)) { const all = Array.from({ length: 20 }, (_, i) => make({ seed: i + 1, size })); assert.ok(new Set(all.map(m => m.cells.length)).size >= 4); assert.equal(new Set(all.map(m => m.cells.map(c => `${c.q},${c.r}`).join())).size, 20); } });

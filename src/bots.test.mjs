@@ -133,3 +133,9 @@ test('329: the lower levels slip like people do: a turn without building, a midd
   for (const level of [0, 1, 2, 3, 4]) for (let round = 1; round < 20; round++) { const s = { ...main(2, [{ gory: 3, zboze: 2 }, {}, {}], { target: 3 }), round }; assert.equal(R.apply(s, B.choose(R.view(s, 0), level)).over?.winner, 0, 'level ' + level); }
   const dots = [0, 1, 2, 3, 4].map(level => { let n = 0; for (let seed = 1; seed <= 40; seed++) { const s = R.create({ map: OstojaMap.make({ seed }), players: 4, target: 20, seed }), c = R.board(s.map).g.corners.get(B.choose(R.view(s, 0), level).place); n += c.cells.reduce((a, f) => a + OstojaMap.pips(f.n), 0); } return n / 40; }); console.log('dots of the first village, by level:', dots.map(x => x.toFixed(1)).join(' ')); assert.ok(dots[0] < dots[2] && dots[2] < dots[4] && dots[0] > 5);
 });
+test('a bot can take the payable alternative in a counteroffer', () => {
+  const s = main(2, [{ gory: 3, zboze: 1, las: 1, owce: 1 }, { zboze: 1 }, {}]);
+  const o = R.apply(s, { type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { zboze: 1 } });
+  const a = R.apply(o, { type: 'counter', player: 1, offer: 1, give: { zboze: 1 }, get: [{ glina: 2 }, { las: 1 }] });
+  assert.deepEqual(choose(a, 0, 2), { type: 'take', player: 0, offer: 1, from: 1, get: { las: 1 } });
+});

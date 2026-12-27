@@ -14,8 +14,10 @@
     const words = o => !o ? say('any') : Array.isArray(o) ? o.map(words).join(` ${say('or')} `) : Object.entries(o).map(([k, n]) => k === 'any' ? say('any.n', { n }) : say('amount', { n, good: NAMES[k] })).join(', '), missing = o => o && !o.any ? words(Object.fromEntries(M.missing(my(), o))) : '';
     const plate = p => `<span class="wh" style="--c:${TEAM[p]}">${c.face(p)}</span>`;      // who: a person's house or a bot's chair on their colour, as in the row of players
     const own = quiet => G().s.offers.find(o => o.from === me() && R.silent(o) === quiet), mine = () => own(false), question = () => own(true), asked = () => G().s.offers.filter(o => o.to.includes(me()) && !o.answers[me()] && !G().out?.some(k => k.endsWith(` ${o.id}`)) && !c.hidden(o));      // online my answer may still be on its way (out)
+    const incoming = (all = asked()) => (st.sheet === 'offer' && all.find(o => o.id === st.reply?.id || o.id === st.underOffer)) || all[0];
     // Answers of others that I could take right now: with the offers that wait for me the number on the trade button.
-    const ready = o => Object.values(o?.answers || {}).filter(a => a !== 'nie' && M.canPay(my(), a.get)).length, waiting = () => ready(mine()) + ready(question());
+    const payable = g => !!g && ways(g).some(x => M.canPay(my(), x));
+    const ready = o => Object.values(o?.answers || {}).filter(a => a !== 'nie' && payable(a.get)).length, waiting = () => ready(mine()) + ready(question());
     const open = () => G().s.made[me()] < R.limit(G().s), now = () => R.acting(G().s) && !G().air, left = g => !g || !!g.any;      // left: this side of an offer is left open
 
     // The cards for choosing goods: a tap adds, the plate under a card takes away. The number at the top is what I hold, the large one what is chosen; nothing grows or moves.
@@ -34,8 +36,10 @@
     const wipe = on => on ? B('on', 'wipe', ic('krzyzyk') + say('offer.wipe'), 'drop wipe') : '', most = () => say('offers.none', { n: R.limit(G().s) });
     const go = (a, text, ok) => B('off', ok ? a : 'none', text, ok ? '' : 'off');
     // What is marked on one side of the new offer: everything together, or with `one` a choice between the kinds; nothing marked = the others say.
-    const kinds = name => Object.keys(T().gracze[name]).length, choice = name => !!T().one[name] && kinds(name) > 1, marked = name => { const o = T().gracze[name]; return !sum(o) ? null : choice(name) ? Object.entries(o).map(([k, n]) => ({ [k]: n })) : { ...o }; };
-    const side = (tab, name, title, more) => { const t = T()[tab], other = t[name === 'give' ? 'get' : 'give'], free = tab === 'gracze', one = choice(name); return `<div class="hn"><h5>${title}</h5>${!free ? '' : kinds(name) > 1 ? `<span class="how">${sw(`how:${name}:all`, say('how.all'), !one)}${sw(`how:${name}:one`, say('how.one'), one)}</span>` : !sum(t[name]) && sum(other) ? `<small>${say(`open.${name}`)}</small>` : ''}</div>${cards({ name: `${tab}:${name}`, chosen: t[name], add: 'plus', less: 'minus', any: free, ...more, none: k => !!other[k] && k !== 'any' || more.none(k) })}`; };
+    const kinds = o => Object.keys(clean(o)).length;
+    const marked = (o, one) => !sum(o) ? null : one && kinds(o) > 1 ? Object.entries(clean(o)).map(([k, n]) => ({ [k]: n })) : clean(o);
+    const how = (a, one) => `<span class="how">${sw(`${a}:all`, say('how.all'), !one)}${sw(`${a}:one`, say('how.one'), !!one)}</span>`;
+    const side = (tab, name, title, more) => { const t = T()[tab], other = t[name === 'give' ? 'get' : 'give'], free = tab === 'gracze'; return `<div class="hn"><h5>${title}</h5>${!free ? '' : kinds(t[name]) > 1 ? how(`how:${name}`, T().one[name]) : !sum(t[name]) && sum(other) ? `<small>${say(`open.${name}`)}</small>` : ''}</div>${cards({ name: `${tab}:${name}`, chosen: t[name], add: 'plus', less: 'minus', any: free, ...more, none: k => !!other[k] && k !== 'any' || more.none(k) })}`; };
     const lots = () => { const { give } = T().port; return Object.entries(give).reduce((n, [k, x]) => n + x / rate(k), 0); }, rate = k => R.rate(G().s, me(), k);
 
     function port(t) {
@@ -45,14 +49,14 @@
     }
     function players(t) {
       const o = mine(), live = !!o && o.to.some(p => o.answers[p] !== 'nie'); if (o && !t.make && (live || t.seen === o.id)) { t.seen = o.id; return answers(t, o); }      // an offer everybody has refused is out of the way when I come back
-      const give = marked('give'), get = marked('get'), a = !!give, b = !!get, ok = now() && (a || b), to = R.partners(G().s, me());
+      const give = marked(t.gracze.give, t.one.give), get = marked(t.gracze.get, t.one.get), a = !!give, b = !!get, ok = now() && (a || b), to = R.partners(G().s, me());
       const what = !a && !b ? line(say('offer.pick')) : !a ? line(say('offer.whatFor'), list(get)) : !b ? line(say('offer.whatGive'), list(give)) : deal(give, get), who = to.length === 1 && G().names.length > 2 && ok ? `<small>${say('offer.to', { who: short(G().names[to[0]]) })}</small>` : '';
       return [side('gracze', 'give', say('give'), { none: k => k !== 'any' && !my()[k] }) + side('gracze', 'get', say('want'), { none: () => false }), counter((a || b ? `<div class="own2${Object.keys(give || {}).length + Object.keys(get || {}).length > 4 ? ' lots' : ''}">${what}${wipe(true)}</div>` : what) + who, t.note || (!now() ? say('dice.first') : '')),
         `<div class="two">${live ? B('on', 'offers', ic('k-wroc') + say('back')) : B('on', (a || b) && !G().lesson ? 'announce' : 'none', say('wish.go'), (a || b) && !G().lesson ? '' : 'off')}${go('swap', say(ok && !(a && b) ? 'ask.go' : 'offer.go'), ok)}</div>`];
     }
     // One player in a list: the house, the name, what it is about, and at most one button.
     const row = (p, html, button = '', cls = '') => `<div class="rowp ${cls}">${plate(p)}<p><b class="${c.wide(G().names[p], 12).trim()}">${short(G().names[p], 16)}</b><span class="ex">${html}</span></p>${button}</div>`;
-    const take = (o, p) => { const a = o.answers[p], can = M.canPay(my(), a.get); return row(p, `${a.yes && !R.asks(o) ? `<em>${say('row.yes')}</em>` : `<em>${say(R.asks(o) ? 'row.gives' : 'row.rather')}</em>${list(a.give)}<em>${say('row.for')}</em>${list(a.get, true)}`}`, B('off', can ? `take:${o.id}:${p}` : 'none', say('row.take'), can ? '' : 'off', `${say('row.label', { ...label(p), give: words(a.give), get: words(a.get) })}${can ? '' : ` ${say('row.short', { goods: missing(a.get) })}`}`), 'yes'); };
+    const take = (o, p) => { const a = o.answers[p], can = payable(a.get), choice = R.asks(a); return row(p, `${a.yes && !R.asks(o) ? `<em>${say('row.yes')}</em>` : `<em>${say(R.asks(o) ? 'row.gives' : 'row.rather')}</em>${list(a.give)}<em>${say('row.for')}</em>${list(a.get, true)}`}`, B('off', can ? `${choice ? 'picktake' : 'take'}:${o.id}:${p}` : 'none', say(choice ? 'row.pick' : 'row.take'), can ? '' : 'off', `${say('row.label', { ...label(p), give: words(a.give), get: words(a.get) })}${can || choice ? '' : ` ${say('row.short', { goods: missing(a.get) })}`}`), 'yes'); };
     const thinks = p => row(p, `<em>${say('row.thinks')}</em><i class="dots"><i></i><i></i><i></i></i>`, '', 'wait'), no = p => row(p, `${ic('krzyzyk')}<em>${say('row.no')}</em>`, '', 'no');
     const others = () => { const n = G().names.length; return Array.from({ length: n - 1 }, (_, i) => (me() + 1 + i) % n); };
     function answers(t, o) {      // everybody I asked, one row each: I choose with whom, or nobody
@@ -73,23 +77,43 @@
       const hint = own ? `<div class="own2"><p class="note">${say('wants.mine')}</p><div class="deal">${own.give ? list(own.give) : ''}${ic('wymiana')}${own.get ? list(own.get) : ''}</div>${B('on', 'hush', ic('krzyzyk'), 'drop', say('wants.stop'))}</div>` : line(say(told ? 'wants.same' : 'wants.hint'));
       return [`<div class="hn"><h5>${say('wants')}</h5></div><div class="wl${G().names.length > 6 ? ' more' : ''}">${[...others()].sort((a, b) => his(b) - his(a)).map(about).join('')}</div>`, counter(hint, t.note || (!now() ? say('dice.first') : '')), `<div class="two solo">${go('ask', ic('k-wyslij') + say(told ? 'wants.told' : R.partners(s, me()).length > 1 ? 'wants.ask' : 'wants.askOne'), able && !told)}</div>`];
     }
-    function trade() { const t = T(), [body, note, buttons] = { port, gracze: players, targ: wants }[t.tab](t); return stand(`${G().s.fair ? `<p class="fair">${say('market.open')}</p>` : ''}${signs(t.tab)}<div class="mid">${body}</div>${note}${buttons}`) + c.crib.button('trade') + c.crib.sheet('trade'); }
+    const taking = () => {
+      const t = T().take, o = G().s.offers.find(x => x.id === t?.id && x.from === me()), a = o?.answers[t.from];
+      return a && a !== 'nie' && R.asks(a) ? { ...t, a } : null;
+    };
+    function chooseTake(t) {
+      const { a, from } = t, give = selected(a.get, t.get, true), get = selected(a.give, t.give), lack = missing(give);
+      return [`<div class="hn"><h5>${G().names[from]}</h5></div><div class="take-ways"><h5>${say('give')}</h5><h5>${say('get')}</h5>${choices(a.get, give, 'takeway:get', true)}${choices(a.give, get, 'takeway:give')}</div>`, counter(lack ? line(say('ofw.lack', { goods: lack })) : '', ''),
+        `<div class="two">${B('on', 'untake', ic('k-wroc') + say('back'))}${go('confirmtake', ic('k-wymien') + say('row.take'), M.canPay(my(), give))}</div>`];
+    }
+    function trade() { const t = T(), a = taking(), [body, note, buttons] = a ? chooseTake(a) : { port, gracze: players, targ: wants }[t.tab](t); return stand(`${G().s.fair ? `<p class="fair">${say('market.open')}</p>` : ''}${signs(t.tab)}<div class="mid">${body}</div>${note}${buttons}`) + c.crib.button('trade') + c.crib.sheet('trade'); }
 
     // ---- an offer somebody made to me: a small window, the island stays in sight
     // An offer with a choice: I tap the way I want; until then the first one I can pay. st.way holds it for one offer.
-    const way = (o, name) => { const l = ways(o[name]), i = st.way?.id === o.id ? st.way[name] : undefined; return l[i ?? Math.max(0, name === 'get' ? l.findIndex(x => !x || M.canPay(my(), x)) : 0)]; };
-    const choose = (o, name) => { const l = ways(o[name]), mine = name === 'get'; return l.length < 2 ? list(o[name], mine) : `<span class="ways">${l.map((x, i) => btn(`way:${o.id}:${name}:${i}`, list(x, mine), x === way(o, name) ? 'on' : '', words(x), ` aria-pressed="${x === way(o, name)}"`)).join(`<em class="or">${say('or')}</em>`)}</span>`; };
+    const selected = (goods, i, mine) => { const l = ways(goods); return l[i] ?? l[Math.max(0, mine ? l.findIndex(x => !x || M.canPay(my(), x)) : 0)]; };
+    const way = (o, name) => selected(o[name], st.way?.id === o.id ? st.way[name] : undefined, name === 'get');
+    const choices = (goods, picked, action, mine) => !Array.isArray(goods) ? list(goods, mine) : `<span class="ways">${goods.map((x, i) => btn(`${action}:${i}`, list(x, mine), x === picked ? 'on' : '', words(x), ` aria-pressed="${x === picked}"`)).join(`<em class="or">${say('or')}</em>`)}</span>`;
+    const choose = (o, name) => choices(o[name], way(o, name), `way:${o.id}:${name}`, name === 'get');
     const panel = (html, cls = '') => `<section class="pn ofw pn-okno ${cls}">${html}</section>${c.crib.sheet(st.sheet)}`;
+    const opposite = name => name === 'give' ? 'get' : 'give';
+    const replySide = (o, name, title, none) => {
+      const control = !o[opposite(name)]?.any && kinds(picks(name)) > 1 ? how(`replyhow:${name}`, st.reply.one[name]) : '';
+      return `${title || control ? `<div class="reply-side">${title ? `<h5>${title}</h5>` : ''}${control}</div>` : ''}${picker(name, k => my()[k], none)}`;
+    };
+    const replyGoods = (o, name) => {
+      const other = opposite(name), original = o[other];
+      return R.open(o) && !left(original) ? way(o, other) : marked(picks(name), !original?.any && st.reply.one[name]);
+    };
     function offer() {
-      const g = G(), all = asked(), o = all[0]; if (!o) return '';
+      const g = G(), all = asked(), o = incoming(all); if (!o) return '';
       const head = `<div class="who1">${plate(o.from)}<p><span class="nme">${g.names[o.from]}</span><small>${say('ofw.head')}</small></p>${all.length > 1 ? `<b class="nr">${say('ofw.count', { n: all.length })}</b>` : ''}${c.crib.button('offer')}</div>`, pickGive = left(o.get), pickGet = left(o.give), any = pickGive || pickGet, his = left(o.give) ? o.give : way(o, 'give'), price = left(o.get) ? o.get : way(o, 'get');      // a question: the answer names what was left open
       if (st.reply?.id === o.id) {
         const give = picks('give'), get = picks('get'), full = (g, p) => g?.any ? sum(p) === g.any : sum(p) > 0, so = (g, p) => g?.any ? `<br>${say('ofw.chosen', { n: sum(p), of: g.any })}` : '', two = ok => `<div class="two">${B('on', 'unreply', ic('k-wroc') + say('back'))}${go(`counter:${o.id}`, ic('k-wyslij') + say('ofw.send'), ok)}</div>`;
         if (any) {
           const ok = (!pickGive || full(o.get, give)) && (!pickGet || full(o.give, get)) && M.canPay(my(), pickGive ? clean(give) : price);
-          return panel(`${head}<p class="note">${pickGet ? pickGive ? say('ofw.both') : say('ofw.whatFor', { goods: words(price) }) : say('ofw.whatGive', { goods: words(his) })}${pickGive ? so(o.get, give) : so(o.give, get)}</p>${pickGive ? `${pickGet ? `<h5>${say('ofw.give')}</h5>` : ''}${picker('give', k => my()[k], k => !!his?.[k] || !!get[k] || !my()[k])}` : ''}${pickGet ? `${pickGive ? `<h5>${say('want')}</h5>` : ''}${picker('get', k => my()[k], k => !!price?.[k] || !!give[k])}` : ''}${two(ok)}`, 'low');
+          return panel(`${head}<p class="note">${pickGet ? pickGive ? say('ofw.both') : say('ofw.whatFor', { goods: words(price) }) : say('ofw.whatGive', { goods: words(his) })}${so(o.get, give)}${so(o.give, get)}</p>${pickGive ? replySide(o, 'give', pickGet && say('ofw.give'), k => !!his?.[k] || !!get[k] || !my()[k]) : ''}${pickGet ? replySide(o, 'get', pickGive && say('want'), k => !!price?.[k] || !!give[k]) : ''}${two(ok)}`, 'low');
         }
-        return panel(`${head}<h5>${say('ofw.give')}</h5>${picker('give', k => my()[k], k => !my()[k] || !!get[k])}<h5>${say('want')}</h5>${picker('get', k => my()[k], k => !!give[k])}${two(sum(give) && sum(get) && M.canPay(my(), give))}`, 'low');
+        return panel(`${head}${replySide(o, 'give', say('ofw.give'), k => !my()[k] || !!get[k])}${replySide(o, 'get', say('want'), k => !!give[k])}${two(sum(give) && sum(get) && M.canPay(my(), give))}`, 'low');
       }
       const can = o.get?.any ? GOODS.reduce((n, k) => n + (his?.[k] ? 0 : my()[k]), 0) >= o.get.any : !o.get || M.canPay(my(), price), short_ = missing(price);
       return panel(`${head}<div class="two lbl"><h5>${say('give')}</h5><h5>${say('get')}</h5></div><div class="deal">${choose(o, 'get')}${ic('wymiana')}${choose(o, 'give')}</div><p class="note lackn">${short_ ? say('ofw.lack', { goods: short_ }) : ''}</p><div class="${any ? 'two' : 'three'}">${B('on', `refuse:${o.id}`, ic('k-nie') + say('ofw.no'))}${any ? go(`reply:${o.id}`, ic('k-dalej') + say('ofw.pick'), can) : B('on', `reply:${o.id}`, say('ofw.other')) + go(`${R.asks(o) ? 'oneway' : 'accept'}:${o.id}`, ic('k-zgoda') + say('ofw.yes'), can)}</div>`);
@@ -104,48 +128,65 @@
     const at = v => { const [tab, name, k] = v.split(':'), t = T()[tab]; return { tab, k, o: t[name], other: t[name === 'give' ? 'get' : 'give'], give: name === 'give' }; };
     const ask = (give, get, done) => { const t = T(); if (!now()) return c.note(say('dice.first')); if (!open()) { c.note(most()); return c.nudge(); } if (R.again(G().s, me(), give, get)) { c.note(say('offers.same')); return c.nudge(); } Object.assign(t, { make: false, note: '' }); act({ type: 'offer', to: R.partners(G().s, me()), give, get }, done); };
     const actions = {
-      tab(k) { const t = T(); Object.assign(t, { tab: k, make: false, note: '', seen: null }); if (!G().lesson) settle(); },
+      tab(k) { const t = T(); Object.assign(t, { tab: k, make: false, note: '', seen: null, take: null }); if (!G().lesson) settle(); },
       plus(v) {
         const { tab, k, o, other, give } = at(v), hand = my(), n = o[k] || 0, no = (key, more) => { c.note(say(key, { good: NAMES[k], ...more })); c.nudge(); }; T().note = '';
         if (k === 'any') { if (n < Math.min(R.ANY, give ? sum(hand) : R.ANY)) { for (const x of GOODS) delete o[x]; o.any = n + 1; } else no('no.more'); return; }
-        if (other[k]) return no('no.side'); if (tab === 'gracze' && !n && T().one[v.split(':')[1]] && kinds(v.split(':')[1]) >= R.WAYS) return no('how.most', { n: R.WAYS }); const step = tab === 'port' && give ? rate(k) : 1; if (give && hand[k] < n + step) return tab === 'port' && !n ? no('no.rate', { n: step }) : no('no.more');
+        if (other[k]) return no('no.side'); if (tab === 'gracze' && !n && !o.any && T().one[v.split(':')[1]] && kinds(o) >= R.WAYS) return no('how.most', { n: R.WAYS }); const step = tab === 'port' && give ? rate(k) : 1; if (give && hand[k] < n + step) return tab === 'port' && !n ? no('no.rate', { n: step }) : no('no.more');
         if (tab === 'port' && !give && sum(o) >= (lots() || GOODS.reduce((s, x) => s + Math.floor(hand[x] / rate(x)), 0))) return lots() ? no('port.over', { things: things(lots()) }) : no('no.bank');      // no more than the bank will give
         delete o.any; o[k] = n + step;
       },
       minus(v) { const { tab, k, o, give } = at(v); T().note = ''; const n = (o[k] || 0) - (tab === 'port' && give ? rate(k) : 1); if (n > 0) o[k] = n; else delete o[k]; },
       wipe() { const t = T(); t.note = ''; t[t.tab] = { give: {}, get: {} }; t.one = {}; },
-      how(v) { const [name, k] = v.split(':'), t = T(); t.note = ''; if (k === 'one' && kinds(name) > R.WAYS) { c.note(say('how.most', { n: R.WAYS })); return c.nudge(); } t.one[name] = k === 'one'; },
+      how(v) { const [name, k] = v.split(':'), t = T(); t.note = ''; if (k === 'one' && kinds(t.gracze[name]) > R.WAYS) { c.note(say('how.most', { n: R.WAYS })); return c.nudge(); } t.one[name] = k === 'one'; },
       newoffer() { Object.assign(T(), { make: true, note: '' }); }, offers() { Object.assign(T(), { make: false, note: '' }); },
       ask() { ask(null, null); }, hush() { act({ type: 'wish', give: null, get: null }); },
       announce() {
-        const t = T(), wish = { give: marked('give'), get: marked('get') }, s = G().s; if (!wish.give && !wish.get) return c.nudge(); if (JSON.stringify(s.wishes?.[me()] ?? null) === JSON.stringify(wish)) return c.note(say('wish.same')); if (s.wished?.[me()] >= R.saying(s)) return c.note(say('wish.none'));
+        const t = T(), wish = { give: marked(t.gracze.give, t.one.give), get: marked(t.gracze.get, t.one.get) }, s = G().s; if (!wish.give && !wish.get) return c.nudge(); if (JSON.stringify(s.wishes?.[me()] ?? null) === JSON.stringify(wish)) return c.note(say('wish.same')); if (s.wished?.[me()] >= R.saying(s)) return c.note(say('wish.none'));
         Object.assign(t, { tab: 'targ', note: '', gracze: { give: {}, get: {} }, one: {} }); act({ type: 'wish', ...wish });
       },
       have(p) {      // I have what this player looks for: the offer lies ready, I only send it
         const w = G().s.wishes?.[p], t = T(); if (!w) return; const hand = my(), can = ways(w.get).filter(x => !x?.any && M.canPay(hand, x || {})), give = w.get?.any ? { any: Math.min(w.get.any, sum(hand)) } : can.length ? Object.assign({}, ...can) : Object.fromEntries(Object.entries(ways(w.get)[0] || {}).map(([k, n]) => [k, Math.min(n, hand[k])]));
         Object.assign(t, { tab: 'gracze', make: true, note: '', gracze: { give: clean(give), get: Object.assign({}, ...ways(w.give)) }, one: { give: can.length > 1, get: ways(w.give).length > 1 } });
       },
-      agree(id) { T().note = ''; act({ type: 'accept', offer: +id }); }, answer(id) { st.under = st.sheet; st.sheet = 'offer'; const o = G().s.offers.find(x => x.id === +id); if (o && R.open(o)) actions.reply(id); },
+      agree(id) { T().note = ''; act({ type: 'accept', offer: +id }); }, answer(id) { st.under = st.sheet; st.underOffer = +id; st.sheet = 'offer'; const o = G().s.offers.find(x => x.id === +id); if (o && R.open(o) && !Array.isArray(o.give) && !Array.isArray(o.get)) actions.reply(id); },
       way(v) { const [id, name, i] = v.split(':'); st.way = { ...(st.way?.id === +id ? st.way : { id: +id }), [name]: +i }; },
       oneway(id) { const o = G().s.offers.find(x => x.id === +id); if (!o) return; c.respond({ type: 'counter', offer: o.id, give: { ...way(o, 'get') }, get: { ...way(o, 'give') } }); },
       mark(v) {
-        const [name, k] = v.split(':'), p = picks(name), o = st.sheet === 'offer' ? asked()[0] : null, total = sum(p);
-        const most = st.sheet === 'discard' ? R.due(G().s, me()) : name === 'take' ? 2 : o && (name === 'give' ? o.get : o.give)?.any || Infinity;
-        if (total >= most || name !== 'get' && name !== 'take' && (p[k] || 0) >= my()[k]) return c.nudge(); if (o && (picks(name === 'give' ? 'get' : 'give')[k] || left(name === 'give' ? o.get : o.give) && way(o, name === 'give' ? 'give' : 'get')?.[k])) return c.refuse(say('ofw.both.sides'));
+        const [name, k] = v.split(':'), p = picks(name), o = st.sheet === 'offer' ? incoming() : null, total = sum(p), other = opposite(name);
+        const most = st.sheet === 'discard' ? R.due(G().s, me()) : name === 'take' ? 2 : o && o[other]?.any || Infinity;
+        if (total >= most || name !== 'get' && name !== 'take' && (p[k] || 0) >= my()[k]) return c.nudge();
+        if (o && (picks(other)[k] || R.open(o) && way(o, name)?.[k])) return c.refuse(say('ofw.both.sides'));
+        if (o && st.reply?.one[name] && !p[k] && kinds(p) >= R.WAYS) return c.refuse(say('how.most', { n: R.WAYS }));
         p[k] = (p[k] || 0) + 1;
       },
       unmark(v) { const [name, k] = v.split(':'), p = picks(name); if (p[k]) p[k]--; },
-      reply(id) { const o = G().s.offers.find(x => x.id === +id); if (!o) return; holdOn(true); st.reply = { id: +id }; const q = R.open(o), give = q ? {} : clean(Object.fromEntries(Object.entries(way(o, 'get')).map(([k, n]) => [k, Math.min(n, my()[k])]))); Object.assign(st.picks ??= {}, { give, get: q ? {} : { ...way(o, 'give') } }); }, unreply() { if (st.under !== 'trade') holdOn(false); st.reply = null; },
-      counter(id) { const o = G().s.offers.find(x => x.id === +id); if (!o) return; const q = R.open(o), give = q && !left(o.get) ? { ...way(o, 'get') } : clean(picks('give')), get = q && !left(o.give) ? { ...way(o, 'give') } : clean(picks('get')); c.respond({ type: 'counter', offer: o.id, give, get }); },
+      reply(id) { const o = G().s.offers.find(x => x.id === +id); if (!o) return; holdOn(true); st.reply = { id: +id, one: {} }; const q = R.open(o), give = q ? {} : clean(Object.fromEntries(Object.entries(way(o, 'get')).map(([k, n]) => [k, Math.min(n, my()[k])]))); Object.assign(st.picks ??= {}, { give, get: q ? {} : { ...way(o, 'give') } }); }, unreply() { if (st.under !== 'trade') holdOn(false); st.reply = null; },
+      replyhow(v) {
+        const [name, k] = v.split(':'), o = incoming(); if (!o || o.id !== st.reply?.id || o[opposite(name)]?.any) return;
+        if (k === 'one' && kinds(picks(name)) > R.WAYS) return c.refuse(say('how.most', { n: R.WAYS }));
+        st.reply.one[name] = k === 'one';
+      },
+      counter(id) { const o = G().s.offers.find(x => x.id === +id); if (!o || o.id !== st.reply?.id) return; c.respond({ type: 'counter', offer: o.id, give: replyGoods(o, 'give'), get: replyGoods(o, 'get') }); },
+      picktake(v) { const [id, from] = v.split(':'); T().take = { id: +id, from: +from }; },
+      takeway(v) { const [name, i] = v.split(':'); T().take[name] = +i; },
+      untake() { T().take = null; },
+      confirmtake() {
+        const t = taking(); if (!t) return;
+        const { a, from, id } = t, give = selected(a.give, t.give), get = selected(a.get, t.get, true);
+        const way = R.answerWays(a).find(w => w.give === give && w.get === get);
+        const trade = T(), pick = trade.take;
+        if (way && M.canPay(my(), get)) act({ type: 'take', offer: id, from, ...way.choice }, () => { if (trade.take === pick) trade.take = null; });
+      },
       take(v) { const [id, from] = v.split(':'); if (st.trade) st.trade.note = ''; act({ type: 'take', offer: +id, from: +from }); },
       discard(give) { const d = give && typeof give === 'object' ? give : clean(picks('drop')); st.sheet = null; st.picks = {}; act({ type: 'discard', give: d }); },
       swap() {
         const t = T(); t.note = '';
-        if (t.tab === 'gracze') { const give = marked('give'), get = marked('get'); if (!give && !get) return; ask(give, get, () => Object.assign(t, { gracze: { give: {}, get: {} }, one: {} })); return; }      // refused, or overtaken by a break in the connection: what is marked stays
+        if (t.tab === 'gracze') { const give = marked(t.gracze.give, t.one.give), get = marked(t.gracze.get, t.one.get); if (!give && !get) return; ask(give, get, () => Object.assign(t, { gracze: { give: {}, get: {} }, one: {} })); return; }      // refused, or overtaken by a break in the connection: what is marked stays
         const { give, get } = t.port; if (!sum(get) || lots() !== sum(get)) return; t.port = { give: {}, get: {} };      // several at once: one swap after the other, each when the one before is done
         const out = Object.entries(give).flatMap(([k, n]) => Array(n / rate(k)).fill(k)), back = Object.entries(get).flatMap(([k, n]) => Array(n).fill(k)), next = i => i === out.length ? c.note(say('port.done', { give: words(give), get: words(get) })) : act({ type: 'bank', give: out[i], get: back[i] }, () => next(i + 1)); next(0);
       },
     };
-    return { sheets: { trade, offer, discard }, actions, fresh, waiting, asked, picker, cards, words };
+    return { sheets: { trade, offer, discard }, actions, fresh, waiting, asked, incoming, picker, cards, words };
   };
 })(globalThis);

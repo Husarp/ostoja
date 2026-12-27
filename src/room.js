@@ -5,7 +5,7 @@
 // Needs map.js, ui/moves.js, rules.js, bots.js.
 (root => {
   const R = root.OstojaRules, B = root.OstojaBots, Map_ = root.OstojaMap;
-  const VERSION = 7;      // raise it whenever rules, map making or messages change so that an old phone and a new server no longer understand each other
+  const VERSION = 8;      // raise it whenever rules, map making or messages change so that an old phone and a new server no longer understand each other
   const LETTERS = 'ACDEFGHJKMNPRTUWXY3479', CODE = new RegExp(`^[${LETTERS}]{6}$`), TICKET = /^[0-9a-f]{32}$/;      // no 0 O Q, 1 I L, 2 Z, 5 S, 6, 8 B, V
   // First names for the computer players, by the language of whoever starts the game; she: which form of a verb goes with the name ("zbudowała", "zbudował").
   const named = (she, he) => [...she.map(name => ({ name, she: true })), ...he.map(name => ({ name, she: false }))], BOTS = {
@@ -15,8 +15,11 @@
       ['Alaric', 'Aldred', 'Aldwin', 'Alfred', 'Athelstan', 'Baldwin', 'Cedric', 'Cuthbert', 'Dunstan', 'Edgar', 'Edmund', 'Edric', 'Edwin', 'Egbert', 'Godfrey', 'Godric', 'Godwin', 'Harold', 'Kenelm', 'Leofric', 'Osbert', 'Osric', 'Oswald', 'Oswin', 'Radulf', 'Sigbert', 'Siward', 'Wilfred', 'Wulfric', 'Wystan']),
   };
   const PACE = { spokojne: [1, 1], szybkie: [.7, .8], bardzo: [.35, .4] };      // the bots' pace, chosen by the host: how much of TIMES is left of the pause before a bot's move and of the time bots alone think about an offer; and of the pause after a bot's own roll or trade, as much as the phones shorten what they show of it (app.js, haste). What gives people their time never changes
+  // Opening pairs get a full village visit before the road, then a short pause before the next village.
+  const OPENING = { spokojne: 3800, szybkie: 3200, bardzo: 2600 };
+  const openingPause = (pace, roadNext) => Math.round((OPENING[pace] ?? OPENING.spokojne) * (roadNext ? .7 : .3));
   const SET = { size: 'duza', shape: 'losowa', deal: 'rowny', costs: 'klasyczne', own: null, scoring: 'zwykle', values: null, early: false, trade: 'tura', tales: true, awards: true, thief: false, knights: false, market: true, clock: 0, pace: 'spokojne', more: 0, visible: false, even: false, toll: true };
-  const ALLOWED = { size: Object.keys(Map_.SIZES), shape: Map_.SHAPES, deal: ['rowny', 'losowy'], costs: [...Object.keys(root.OstojaMoves.COSTS), 'wlasne'], scoring: ['zwykle', 'wlasne'], early: [true, false], trade: ['tura', 'wszyscy'], tales: [true, false], awards: [true, false], thief: [true, false], knights: [true, false], market: [true, false], visible: [true, false], even: [true, false], toll: [true, false], clock: R.CLOCKS, pace: Object.keys(PACE), more: Array.from({ length: 21 }, (_, i) => i - 10) };
+  const ALLOWED = { size: Object.keys(Map_.SIZES), shape: Map_.SHAPES, deal: ['rowny', 'losowy'], numbers: Map_.NUMBER_PLACEMENT, costs: [...Object.keys(root.OstojaMoves.COSTS), 'wlasne'], scoring: ['zwykle', 'wlasne'], early: [true, false], trade: ['tura', 'wszyscy'], tales: [true, false], awards: [true, false], thief: [true, false], knights: [true, false], market: [true, false], visible: [true, false], even: [true, false], toll: [true, false], clock: R.CLOCKS, pace: Object.keys(PACE), more: Array.from({ length: 21 }, (_, i) => i - 10) };
   const MAX_TEXT = 2048, MAX_PEOPLE = 12, MAX_SEATS = 9, FRAMES_IN = 10_000, CHANGES = 15_000, SHARE = 2500, LOBBY = 2000;      // CHANGES: how many moves and changes one room may make a day, about ten long games of nine (measured: 900 to 1300 a game, 2500 with twice the points); SHARE: how many messages that change something one person may send a day, a move counts twice in CHANGES: so nobody can use up more than a third of it for all; LOBBY: what all guests together may change before a game begins (asking to come in counts), a pot of its own: whoever leaves and comes in again wins nothing by it, and it takes nothing from the host or from a running game
   // Whoever comes with the code waits at the door until the host lets them in. WAITS: how many at most at once; NAGS: how often one phone may ask a day (a broken connection asks anew, too); after a refusal the next question has to wait, twice as long each time, from `again` to `never`.
   const WAITS = 6, NAGS = 30, KEPT = 200;      // KEPT: how many phones a room remembers that were refused or banned
@@ -303,7 +306,11 @@
     function updateGame(old, s, type, seat, seatsChanged = false) {
       const air = type === 'roll' ? T.show : 0;
       rememberGame(s, air); data.changes++;
-      if (type !== 'wish') { data.at = now(); data.pause = Math.round(['roll', 'thief', 'take'].includes(type) ? T.show * (botAt(seat) ? quick()[1] : 1) : T.pause * quick()[0]); }
+      if (type !== 'wish') {
+        data.at = now();
+        data.pause = s.phase === 'start' && type === 'build' ? openingPause(data.set.pace, !!s.start.from)
+          : Math.round(['roll', 'thief', 'take'].includes(type) ? T.show * (botAt(seat) ? quick()[1] : 1) : T.pause * quick()[0]);
+      }
       weigh(); pass(air); for (const id of here) tellGame(id, false, s.map !== old.map); if (seatsChanged || !playing()) tellRoom();
     }
     function think(seat, sure = true) {      // a bot's move; if the bot fails, any simple legal move keeps the game going
@@ -367,5 +374,5 @@
     }
     return room;
   }
-  root.OstojaRoom = { MAX_SEATS, table, muse, simple, clock, took, BOTS, botNames, VERSION, HUES, isHue, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, shift, open, read, cleanName, newCode };
+  root.OstojaRoom = { MAX_SEATS, table, muse, simple, openingPause, clock, took, BOTS, botNames, VERSION, HUES, isHue, CODE, newTicket, LETTERS, TIMES, MAX_TEXT, make, shift, open, read, cleanName, newCode };
 })(globalThis);

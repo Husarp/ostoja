@@ -10,10 +10,89 @@
 .ost .ota-body>.ota-muted{margin-top:-4px}.ost .ota-action .ota-button{--h:42px;--s:18px;width:100%;padding:0 8px}
 @media (prefers-reduced-motion:no-preference){.ost .ota-banner.ota-in{animation:ota-in .22s ease-out}}@keyframes ota-in{from{opacity:0;transform:translateY(-10px)}}
 
-/* a download: the golden bar of the app, the numbers under it */
-.ost .ota-progress{display:grid;gap:5px;font:600 calc(14px*var(--tx,1))/1.2 var(--b)}.ost .ota-progress progress{position:absolute;width:1px;height:1px;opacity:0}
-.ost .ota-track{position:relative;height:12px;border-radius:6px;background:rgba(112,42,20,.42);box-shadow:inset 0 1px 2px rgba(45,16,4,.6),0 1px 0 rgba(255,250,232,.7)}
-.ost .ota-track::before{content:'';position:absolute;inset:0;border-radius:6px;background:linear-gradient(#f6dc93,#d09a38 50%,#9a6219);box-shadow:inset 0 0 0 1px rgba(84,42,8,.55);clip-path:inset(0 calc(100% - var(--ota-done,0)*100%) 0 0);transition:clip-path .2s linear}
+/* a download: coastal blue, gold progress and a prominent percentage */
+.ost .ota-banner.nt.pn-maly[data-notice=downloading], .ost .ota-slot .ota-progress {
+  border:1px solid #c19a5a;
+  border-radius:12px;
+  padding:13px 12px 14px;
+  color:#fff1d2;
+  background:linear-gradient(160deg,#274754,#142e39 82%);
+  box-shadow:inset 0 0 0 2px rgba(230,189,116,.23),0 3px 9px rgba(14,25,29,.55);
+}
+.ost .ota-banner.nt.pn-maly[data-notice=downloading]::before { content:none }
+.ost .ota-banner[data-notice=downloading] .ota-body { gap:0 }
+.ost .ota-banner[data-notice=downloading] .ota-body>strong {
+  min-height:25px;
+  padding-right:26px;
+  font:700 calc(15px*var(--tx,1))/1.3 var(--b);
+}
+.ost .ota-banner[data-notice=downloading] .ota-close.x.x-kw {
+  --h:27px;
+  top:8px;
+  right:9px;
+  width:27px;
+  height:27px;
+  color:#553518;
+  text-shadow:none;
+}
+.ost .ota-banner[data-notice=downloading] .ota-close.x.x-kw::before {
+  display:block;
+  inset:0;
+  border:0;
+  background:url(skins/skin-9/kw.webp) center/100% 100% no-repeat;
+  filter:none;
+}
+.ost .ota-banner[data-notice=downloading] .ota-close.x.x-kw .ic { display:block;width:13px;height:13px }
+.ost .ota-progress {
+  display:grid;
+  min-width:0;
+  gap:9px;
+  color:#d3dddb;
+  font:600 calc(12px*var(--tx,1))/1.35 var(--b);
+  font-variant-numeric:lining-nums tabular-nums;
+}
+.ost .ota-progress[hidden] { display:none }
+.ost .ota-progress progress, .ost .ota-figure-separator {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+}
+.ost .ota-progress [data-ota-transfer] {
+  grid-row:1;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+}
+.ost .ota-progress [data-ota-transfer]>:not(.ota-figure-separator) { padding:0 4px 2px 0 }
+.ost .ota-progress .ota-stat { white-space:nowrap }
+.ost .ota-progress .ota-stat b { color:#fff1d2 }
+.ost .ota-progress .ota-percent { color:#ffdd90;font:700 calc(27px*var(--tx,1))/1 var(--b) }
+.ost .ota-progress [data-ota-keep] { font-size:calc(11px*var(--tx,1)) }
+.ost .ota-track {
+  grid-row:2;
+  position:relative;
+  height:11px;
+  border:1px solid #8e7755;
+  border-radius:20px;
+  background:#10232c;
+  box-shadow:inset 0 1px 3px rgba(32,24,16,.27);
+  overflow:hidden;
+}
+.ost .ota-track::before {
+  content:'';
+  position:absolute;
+  top:0;
+  bottom:0;
+  left:0;
+  width:calc(var(--ota-done,0)*100%);
+  border-radius:inherit;
+  background:linear-gradient(#f6d88c,#c08b3d);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.27);
+  transition:width .2s linear;
+}
 
 /* the panel */
 .ost .ota-slot,.ost .ota-more{display:flex;flex-direction:column;gap:12px}.ost .ota-slot>*,.ost .ota-more>*{flex:none}.ost .ota-slot{padding-bottom:12px;border-bottom:1.5px solid rgba(112,42,20,.25)}

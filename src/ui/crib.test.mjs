@@ -39,7 +39,7 @@ test('332: Back closes the crib before the window; with its window it is gone, a
 });
 test('332: an offer that arrives closes the crib; an offer under it can be read with it', () => {
   const p = table({ hands: [{ las: 3 }, { zboze: 3 }], more: { turn: 1 } }), g = p.st.game, offer = n => { g.s = { ...g.s, offers: [...g.s.offers, { id: n, from: 1, to: [0], give: { zboze: 1 }, get: { las: 1 }, answers: {} }] }; };
-  offer(90); p.st.sheet = 'offer'; p.draw(); p.tap('crib:offer'); assert.ok(crib(p)); p.draw(); assert.ok(crib(p), 'the same offer'); offer(91); p.draw(); assert.equal(crib(p), ''); assert.equal(p.st.sheet, 'offer'); ok(p);
+  offer(90); p.st.sheet = 'offer'; p.draw(); assert.match(p.html(), /data-a="crib:offer" aria-label="Koszty"><i class="ic i-koszty">/); p.tap('crib:offer'); assert.ok(crib(p)); p.draw(); assert.ok(crib(p), 'the same offer'); offer(91); p.draw(); assert.equal(crib(p), ''); assert.equal(p.st.sheet, 'offer'); ok(p);
 });
 test('333: also on a seven, on a market day and on the cards that ask for goods; not in the tutorial', () => {
   const p = table({ hands: [FULL, { las: 1 }], more: { phase: 'discard', pending: [0] } }), g = p.st.game; p.st.sheet = 'discard'; p.st.picks = { drop: { las: 2 } }; p.draw(); p.tap('crib:discard'); assert.ok(crib(p)); p.tap('uncrib'); assert.deepEqual(p.st.picks, { drop: { las: 2 } });

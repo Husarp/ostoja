@@ -171,7 +171,12 @@
     }
     if (s.made[player] < limit(s)) swaps(have, GOODS, (a, b) => again(s, player, { [a]: 1 }, { [b]: 1 }) || add('offer', { to: partners(s, player), give: { [a]: 1 }, get: { [b]: 1 } }));
     for (const o of s.offers) {
-      if (o.from === player) { add('cancel', { offer: o.id }); for (const [from, a] of Object.entries(o.answers)) if (a !== 'nie' && M.canPay(hand, a.get)) add('take', { offer: o.id, from: +from }); }
+      if (o.from === player) {
+        add('cancel', { offer: o.id });
+        for (const [from, a] of Object.entries(o.answers)) for (const { get, choice } of answerWays(a)) {
+          if (M.canPay(hand, get)) add('take', { offer: o.id, from: +from, ...choice });
+        }
+      }
       if (!waits(o, player)) { if (o.answers[player]?.give) add('refuse', { offer: o.id }); continue; }      // a yes can be taken back until somebody has taken it
       add('refuse', { offer: o.id });
       if (asks(o)) {
@@ -191,12 +196,16 @@
   const lose = (s, p, goods, seen = true) => gain(s, p, Object.fromEntries(Object.entries(goods).map(([k, x]) => [k, -x])), seen);
   // After goods changed hands: an offer goes once its owner cannot pay it, an answer once the one who gave it cannot (that player is then asked again).
   // What the owner of an offer holds never counts for the answers, so an answer tells nothing about it.
-  const tidy = s => { s.offers = s.offers.filter(o => affords(s.hands[o.from], o.give)).map(o => { const all = Object.entries(o.answers), good = all.filter(([p, a]) => a === 'nie' || M.canPay(s.hands[p], a.give)); return good.length === all.length ? o : { ...o, answers: Object.fromEntries(good) }; }); };
+  const tidy = s => { s.offers = s.offers.filter(o => affords(s.hands[o.from], o.give)).map(o => { const all = Object.entries(o.answers), good = all.filter(([p, a]) => a === 'nie' || affords(s.hands[p], a.give)); return good.length === all.length ? o : { ...o, answers: Object.fromEntries(good) }; }); };
   // A side of an offer: goods, or left open for the others to say: { any: n } = so many of anything, null = whatever they like, or a list of two or three ways: "one sheep or one clay". With an open side or a list nobody can just agree: an answer names the goods.
   const anything = g => !!g && typeof g === 'object' && Object.keys(g).join() === 'any' && Number.isInteger(g.any) && g.any >= 1 && g.any <= ANY, list = g => Array.isArray(g) && g.length >= 2 && g.length <= WAYS && g.every(bundle) && g.every((a, i) => !g.slice(0, i).some(b => alike(a, b))), side = g => g === null || anything(g) || list(g) || !Array.isArray(g) && bundle(g);
   const plain = g => !!g && !g.any && !Array.isArray(g), named = g => !!g && !g.any, ways = g => Array.isArray(g) ? g : [g], asks = o => !plain(o.give) || !plain(o.get), open = o => !named(o.give) || !named(o.get), silent = o => !o.give && !o.get, copy = g => Array.isArray(g) ? g.map(x => ({ ...x })) : g && { ...g };      // open: a side is left for the others to say; silent: "what are you looking for?"
   const affords = (hand, g) => named(g) ? ways(g).every(x => M.canPay(hand, x)) : sum(hand) >= (g?.any || 1), fits = (goods, g) => g === null || (g.any ? sum(goods) === g.any : ways(g).some(x => alike(goods, x)));
   const swapable = (give, get) => bundle(give) && bundle(get) && !Object.keys(give).some(k => get[k]);
+  // Only a side that leaves a choice needs to be named when taking an answer.
+  const answerWays = a => !a?.give ? [] : ways(a.give).flatMap(give => ways(a.get).map(get => ({
+    give, get, choice: { ...(Array.isArray(a.give) ? { give } : {}), ...(Array.isArray(a.get) ? { get } : {}) },
+  })));
   const met = (s, p, got) => { const w = s.wishes?.[p]; if (w && (w.get ? w.get.any || ways(w.get).some(x => GOODS.some(k => x[k] && got[k])) : true)) s.wishes = s.wishes.map((x, i) => i === p ? null : x); };      // a trade that brings what somebody wished for ends the wish
   const market = s => { s.pending = on(s, 'market') ? seats(s).filter(i => !inactive(s, i) && !(s.skipped && i === s.turn) && count(s, i) > 0) : []; if (s.pending.length) s.phase = 'market'; else opened(s); };
   const opened = s => { if (s.skipped && !paused(s)) return pass(s); s.phase = 'main'; s.fair = on(s, 'market'); };      // the free swaps are over: for the rest of this turn everybody may trade with everybody
@@ -424,11 +433,16 @@
     } else if (type === 'refuse') {      // also takes back a yes nobody has taken yet
       const o = find(); must(o.to.includes(p) && o.answers[p] !== 'nie', 'this offer is not for you'); s.offers = s.offers.map(x => x === o ? { ...o, answers: { ...o.answers, [p]: 'nie' } } : x); tidy(s); note({ type, offer: o.id, from: o.from });
     } else if (type === 'counter') {      // only an answer: the owner of the offer may take it
-      const o = find(), { give, get } = move; must(waits(o, p), 'this offer is not for you'); must(swapable(give, get), 'an answer needs different goods on both sides');
-      const fit = fits(give, o.get) && fits(get, o.give); if (open(o)) must(fit, 'answer what was asked');
-      must(M.canPay(s.hands[p], give), 'not enough goods'); answer(o, { give: { ...give }, get: { ...get }, ...(fit && asks(o) && !open(o) ? { yes: true } : {}) }); note({ type, offer: o.id, from: o.from });
+      const o = find(), { give, get } = move; must(waits(o, p), 'this offer is not for you');
+      must((list(give) || bundle(give)) && (list(get) || bundle(get)) && ways(give).every(a => ways(get).every(b => swapable(a, b))), 'an answer needs different goods on both sides');
+      const fit = ways(give).every(x => fits(x, o.get)) && ways(get).every(x => fits(x, o.give)); if (open(o)) must(fit, 'answer what was asked');
+      must(affords(s.hands[p], give), 'not enough goods'); answer(o, { give: copy(give), get: copy(get), ...(fit && asks(o) && !open(o) ? { yes: true } : {}) }); note({ type, offer: o.id, from: o.from });
     } else if (type === 'take') {      // the owner closes the offer with one of the answers; give and get are seen from the one who answered
-      const o = find(), { from } = move; must(o.from === p, 'not your offer'); const a = Number.isInteger(from) && Object.hasOwn(o.answers, from) ? o.answers[from] : null; must(a && a !== 'nie', 'no longer possible'); must(M.canPay(s.hands[p], a.get), 'not enough goods'); must(M.canPay(s.hands[from], a.give), 'no longer possible');
+      const o = find(), { from } = move; must(o.from === p, 'not your offer');
+      const answer = Number.isInteger(from) && Object.hasOwn(o.answers, from) ? o.answers[from] : null; must(answer && answer !== 'nie', 'no longer possible');
+      const matches = (side, given) => given === undefined ? !side : !!side && bundle(given) && alike(side, given);
+      const a = answerWays(answer).find(({ choice }) => matches(choice.give, move.give) && matches(choice.get, move.get));
+      must(a, 'say which goods'); must(M.canPay(s.hands[p], a.get), 'not enough goods'); must(M.canPay(s.hands[from], a.give), 'no longer possible');
       const open_ = !!s.visible; lose(s, p, a.get, open_); lose(s, from, a.give, open_); if (!open_) { unsure(s, p, sum(a.get)); unsure(s, from, sum(a.give)); } gain(s, from, a.get, open_); gain(s, p, a.give, open_); s.offers = s.offers.filter(x => x !== o && !(silent(x) && (x.from === p || x.from === from))); tidy(s); met(s, p, a.give);      // whoever has traded may ask anew what everybody is looking for
       met(s, from, a.get); note({ type, offer: o.id, from, give: a.give, get: a.get });
     } else if (type === 'wish') {      // said aloud and left standing for everybody to see, on anybody's turn; both sides null: taken back. Only words: nobody checks the hand, and it does nothing by itself
@@ -463,5 +477,5 @@
     return { ...open, map: views.get(s.map) || (views.set(s.map, map), map), me: player, counts: s.hands.map(sum), hands: s.hands.map((h, i) => canSeeHand(i) ? h : null), offers: offered(s, player), ...(s.same ? { same: { [player]: s.same[player] } } : {}), last: s.last.map(e => heard(s, e, player)).filter(Boolean) };
   }
   const views = new WeakMap();
-  root.OstojaRules = { create, legal, apply, view, yields, heard, on, acting, cost, prices, worth, worths, asks, able, open, ways, named, silent, answered, limit, again, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, watching, removed, absent, paused, setAbsent, removePlayer, skipTurn, goesOn, proceed, stop, hold, close, TALES, AWARDS, TARGETS, WORTH, MOST, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
+  root.OstojaRules = { create, legal, apply, view, yields, heard, on, acting, cost, prices, worth, worths, asks, able, open, ways, answerWays, named, silent, answered, limit, again, saying, outlook, waiting, everyone, undoable, target, daytime, places, thiefReach, victims, board, count, partners, cellKey, points, rate, longest, awards, tally, ready, due, stats, watching, removed, absent, paused, setAbsent, removePlayer, skipTurn, goesOn, proceed, stop, hold, close, TALES, AWARDS, TARGETS, WORTH, MOST, HAND, OFFERS, ANY, WAYS, SWAPS, WISHES, CLOCKS, STANDSTILL };
 })(globalThis);

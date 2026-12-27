@@ -12,6 +12,20 @@ test('422: which of the painted harbours a place gets is fixed by the map, and n
   const { PORTS, dock } = OstojaBoard, variants = Object.keys(PORTS).length / 3; assert.ok(Number.isInteger(variants) && variants > 1); for (const [l, o] of Object.entries(PORTS)) for (const k of 'nvm') { assert.ok(o[k][0] > 0 && o[k][0] < 1 && o[k][1] > 0 && o[k][1] < 1, l + k); if (k !== 'n') { const [, , name, x, y, w, h] = o[k]; assert.match(name, k === 'v' ? /^wies/ : /^miasto/); assert.ok(x > 0 && y > -1 && x + w < 10.2 && y + h < 10.2, l + k); } }
   for (const m of all) { assert.deepEqual(m.ports.map(p => p.v).sort((a, b) => a - b), m.ports.map((_, i) => i)); const row = [...m.ports].sort((a, b) => a.v - b.v).map(p => (Object.keys(PORTS).indexOf(dock(p).base[4]) / 3) | 0); for (let i = 1; i < row.length; i++) assert.notEqual(row[i], row[i - 1]); for (const p of m.ports) for (const [team, town] of [[null, false], [3, false], [3, true]]) assert.equal(dock(p, team, town).base[4], dock(p).base[4], 'the same one, whoever lives there'); }
   assert.ok(dock({ q: 1, r: 0, e: 'W' }).name, 'a map from before'); });
+test('470: the low stone mole has each state at each angle and stays attached as the harbour is built', () => {
+  const { dock, walls } = OstojaBoard;
+  for (const [edge, letter] of Object.entries({ SW: 'g', SE: 'g', W: 'h', E: 'h', NW: 'i', NE: 'i' })) {
+    const port = { q: 2, r: 0, e: edge, v: 2 };
+    const empty = dock(port), village = dock(port, 7), town = dock(port, 7, true);
+    for (const level of [empty, village, town]) {
+      assert.equal(level.base[4], letter);
+      assert.equal(level.flip, edge.endsWith('E'));
+      assert.deepEqual([level.x, level.y, level.ax, level.ay], [empty.x, empty.y, empty.ax, empty.ay]);
+      assert.deepEqual(OSTOJA_PARTS[level.name], OSTOJA_PARTS[empty.name]);
+    }
+    for (const level of [village, town]) assert.ok(walls(level).flat().every(pair => pair.every(Number.isFinite)));
+  }
+});
 test('422: the whole island is shown with its harbours, none is cut off', () => { for (const s of all.slice(0, 12)) { const W = 105, F = OstojaBoard.frame({ ...{ tilt: .12, high: 1.2 }, ...s }, W), L = OstojaBoard.lens({ ...{ tilt: .12, high: 1.2 }, half: F.half }, W, F.ox, F.oy, F.w, F.h, s.cells); assert.ok(F.reach[0] >= 0 && F.reach[1] >= 0 && F.reach[2] <= F.w && F.reach[3] <= F.h, F.reach.join()); for (const p of s.ports) for (const [t, m] of [[null, false], [0, false], [0, true]]) { const d = OstojaBoard.dock(p, t, m), [w, h] = OSTOJA_PARTS[d.name].map(v => v / 320 * d.s); for (const u of [0, 1]) for (const v of [0, 1]) { const [x, y] = L.to(F.ox + (d.x + (d.flip ? -1 : 1) * (u - d.ax) * w) * W, F.oy + (d.y + (v - d.ay) * h) * W); assert.ok(x > F.reach[0] - 1 && x < F.reach[2] + 1 && y > F.reach[1] - 1 && y < F.reach[3] + 1, `${p.e} ${t} ${m}`); } } } });
 // ---- the real pictures (needs @napi-rs/canvas, like tools/render.mjs): drawn in steps, or patched by the app's view (src/ui/view.js), it must be the same picture as drawn in one go
 const napi = (() => { try { return createRequire(process.env.CANVAS_DIR || '/tmp/os/node/')('@napi-rs/canvas'); } catch { return null; } })(), skip = !napi && 'no @napi-rs/canvas';

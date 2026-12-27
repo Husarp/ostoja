@@ -7,7 +7,7 @@ PARTS = next(p for p in (f'{D}round10/page/', f'{D}round9/page/') if os.path.exi
 shutil.rmtree(P + 'ui', ignore_errors=True); os.makedirs(P + 'ui'); shutil.rmtree(P + 'parts', ignore_errors=True)
 shutil.copytree(PARTS + 'parts', P + 'parts', ignore=lambda d, l: [f for f in l if any(w in f for w in ('duze', 'portret', 'mewa', 'wies'))]); shutil.copy(PARTS + 'parts.js', P)
 for n, f in (('zlodziej', 'zlodziej-x0'), ('rycerz', 'rycerz-x0')): im = Image.open(f'{D}round6/page/{f}.webp'); im.thumbnail((120, 200)); im.save(f'{P}ui/{n}.webp', quality=90)
-for n in ('waiting-oak.svg', 'player-palette.png', 'moves-frame.webp', 'history-hourglass.webp', 'build-hammer.webp', 'hand-leather.webp'): shutil.copy(f'{S}ui/{n}', f'{P}ui/{n}')
+for n in ('waiting-oak.svg', 'player-palette.png', 'moves-frame.webp', 'history-hourglass.webp', 'build-hammer.webp', 'hand-leather.webp', 'points-star.webp', 'costs-book.webp'): shutil.copy(f'{S}ui/{n}', f'{P}ui/{n}')
 # ---- the island (src/ui/view.js): the new sky's pictures beside the board parts, and the twice as large ones for the closest zoom (big/, loaded when asked for)
 sky = {f[:-5]: Image.open(f'{D}round17/sky-parts/{f}').size for f in sorted(os.listdir(f'{D}round17/sky-parts')) if f.endswith('.webp')}
 for n in sky: shutil.copy(f'{D}round17/sky-parts/{n}.webp', P + 'parts')

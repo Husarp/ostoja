@@ -36,11 +36,37 @@
       }
     }
 
+    // Dress the template's localized figures without changing the text it compares on the next update.
+    function progress(box) {
+      const transfer = box.querySelector('.ota-progress:not([hidden]) [data-ota-transfer]');
+      if (!transfer || !transfer.textContent || transfer.firstElementChild) return;
+      const parts = transfer.textContent.split(' · '), figures = doc.createDocumentFragment();
+      for (const [i, part] of parts.entries()) {
+        const figure = doc.createElement('span');
+        figure.className = /^\d+%$/.test(part) ? 'ota-percent' : 'ota-stat';
+        const divider = part.indexOf(' / ');
+        if (divider >= 0) {
+          const done = doc.createElement('b');
+          done.textContent = part.slice(0, divider);
+          figure.append(done, part.slice(divider));
+        } else figure.textContent = part;
+        if (i) {
+          const space = doc.createElement('span');
+          space.className = 'ota-figure-separator';
+          space.textContent = ' · ';
+          figures.append(space);
+        }
+        figures.append(figure);
+      }
+      transfer.textContent = '';
+      transfer.append(figures);
+    }
+
     // ---- the notice: only in the menu, never over a game or a window
     function notice() {
       banner ??= doc.querySelector('.ota-banner'); if (!banner) return;
       if (!banner.classList.contains('nt')) { banner.classList.add('nt', 'pn-maly'); const x = banner.querySelector('.ota-close'); x.className += ' b kkw x-kw lt x'; x.innerHTML = icon('krzyzyk'); watch.observe(banner, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true }); }
-      buttons(banner);
+      buttons(banner); progress(banner);
       const menu = page.querySelector('.home .stk'), on = !!menu && !st.sheet && banner.classList.contains('ota-shown');
       if (on !== standing) { standing = on; banner.classList.toggle('ota-in', on); }      // it slides in once, not with every redrawing of the menu
       if (on && banner.parentNode !== menu) menu.prepend(banner); else if (!on && banner.parentNode) banner.remove();
@@ -99,7 +125,7 @@
       if (!slot && panel) { panel = null; updates.settingsClosed(); }
       else if (slot && slot !== panel) { const again = !!panel; panel = slot; updates.renderSettings(slot); arrange(); buttons(slot); const list = slot.closest('.pg'); if (list && again) list.scrollTop = scroll; }
       else if (slot && !slot.querySelector('.ota-more')) arrange();      // drawn anew by the template, in another language
-      if (panel) buttons(panel);
+      if (panel) { buttons(panel); progress(panel); }
     }
 
     const tidy = () => { if (!updates) return; if (spoken !== lang()) { tell(); updates.changed(); } place(); notice(); windows(); watch.takeRecords(); };

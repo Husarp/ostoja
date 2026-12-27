@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { letIn, addBots } from './let-in.mjs'; import './in-polish.mjs'; import '../map.js'; import './moves.js'; import '../rules.js'; import '../bots.js'; import '../room.js'; import '../online.js'; import '../../tools/page-relay.js'; import './fx.js'; import './words.js'; import './trade.js'; import './costs.js'; import './tales.js'; import './stats.js'; import './extras.js'; import './hints.js';
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, toggle() {}, remove() {} }, on: {}, addEventListener(k, f) { this.on[k] = f; }, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, width: 0 }), contains: () => true, innerHTML: '', offsetHeight: 700, offsetWidth: 340 });
 globalThis.OstojaView = { create: () => ({ W: 125, z: 1, set() {}, look() {}, show() {}, whole() {}, zoom() {}, time() {}, see() {}, signs() {}, pos: () => '' }) };
-await import('./save.js'); await import('./app.js'); const art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), sleep = ms => new Promise(ok => setTimeout(ok, ms));
+await import('./save.js'); await import('./app.js'); await import('../../phone/web/back.js'); const art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 const until = async (f, why) => { for (const end = Date.now() + 8000; !f();) { assert.ok(Date.now() < end, `never: ${why}`); await sleep(2); } };
 const FAST = { ping: 5000, silent: 20_000, answer: 3000, wake: 500, grace: 300, retry: [5, 10] };
@@ -15,8 +15,8 @@ const host = async p => { p.tap('go:online'); p.tap('newroom'); p.tap('host'); a
 test.after(() => { all.forEach(p => p.end()); relay.end(); assert.deepEqual(all.flatMap(p => p.faults), []); });
 
 test('282: a new room asks for the rules only; how many points it takes is a span', () => {
-  const p = mount(); p.tap('go:online'); p.tap('newroom'); const h = p.html(); assert.doesNotMatch(h, /data-a="(level|more|less|hues|nameseat)/); assert.match(h, /gra do <b>8–10<\/b> punktów, zależnie od liczby graczy/); assert.match(h, /bez limitu/); p.tap('size:srednia'); assert.match(p.html(), /<b class="sv">7–9<\/b>/);
-  p.DO.go('menu'); p.draw(); p.tap('go:setup'); assert.doesNotMatch(p.html(), /data-a="(level|add|hues|nameseat)/, 'on this phone too'); assert.match(p.html(), /zależnie od liczby graczy/); assert.equal(p.st.set.size, 'duza', 'the other setup is as it was');
+  const p = mount(); p.tap('go:online'); p.tap('newroom'); const h = p.html(); assert.doesNotMatch(h, /data-a="(level|more|less|hues|nameseat)/); assert.match(h, /class="sv">8–10<\/b>/); assert.match(h, /Cel zależy od liczby graczy/); assert.match(h, /bez limitu/); p.tap('size:srednia'); assert.match(p.html(), /<b class="sv">7–9<\/b>/);
+  p.DO.go('menu'); p.draw(); p.tap('go:setup'); assert.doesNotMatch(p.html(), /data-a="(level|add|hues|nameseat)/, 'on this phone too'); assert.match(p.html(), /Cel zależy od liczby graczy/); assert.equal(p.st.set.size, 'duza', 'the other setup is as it was');
 });
 test('282, 288: the waiting room shows every seat, bots come and go, the points follow who is there, my colour has a button with words', async () => {
   const p = mount(), code = await host(p); assert.match(p.html(), /8 wolnych miejsc/); assert.equal(p.html().match(/data-a="addbot:/g).length, 8); p.tap('sheet:terms'); assert.match(p.html(), /10 przy 2 graczach/); p.tap('close'); await addBots(p, 1, 2, 3); assert.match(p.html(), /5 wolnych miejsc/); p.tap('sheet:terms'); assert.match(p.html(), /8 przy 4 graczach/); p.tap('close'); assert.equal(relay.rooms.get(code).room.data.seats.length, 9);
@@ -73,10 +73,67 @@ test('372, 380: a game on this phone: people and bots take their places in the r
   for (const i of [1, 1, 1]) { p.tap(`level:${i}`); p.tap(`unseat:${i}`); } p.tap('level:1'); p.tap('unseat:1'); assert.match(p.html(), /data-a="none"[^>]*><i[^>]*><\/i>Dodaj gracza/); assert.doesNotMatch(p.html(), /data-a="start"/); p.tap('add:4'); p.tap('seat:new=0'); p.tap('go:setup'); assert.equal(p.st.screen, 'setup'); p.tap('toroom'); p.tap('start'); assert.deepEqual(p.st.game.levels, [2, 0]); assert.deepEqual(p.faults, []);
 });
 test('373, 378: every setting says what it is and what each choice means; the rules of the room, which the host can change from there', async () => {
-  const p = mount(); p.tap('go:setup'); const keys = [...p.html().matchAll(/data-a="about:(\w+)"/g)].map(x => x[1]); assert.deepEqual(keys, ['goal', 'shape', 'deal', 'trade', 'clock', 'costs', 'scoring', 'early', 'tales', 'awards', 'toll', 'market', 'visible', 'even']);
-  for (const k of keys) { p.tap(`about:${k}`); assert.match(p.html(), /<section class="pn win/); if (k !== 'goal') assert.equal(p.html().match(/<div class="on"><dt>/g).length, 1, k); assert.equal(p.html().match(/<dt>/g)?.length || 0, { goal: 0, shape: 5, costs: 3 }[k] ?? 2, k); p.tap('close'); assert.equal(p.st.sheet, null); }
-  p.tap('toroom'); p.tap('sheet:terms'); p.tap('about:size'); p.tap('close'); assert.equal(p.st.sheet, 'terms', 'back to the rules'); p.tap('go:setup'); assert.equal(p.st.screen, 'setup');
+  const p = mount(); p.tap('go:setup'); const keys = [...p.html().matchAll(/data-a="about:(\w+)"/g)].map(x => x[1]); assert.deepEqual(keys, ['goal', 'shape', 'deal', 'numbers', 'trade', 'clock', 'costs', 'scoring', 'early', 'tales', 'awards', 'toll', 'market', 'visible', 'even']);
+  for (const k of keys) { p.tap(`about:${k}`); assert.match(p.html(), /<section class="pn win/); if (k !== 'goal') assert.equal(p.html().match(/data-a="aboutpick:[^"]*" aria-pressed="true"/g).length, 1, k); assert.equal(p.html().match(/data-a="aboutpick:/g)?.length || 0, { goal: 0, shape: 5, costs: 3, clock: OstojaRules.CLOCKS.length }[k] ?? 2, k); p.tap('close'); assert.equal(p.st.sheet, null); }
+  p.tap('toroom'); p.tap('sheet:terms'); p.tap('about:size'); assert.doesNotMatch(p.html(), /data-a="aboutpick:/); p.DO.aboutpick('srednia'); assert.equal(p.st.set.size, 'duza'); p.tap('close'); assert.equal(p.st.sheet, 'terms', 'back to the rules'); p.tap('go:setup'); assert.equal(p.st.screen, 'setup');
   const a = mount(), code = await host(a), b = guest('Kuba'); knock(b, code); await letIn(a); await until(() => b.st.screen === 'lobby', 'in'); a.tap('sheet:terms'); assert.match(a.html(), /data-a="about:pace"/); a.tap('roomset'); a.tap('set:set.costs=ostoja'); a.tap('setroom'); assert.equal(a.st.screen, 'lobby'); assert.equal(a.st.sheet, null); await until(() => { b.st.sheet = 'terms'; b.draw(); return /z ostoi/.test(b.html()); }, 'the guest reads it'); assert.doesNotMatch(b.html(), /data-a="roomset"/); for (const x of [p, a, b]) assert.deepEqual(x.faults, []);
+});
+test('setting help keeps setup scroll until leaving setup', async () => {
+  const p = mount(), { page } = p, { press } = OstojaPhoneBack;
+  let html = p.html(), list;
+  Object.defineProperty(page, 'innerHTML', { get: () => html, set(value) {
+    html = value;
+    list = html.includes('class="fr setup"') ? { scrollTop: 0 } : null;
+  } });
+  page.querySelectorAll = query => list && query.split(',').includes('.roll') ? [list] : [];
+
+  const checkHelp = () => {
+    list.scrollTop = 320;
+    p.tap('about:clock');
+    assert.equal(p.st.sheet, 'about');
+    assert.equal(list.scrollTop, 320);
+    p.tap('aboutpick:60');
+    assert.equal(p.st.set.clock, 60);
+    assert.match(p.html(), /data-a="aboutpick:60" aria-pressed="true"/);
+    assert.equal(list.scrollTop, 320);
+    p.tap('close');
+    for (const [k, field] of [['costs', 'own'], ['scoring', 'values']]) {
+      p.tap(`about:${k}`);
+      p.tap('aboutpick:wlasne');
+      assert.equal(p.st.sheet, k);
+      assert.equal(p.st.set[k], 'wlasne');
+      assert.ok(p.st.set[field]);
+      assert.equal(list.scrollTop, 320);
+      p.tap('close');
+      assert.equal(p.st.sheet, 'about');
+      assert.match(p.html(), /data-a="aboutpick:wlasne" aria-pressed="true"/);
+      p.tap('close');
+    }
+    assert.equal(list.scrollTop, 320);
+    p.tap('about:even');
+    assert.equal(press(p, page), true);
+    assert.equal(p.st.screen, 'setup');
+    assert.equal(p.st.sheet, null);
+    assert.equal(list.scrollTop, 320);
+  };
+
+  p.tap('go:setup');
+  checkHelp();
+  p.tap('go:menu');
+  p.tap('go:setup');
+  assert.equal(list.scrollTop, 0);
+
+  p.tap('go:menu');
+  p.tap('go:online');
+  p.tap('newroom');
+  assert.equal(list.scrollTop, 0);
+  checkHelp();
+  p.tap('host');
+  await until(() => p.st.screen === 'lobby', 'the room');
+  p.tap('sheet:terms');
+  p.tap('roomset');
+  assert.equal(list.scrollTop, 0);
+  checkHelp();
 });
 test('283: whoever waits can give up, and hears when the host is not there', async () => {
   const a = mount(), code = await host(a), b = guest('Kuba'); knock(b, code); await until(() => /letin:/.test(a.html()), 'the question'); b.tap('unask'); await until(() => !/letin:/.test(a.html()), 'gone'); assert.match(b.html(), /data-a="enter"/); assert.equal(b.st.sheet, null);

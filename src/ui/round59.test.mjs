@@ -8,9 +8,9 @@ const R = OstojaRules, M = OstojaMoves, art = new Proxy({}, { get: () => ({ widt
 const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 // tap() goes the way of a finger: the click of the app's own listener, with its drawing; seen() is only what is really on the screen
 function mount({ store = memory({ 'ostoja.settings': '{"play.hints":false}' }), connect } = {}) {
-  const el = node(), kids = Array.from({ length: 5 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } }), [, row, hud, page] = kids;
+  const el = node(), kids = Array.from({ length: 7 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } }), [, row, hud, page, , notice, builds] = kids;
   const click = x => el.on.click({ stopPropagation() {}, target: { closest: () => ({ dataset: { a: x } }) } });
-  return { ...a, a, el, store, faults, row, hud, page, click, seen: () => (row.hidden ? '' : row.innerHTML) + (hud.hidden ? '' : hud.innerHTML) + page.innerHTML, tap(x) { assert.ok(this.seen().includes(`data-a="${x}"`), `no button ${x}`); click(x); } };
+  return { ...a, a, el, store, faults, row, hud, page, notice, builds, click, seen: () => (row.hidden ? '' : row.innerHTML) + (hud.hidden ? '' : hud.innerHTML) + notice.innerHTML + (builds.hidden ? '' : builds.innerHTML) + page.innerHTML, tap(x) { assert.ok(this.seen().includes(`data-a="${x}"`), `no button ${x}`); click(x); } };
 }
 const quick = async f => { const keep = globalThis.setTimeout; globalThis.setTimeout = (g, ms) => real(g, ms > 3000 ? ms : 0); try { return await f(); } finally { globalThis.setTimeout = keep; } };
 const hand = (o = {}) => ({ las: 0, gory: 0, glina: 0, zboze: 0, owce: 0, ...o }), RICH = hand({ las: 5, gory: 5, glina: 5, zboze: 5, owce: 5 });
@@ -59,21 +59,134 @@ test('139: the market day is announced until the tap, then its window opens; a g
 }));
 test('139: an award and a card that somebody plays stay, one after the other; what else happens stays in its row until the next tap', () => {
   const p = table({ hands: [RICH, RICH], more: { turn: 1 } }), g = p.st.game; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i === 1 ? { danina: 1 } : t) }; p.play({ type: 'play', player: 1, kind: 'danina', good: 'las' }); p.draw(); assert.match(p.seen(), /Tracisz: 1 × drewno/); read(p); assert.equal(g.s.phase, 'main');
-  p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id }); p.draw(); assert.match(p.seen(), /class="ev" role="img" aria-label="[^"]*drog/); g.feed.forEach(x => { x.at = 0; }); p.a.tap(0, 0, 90); assert.doesNotMatch(p.seen(), /class="ev"/);
+  p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id }); p.draw(); assert.match(p.seen(), /class="ev" role="img" aria-label="[^"]*drog/); g.feed.forEach(x => { x.at = 0; }); p.a.tap(0, 0, 90); p.tap(`buildnotice:${g.feed.find(x => x.build).id}`); assert.doesNotMatch(p.seen(), /class="ev"/);
   const apply = R.apply; R.apply = (s, m) => ({ ...apply(s, m), last: [{ type: 'award', award: 'droga', player: 1, from: null }, { type: 'award', award: 'porty', player: 0, from: 1 }] }); try { p.play({ type: 'bank', player: 1, give: 'zboze', get: 'owce' }); } finally { R.apply = apply; }
   p.draw(); assert.match(p.seen(), /p-aw-a-droga md_.*Jagna/s); read(p); assert.match(p.seen(), /p-aw-a-porty md_.*Ty/s); read(p); assert.doesNotMatch(p.seen(), /data-a="next"/); ok(p);
 });
+test('549: a notice enters from the right and leaves to the left before the next notice enters', () => {
+  const p = table(), g = p.st.game, motion = [];
+  p.notice.animate = (frames, options) => {
+    const animation = { frames, options, cancel() {} };
+    motion.push(animation);
+    return animation;
+  };
+  const make = label => ({ label, html: `<b>${label}</b>`, ms: 0, at: 0 });
+  const a = make('First notice'), b = make('Second notice'), c = make('Latest notice');
+  g.cards = [a, b]; p.draw();
+  assert.equal(motion[0].frames[0].transform, 'translateX(100%)');
+  assert.match(p.notice.innerHTML, /First notice/);
+  assert.doesNotMatch(p.notice.innerHTML, /Second notice/);
+  a.at = 0; p.click('next');
+  assert.equal(motion[1].frames.at(-1).transform, 'translateX(-100%)');
+  assert.equal(p.notice.inert, true);
+  assert.match(p.notice.innerHTML, /First notice/);
+  g.cards = [c]; p.draw();
+  assert.equal(motion.length, 2);
+  motion[1].onfinish();
+  assert.equal(motion[2].frames[0].transform, 'translateX(100%)');
+  assert.match(p.notice.innerHTML, /Latest notice/);
+  assert.doesNotMatch(p.notice.innerHTML, /First notice|Second notice/);
+  assert.equal(p.notice.inert, false);
+  ok(p);
+});
+
+function buildCards(layer) {
+  const cards = new Map(), frames = new Map();
+  layer.insertAdjacentHTML = (_, html) => {
+    const id = +/data-build-id="(\d+)"/.exec(html)[1], card = node(), button = {};
+    card.animate = steps => { const motions = frames.get(id) || []; const motion = { steps }; motions.push(motion); frames.set(id, motions); return motion; };
+    card.remove = () => cards.delete(id);
+    card.querySelector = () => button;
+    cards.set(id, card);
+  };
+  layer.querySelector = selector => cards.get(+/data-build-id="(\d+)"/.exec(selector)[1]);
+  return { cards, frames, slot: id => cards.get(id).style.v['--slot'] };
+}
+for (const timed of [false, true]) test(`600, 601: build notices enter from the left and stack in ${timed ? 'timed' : 'tap'} mode`, t => {
+  const p = table({ hands: [RICH, { ...RICH, las: 10, glina: 10 }], more: { turn: 1 }, set: { awards: false } }), g = p.st.game;
+  if (timed) { p.DO.set('play.wait=false'); p.DO.set('play.notice=krotko'); }
+
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const timers = [];
+  t.mock.method(globalThis, 'setTimeout', (f, ms) => {
+    if (ms !== 1740) return real(f, ms);
+    timers.push(f); return { unref() {} };
+  });
+  const stack = buildCards(p.builds), build = () => {
+    p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id });
+    p.draw();
+    return g.feed.filter(x => x.build).at(-1).id;
+  };
+  const first = build();
+  now += 60;
+  const second = build();
+  assert.deepEqual([stack.slot(first), stack.slot(second)], [1, 0]);
+  assert.match(stack.frames.get(second)[0].steps[0].transform, /translateX\(calc\(-100%/);
+  assert.equal(timers.length, timed ? 2 : 0, 'each notice has its own timer as soon as it arrives');
+  assert.equal(g.cards?.length || 0, 0, 'building still leaves bot play unblocked');
+  p.click(`buildnotice:${second}`);
+  assert.equal(g.feed.filter(x => x.build).length, 2, 'a tap during entry leaves the card alone');
+
+  now += timed ? 1680 : 310;
+  if (timed) timers[0]();
+  else p.click(`buildnotice:${second}`);
+  const [leaving, remaining] = timed ? [first, second] : [second, first];
+  assert.deepEqual(g.feed.filter(x => x.build).map(x => x.id), [remaining]);
+  assert.equal(stack.slot(remaining), 0);
+  const exit = stack.frames.get(leaving).at(-1);
+  assert.match(exit.steps.at(-1).transform, /translateX\(calc\(-100%/);
+  exit.onfinish();
+  assert.deepEqual([...stack.cards.keys()], [remaining]);
+
+  p.play({ type: 'wish', player: 1, give: null, get: { owce: 1 } }); p.draw();
+  assert.match(p.hud.innerHTML, /class="evs/, 'ordinary events stay in the feed');
+  assert.doesNotMatch(p.hud.innerHTML, /class="ev" role="img" aria-label="[^"]*drog/);
+  if (!timed) {
+    const extra = [build(), build(), build()];
+    assert.deepEqual(g.feed.filter(x => x.build).map(x => x.id), extra, 'keep the newest three');
+    assert.deepEqual(extra.map(stack.slot), [2, 1, 0]);
+    assert.equal(g.log.filter(e => e.type === 'build' && e.player === 1).length, 5, 'every build is kept in the Chronicle');
+  }
+  ok(p);
+});
+
+test('549: the game setting selects how long notices stay after entering', () => {
+  const p = table(), g = p.st.game;
+  p.DO.set('play.wait=false'); p.DO.set('play.notice=dlugo');
+  p.DO.sheet('settings'); p.DO.set('tab=gra'); p.draw();
+  assert.match(p.seen(), /data-a="set:play.notice=dlugo"[^>]*aria-pressed="true"/);
+  p.DO.close();
+  p.notice.animate = () => ({ cancel() {} });
+  g.s = { ...g.s, turn: 1, tales: g.s.tales.map((t, i) => i ? { jarmark: 1 } : t) };
+  const timers = [];
+  globalThis.setTimeout = (f, ms) => { timers.push({ f, ms }); return real(() => {}, 0); };
+  try { p.play({ type: 'play', player: 1, kind: 'jarmark' }); p.draw(); } finally { globalThis.setTimeout = real; }
+  assert.equal(g.cards[0].ms, 5000);
+  assert.deepEqual(timers.filter(t => t.ms >= 5000).map(t => t.ms), [5000, 5240]);
+  timers.find(t => t.ms === 5240).f();
+  assert.equal(g.cards.length, 0);
+  assert.equal(p.notice.inert, true);
+  ok(p);
+});
+
 test('142: my new cards come down to their pile in the hand, also when the hand is not to be seen, and "+n" stands there once for all of a kind', async () => {
   const was = { ...OstojaFx }, frame = globalThis.requestAnimationFrame, log = []; globalThis.requestAnimationFrame = () => 0; let flown; Object.assign(OstojaFx, { can: () => true, word() {}, plus: (_, at, n) => log.push([at.y > 400, n]), harvest: async (_, o) => { flown = o; o.cards.forEach(o.land); }, pass: (_, l) => l.forEach(c => c.to.y > 400 && log.push(['down', c.good, c.from.y < 400]) && c.land()) });
   try {
-    const p = table({ hands: [{ las: 4 }] }), g = p.st.game, at = top => ({ getBoundingClientRect: () => ({ left: 50, top, width: 40, height: 60 }) }); p.a.st.play.wait = false; for (const x of p.el.children) x.getBoundingClientRect = () => ({ left: 0, top: 0, width: 340 }); p.hud.querySelector = s => /\.hand/.test(s) ? at(500) : null; p.row.querySelector = () => at(0);
+    const p = table({ hands: [{ las: 4 }] }), g = p.st.game, at = top => ({ getBoundingClientRect: () => ({ left: 50, top, width: 40, height: 60 }) }); p.a.st.play.wait = false; for (const x of p.el.children) x.getBoundingClientRect = () => ({ left: 0, top: 0, width: 340 }); p.hud.querySelector = s => /\.hand/.test(s) ? at(500) : null; p.row.querySelector = s => s.startsWith('[data-a="who:') ? at(0) : null;
     g.s = { ...g.s, map: { ...g.s.map, houses: g.s.map.houses.map(h => h.team ? h : { ...h, kind: 'miasto' }) } }; const n = roll(p, 0, got => Object.values(got[0] || {})[0] > 1); await sleep(30); const sum = Object.values(n.last.find(e => e.type === 'harvest').got[0]); assert.deepEqual(log, sum.map(x => [true, x])); const mine = flown.cards.find(c => c.player === 0); assert.ok(flown.goal(mine).y > 400); p.hud.querySelector = () => null; assert.ok(flown.goal(mine).y > 400, 'the hand is hidden');
     p.hud.querySelector = s => /\.hand/.test(s) ? at(500) : null; log.length = 0; g.s = { ...g.s, phase: 'market', pending: [0] }; p.play({ type: 'market', player: 0, give: { las: 1 }, get: { owce: 1 } }); await sleep(5); assert.deepEqual(log, [['down', 'owce', true], [true, 1]]);
     log.length = 0; g.s = { ...g.s, phase: 'main', tales: g.s.tales.map((t, i) => i ? t : { wozy: 1 }) }; p.play({ type: 'play', player: 0, kind: 'wozy', get: { gory: 2 } }); await sleep(5); assert.deepEqual(log, [['down', 'gory', true], [true, 2]]); assert.deepEqual(p.faults, []); p.end();
   } finally { Object.assign(OstojaFx, was); globalThis.requestAnimationFrame = frame; }
 });
 test('143: the bar holds its buttons inside its gilded line at every width, and its text size stays limited', () => {
-  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8'), pad = +/\.ost \.dock\{[^}]*padding:0 (\d+)px/.exec(css)[1], gap = +/\.ost \.dock\{[^}]*gap:(\d+)px/.exec(css)[1], [, border, slice] = /\.dock\.x-2::before\{border-width:(\d+)px;border-image:url\([^)]*\) (\d+)/.exec(css); assert.ok(pad > border * 16 / slice + 3, 'the gold line lies at 16 of the picture\'s 42'); assert.ok(314 - 8 - 2 * pad - 4 * gap - 4 * 46 > 90, 'room for "Koniec tury" on the narrowest phone');
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+  const dock = /\.ost \.dock\{([^}]*)\}/.exec(css)[1];
+  const pad = +/--bar-pad:(\d+)px/.exec(css)[1], side = +/--bar-side:(\d+)px/.exec(css)[1], gap = +/gap:(\d+)px/.exec(dock)[1];
+  const [, border, slice] = /\.dock\.x-2::before\{border-width:(\d+)px;border-image:url\([^)]*\) (\d+)/.exec(css);
+  assert.match(dock, /padding:0 var\(--bar-pad\)/);
+  assert.ok(pad > border * 16 / slice + 3, 'the gold line lies at 16 of the picture\'s 42');
+  assert.ok(314 - 2 * side - 2 * pad - 4 * gap - 4 * 46 > 90, 'room for "Koniec tury" on the narrowest phone');
 });
 
 // ---- 144: nothing is built, bought, played or traded before the roll, whichever way one tries it; only with the setting

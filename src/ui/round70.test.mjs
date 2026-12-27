@@ -6,8 +6,8 @@ await import('./save.js'); await import('./app.js');
 const R = OstojaRules, Save = OstojaSave, art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), real = setTimeout, wait = (ms = 0) => new Promise(ok => real(ok, ms)), css = String(readFileSync(new URL('./app.css', import.meta.url)));
 const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 function mount({ store = memory(), connect, camera, easy } = {}) {
-  const el = node(), kids = Array.from({ length: 5 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect, camera, easy, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } });
-  return { ...a, store, faults, row: kids[1], page: kids[3], html() { a.draw(); return kids[3].innerHTML; }, see() { a.draw(); return kids[1].innerHTML + kids[2].innerHTML + kids[3].innerHTML; }, type: (cls, value) => el.on.input({ target: { dataset: {}, value, classList: { contains: c => c === cls } } }), tap(x) { const [k, ...v] = x.split(':'); assert.ok(this.see().includes(`data-a="${x}"`), `no button ${x}`); a.DO[k](v.join(':')); a.draw(); } };
+  const el = node(), kids = Array.from({ length: 6 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect, camera, easy, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } });
+  return { ...a, store, faults, row: kids[1], page: kids[3], html() { a.draw(); return kids[3].innerHTML; }, see() { a.draw(); return kids[1].innerHTML + kids[2].innerHTML + kids[3].innerHTML + kids[5].innerHTML; }, type: (cls, value) => el.on.input({ target: { dataset: {}, value, classList: { contains: c => c === cls } } }), tap(x) { const [k, ...v] = x.split(':'); assert.ok(this.see().includes(`data-a="${x}"`), `no button ${x}`); a.DO[k](v.join(':')); a.draw(); } };
 }
 const start = (p, seats, more = {}) => { Object.assign(p.st.set, { size: 'srednia', ...more }); if (seats) p.st.set.seats = seats; p.begin(false); p.st.game.s = { ...p.st.game.s, phase: 'main', dice: [3, 5] }; p.draw(); return p.st.game; };
 const end = p => p.play({ type: 'end', player: 0 }), clean = p => { assert.deepEqual(p.faults, []); p.end(); };
@@ -34,7 +34,19 @@ test('201: whoever gets nothing from a roll is not in the list, me too', () => {
     const html = p.see(), rows = [...html.matchAll(/class="dl( mine)?/g)]; assert.equal(rows.length, got.filter(x => Object.keys(x || {}).length).length); assert.equal(rows.some(x => x[1]), !n); assert.doesNotMatch(html, /<s>0<\/s><\/span><\/div>/); clean(p);
   }
 });
-test('208: a new game begins with the balanced numbers, also after one with random ones', () => { const p = mount(); p.DO.go('setup'); assert.equal(p.st.set.deal, 'rowny'); p.DO.set('set.deal=losowy'); p.tap('toroom'); p.tap('start'); assert.equal(p.st.game.s.map.deal, 'losowy'); clean(p); const q = mount({ store: p.store }); assert.equal(q.st.set.deal, 'rowny'); clean(q); });
+test('208, 515: spiral numbers are the default, and an explicit shuffle is independent of the tile deal and survives saving', () => {
+  const p = mount(); p.DO.go('setup'); assert.equal(p.st.set.numbers, 'spirala');
+  p.DO.set('set.deal=losowy'); assert.equal(p.st.set.numbers, 'spirala');
+  p.DO.set('set.deal=rowny'); p.tap('about:numbers'); p.tap('aboutpick:losowe'); p.tap('close'); p.tap('toroom'); p.tap('start');
+  const map = p.st.game.s.map;
+  assert.equal(map.deal, 'rowny');
+  assert.equal(map.numbers, 'losowe');
+  clean(p);
+  const q = mount({ store: p.store });
+  assert.equal(q.st.set.numbers, 'losowe');
+  assert.deepEqual(q.st.game.s.map.cells, map.cells);
+  clean(q);
+});
 test('209: what a setting does stands under it', () => { const p = mount(); start(p); p.DO.sheet('settings'); p.st.tab = 'gra'; assert.match(p.html(), /Kto co dostał po rzucie<\/span><small class="sm">Jak długo lista jest na ekranie</); assert.match(p.html(), /<small>Gdy nie masz tego, czego ktoś chce, jego oferty nie widzisz<\/small>/); clean(p); });
 test('205: three mountains; an island with a picture that is gone gets one of today\'s, also out of a saved game', () => {
   const seen = new Set(); for (let seed = 1; seed < 30; seed++) for (const c of OstojaMap.make({ seed, size: 'srednia' }).cells) if (c.t === 'gory') seen.add(c.v); assert.deepEqual([...seen].sort(), [0, 1, 2]);
@@ -62,11 +74,33 @@ test('214, 216: simple at first; nicer fields are offered once, after my turn; t
   const p = mount({ store }); start(p); assert.deepEqual(asked, ['auto 2']); assert.equal(hears[0].fine, false); hears[0].ready(); assert.equal(p.st.sheet, null, 'not in the middle of a turn'); p.DO.end(); assert.equal(p.st.sheet, 'finer'); assert.match(p.html(), /Ładniejsze pola\?/); p.tap('finer'); assert.equal(asked.at(-1), 'auto 0'); assert.equal(hears.at(-1).fine, true); assert.equal(store.getItem('ostoja.light'), '0');
   p.draw(); assert.equal(store.getItem('ostoja.risk'), '1', 'new on the screen: a crash now would be remembered'); hears.at(-1).down('frames'); await wait(5); assert.equal(asked.at(-1), 'auto 2'); assert.equal(store.getItem('ostoja.risk'), null); assert.match(p.st.game.say, /wróciły proste/); const n = hears.length; p.end(); const q = mount({ store }); start(q); assert.equal(hears.length, n, 'nobody asks again'); assert.equal(asked.at(-1), 'auto 2'); q.end(); assert.deepEqual([...p.faults, ...q.faults], []);
 }); });
-test('214: "keep simple" is an answer; fine fields chosen by hand are watched too, with more patience', () => { const store = memory(); return graded(store, async (asked, hears) => {
+test('214, 517: keeping simple in Auto is an answer; either manual choice ignores earlier meter callbacks', () => { const store = memory(); return graded(store, async (asked, hears) => {
   const p = mount({ store }); start(p); hears[0].ready(); p.DO.end(); p.tap('close'); assert.equal(p.st.sheet, null); assert.equal(asked.at(-1), 'auto 2'); const q = mount({ store }); assert.equal(hears.length, 1); q.end();
-  p.DO.set('look.quality=ladna'); assert.equal(asked.at(-1), 'ladna 0'); assert.equal(hears.at(-1).patient, true); hears.at(-1).down('tap'); await wait(5); assert.equal(p.st.look.quality, 'auto'); assert.equal(asked.at(-1), 'auto 2'); clean(p);
+  for (const [quality, tier] of [['ladna', 0], ['lekka', 2]]) {
+    p.DO.set(`look.quality=${quality}`);
+    hears[0].down('tap'); hears[0].ready(); await wait(5);
+    assert.equal(p.st.look.quality, quality);
+    assert.equal(asked.at(-1), `${quality} ${tier}`);
+    assert.equal(hears.length, 1, 'manual settings use a meter that only counts');
+    assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.quality'], quality);
+    assert.equal(store.getItem('ostoja.risk'), null);
+  }
+  clean(p);
 }); });
-test('216: the game broke off while the fine fields were new: the next start is simple and says why', () => { const store = memory({ 'ostoja.risk': '1', 'ostoja.light': '0', 'ostoja.settings': '{"look.quality":"ladna"}' }); return graded(store, async (asked) => { const p = mount({ store }); assert.equal(asked.at(-1), 'auto 2'); assert.equal(store.getItem('ostoja.risk'), null); start(p); assert.match(p.st.game.say, /prostymi polami/); assert.equal(p.st.look.quality, 'auto'); clean(p); }); });
+test('216, 517: a previous drawing crash starts Auto simple and preserves any manual choice', async () => {
+  for (const [quality, tier] of [['auto', 2], ['ladna', 0], ['lekka', 0]]) {
+    const store = memory({ 'ostoja.risk': '1', 'ostoja.light': '0', 'ostoja.settings': JSON.stringify({ 'look.quality': quality }) });
+    await graded(store, async asked => {
+      const p = mount({ store }); assert.equal(asked.at(-1), `${quality} ${tier}`); assert.equal(store.getItem('ostoja.risk'), null);
+      start(p);
+      if (quality === 'auto') assert.match(p.st.game.say, /prostymi polami/);
+      else assert.doesNotMatch(p.st.game.say || '', /prostymi polami/);
+      assert.equal(p.st.look.quality, quality);
+      assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.quality'], quality);
+      clean(p);
+    });
+  }
+});
 test('216: simple fields stand still: every endless movement of the stylesheet is stopped there', () => {
   const calm = css.slice(css.indexOf('.ost.calm')); for (const [, sel] of css.matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)) { const last = sel.replace(/\/\*[^]*?\*\//g, '').trim().split(/\s+/).at(-1); assert.ok(calm.includes(last.replace('.here_.here_', '.here_')) || calm.includes(last), sel); }
 });

@@ -57,6 +57,43 @@ test('download, progress, install', async () => {
   await p.see({ available: null, busy: true, webDownloadVersion: '0.2.0', webTransfer: { done: 1_200_000, total: 3_440_000, speed: 900_000 } }); await p.settings(); assert.equal(p.text('.ota-slot [data-ota-check]'), 'Pobieram nową wersję', 'not "the newest version" while a newer one downloads'); assert.equal(p.text('.ota-slot [data-ota-transfer]'), '34% · 1,2 / 3,4 MB · 900 kB/s');
   await p.see({ busy: false, webDownloadVersion: null, webTransfer: null, staged: { version: '0.2.0' } }); assert.equal(p.text('.ota-slot [data-ota-action=offer]'), 'Zainstaluj'); assert.ok(p.find('.ota-slot .i-k-instaluj')); await p.tap('.ota-slot [data-ota-action=offer]'); assert.equal(p.named('restart').length, 1);
 });
+test('all download paths emphasize the percentage and downloaded amount, and keep the original transfer text', async () => {
+  const transfer = { done: 32_000_000, total: 47_000_000, speed: 2_400_000 };
+  for (const state of [
+    { busy: true, webDownloadVersion: NEW.version, webTransfer: transfer },
+    { shellDownloadVersion: APP.version, shellDownloadVersionCode: APP.versionCode, shellTransfer: transfer },
+    { combined: { ...APP, webVersion: NEW.version, phase: 'downloading', transfer } },
+  ]) {
+    const p = await phone(state);
+    const check = container => {
+      const meter = p.find(container + ' progress');
+      assert.equal(Math.floor(meter.value), 68);
+      assert.equal(meter.getAttribute('aria-label'), 'Postęp pobierania');
+      assert.equal(p.text(container + ' .ota-percent'), '68%');
+      assert.equal(p.text(container + ' .ota-stat b'), '32,0');
+      assert.equal(p.find(container + ' [data-ota-transfer]').textContent, '68% · 32,0 / 47,0 MB · 2,4 MB/s');
+    };
+    check('[data-notice=downloading]');
+    await p.settings();
+    check('.ota-slot');
+    p.w.close();
+  }
+});
+test('unknown size never shows a percentage, and new localized numbers refresh the emphasis', async () => {
+  const p = await phone({
+    busy: true, webDownloadVersion: NEW.version,
+    webTransfer: { done: 12_500_000, speed: 2_400_000 },
+  });
+  assert.equal(p.find('.ota-banner progress').hasAttribute('value'), false);
+  assert.equal(p.find('.ota-banner .ota-percent'), null);
+  assert.equal(p.text('.ota-banner [data-ota-transfer]'), '12,5 MB · 2,4 MB/s');
+  p.app.st.lang = 'en';
+  p.updates.changed();
+  await p.see({ webTransfer: { done: 47_000_000, total: 47_000_000, speed: 2_400_000 } });
+  assert.equal(p.text('.ota-banner .ota-percent'), '100%');
+  assert.equal(p.text('.ota-banner .ota-stat b'), '47.0');
+  assert.equal(p.text('.ota-banner [data-ota-transfer]'), '100% · 47.0 / 47.0 MB · 2.4 MB/s');
+});
 test('the whole app and both at once go to Android\'s installer', async () => {
   const a = await phone({ shellAvailable: APP }); await a.tap('.ota-banner [data-ota-action=offer]'); assert.deepEqual(a.named('downloadShell'), [{ downloadOnly: true }]); await a.see({ shellAvailable: null, shellReady: APP }); await a.tap('.ota-banner [data-ota-action=offer]'); assert.equal(a.named('installShell').length, 1);
   const both = { ...APP, webVersion: '0.2.0' }, ids = { versionCode: 2, webVersion: '0.2.0' }, b = await phone({ combined: { ...both, phase: 'available' } }); await b.tap('.ota-banner [data-ota-action=offer]'); await b.see({ combined: { ...both, phase: 'ready' } }); await b.tap('.ota-banner [data-ota-action=offer]'); assert.deepEqual([b.named('downloadCombined'), b.named('installCombined')], [[ids], [ids]]);

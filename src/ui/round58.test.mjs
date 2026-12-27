@@ -8,7 +8,18 @@ await import('./save.js'); await import('./app.js'); const M = OstojaMoves, R = 
 const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 // ---- the app over a view that notes what it is told
 let view; const noted = { create: () => view = { W: 125, z: 1, x: 0, y: 0, backs: 0, sets: [], set(m, speed) { this.sets.push([m, speed]); }, back() { this.backs++; }, look() {}, show() {}, whole() {}, zoom() {}, time() {}, signs() {}, glow() {}, pos: () => '' } };
-function table(o = {}) { const el = node(), kids = Array.from({ length: 5 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { ...o, log: { report: (k, e) => faults.push(e), step() {} } }); return { a, st: a.st, DO: a.DO, faults, html() { a.draw(); return kids[3].innerHTML; } }; }
+function table(o = {}) { const el = node(), kids = Array.from({ length: 5 }, node), faults = []; el.children = kids; const a = OstojaApp.mount(el, art, { ...o, log: { report: (k, e) => faults.push(e), step() {} } }); return { a, st: a.st, DO: a.DO, faults, html() { a.draw(); return kids[3].innerHTML; } }; }
+
+// ---- the view itself, on an empty screen; the pieces on their way (src/ui/placing.js) are played by hand
+let env, P; globalThis.OstojaPlacing = { board: e => { env = e; const list = []; return P = { list, get busy() { return list.length > 0; }, shown: s => s, play(added, gone, speed) { if (!speed) return false; list.push(...added.map(one => ({ one }))); return true; }, stop() { return list.splice(0).map(o => o.one); }, done(o) { list.splice(list.indexOf(o), 1); env.over(o); } }; } };
+Object.assign(globalThis, { document: { createElement: node }, devicePixelRatio: 2.625, addEventListener() {}, Image: class { set src(v) { Promise.resolve().then(() => this.onload?.()); } } }); await import('./easel.js'); await import('./view.js'); const real = globalThis.OstojaView;
+let frames = []; globalThis.requestAnimationFrame = f => frames.push(f); globalThis.cancelAnimationFrame = i => { frames[i - 1] = null; }; const tick = (ms = 0) => new Promise(ok => setTimeout(ok, ms)), run = async (ms, each) => { for (const end = performance.now() + ms; performance.now() < end;) { const l = frames; frames = []; l.forEach(f => f?.(performance.now())); each?.(); await tick(4); } };
+function screen(w = 412, h = 892) {
+  const box = node(), kids = Array.from({ length: 7 }, node); kids[1].append(node(), node(), node()); kids[1].children[1].append(node(), node()); Object.assign(box, { offsetWidth: w, offsetHeight: h, getBoundingClientRect: () => ({ left: 0, top: 0, width: box.offsetWidth }) }); Object.defineProperty(box, 'children', { get: () => kids });
+  const off = new AbortController(), V = real.create(box, art, { tap() {}, safe: () => ({ top: 44, bottom: 146 }), near: () => 96 * Math.min(w / 314, h / 620) / V.W, signal: off.signal }), finger = (type, id, x, y) => box.on[type]({ pointerId: id, type, clientX: x, clientY: y, target: { closest: () => null } }); return { V, off, finger, top: kids[6], at: () => [V.x, V.y, V.z] };
+}
+const isle = (seed, size) => B.settle(OstojaMap.make({ seed, size, shape: 'losowa' }), 4), town = (map, i) => { const h = map.houses.filter(h => h.kind === 'wies')[i]; return M.build(map, h.team, 'miasto', { id: M.cornerId(h, h.c), q: h.q, r: h.r, c: h.c }); }, seat = (V, h, map) => { const m = /left:([-\d.]+)px;top:([-\d.]+)px/.exec(V.pos(...B.stand(map.cells, h))); return [V.x + m[1] * V.z, V.y + m[2] * V.z]; };
+const calm = (more = {}) => Object.assign(() => 1, { visit: () => ({ ms: 60, stay: 40, own: false, ...more }) });
 
 test('131: simple fields are one of the three picture qualities, in both languages; how slow this phone was is kept in two steps', () => {
   const asked = []; globalThis.OstojaView = { ...noted, fine: (...a) => asked.push(a) }; try {
@@ -21,30 +32,19 @@ test('137, 297: the map may go to a new village or town only while no window lie
   globalThis.OstojaView = noted; try {
     const p = table(); p.a.begin(false); const g = p.st.game; g.s = { ...R.create({ map: OstojaMap.make(p.st.set), players: 4, tradeRule: 'tura', thief: true, seed: 5, first: 0 }), phase: 'main', turn: 0 }; p.a.draw(); const how = (t, kind = 'miasto') => view.sets.at(-1)[1].visit(t, kind); clearTimeout(g.timer);
     assert.ok(how(1).ms > 0 && how(1).ms + how(1).stay < 1000); assert.equal(how(1).own, false); assert.equal(how(0).own, true); p.st.play.pace = 'szybkie'; assert.ok(how(1).ms < 300 && how(1).stay < 200, 'quicker'); p.st.play.pace = 'bardzo'; assert.ok(how(1).ms <= 200 && how(1).stay < 100); p.st.play.pace = 'spokojne';
-    assert.ok(!how(1, 'wies'), 'not while the first villages are placed'); g.s = { ...g.s, rolls: [7] }; assert.ok(how(1, 'wies')); assert.ok(!how(0, 'wies'), 'my own village: I have just tapped there'); p.DO.set('play.visit=false'); assert.ok(!how(1) && !how(0)); p.DO.set('play.visit=true');
+    assert.ok(how(1, 'wies'), 'opening villages are shown'); assert.ok(how(0, 'wies'), 'my own village is shown too'); p.DO.set('play.visit=false'); assert.ok(!how(1) && !how(0)); p.DO.set('play.visit=true');
     view.visiting = true; p.a.draw(); assert.equal(view.backs, 0, 'nothing in the way'); for (const s of ['trade', 'pause', 'build']) { p.st.sheet = s; assert.ok(!how(1), s); p.a.draw(); assert.equal(view.backs, 1, `${s}: the map goes back`); view.backs = 0; p.st.sheet = null; }
-    g.mode = { kind: 'droga', at: null, places: [] }; assert.ok(!how(1)); p.a.draw(); assert.equal(view.backs, 1); g.mode = null; g.cards = [{ html: '', at: 0, key: 1 }]; assert.ok(!how(1), 'a card waits for a tap'); g.s = { ...g.s, clock: 60 }; assert.equal(how(1).low, true, 'the game goes on under it, as online: so does the map, below the card'); g.s = { ...g.s, clock: 0 }; g.cards = []; assert.equal(how(1).low, false); assert.equal(how(1).still, false);
-    globalThis.matchMedia = () => ({ matches: true }); assert.equal(how(1).still, true, 'less movement'); assert.deepEqual(p.faults, []); clearTimeout(g.timer);
+    g.mode = { kind: 'droga', at: null, places: [] }; assert.ok(!how(1)); p.a.draw(); assert.equal(view.backs, 1); g.mode = null; g.cards = [{ html: '', at: 0, key: 1 }]; assert.equal(how(1).low, true, 'the build is shown below the card'); g.s = { ...g.s, clock: 60 }; assert.equal(how(1).low, true, 'the game goes on under it, as online: so does the map, below the card'); g.s = { ...g.s, clock: 0 }; g.cards = []; assert.equal(how(1).low, false);
+    globalThis.matchMedia = () => ({ matches: true }); assert.ok(!how(1), 'reduced motion keeps the camera still'); assert.deepEqual(p.faults, []); clearTimeout(g.timer);
   } finally { delete globalThis.matchMedia; delete globalThis.OstojaView; }
 });
 
 test('134: the setup screen is seen before its island is made; it is made once, for the small map, for the painting ahead and for the game', async () => {
   const frames = [], { make } = OstojaMap, made = [], ahead = [], real = globalThis.requestAnimationFrame; OstojaMap.make = o => { made.push(o.size); return make(o); }; globalThis.requestAnimationFrame = f => frames.push(f); globalThis.OstojaView = { ...noted, fine() {}, ahead: m => ahead.push(m) }; try {
     const p = table(); p.DO.go('setup'); p.st.set.size = 'duza'; assert.match(p.html(), /data-map/); assert.deepEqual([made.length, ahead.filter(Boolean).length], [0, 0]); frames.splice(0).forEach(f => f()); await new Promise(ok => setTimeout(ok, 20));
-    assert.deepEqual(made, ['duza']); assert.equal(ahead.at(-1).seed, p.st.set.seed); p.html(); p.html(); assert.equal(made.length, 1, 'a tap on the screen makes no new one'); p.DO.seed(); p.html(); assert.equal(made.length, 1); p.a.begin(); assert.equal(made.length, 2, 'the game does not wait for a frame'); assert.equal(p.st.game.map.seed, p.st.set.seed); assert.deepEqual(p.faults, []); await new Promise(ok => setTimeout(ok, 5)); clearTimeout(p.st.game.timer);
+    assert.deepEqual(made, ['duza']); assert.equal(ahead.at(-1).seed, p.st.set.seed); p.html(); p.html(); assert.equal(made.length, 1, 'a tap on the screen makes no new one'); p.DO.seed(); p.html(); assert.equal(made.length, 1); p.a.begin(); assert.equal(made.length, 2, 'the game does not wait for a frame'); assert.equal(p.st.game.map.seed, p.st.set.seed); assert.deepEqual(p.faults, []); await new Promise(ok => setTimeout(ok, 5)); clearTimeout(p.st.game.timer); p.a.end();
   } finally { OstojaMap.make = make; globalThis.requestAnimationFrame = real; delete globalThis.OstojaView; }
 });
-
-// ---- the view itself, on an empty screen; the pieces on their way (src/ui/placing.js) are played by hand
-let env, P; globalThis.OstojaPlacing = { board: e => { env = e; const list = []; return P = { list, get busy() { return list.length > 0; }, shown: s => s, play(added) { list.push(...added.map(one => ({ one }))); return true; }, stop() { return list.splice(0).map(o => o.one); }, done(o) { list.splice(list.indexOf(o), 1); env.over(o); } }; } };
-Object.assign(globalThis, { document: { createElement: node }, devicePixelRatio: 2.625, addEventListener() {}, Image: class { set src(v) { Promise.resolve().then(() => this.onload?.()); } } }); await import('./easel.js'); await import('./view.js'); const real = globalThis.OstojaView;
-let frames = []; globalThis.requestAnimationFrame = f => frames.push(f); globalThis.cancelAnimationFrame = i => { frames[i - 1] = null; }; const tick = (ms = 0) => new Promise(ok => setTimeout(ok, ms)), run = async (ms, each) => { for (const end = performance.now() + ms; performance.now() < end;) { const l = frames; frames = []; l.forEach(f => f?.(performance.now())); each?.(); await tick(4); } };
-function screen(w = 412, h = 892) {
-  const box = node(), kids = Array.from({ length: 7 }, node); kids[1].append(node(), node(), node()); kids[1].children[1].append(node(), node()); Object.assign(box, { offsetWidth: w, offsetHeight: h, getBoundingClientRect: () => ({ left: 0, top: 0, width: box.offsetWidth }) }); Object.defineProperty(box, 'children', { get: () => kids });
-  const off = new AbortController(), V = real.create(box, art, { tap() {}, safe: () => ({ top: 44, bottom: 146 }), near: () => 96 * Math.min(w / 314, h / 620) / V.W, signal: off.signal }), finger = (type, id, x, y) => box.on[type]({ pointerId: id, type, clientX: x, clientY: y, target: { closest: () => null } }); return { V, off, finger, top: kids[6], at: () => [V.x, V.y, V.z] };
-}
-const isle = (seed, size) => B.settle(OstojaMap.make({ seed, size, shape: 'losowa' }), 4), town = (map, i) => { const h = map.houses.filter(h => h.kind === 'wies')[i]; return M.build(map, h.team, 'miasto', { id: M.cornerId(h, h.c), q: h.q, r: h.r, c: h.c }); }, seat = (V, h, map) => { const m = /left:([-\d.]+)px;top:([-\d.]+)px/.exec(V.pos(...B.stand(map.cells, h))); return [V.x + m[1] * V.z, V.y + m[2] * V.z]; };
-const calm = (more = {}) => Object.assign(() => 1, { visit: () => ({ ms: 60, stay: 40, own: false, ...more }) });
 
 test('126: two fingers come as close on every size of island: a field takes about three quarters of a phone, and the sharp pieces are nearly as fine as the screen there', () => {
   for (const size of ['srednia', 'duza', 'ogromna']) { const s = screen(), { V } = s; V.set(isle(9, size)); V.flush(); V.zoom(99); const px = V.z * V.W; assert.ok(px > 288 && px < 320, `${size}: ${px}`); assert.ok(px > 1.7 * V.W - 1e-6, 'never less than before'); V.zoom(1e-9); assert.ok(V.z * V.W < 60); s.off.abort(); }
@@ -61,16 +61,34 @@ test('137: a town that is placed: the map glides there, a little closer, the tow
   const all = town(town(next, 0), 0); V.set(all, calm()); const [a, b] = P.list; await run(120); assert.ok(!env.hold(a) && env.hold(b), 'one after the other'); P.done(a); await run(120); assert.ok(!env.hold(b)); P.done(b); await run(220); assert.deepEqual(s.at(), was, 'home from the last one'); s.off.abort();
 });
 
-test('137: a finger ends the visit at once and keeps the map; a road, a finger on the map, a town that is well in sight move nothing', async () => {
+test('137: a finger ends the visit at once and keeps the map; roads and a finger on the map move nothing', async () => {
   const s = screen(), { V } = s, map = isle(9, 'duza'); V.set(map); V.flush(); const was = s.at(); V.set(town(map, 0), calm()); await run(30); s.finger('pointerdown', 1, 200, 400); const here = s.at(); assert.notDeepEqual(here, was); assert.ok(!V.visiting); const o = P.list[0]; assert.ok(!env.hold(o), 'the town does not wait any longer'); await run(120); assert.deepEqual(s.at(), here); P.done(o); await run(120); assert.deepEqual(s.at(), here);
   const two = town(town(map, 0), 0); V.set(two, calm()); assert.ok(!V.visiting, 'a finger is on the map'); s.finger('pointerup', 1, 200, 400); P.list.splice(0); V.whole(); const three = town(two, 0); V.set(three, calm()); assert.ok(!V.visiting, 'it has just been there'); P.list.splice(0); const four = town(three, 0); V.set(four, calm({ own: true })); assert.ok(V.visiting, 'what the player builds himself is shown all the same'); V.back(); await run(320); assert.ok(!V.visiting); near(V.z, was[2]); P.list.splice(0); s.off.abort();
-  const t = screen(); t.V.set(map); t.V.flush(); const at = t.at(), g = M.graph(map), v = M.places(map, 1, 'wies', { first: true })[0], e = M.places(map, 1, 'droga')[0]; t.V.set(M.build(map, 1, 'droga', e), calm()); assert.equal(P.list.length, 1); await run(100); assert.deepEqual(t.at(), at, 'a road'); P.list.splice(0); t.V.set(map); t.V.set(M.build(map, 1, 'wies', v), calm()); await run(100); assert.ok(t.V.visiting, 'a village'); t.V.back(); await run(320); assert.deepEqual(t.at(), at); P.list.splice(0); t.V.set(map); const h = map.houses.find(h => h.kind === 'wies'), [x, y] = B.stand(map.cells, h); t.V.look(x, y, 1); const close = t.at(); t.V.set(town(map, 0), calm()); assert.ok(!t.V.visiting); await run(80); assert.deepEqual(t.at(), close, 'already in sight'); P.list.splice(0); t.V.whole(); t.V.set(map); const w = t.at(); t.V.set(town(map, 0), Object.assign(() => 1, { visit: () => null })); await run(80); assert.deepEqual(t.at(), w, 'the app says no'); assert.ok(g); t.off.abort();
+  const t = screen(); t.V.set(map); t.V.flush(); const at = t.at(), g = M.graph(map), v = M.places(map, 1, 'wies', { first: true })[0], e = M.places(map, 1, 'droga')[0]; t.V.set(M.build(map, 1, 'droga', e), calm()); assert.equal(P.list.length, 1); await run(100); assert.deepEqual(t.at(), at, 'a road'); P.list.splice(0); t.V.set(map); t.V.flush(); t.V.set(M.build(map, 1, 'wies', v), calm()); await run(100); assert.ok(t.V.visiting, 'a village'); t.V.back(); await run(320); assert.deepEqual(t.at(), at); P.list.splice(0); t.V.set(map); t.V.flush(); const h = map.houses.find(h => h.kind === 'wies'), [x, y] = B.stand(map.cells, h); t.V.look(x, y, 1); const close = t.at(); t.V.set(town(map, 0), calm()); assert.ok(t.V.visiting); await run(120); P.done(P.list[0]); await run(220); assert.deepEqual(t.at(), close, 'return to an already close view'); t.V.whole(); t.V.set(map); t.V.flush(); const w = t.at(); t.V.set(town(map, 0), Object.assign(() => 1, { visit: () => null })); await run(80); assert.deepEqual(t.at(), w, 'the app says no'); assert.ok(g); t.off.abort();
 });
 
-test('297: a town built while the map is still on its way back ends at the same place; a tap that moved nothing does not keep the next one from being shown; where nothing moves the map jumps there and back', async () => {
+test('297: a town built while the map is still on its way back ends at the same place; a tap that moved nothing does not keep the next one from being shown; reduced motion keeps the current view', async () => {
   const s = screen(), { V } = s, map = isle(9, 'duza'); V.set(map); V.flush(); const was = s.at(); let now = town(map, 0); V.set(now, calm()); await run(120); P.list.splice(0); V.back(); await run(40); assert.notDeepEqual(s.at(), was); V.set(now = town(now, 0), calm()); await run(120); assert.ok(V.visiting); P.done(P.list[0]); await run(220); assert.deepEqual(s.at(), was);
   s.finger('pointerdown', 1, 200, 400); s.finger('pointerup', 1, 200, 400); await run(480); V.set(now = town(now, 0), calm()); assert.ok(V.visiting); V.back(); await run(320); P.list.splice(0); s.finger('pointerdown', 1, 200, 400); s.finger('pointermove', 1, 230, 400); s.finger('pointerup', 1, 230, 400); await run(480); const moved = s.at(); V.set(now = town(now, 0), calm()); assert.ok(!V.visiting, 'the map was moved a moment ago'); assert.deepEqual(s.at(), moved); P.list.splice(0);
-  await run(800); const play = P.play; P.play = () => false; globalThis.matchMedia = () => ({ matches: true }); try { V.set(town(now, 0), calm({ still: true })); assert.ok(V.visiting); assert.ok(V.z > moved[2], 'there at once'); await run(1300); assert.ok(!V.visiting); assert.deepEqual(s.at(), moved); } finally { delete globalThis.matchMedia; P.play = play; s.off.abort(); }
+  await run(800); const play = P.play; P.play = () => false; globalThis.matchMedia = () => ({ matches: true }); try { V.set(town(now, 0), calm()); V.flush(); assert.ok(!V.visiting); assert.deepEqual(s.at(), moved); } finally { delete globalThis.matchMedia; P.play = play; s.off.abort(); }
+});
+
+test('533: a build waits for an in-progress board patch, and undo cancels its visit', async () => {
+  const s = screen(), { V } = s, map = isle(9, 'duza'), old = town(map, 0);
+  V.set(old); V.flush(); const home = s.at();
+  try {
+    real.rest(400);
+    V.set(map);
+    V.set(town(map, 1), calm());
+    assert.ok(!V.visiting, 'the old town is still being erased');
+    real.rest(0); V.flush();
+    const [building] = P.list;
+    assert.ok(V.visiting && env.hold(building), 'the new town still waits for the camera');
+    V.set(map); V.flush();
+    assert.ok(!V.visiting && !P.list.length, 'undo releases the pending construction');
+    await run(350);
+    assert.deepEqual(s.at(), home);
+  } finally { real.rest(0); s.off.abort(); }
 });
 
 test('131: from fine to lighter to simple fields and back: the island is painted anew only when its fields change; the frames of a movement reach the meter', async () => {

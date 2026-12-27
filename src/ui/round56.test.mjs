@@ -62,3 +62,53 @@ test('152: only what I want is marked: a bot names its price, also many goods, a
 test('151: a saved game of one person with bots goes on without a count of offers', () => {
   const store = memory(), p = table({ hands: [{ las: 9 }], store }), g = p.st.game; delete g.s.loose; delete g.s.stir; g.s = { ...g.s, made: [9, 0, 0] }; store.setItem(OstojaSave.KEY, OstojaSave.pack(g, 0)); p.end(); const q = mount({ store }); q.tap('go:saves'); q.tap(`load:${q.st.game.key}`); assert.equal(R.limit(q.st.game.s), Infinity); q.tap('sheet:trade'); assert.doesNotMatch(q.html(), /już nie możesz proponować/); assert.deepEqual(q.faults, []); q.end();
 });
+test('an open counteroffer lets me ask for all marked goods or any one kind', () => {
+  for (const one of [false, true]) {
+    const p = table({ hands: [{ zboze: 2 }, { las: 3, owce: 2 }], seats: 2, more: { turn: 1 } }), g = p.st.game;
+    p.play({ type: 'offer', player: 1, to: [0], give: null, get: { zboze: 1 } }); p.run();
+    const id = g.s.offers[0].id;
+    p.tap(`reply:${id}`); p.tap('mark:get:las'); assert.doesNotMatch(p.html(), /replyhow:/);
+    p.tap('mark:get:las'); p.tap('mark:get:owce'); p.tap('replyhow:get:one');
+    if (!one) p.tap('replyhow:get:all');
+    p.tap(`counter:${id}`);
+    assert.deepEqual(g.s.offers[0].answers[0], { give: { zboze: 1 }, get: one ? [{ las: 2 }, { owce: 1 }] : { las: 2, owce: 1 } });
+    assert.deepEqual(p.faults, []); p.end();
+  }
+});
+test('both trade tabs let the proposer select a payable counteroffer alternative', () => {
+  for (const tab of ['gracze', 'targ']) {
+    const p = table({ hands: [{ las: 2 }, { zboze: 2, owce: 2 }], seats: 2 }), g = p.st.game;
+    p.tap('sheet:trade'); p.tap(`tab:${tab}`);
+    if (tab === 'targ') p.tap('ask'); else { plus(p, 'give', 'las'); plus(p, 'get', 'zboze'); p.tap('swap'); }
+    const id = g.s.offers[0].id;
+    p.play({ type: 'counter', player: 1, offer: id, give: [{ zboze: 1 }, { owce: 2 }], get: [{ gory: 1 }, { las: 1 }] });
+    p.tap(`picktake:${id}:1`); assert.match(p.html(), /class="on" data-a="takeway:get:1"/);
+    p.tap('takeway:get:0'); assert.match(p.html(), /Brakuje ci: 1.*kamień/); assert.doesNotMatch(p.html(), /data-a="confirmtake"/);
+    p.tap('takeway:get:1'); p.tap('takeway:give:1'); p.tap('confirmtake');
+    const trade = g.s.last.find(e => e.type === 'take');
+    assert.deepEqual([trade.give, trade.get], [{ owce: 2 }, { las: 1 }]);
+    assert.deepEqual([g.s.hands[0].owce, g.s.hands[0].las], [2, 1]);
+    assert.deepEqual(p.faults, []); p.end();
+  }
+});
+test('a count of any goods still takes that exact number, with a choice only on the open side', () => {
+  const p = table({ seats: 2, hands: [{ zboze: 2, glina: 2 }, { las: 3 }], more: { turn: 1 } }), g = p.st.game;
+  p.play({ type: 'offer', player: 1, to: [0], give: null, get: { any: 2 } }); p.run();
+  const id = g.s.offers[0].id; p.tap(`reply:${id}`);
+  p.tap('mark:give:glina'); p.tap('mark:give:zboze'); assert.doesNotMatch(p.html(), /replyhow:give/);
+  p.tap('mark:get:las'); p.tap('mark:get:owce'); p.tap('replyhow:get:one'); p.tap(`counter:${id}`);
+  assert.deepEqual(g.s.offers[0].answers[0], { give: { glina: 1, zboze: 1 }, get: [{ las: 1 }, { owce: 1 }] });
+  assert.deepEqual(p.faults, []); p.end();
+});
+test('the market opens the selected question and keeps its offered choices available', () => {
+  const p = table({ hands: [{ zboze: 2, glina: 2 }, { gory: 2 }, { las: 2, owce: 2 }] }), g = p.st.game;
+  p.tap('sheet:trade'); p.tap('tab:targ');
+  p.play({ type: 'offer', player: 1, to: [0], give: { gory: 1 }, get: null });
+  p.play({ type: 'offer', player: 2, to: [0], give: [{ las: 1 }, { owce: 1 }], get: null });
+  const [first, second] = g.s.offers;
+  p.tap(`answer:${second.id}`); p.tap(`way:${second.id}:give:1`); p.tap(`reply:${second.id}`);
+  p.tap('mark:give:glina'); p.tap('mark:give:zboze'); p.tap('replyhow:give:one'); p.tap(`counter:${second.id}`);
+  assert.equal(g.s.offers.find(o => o.id === first.id).answers[0], undefined);
+  assert.deepEqual(g.s.offers.find(o => o.id === second.id).answers[0], { give: [{ glina: 1 }, { zboze: 1 }], get: { owce: 1 } });
+  assert.deepEqual(p.faults, []); p.end();
+});

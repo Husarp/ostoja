@@ -40,8 +40,10 @@
     add(...first); while (cells.length < count) { let win, low = 1e9; for (const c of edge.values()) { const s = c.s - near(c.q, c.r) * .16; if (s < low) { low = s; win = c; } } add(win.q, win.r); }
     const q0 = Math.min(...cells.map(c => c.q)), r0 = Math.min(...cells.map(c => c.r)), odd = (q0 + r0) % 2 ? 1 : 0; return cells.map(c => ({ q: c.q - q0 + odd, r: c.r - r0 })).sort((x, y) => x.r - y.r || x.q - y.q);
   }
-  function make({ seed = 1, size = 'srednia', shape = 'losowa', deal = 'rowny' } = {}) {
-    const R = rng(seed * 7919 + 13), mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, full = SIZES[size]?.fields, count = full ? Math.round(full * (.935 + R() * .13)) : size, cells = outline(count, shape, R), at = new Map(cells.map(c => [key(c.q, c.r), c]));
+  const NUMBER_PLACEMENT = ['spirala', 'losowe'];
+  const numberPlacement = ({ deal, numbers }) => NUMBER_PLACEMENT.includes(numbers) ? numbers : deal === 'losowy' ? 'losowe' : 'spirala';
+  function make({ seed = 1, size = 'srednia', shape = 'losowa', deal = 'rowny', numbers: placement } = {}) {
+    const R = rng(seed * 7919 + 13), mix = (a, random = R) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, full = SIZES[size]?.fields, count = full ? Math.round(full * (.935 + R() * .13)) : size, cells = outline(count, shape, R), at = new Map(cells.map(c => [key(c.q, c.r), c]));
     const by = new Map(cells.map(c => [c, DIRS.map(e => at.get(key(c.q + STEP[e][0], c.r + STEP[e][1]))).filter(Boolean)])), step = (c, d) => at.get(key(c.q + STEP[DIRS[d]][0], c.r + STEP[DIRS[d]][1]));
     // Even deal: swap pairs while it gets better. Random deal: one shuffle, nothing corrected, like shuffled tiles on a table.
     const settle = (list, prop, cost, tries) => { let now = cost(); for (let i = 0; i < tries && now > 0 && list.length > 1; i++) { const a = list[Math.floor(R() * list.length)], b = list[Math.floor(R() * list.length)]; if (a[prop] === b[prop]) continue; [a[prop], b[prop]] = [b[prop], a[prop]]; const next = cost(); if (next <= now) now = next; else [a[prop], b[prop]] = [b[prop], a[prop]]; } };
@@ -51,9 +53,9 @@
     mix(share(FIELDS, count)).forEach((t, i) => { cells[i].t = t; }); if (deal === 'rowny') settle(cells, 't', groups, 4000);
     const paid = (deal === 'rowny' ? spiral() : cells).filter(c => c.t !== 'pust'), kinds = Object.keys(FIELDS).filter(t => t !== 'pust'), from = deal === 'rowny' ? Math.floor(R() * ORDER.length) : 0, numbers = deal === 'rowny' ? paid.map((_, i) => ORDER[(from + i) % ORDER.length]) : mix(share(NUMBERS, paid.length)); for (const c of cells) c.n = 0; numbers.forEach((n, i) => { paid[i].n = +n; });
     // Along the shore from field to field, then the next ring inwards, until every field has had its turn. The hand on the shore side leads; at a dead end it goes on at the nearest field of the same ring.
-    function spiral() {
-      const done = new Set(), way = [], hand = R() < .5 ? 1 : -1, far = (a, b) => { const x = Math.abs(a.q - b.q), y = Math.abs(a.r - b.r); return y + Math.max(0, x - y) / 2; }, near = (a, list) => list.reduce((m, c) => far(a, c) < far(a, m) ? c : m);
-      let edge = cells.filter(c => by.get(c).length < 6), here = edge[Math.floor(R() * edge.length)], head = 0;
+    function spiral(random = R) {
+      const done = new Set(), way = [], hand = random() < .5 ? 1 : -1, far = (a, b) => { const x = Math.abs(a.q - b.q), y = Math.abs(a.r - b.r); return y + Math.max(0, x - y) / 2; }, near = (a, list) => list.reduce((m, c) => far(a, c) < far(a, m) ? c : m);
+      let edge = cells.filter(c => by.get(c).length < 6), here = edge[Math.floor(random() * edge.length)], head = 0;
       while (edge.length) {
         edge.forEach(c => done.add(c)); const left = new Set(edge); here = near(here, edge);
         for (;;) { way.push(here); left.delete(here); if (!left.size) break; const turn = [-2, -1, 0, 1, 2, 3].map(k => (head + k * hand + 12) % 6).find(d => left.has(step(here, d))); if (turn === undefined) here = near(here, [...left]); else { head = turn; here = step(here, turn); } }
@@ -61,15 +63,15 @@
       }
       return way;
     }
-    if (deal === 'rowny') { repair(); settle(paid, 't', () => groups() * 4 + uneven(), 4000); }
+    if (deal === 'rowny') { repair(paid); settle(paid, 't', () => groups() * 4 + uneven(), 4000); }
     // What the spiral cannot see, between one ring and the next: 6 and 8 or equal numbers side by side, and a crossing far richer than the others. The swap that mends most, and of those the shortest way along the spiral.
-    function repair() {
+    function repair(paid, random = R) {
       const hot = n => n === 6 || n === 8, three = new Map(paid.map(c => [c, []])); for (const c of cells) for (const d of [1, 2]) { const t = [c, step(c, d), step(c, d + 1)]; if (t.every(x => x?.n)) t.forEach(x => three.get(x).push(t)); }
       const bad = c => by.get(c).reduce((s, o) => s + (o.n && (o.n === c.n || hot(o.n) && hot(c.n)) ? 10 : 0), 0) + three.get(c).reduce((s, t) => s + Math.max(0, t.reduce((a, x) => a + pips(x.n), 0) - CROSSING), 0), swap = (a, b) => { [a.n, b.n] = [b.n, a.n]; };
       for (let n = 0; n < 80; n++) {
         const now = paid.map(bad); if (!now.some(Boolean)) return; let win = null;
         paid.forEach((a, i) => { if (now[i]) paid.forEach((b, j) => { if (a.n === b.n) return; swap(a, b); const less = now[i] + now[j] - bad(a) - bad(b), way = Math.abs(i - j); swap(a, b); if (!win || less > win.less || less === win.less && way < win.way) win = { a, b, less, way }; }); });
-        if (win.less > 0) swap(win.a, win.b); else swap(win.a, paid[Math.floor(R() * paid.length)]);      // stuck: shake it once
+        if (win.less > 0) swap(win.a, win.b); else swap(win.a, paid[Math.floor(random() * paid.length)]);      // stuck: shake it once
       }
     }
     // The goods get about the same share of good numbers: the average of a kind stays close to that of the island.
@@ -90,11 +92,25 @@
     for (const c of coast) { const w = { ...SHORE[c.t] }; for (const o of by.get(c)) if (o.shore && w[o.shore]) w[o.shore] += 5; let n = R() * Object.values(w).reduce((a, b) => a + b); for (const [k, v] of Object.entries(w)) if ((n -= v) < 0) { c.shore = k; break; } }
     // One single edge is too short for a shore of its own: it goes on as the shore next to it, and never as a scrap of sand
     for (const c of coast) { const free = DIRS.filter(e => !at.has(key(c.q + STEP[e][0], c.r + STEP[e][1])) && !ports.some(p => p.q === c.q && p.r === c.r && p.e === e)).length, beside = by.get(c).map(o => o.shore).filter(Boolean); if (free < 2 && !(beside.length > 1 && beside.every(k => k === c.shore))) c.shore = ['skarpa', 'klif'].find(k => SHORE[c.t][k] && beside.includes(k)) || (SHORE[c.t].skarpa ? 'skarpa' : 'klif'); }
-    return { seed, size, shape, deal, cells, ports, roads: [], houses: [] };
+    // Keep the old seeded island for each tile deal. The independent choice only rearranges numbers.
+    const chosen = numberPlacement({ deal, numbers: placement });
+    if (chosen !== numberPlacement({ deal })) {
+      const random = rng(seed * 9137 + 971);
+      if (chosen === 'spirala') {
+        const path = spiral(random).filter(c => c.n);
+        const first = Math.floor(random() * ORDER.length);
+        path.forEach((c, i) => { c.n = ORDER[(first + i) % ORDER.length]; });
+        repair(path, random);
+      } else {
+        const shuffled = mix(paid.map(c => c.n), random);
+        paid.forEach((c, i) => { c.n = shuffled[i]; });
+      }
+    }
+    return { seed, size, shape, deal, ...(placement === undefined ? {} : { numbers: chosen }), cells, ports, roads: [], houses: [] };
   }
   // What lies behind the island: today's hills (''), and the shores picked on 2026-12-25 (design/round66). One is drawn when a game begins (map.back) and belongs to that game.
   const backs = ['', 'fjord', 'autumn', 'peaks', 'south', 'heath'];
   // An island drawn by an older version may name pictures that are gone (until 0.3.0 there were five mountains): it gets one of today's.
   const fresh = map => { for (const c of map.cells) if (c.v >= LOOKS[c.t]) c.v %= LOOKS[c.t]; return map; };
-  root.OstojaMap = { COLOURS, make, fresh, backs, SIZES, SHAPES, STEP, pips };
+  root.OstojaMap = { COLOURS, make, fresh, backs, SIZES, SHAPES, NUMBER_PLACEMENT, numberPlacement, STEP, pips };
 })(globalThis);

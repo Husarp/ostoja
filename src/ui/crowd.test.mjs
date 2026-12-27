@@ -16,7 +16,7 @@ test('351: new game: up to nine; the ninth brings the large island and it is sai
   add(8); const html = p.html(); assert.equal(p.st.set.seats.length, 9); assert.doesNotMatch(html, /data-a="add:/); assert.match(html, /mieści do 8 graczy/); assert.ok(R.target(p.st.set.size, 9), 'moved on to an island with room'); p.DO.unseat(8); assert.doesNotMatch(p.html(), /mieści do 8 graczy/); add(8); p.DO.go('setup'); p.DO.size('srednia'); p.DO.toroom(); assert.equal(p.st.set.size, 'duza', 'nor by the way back'); assert.deepEqual(p.faults, []); p.end();
 });
 test('351: nine in the row on top, each one to tap, all with their own colour; the game is saved and comes back', () => {
-  const p = mount(); Object.assign(p.st.set, nine('duza')); p.begin(false); const row = p.row(); for (let i = 0; i < 9; i++) assert.equal(row.match(new RegExp(`data-a="who:${i}"`, 'g'))?.length, 1); assert.equal(new Set(p.st.game.names).size, 9); assert.match(row, /class="turn-scroll"/); for (const name of p.st.game.names.slice(1)) assert.ok(row.includes(`<b>${name}</b>`));
+  const p = mount(); Object.assign(p.st.set, nine('duza')); p.begin(false); const row = p.row(); for (let i = 0; i < 9; i++) assert.equal(row.match(new RegExp(`data-a="who:${i}"`, 'g'))?.length, 1); assert.equal(new Set(p.st.game.names).size, 9); assert.match(row, /class="turn-scroll"/); for (const name of p.st.game.names.slice(1)) assert.ok(row.includes(`<b><span>${name}</span></b>`));
   p.DO.leave(); const back = Save.unpack(p.store.getItem(Save.KEY)); assert.equal(back.s.hands.length, 9); assert.deepEqual(p.faults, []); p.end();
 });
 test('377: the room always shows all nine places, and says as many free ones as it draws', () => {

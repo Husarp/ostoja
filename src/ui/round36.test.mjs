@@ -43,10 +43,10 @@ test('the language is the phone\'s until somebody chooses; the choice is kept an
   const c = phone('pl', store); assert.match(c.see(), /Settings.*How to play|Settings.*Play</s, 'chosen before'); c.done(); const d = phone('pl', memory({ 'ostoja.lang': 'xx' })); assert.equal(d.st.lang, 'pl'); d.done();
 });
 test('in the middle of a game another language says everything anew, and the game goes on; after a restart too', () => {
-  const store = memory(), p = table({ store }), g = p.st.game; p.play({ type: 'build', player: 0, kind: 'droga', place: R.places(g.s, 0, 'droga')[0].id }); assert.match(p.see(), /<b>Twoja tura<\/b>/); assert.match(p.see(), /Koniec tury/);
-  const s = g.s; p.DO.sheet('settings'); p.DO.set('lang=en'); p.DO.close(); const html = p.see(); assert.equal(g.s, s, 'the game itself is untouched'); assert.match(html, /<b>Your turn<\/b>/); assert.match(html, /aria-label="End turn"/); assert.match(html, /aria-label="wood: 8"/); assert.deepEqual(polishIn(plain(html)), []); p.done();
+  const store = memory(), p = table({ store }), g = p.st.game; p.play({ type: 'build', player: 0, kind: 'droga', place: R.places(g.s, 0, 'droga')[0].id }); assert.match(p.see(), /<span class="turn-yours">Twoja tura<\/span>/); assert.match(p.see(), /Koniec tury/);
+  const s = g.s; p.DO.sheet('settings'); p.DO.set('lang=en'); p.DO.close(); const html = p.see(); assert.equal(g.s, s, 'the game itself is untouched'); assert.match(html, /<span class="turn-yours">Your turn<\/span>/); assert.match(html, /aria-label="End turn"/); assert.match(html, /aria-label="wood: 8"/); assert.deepEqual(polishIn(plain(html)), []); p.done();
   // the phone is Polish, the choice was English; and a game that was saved in Polish by a version that knew nothing else
-  const q = mount({ store }); q.tap('go:saves'); q.tap(`load:${q.st.game.key}`); assert.match(q.see(), /<b>Your turn<\/b>/); q.tap('sheet:pause'); q.tap('sheet:moves'); assert.match(q.html(), /aria-label="You built a road"/); q.done();
+  const q = mount({ store }); q.tap('go:saves'); q.tap(`load:${q.st.game.key}`); assert.match(q.see(), /<span class="turn-yours">Your turn<\/span>/); q.tap('sheet:pause'); q.tap('sheet:moves'); assert.match(q.html(), /aria-label="You built a road"/); q.done();
   const d = JSON.parse(store.getItem(OstojaSave.KEY)); assert.equal(d.names[0], 'You'); d.names[0] = 'Ty'; const old = mount({ store: memory({ [OstojaSave.KEY]: JSON.stringify(d), 'ostoja.lang': 'en' }) }); assert.equal(old.st.game.names[0], 'You'); old.done();
   const two = table({ lang: 'en', people: 1, seats: 3 }); assert.deepEqual(two.st.game.names, ['Player 1', 'Player 2', 'Ben']); two.DO.set('lang=pl'); assert.deepEqual(two.st.game.names, ['Gracz 1', 'Gracz 2', 'Ben']); two.done();
 });

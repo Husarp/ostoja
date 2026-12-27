@@ -35,8 +35,26 @@
   const needs = want => { const teams = new Set(want.houses.map(h => String(h.team))), docks = new Set((want.ports || []).map(p => OstojaBoard.dock(p).base[4])), dyed = want.houses.some(h => h.team >= OstojaBoard.PAINTED), fields = new Set(want.cells.map(c => c.t + c.v)), ground = want.simple || want.drawn ? /^(droga-|nr-|trawa$)/ : /^(klif|skarpa|skala|tyl|pl-|rzecz|droga-|nr-|trawa$|zwir$|piasek$|brzeg-)/; return n => { if (fields.has(n) || ground.test(n)) return true; if (want.drawn && n.startsWith('port')) return false; if (n.startsWith('port')) return !docks.size || docks.has(n[4]); const m = /^(?:wies\d|miasto\d)-(l|xm?|\d+)$/.exec(n); return !!m && (m[1][0] === 'x' ? dyed : !/\d/.test(m[1]) || teams.has(m[1])); }; };      // -x, -xm: what the later colours are made of (pic in src/board.js)
   // the part of the island a job shows, for the large pictures: its fields, and the harbours and houses beside them (areas: [x, y, w, h] in picture pixels)
   const shown = (want, W, F, areas) => {
-    const L = OstojaBoard.lens(want, W, F.ox, F.oy, F.w, F.h, want.cells), id = o => `${o.q},${o.r}`, near = (rim, l = want.cells.filter(c => { const [x, y] = OstojaBoard.centre(c), [u, v] = L.to(F.ox + x * W, F.oy + y * W); return areas.some(([ax, ay, aw, ah]) => u > ax - rim * W && u < ax + aw + rim * W && v > ay - rim * W && v < ay + ah + rim * W); })) => [l, new Set(l.map(id))];
-    const [cells, at] = near(1.4), [, shore] = near(2); return { ...want, cells, ports: (want.ports || []).filter(p => shore.has(id(p))), houses: want.houses.filter(h => at.has(id(h))), all: want.houses };      // a harbour reaches farther than a field
+    const B = OstojaBoard, L = B.lens(want, W, F.ox, F.oy, F.w, F.h, want.cells), id = o => `${o.q},${o.r}`, bent = want.tilt || want.bend || want.roll;
+    const cells = want.cells.filter(c => {
+      const [x, y] = B.centre(c), [u, v] = L.to(F.ox + x * W, F.oy + y * W), rim = 1.4 * W;
+      return areas.some(([ax, ay, aw, ah]) => u > ax - rim && u < ax + aw + rim && v > ay - rim && v < ay + ah + rim);
+    }), at = new Set(cells.map(id));
+    // Harbours are painted on the unbent ground. Include the small overlap with
+    // adjacent sharp pieces and the same warp margin as the board drawing.
+    const pad = .04 * W, loose = areas.map(([x, y, w, h]) => {
+      const shot = { x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad };
+      return bent ? L.source(shot, 360 / W, false, .16 * W) : shot;
+    });
+    const ports = (want.ports || []).filter(p => {
+      const own = B.holder(want, p), d = B.dock(p, own?.team, own?.kind === 'miasto');
+      const tall = bent ? Math.min(1.7, Math.max(1, (1 / L.steep(F.oy + d.y * W)) ** .8)) : 1;
+      const box = B.dockBox(d, tall);
+      if (!box) return true;
+      const [l, t, r, b] = box.map((n, i) => (i % 2 ? F.oy : F.ox) + n * W);
+      return loose.some(({ x, y, w, h }) => r >= x && l <= x + w && b >= y && t <= y + h);
+    });
+    return { ...want, cells, ports, houses: want.houses.filter(h => at.has(id(h))), all: want.houses };
   };
   const large = part => { const need = needs(part), docks = new Set(part.ports.flatMap(p => { const own = OstojaBoard.holder({ houses: part.all }, p), d = OstojaBoard.dock(p, own?.team, own?.kind === 'miasto'); return [d.name, `${d.name}-l`, `${d.base}-n`, `${d.base}-n-l`, `${d.base}-l`, `${d.base.slice(0, 5)}-n`, ...OstojaBoard.from(d.name)?.slice(0, 2) ?? []]; })), homes = new Set(part.houses.map(h => `${h.kind}${h.team >= OstojaBoard.PAINTED ? 'x' : h.team}`)); return n => { const m = /^(wies|miasto)\d-(\d+|x)/.exec(n); return m ? homes.has(m[1] + m[2]) : n.startsWith('port') ? docks.has(n) : need(n); }; };
   const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), patches: (o, art) => patches(o.want, o.W, o.F, art, o.s, o.rects), pieces: (o, art, each) => pieces(o.want, o.W, o.F, art, o.list, o.cut, each) };

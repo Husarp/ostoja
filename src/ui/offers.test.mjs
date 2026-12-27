@@ -141,3 +141,46 @@ test('304: on the bar only what does nothing is grey, whoever is on turn and wha
   const look = more => { const p = table({ seats: 3, hands: [{ glina: 3 }, { las: 2 }, {}], more }), on = ['sheet:build', 'sheet:trade', 'sheet:points', 'end', 'sheet:pause'].map(a => +!cls(p, a).includes('off')).join(''); p.a.end(); return on; };
   assert.equal(look({}), '11111'); assert.equal(look({ turn: 1 }), '11101', 'another turn: I may trade'); assert.equal(look({ phase: 'roll', dice: null }), '10101'); assert.equal(look({ phase: 'roll', dice: null, early: true }), '11101'); assert.equal(look({ phase: 'market', pending: [0], rolls: [34] }), '11101'); assert.equal(look({ phase: 'market', pending: [1], rolls: [34] }), '10101'); assert.equal(look({ phase: 'discard', pending: [1], rolls: [34] }), '10101');
 });
+
+test('537: solo bots wait under gameplay windows and resume when closed', async () => quick(async () => {
+  const p = table({ seats: 2, more: { turn: 1 } }), g = p.st.game;
+  const choose = OstojaBots.choose;
+  try {
+    OstojaBots.choose = v => ({ type: 'end', player: v.me });
+    p.DO.set('play.pauseBots=true');
+    const before = g.s;
+    const run = p.run();
+    p.DO.sheet('moves'); p.draw();
+    await run;
+    assert.equal(g.s, before, 'a window opened during the delay prevents the move');
+    p.DO.close();
+    await settle(p, () => g.turn === 0);
+    assert.equal(g.turn, 0, 'closing the window resumes the game');
+    assert.deepEqual(p.faults, []);
+  } finally { OstojaBots.choose = choose; p.end(); }
+}));
+
+test('537: the market lets me respond even when a bot is first, and a bot still answers an open trade', async () => quick(async () => {
+  const p = table({ seats: 2, hands: [{ las: 3 }, { gory: 2 }], more: { turn: 1 } }), g = p.st.game;
+  const choose = OstojaBots.choose;
+  try {
+    p.DO.set('play.pauseBots=true');
+    g.s = { ...g.s, phase: 'market', pending: [1, 0] };
+    await p.run();
+    assert.equal(p.st.sheet, 'market');
+    assert.deepEqual(g.s.pending, [1, 0], 'the bot waits while the market window is open');
+    p.DO.skip(); await settle(p, () => g.s.phase !== 'market');
+    assert.notEqual(g.s.phase, 'market', 'my response lets the bot complete market day');
+
+    g.s = { ...g.s, phase: 'main', turn: 0 };
+    g.asked = `${g.s.round},0`;
+    p.DO.sheet('trade');
+    OstojaBots.choose = v => ({ type: 'accept', player: v.me, offer: v.offers[0].id });
+    const offer = g.s.nextOffer;
+    p.play({ type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { gory: 1 } });
+    await p.run();
+    assert.equal(g.s.offers.find(o => o.id === offer).answers[1].yes, true);
+    assert.equal(p.st.sheet, 'trade');
+    assert.deepEqual(p.faults, []);
+  } finally { OstojaBots.choose = choose; p.end(); }
+}));

@@ -86,17 +86,17 @@
         thief: () => `${W_(p)}<span class="th"><img src="ui/zlodziej.webp" alt=""></span>${e.good && !named && !c.hot() && [p, e.from].includes(me()) ? bunch({ [e.good]: 1 }, p === me() ? '+' : '−') : ''}`, missed: () => `${W_(p)}${ic('klepsydra')}`, won: () => `${W_(p)}<b>${W('won.place', { n: e.place })}</b>`, wish: () => W_(p) + swap(e.give, e.get), accept: () => W_(p) + ic('ptaszek'), refuse: () => W_(p) + ic('krzyzyk'), counter: () => W_(p) + SWAP + '<b>?</b>' }[e.type]?.() ?? '';
     }
     // ---- what stands over the island until a tap (present in app.js): { pic: a picture over the plate, html: what is on the plate, label: the same in words }
-    const message = (x, tap) => c.btn('next', `<span class="pn moves-frame">${x.pic || ''}${x.html}${tap ? `<small class="on_">${W('tap.on')}</small>` : ''}</span>`, 'msg', `${x.label}. ${W('tap.on')}`);
+    const message = (x, tap) => c.btn('next', `<span class="pn ${x.harvest ? 'pn-maly' : 'moves-frame'}">${x.pic || ''}${x.html}${tap ? `<small class="on_">${W('tap.on')}</small>` : ''}</span>`, 'msg', `${x.label}. ${W('tap.on')}`);
     // After a roll: who got what, me first; whoever got nothing is not in the list. No more than what everybody has just seen flying from the fields.
     function dealt(ev) {
       const e = ev.find(x => x.type === 'roll'), { got } = ev.find(x => x.type === 'harvest'), n = got.length, own = !c.hot(), l = got.map((_, i) => own ? (me() + i) % n : i).filter(i => bag(got[i]));
-      return { html: `<div class="ev">${scene(e)}</div><div class="deals">${l.map(i => `<div class="dl${own && i === me() ? ' mine' : ''}${Object.values(got[i] || {}).filter(Boolean).length > 3 ? ' lots' : ''}">${who(i, true)}<span class="gd_">${bunch(got[i], '+')}</span></div>`).join('')}</div>`, label: `${sentence({ ...e, got })}` };
+      return { harvest: true, html: `<div class="ev">${scene(e)}</div><div class="deals">${l.map(i => `<div class="dl${own && i === me() ? ' mine' : ''}${Object.values(got[i] || {}).filter(Boolean).length > 3 ? ' lots' : ''}">${who(i, true)}<span class="gd_">${bunch(got[i], '+')}</span></div>`).join('')}</div>`, label: `${sentence({ ...e, got })}` };
     }
     const prize = e => ({ pic: `<i class="p-aw-a-${e.award} md_"></i>`, html: `<b>${W(`award.${e.award}`)}</b><div class="ev">${who(e.player, true)}</div>`, label: sentence(e) });
     const placed = e => ({ html: `<b>${W('won.place', { n: e.place })}</b><div class="ev">${who(e.player, true)}</div>`, label: sentence(e) });      // the next place is taken, the game goes on
     // One event as rows for the screen: { html, label, mine }; none for what needs words, for what I have just done myself and see anyway, and for what is nobody's business.
     function pictures(e) {
-      const many = c.hot(), p = e.player, mine = !many && p === me(), row = (html, label, mine) => ({ html, label, mine: !!mine, trade: e.type === 'take' });
+      const many = c.hot(), p = e.player, mine = !many && p === me(), row = (html, label, mine) => ({ html, label, mine: !!mine, trade: e.type === 'take', build: e.type === 'build' });
       if (e.type === 'harvest') {
         const l = e.got.flatMap((x, i) => bag(x) ? [[x, i]] : []), own = many ? null : l.find(x => x[1] === me()), rest = l.filter(x => x !== own);
         return [...own ? [row(who(me()) + bunch(own[0], '+'), W('harvest.me', { goods: bag(own[0]) }), true)] : [], ...rest.length ? [row(rest.map(([x, i]) => `<span class="one_">${who(i)}${bunch(x, '+')}</span>`).join(''), rest.map(([x, i]) => `${G().names[i]}: ${bag(x)}`).join('; '))] : []];
@@ -106,7 +106,12 @@
       if (e.type === 'market' && !e.give || ['build', 'undo', 'buy'].includes(e.type) && mine || !['build', 'undo', 'buy', 'bank', 'market', 'take', 'discard', 'award'].includes(e.type)) return [];
       return [row(scene(e), sentence(e), mine || !many && e.type === 'take' && e.from === me())];
     }
-    const feed = l => l?.length ? `<div class="evs moves-frame${l.some(x => x.trade) ? ' moves-parchment' : ''}">${[...l].sort((a, b) => b.mine - a.mine).map(x => `<div class="ev${x.mine ? ' mine' : ''}" role="img" aria-label="${x.label}">${x.html}</div>`).join('')}</div>` : '';
+    const eventRow = x => `<div class="ev${x.mine ? ' mine' : ''}" role="img" aria-label="${x.label}">${x.html}</div>`;
+    const buildNotice = x => c.btn(`buildnotice:${x.id}`, eventRow(x), 'build-note moves-frame', `${x.label}. ${W('close')}`);
+    function feed(l) {
+      const rows = l?.filter(x => !x.build);
+      return rows?.length ? `<div class="evs moves-frame${rows.some(x => x.trade) ? ' moves-parchment' : ''}">${rows.sort((a, b) => b.mine - a.mine).map(eventRow).join('')}</div>` : '';
+    }
     const harvestKeys = new WeakMap(); let harvestNumber = 0, selectedHarvest = null, returnHarvest = null;
     const moveFor = raw => R.heard(G().s, raw, G().veil ? -1 : me());
     const hasHarvest = e => Array.isArray(e?.got) && e.got.some(goods => !!bag(goods));
@@ -201,6 +206,6 @@
       island() { st.sheet = null; st.screen = 'game'; G().mode = G().port = null; G().say = ''; setTimeout(() => c.view()?.whole()); }, toresult() { st.sheet = null; st.screen = 'result'; },
     };
     const end = () => { clearTimeout(beat); const l = lock; lock = null; st.screen = ''; l?.release().catch(() => {}); chip?.remove?.(); };
-    return { sheets: { market, moves }, actions, day, left, clock, late, overdue, why, place, undo, undoable, log, keep, awake, after, end, bag, pictures, feed, message, dealt, prize, placed, further, ballot, sentence, syncHarvest, closemoveharvest };
+    return { sheets: { market, moves }, actions, day, left, clock, late, overdue, why, place, undo, undoable, log, keep, awake, after, end, bag, pictures, feed, message, buildNotice, dealt, prize, placed, further, ballot, sentence, syncHarvest, closemoveharvest };
   };
 })(globalThis);

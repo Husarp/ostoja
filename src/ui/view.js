@@ -135,7 +135,7 @@
     function arrive(out, want, s) {      // the finished island takes the place of the old one in one go
       zero(...soft); drop(); s0 = s; painted = want; land = out.land; bright = out.bright; out.dark.style.opacity = want.simple ? 1 : .62; bright.style.display = want.simple ? 'none' : ''; soft = [out.dark, bright, land]; world.replaceChildren(...soft, under, sharp);
       sized(out.lamps.width, out.lamps.height, lights).getContext('2d').drawImage(out.lamps, 0, 0); zero(out.lamps); dim([world, top, lit, land]); for (const e of [lights, ...soft.slice(0, 2)]) { e.style.width = `${e.width * 2 / s}px`; e.style.height = `${e.height * 2 / s}px`; }      // half as large, to the pixel
-      box.classList.toggle('v-new', false); V.time(hour); go(); setTimeout(() => { if (!signal?.aborted) whole(); }, 300).unref?.();
+      box.classList.toggle('v-new', false); box.classList.toggle('fixed-numbers', !!want.fixedNumbers); sizes(); V.time(hour); go(); setTimeout(() => { if (!signal?.aborted) whole(); }, 300).unref?.();
     }
     // ---- a new house or road: only the ground around it is drawn again, nothing farther off changes
     function around(list) {      // the rectangles of the picture that pieces can change, on whole and even canvas pixels (the lights are half as large)
@@ -167,13 +167,32 @@
       if (!F || signal?.aborted) return;
       const full = !painted || rest(painted) !== rest(spec), job = work.job;
       if (job) { if (job.kind === 'paint' ? rest(job.want) === rest(spec) : !full) return; work.stop(); }
-      const want = spec;
+      const want = spec, speed = buildSpeed;
+      buildSpeed = null;
+      if (!full && P && changed(painted, want).length) {
+        const added = only(want, painted);
+        if (added.length && P.play(added, only(painted, want), speed)) {
+          call(speed?.visit, added);
+          for (const [id, c] of [...tiles]) if (c.stale) drop(id);
+          painted = want;
+          release();
+          later(0);
+          return;
+        }
+      }
+      if (P?.busy && (full || changed(painted, want).length)) {
+        V.back();
+        const waiting = P.stop();
+        if (painted) painted = less(painted, waiting);
+      }
       if (full && desk().waiting) return desk().when(go); if (full && want.simple && !easyIn && !desk().ready) return void loadEasy().then(go);
       if (full) { cuts.stop(); const s = sharpness(F), now = bare(want), had = painted ? null : taken(now, s); work.run('paint', had?.steps ?? OstojaEasel.whole(now, V.W, F, dressed(now, art), s), out => arrive(out, had?.want ?? want, s), had?.want ?? want, had ? had.far : ask('whole', { want: now, W: V.W, F, s })); return release(); }
       const pieces = changed(painted, want); if (pieces.length) { if (!desk().ready || cuts.job?.left) cuts.stop(); const rects = around(pieces), o = { want: bare(want), W: V.W, F, s: s0, rects }; return work.run('patch', OstojaEasel.patches(o.want, V.W, F, dressed(o.want, art), s0, rects), made => mend(rects, Object.values(made), want), want, ask('patches', o)); }      // a long row of sharp pieces would keep the new ground waiting
       release(); later(0);
     }
-    const stale = () => [...tiles.values()].some(c => c.stale), release = () => { if (held !== null && work.job?.kind !== 'patch' && !stale()) { top.innerHTML = held; held = null; sizes(); } };
+    let lastSigns = null;
+    const putSigns = html => { if (html !== lastSigns) { lastSigns = html; top.innerHTML = html; sizes(); } };
+    const stale = () => [...tiles.values()].some(c => c.stale), release = () => { if (held !== null && work.job?.kind !== 'patch' && !stale()) { putSigns(held); held = null; } };
     // ---- sharper pieces for closer zooms, one at a time. Here they are drawn only while the view stands still; the Worker draws them under a moving finger too, and in quiet moments those around the screen and, from far, those of the double tap
     let shown = 0;      // the sharpness of the pieces on the screen now, 0: the whole picture is enough
     const base = () => { const s = (near?.() ?? 126 / V.W) * dpr() * scale, w = s * V.W; return Math.min(w > 360 && w < 424 ? 360 / V.W : s, Math.sqrt(FLOOR / (F.w * F.h))); }, level = (z = V.z) => { const need = z * dpr() * scale; if (!F || need <= s0 * (light() ? 1.05 : 1.3)) return 0; let s = base(); while (s < need * .85) s *= 1.3; return Math.min(s, 800 / V.W); };      // canvas pixels for one picture pixel, in few steps; the first one is that of the double tap
@@ -242,30 +261,74 @@
     // to another place at once, or gliding there (after a tap); a finger on the screen ends the glide
     let ticking = false; const watch = () => { if (ticking || !meter || !root.requestAnimationFrame) return; ticking = true; let last = 0; const go = t => { if (last && painted && !root.document?.hidden) meter?.frame(t - last); last = t; if ((at.size || goal || P?.busy) && !signal?.aborted) root.requestAnimationFrame(go); else ticking = false; }; root.requestAnimationFrame(go); };      // counts the frames while something moves
     const lighter = () => { if (!F) return; if (!!spec.simple !== simple()) V.set(map); cover(); later(0); }; views.add(lighter); signal?.addEventListener('abort', () => views.delete(lighter)); V.shown = () => { if (F) lighter(); };      // the island is on the screen again: while it was hidden nothing was measured or drawn
-    let goal = null, flight = 0; const halt = () => { if (goal) root.cancelAnimationFrame?.(flight); goal = null; };
-    function travel(to, glide, trek) {      // glide: true, or how many milliseconds; trek: this is a visit (below), then what comes after; every other way there ends the visit
-      halt(); if (!trek) trip = null; const there = () => { renew(); trek?.(); }; if (!glide || !root.requestAnimationFrame || root.document.hidden || root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { Object.assign(V, to); return there(); }
+    let goal = null, flight = 0, trip = null, free = 0, visitTimer = 0;
+    const halt = () => { if (goal) root.cancelAnimationFrame?.(flight); goal = null; };
+    const stopVisit = () => { clearTimeout(visitTimer); trip = null; };
+    const motion = () => root.requestAnimationFrame && !root.document.hidden && !root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    function travel(to, glide, trek) {      // trek completes a leg of a visit; other travel ends the visit
+      halt(); if (!trek) stopVisit();
+      const there = () => { renew(); trek?.(); };
+      if (!glide || !motion()) { Object.assign(V, to); return there(); }
       const from = { x: V.x, y: V.y, z: V.z }, start = performance.now(), same = Math.abs(to.z / from.z - 1) < 1e-6; goal = to; later(0); watch();
-      const step = () => { const t = Math.min(1, (performance.now() - start) / (glide === true ? 280 : glide)), e = !trek ? 1 - (1 - t) ** 3 : t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, z = from.z * (to.z / from.z) ** e, k = same ? e : (z - from.z) / (to.z - from.z); if (t === 1) { goal = null; Object.assign(V, to); return there(); } V.z = z; V.x = from.x + (to.x - from.x) * k; V.y = from.y + (to.y - from.y) * k; apply(); cover(); flight = root.requestAnimationFrame(step); };
+      const step = () => {
+        if (goal !== to || signal?.aborted) return;
+        if (trek && !motion()) { halt(); stopVisit(); return; }
+        const t = Math.min(1, (performance.now() - start) / (glide === true ? 280 : glide)), e = !trek ? 1 - (1 - t) ** 3 : t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, z = from.z * (to.z / from.z) ** e, k = same ? e : (z - from.z) / (to.z - from.z);
+        if (t === 1) { goal = null; Object.assign(V, to); return there(); }
+        V.z = z; V.x = from.x + (to.x - from.x) * k; V.y = from.y + (to.y - from.y) * k; apply(); cover(); flight = root.requestAnimationFrame(step);
+      };
       flight = root.requestAnimationFrame(step);
     }
-    // ---- the visit: when somebody places a village or a town, the map glides there, a little closer, it is built before one's eyes, and the map glides back. Nothing else ever moves it by itself, a road neither: there are too many of them.
-    // trip: { home, line: the pieces still to be seen, there: the one that may begin, z, ms, stay, low: further down, a message lies above }. A finger ends it and keeps the place; V.back(): the player does something else, so the map goes back to where it was
-    let trip = null, free = 0; const at0 = (p, z, low) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(...p), [x, y] = bound({ x: bw / 2 - u * z, y: s.top + (bh - s.top - s.bottom) * (low ? .78 : .55) - v * z, z }); return { x, y, z }; };
-    function visit() {      // to the first piece in line, or home after the last one
-      const t = trip; if (!t) return; const next = t.line[0]; if (!next) return void setTimeout(() => { if (trip === t && !t.line.length) { t.there = null; travel(t.home, t.ms, () => { if (trip === t) trip = null; }); } }, t.stay).unref?.();
-      const p = OstojaBoard.stand(spec.cells, next.one), to = at0(p, t.z, t.low), begin = () => { if (trip !== t) return; t.there = next; if (t.still) setTimeout(() => seenOff(next), 1100).unref?.(); }; if (Math.hypot(to.x - V.x, to.y - V.y) < 1 && Math.abs(to.z - V.z) < 1e-6) begin(); else travel(to, t.ms, begin);
+    // Houses wait for their turn and for the camera to arrive. Roads keep playing independently.
+    const at0 = (p, z, low) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(...p), [x, y] = bound({ x: bw / 2 - u * z, y: s.top + (bh - s.top - s.bottom) * (low ? .78 : .55) - v * z, z }); return { x, y, z }; };
+    function visit() {
+      const t = trip, next = t.line[0];
+      clearTimeout(visitTimer);
+      t.there = null;
+      if (!next) {
+        visitTimer = setTimeout(() => { if (trip === t) travel(t.home, t.ms, stopVisit); }, t.stay);
+        visitTimer.unref?.();
+        return;
+      }
+      const p = OstojaBoard.stand(spec.cells, next.one), to = at0(p, t.z, t.low);
+      const begin = () => { if (trip === t && t.line[0] === next) t.there = next; };
+      if (Math.hypot(to.x - V.x, to.y - V.y) < 1 && Math.abs(to.z - V.z) < 1e-6) { halt(); begin(); }
+      else travel(to, t.ms, begin);
     }
-    const seenOff = o => { if (trip?.line.includes(o)) { trip.line.splice(trip.line.indexOf(o), 1); if (trip.there === o) visit(); } };
-    function call(how, added, there) {      // new pieces are on their way (V.set): how(team, kind) -> { ms, stay, own, low, still } if this piece may be visited now, else nothing. there: nothing moves on this phone (still), they stand already: the map jumps to them and back
-      for (const o of there ? added.map(one => ({ one })) : P.list) { if (!['wies', 'miasto'].includes(o.one.kind) || !added.includes(o.one)) continue;
-        const h = how?.(o.one.team, o.one.kind); if (!h || !h.still !== !there || at.size || !h.own && performance.now() < free) continue; if (trip) { trip.line.push(o); if (trip.line.length === 1) visit(); continue; }
-        const [bw, bh] = size(), s = rim(), [u, v] = bent(...OstojaBoard.stand(spec.cells, o.one)), x = V.x + u * V.z, y = V.y + v * V.z, z = Math.max(V.z, .85 * (near?.() ?? 126 / V.W)); if (V.z > z * (h.own ? .8 : .95) && x > 60 && x < bw - 60 && y > s.top + 90 && y < bh - s.bottom - 40) continue;      // it can be seen well from here
-        trip = { home: goal ? { ...goal } : { x: V.x, y: V.y, z: V.z }, line: [o], there: null, z, ...h }; visit();      // on its way somewhere already: that is where the map belongs
+    const seenOff = o => {
+      const i = trip?.line.indexOf(o) ?? -1;
+      if (i < 0) return;
+      trip.line.splice(i, 1);
+      if (i === 0) { halt(); visit(); }
+    };
+    function call(how, added) {
+      if (!how || !motion() || at.size) return;
+      for (const o of P.list) {
+        if (!['wies', 'miasto'].includes(o.one.kind) || !added.includes(o.one)) continue;
+        const h = how(o.one.team, o.one.kind);
+        if (!h || !h.own && performance.now() < free) continue;
+        if (!trip) {
+          const home = goal ? { ...goal } : { x: V.x, y: V.y, z: V.z };
+          trip = { home, line: [], there: null, z: Math.max(home.z, .85 * (near?.() ?? 126 / V.W)) };
+        }
+        trip.line.push(o);
+        if (trip.line.length === 1) { Object.assign(trip, h); visit(); }
       }
     }
-    V.back = () => { if (trip) travel(trip.home, true); }; Object.defineProperty(V, 'visiting', { get: () => !!trip });
-    let least = ''; const sizes = () => { const step = at.size > 1 || goal ? 1.16 : 1.05, k = V.W * V.z, n = (spec?.steady === false ? 20 : Math.max(20, Math.min(28, .6 * k))) / 17 / V.z, now = L && n < V.W * .33 / 17 * L.small(-1e9) ** .8 ? 0 : step ** Math.ceil(Math.log(n) / Math.log(step)); if (now !== least) top.style.setProperty?.('--nf', least = now); for (const e of top.children) if (!e.classList.contains('num')) e.style.setProperty('--iz', 1 / V.z); };      // signs that keep their size; the numbers grow with the island, and there are many of them; seen from far they stop shrinking at 28 points across (as far as the fields leave them room; switched off in the settings: at 20) (--nf), in steps of a twentieth (while the view moves larger ones), and from nearer it is 0: a new one makes the browser work out and paint every number again
+    V.back = (glide = true) => { if (trip) travel(trip.home, glide); };
+    Object.defineProperty(V, 'visiting', { get: () => !!trip });
+    let least = '', fixedScale = '';
+    function sizes() {
+      // Fixed discs cancel both the map transform and any scale on the view itself.
+      if (painted?.fixedNumbers) {
+        const fixed = 1 / (V.z * scale);
+        if (fixed !== fixedScale) top.style.setProperty('--fixed-number-scale', fixedScale = fixed);
+      } else {
+        // The usual distant labels have a minimum size, rounded into steps to avoid repainting every frame.
+        const step = at.size > 1 || goal ? 1.16 : 1.05, k = V.W * V.z, n = (spec?.steady === false ? 20 : Math.max(20, Math.min(28, .6 * k))) / 17 / V.z, now = L && n < V.W * .33 / 17 * L.small(-1e9) ** .8 ? 0 : step ** Math.ceil(Math.log(n) / Math.log(step)); if (now !== least) top.style.setProperty?.('--nf', least = now);
+      }
+      for (const e of top.children) if (!e.classList.contains('num')) e.style.setProperty('--iz', 1 / V.z);
+    }
     const apply = () => {      // island, water, hills, sky: one picture, they move and grow together
       if (!F) return; const [bw, bh] = size(), k = V.W * V.z, B = F.box, t = `translate(${V.x}px,${V.y}px) scale(${V.z})`;
       world.style.transform = top.style.transform = lights.style.transform = lit.style.transform = t; sizes(); box.style.backgroundSize = `${1000 * V.z}px auto`; box.style.backgroundPosition = `${V.x}px ${V.y}px`; box.classList.toggle('far', k < 74); box.classList.toggle('tiny', k < 58);
@@ -303,7 +366,7 @@
         c.style.transition = ms && way < 90 ? `transform ${ms}ms steps(${Math.max(1, Math.ceil(way * 2))}),opacity ${ms}ms linear` : 'none'; c.style.transform = `translate(${(x - c.r).toFixed(2)}px,${(y - c.r).toFixed(2)}px)`; c.style.opacity = seen.toFixed(3); c.style.visibility = seen ? '' : 'hidden'; }
     }
     const drift = setInterval(() => { if (!at.size && far > 4 && !skies.job && !aloft && performance.now() - skyAt >= (simple() ? 60_000 : light() ? 7000 : 0)) paintSky(); }, 2500); drift.unref?.();      // the clouds drift
-    signal?.addEventListener('abort', () => { P?.stop(); clearInterval(drift); clearTimeout(slow); halt(); clearTimeout(timer); clearTimeout(late); clearTimeout(fading); work.stop(); cuts.stop(); skies.stop(); drop(); air = null; zero(...soft, lights, heaven, sun, moon, front, glint); });
+    signal?.addEventListener('abort', () => { P?.stop(); clearInterval(drift); clearTimeout(slow); halt(); stopVisit(); clearTimeout(timer); clearTimeout(late); clearTimeout(fading); work.stop(); cuts.stop(); skies.stop(); drop(); air = null; zero(...soft, lights, heaven, sun, moon, front, glint); });
     let shone = null, lit0 = null, told = 0;      // the hour and the picture that have their light already: most calls change nothing; lit0: the light that lies on the island, that of the last call
     V.time = h => {
       if (shone && shone[0] === h && shone[1] === air && shone[2] === bright) return; const jump = !lit0 || lit0.bright !== bright || Math.abs(h - hour) > .25;
@@ -314,18 +377,15 @@
       if (!jump && (simple() || far <= 4 || performance.now() - skyAt < 2400)) { skyLate = !simple() || far <= 4; shone = [h, air, bright]; return; }      // no sky on the screen, or it has just been painted: the next drift takes the hour along
       shone = paintSky() ? [h, air, bright] : null;
     };
-    let slow = 0; V.set = (next, speed) => {      // a changed map keeps the place we look at; speed(team): how fast a new piece of this player arrives, 0 or nothing: it simply stands there
+    let slow = 0, buildSpeed = null; V.set = (next, speed) => {      // a changed map keeps the place we look at; speed(team): how fast a new piece of this player arrives, 0 or nothing: it simply stands there
       const old = map, was = spec; map = next; V.W = fieldOf(map.cells.length);
       box.style.setProperty('--ns', V.W * .33 / 17); spec = { ...LOOK, ...map, simple: simple() }; F = OstojaBoard.frame(spec, V.W); spec.half = F.half; L = OstojaBoard.lens(spec, V.W, F.ox, F.oy, F.w, F.h, map.cells);
       const fresh = !old || (old.cells !== map.cells && JSON.stringify(old.cells) !== JSON.stringify(map.cells));
       if (!fresh && !changed(was, spec).length && rest(was) === rest(spec)) spec = was;      // nothing new: what is being drawn goes on
       if (fresh) {      // another island: the old one goes at once, calm sea under the sky until the new one is complete
-        clearTimeout(slow); slow = setTimeout(() => { if (!painted && !root.document?.hidden) meter?.loaded(9000); }, 8000); slow.unref?.(); work.stop(); cuts.stop(); drop(); halt(); trip = null; V.glow([]); V.glow([], true); zero(...soft, lights); soft = []; land = bright = undefined; painted = held = null; world.replaceChildren(under, sharp); box.classList.toggle('v-new', true); dim([world, top, lit, lights]); makeSky();
+        clearTimeout(slow); slow = setTimeout(() => { if (!painted && !root.document?.hidden) meter?.loaded(9000); }, 8000); slow.unref?.(); work.stop(); cuts.stop(); drop(); halt(); stopVisit(); P?.stop(); buildSpeed = null; V.glow([]); V.glow([], true); zero(...soft, lights); soft = []; land = bright = undefined; painted = held = null; world.replaceChildren(under, sharp); box.classList.toggle('v-new', true); dim([world, top, lit, lights]); makeSky();
       }
-      if (P && (fresh || rest(was) !== rest(spec) || changed(was, spec).length)) {
-        const added = fresh ? [] : only(spec, was); if (!fresh && rest(was) === rest(spec) && painted && work.job?.kind !== 'paint' && work.job?.kind !== 'patch' && P.play(added, only(was, spec), speed)) { call(speed?.visit, added); work.stop(); for (const [id, c] of [...tiles]) if (c.stale) drop(id); painted = spec; release(); }      // the new pieces arrive one by one
-        else { V.back(); const l = P.stop(); if (painted) painted = less(painted, l); if (added.length) call(speed?.visit, added, true); }      // or everything on its way is simply there, drawn with the rest
-      }
+      if (!fresh && spec !== was) buildSpeed = rest(was) === rest(spec) ? speed : null;
       if (fresh) V.whole(); else apply(); V.time(hour); go();
     };
     // for tests and tools: is something still being drawn; flush(): draw it all now
@@ -334,8 +394,8 @@
     let wide = 0; V.whole = glide => { if (!F) return; const [bw, bh] = size(), s = rim(), B = F.box, z = fit(), [x, y] = bound({ x: (bw - (F.reach[0] + F.reach[2]) * z) / 2, y: s.top + (bh - s.top - s.bottom) / 2 - (B[1] + B[3] - V.W * .5) / 2 * z + 8, z }); wide = bw; travel({ x, y, z }, glide); };
     V.look = (px, py, z = V.z, glide) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(px, py), [x, y] = bound({ x: bw / 2 - u * z, y: s.top + (bh - s.top - s.bottom) / 2 - v * z, z }); travel({ x, y, z }, glide); };
     V.show = (x, y) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(x, y), px = V.x + u * V.z, py = V.y + v * V.z, dx = Math.max(95 - px, 0) + Math.min(bw - 95 - px, 0), dy = Math.max(s.top + 160 - py, 0) + Math.min(bh - s.bottom - 40 - py, 0); if (dx || dy) travel({ x: V.x + dx, y: V.y + dy, z: V.z }, true); };      // something the player has just tapped slides out from under the edge, no farther than needed
-    V.zoom = (k, px, py) => { if (!F) return; const [bw, bh] = size(); px ??= bw / 2; py ??= bh / 2; halt(); trip = null; move(() => { const z = Math.min(closest(), Math.max(Math.min(fit(), 46 / V.W), V.z * k)), f = z / V.z; V.x = px - (px - V.x) * f; V.y = py - (py - V.y) * f; V.z = z; }); };
-    V.signs = html => { if (work.job?.kind === 'patch' || stale()) held = html; else { held = null; top.innerHTML = html; sizes(); } };      // a sign that made way for a piece stays until the piece is there
+    V.zoom = (k, px, py) => { if (!F) return; const [bw, bh] = size(); px ??= bw / 2; py ??= bh / 2; halt(); stopVisit(); free = performance.now() + 1200; move(() => { const z = Math.min(closest(), Math.max(Math.min(fit(), 46 / V.W), V.z * k)), f = z / V.z; V.x = px - (px - V.x) * f; V.y = py - (py - V.y) * f; V.z = z; }); };
+    V.signs = html => { if (work.job?.kind === 'patch' || stale()) held = html; else { held = null; putSigns(html); } };      // a sign that made way for a piece stays until the piece is there
     // --k: how large a thing standing there is; --m: how a shape lying there is turned and pressed
     V.pos = (x, y) => { const [X, Y] = lay(x, y), [u, v] = L.to(X, Y), a = L.to(X + 1, Y), b = L.to(X, Y + 1); return `left:${u.toFixed(2)}px;top:${v.toFixed(2)}px;--k:${(L.small(Y) ** .8).toFixed(3)};--m:matrix(${[a[0] - u, a[1] - v, b[0] - u, b[1] - v].map(n => n.toFixed(4))},0,0)`; };
     V.tall = y => Math.min(1.7, Math.max(1, (1 / L.steep(F.oy + y * V.W)) ** .8));      // how much a harbour there is raised, as src/board.js paints it (rise)
@@ -352,13 +412,14 @@
     // ---- fingers and mouse
     V.held = () => at.size > 0;      // a finger is on the island
     let moved = 0, gap = 0, start = null, down = 0; const spot = e => { const r = kept?.r || box.getBoundingClientRect(); if (!kept) size(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
-    box.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; try { box.setPointerCapture(e.pointerId); } catch { /* finger already gone */ } halt(); trip = null; kept = null; kept = { size: size(), rim: safe(), r: box.getBoundingClientRect() }; if (!at.size) grip = performance.now(); at.set(e.pointerId, spot(e)); if (!desk().ready) clearTimeout(timer); if (!desk().ready) { cuts.stop(); for (const [id, c] of [...tiles]) if (c.stale) drop(id); } release(); if (at.size === 1) { moved = 0; down = performance.now(); start = spot(e); } gap = 0; });      // a moving finger is not held up by sharp pieces
+    box.addEventListener('pointerdown', e => { halt(); stopVisit(); if (e.target.closest('button')) { free = performance.now() + 450; return; } try { box.setPointerCapture(e.pointerId); } catch { /* finger already gone */ } kept = null; kept = { size: size(), rim: safe(), r: box.getBoundingClientRect() }; if (!at.size) grip = performance.now(); at.set(e.pointerId, spot(e)); if (!desk().ready) clearTimeout(timer); if (!desk().ready) { cuts.stop(); for (const [id, c] of [...tiles]) if (c.stale) drop(id); } release(); if (at.size === 1) { moved = 0; down = performance.now(); start = spot(e); } gap = 0; });      // a moving finger is not held up by sharp pieces
     box.addEventListener('pointermove', e => { const p = at.get(e.pointerId); if (!p) return; const n = spot(e); if (at.size === 1) { moved = Math.max(moved, Math.hypot(n[0] - start[0], n[1] - start[1])); if (moved > 7) watch(), move(() => { V.x += n[0] - p[0]; V.y += n[1] - p[1]; }); at.set(e.pointerId, n); } else { moved = 99; watch(); at.set(e.pointerId, n); const [a, b] = [...at.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) V.zoom(d / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = d; } });
     const up = e => {
       if (!at.delete(e.pointerId)) return; free = performance.now() + (moved > 7 ? 1200 : 450); gap = 0; const n = spot(e); if (F && at.size === 1) sizes(); if (!at.size) { kept = null; cover(); } later(at.size || !desk().ready ? 150 : 0); if (e.type !== 'pointerup' || at.size || moved > (performance.now() - down < 300 ? 16 : 7) || !F) return;      // a quick tap whose finger rolls a little is still a tap
       const [x, y] = n, [X, Y] = L.from((x - V.x) / V.z, (y - V.y) / V.z); tap((X - F.ox) / V.W, (Y - F.oy) / V.W, V.W * V.z * L.small(Y));      // back through the lens; how large a field is there
     };
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); box.addEventListener('wheel', e => { e.preventDefault(); V.zoom(Math.exp(-e.deltaY * .0015), ...spot(e)); }, { passive: false });
+    root.document?.addEventListener?.('visibilitychange', () => { if (root.document.hidden && trip) { halt(); stopVisit(); } }, { signal });
     root.addEventListener('resize', () => { if (!map || !box.offsetWidth) return; kept = null; if (box.offsetWidth !== wide) V.whole(); else apply(); }, { signal }); return V;      // a turned phone shows the whole island; bars that come and go at the top or bottom move nothing
   }
   const rest = ms => { calm = ms ? performance.now() + ms : 0; };

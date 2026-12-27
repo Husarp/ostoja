@@ -3,10 +3,11 @@
 .ost .v-far{right:auto;top:0;transform-origin:0 0;will-change:transform}
 .ost .v-lit{left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none;mix-blend-mode:color-dodge}.ost .v-lit canvas{position:absolute;animation:ost-shine 1.6s ease-in-out both}@keyframes ost-shine{0%,100%{opacity:0}30%,60%{opacity:1}}.ost .v-lit canvas.stay{animation:none;opacity:.8}      /* the fields that pay; stay: while the window with my harvest is open */
 .ost .num{transform:translate(-50%,-50%) scale(max(var(--ns)*var(--k,1),var(--nf,0)))}
+.ost .view.fixed-numbers:not(.v-new) .num{visibility:visible;width:22px;height:20px;font-size:14px;transform:translate(-50%,-50%) scale(var(--fixed-number-scale,1))}.ost .view.fixed-numbers .num.hot{color:#e01f10}
 .ost .man{transform-origin:50% 94%;transform:translate(-50%,-94%) scale(var(--k,1))}
 .ost img.ghost{transform-origin:50% 100%;transform:translate(-50%,-100%) scale(var(--k,1))}.ost .ghost.quay{filter:drop-shadow(0 0 6px #fff);transform-origin:0 0;transform:var(--m,) scaleY(var(--v,1)) var(--at)}      /* a harbour lies on the ground: turned, pressed and raised as the painted one (.dock is the bar of buttons, not this) */
 .ost .ghost.quay img{display:block;width:100%}
 .ost img.ghost.at{transform-origin:0 0;transform:scale(var(--k,1)) var(--at)}
 .ost .hexa{transform-origin:0 0;transform:var(--m,) translate(-50%,-50%)}
-.ost .v-new>.v-top,.ost .v-new>.v-lights{visibility:hidden}      /* a new island: its signs and windows wait for it */
+.ost .v-new>.v-top,.ost .v-new>.v-lights,.ost .view.v-new .num{visibility:hidden}      /* a new island: its signs and windows wait for it */
 @keyframes v-in{from{opacity:0}}@keyframes v-out{to{opacity:0}}      /* from the plain island to its detailed pieces and back */

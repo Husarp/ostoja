@@ -29,6 +29,17 @@ function playOn(h, ids, { until = () => false, each = () => {} } = {}) {
   }
 }
 
+test('515: the room validates the number choice and uses the same seeded map as solo', () => {
+  const h = table();
+  h.join('Kuba');
+  assert.equal(h.say(1, 'set', { set: { numbers: 'anything' } }).why, 'bad');
+  const set = { seed: 67, size: 'srednia', shape: 'laguna', deal: 'rowny', numbers: 'losowe' };
+  assert.equal(h.say(1, 'set', { set }).t, 'ok');
+  assert.equal(h.last(1, 'room').set.numbers, 'losowe');
+  assert.equal(h.say(1, 'start').t, 'ok');
+  const { back, ...map } = h.room.data.state.map;
+  assert.deepEqual(map, OstojaMap.make(set));
+});
 test('153: everybody has a colour of their own; a taken one stays closed, a bot makes room, one that is given up is free again', () => {
   const h = table(), b = h.join('Kuba'), hues = () => h.last(1, 'room').seats.map(s => s.hue ?? null).slice(0, 4); assert.deepEqual(hues(), [0, 1, null, null]); const at = id => h.last(1, 'room').seats.find(s => s.who === id).hue;
   assert.equal(h.say(b, 'hue', { hue: 0 }).why, 'hue', 'the host has it'); for (const hue of [Room.HUES, -1, 1.5, '2', null, undefined]) assert.equal(h.say(b, 'hue', { hue }).why, 'bad');
@@ -263,7 +274,7 @@ const set = (h, more) => { h.room.data.state = { ...h.room.data.state, ...more }
 const send = (h, id, move) => { h.t += 300; return h.say(id, 'move', { move }); };
 
 test('new rooms: tale cards and awards on, both can be switched off', () => {
-  const h = table(); assert.deepEqual([h.room.data.set.tales, h.room.data.set.awards, h.room.data.v], [true, true, 7]); assert.equal(h.say(1, 'set', { set: { tales: false, awards: false } }).t, 'ok'); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); const s = h.room.data.state; assert.ok(!('deck' in s) && !('awards' in s)); assert.deepEqual(s.rolls, []);
+  const h = table(); assert.deepEqual([h.room.data.set.tales, h.room.data.set.awards, h.room.data.v], [true, true, 8]); assert.equal(h.say(1, 'set', { set: { tales: false, awards: false } }).t, 'ok'); h.say(1, 'seat', { seat: 1, bot: 1 }); h.say(1, 'start'); const s = h.room.data.state; assert.ok(!('deck' in s) && !('awards' in s)); assert.deepEqual(s.rolls, []);
 });
 
 test('new rooms: thief and knights are paused, a room can still be set to have them', () => {
@@ -404,6 +415,22 @@ test('341: the host chooses the pace of the bots; what gives people their time s
   assert.deepEqual([undefined, 'szybkie', 'bardzo'].map(pauses), [[T.show, T.pause, T.show], [T.show, 630, 1600], [T.show, 315, 800]]);
   const h = table(), b = h.join('B'); assert.equal(h.say(1, 'set', { set: { pace: 'zaraz' } }).why, 'bad'); assert.equal(h.say(b, 'set', { set: { pace: 'bardzo' } }).why, 'host'); assert.equal(h.say(1, 'set', { set: { pace: 'bardzo' } }).t, 'ok'); assert.equal(h.last(b, 'room').set.pace, 'bardzo');
   const o = { id: 7 }; assert.ok(Room.muse(o, 1, false, T, .35) <= T.glance[1] * .35); assert.equal(Room.muse(o, 1, true, T, .35), Room.muse(o, 1, true));
+});
+
+test('532: openings in rooms leave time to watch consecutive bot villages at every pace', () => {
+  for (const pace of ['spokojne', 'szybkie', 'bardzo']) {
+    const h = table(), ids = h.game(1, 3, { pace }), villages = [];
+    let lastVillage = 0;
+    playOn(h, ids, { until: s => s.phase !== 'start', each() {
+      const d = h.room.data, move = d.state.last[0];
+      if (move?.type !== 'build' || move.kind !== 'wies') return;
+      if (d.seats[move.player].bot === undefined) { lastVillage = 0; return; }
+      if (lastVillage) villages.push(h.t - lastVillage);
+      lastVillage = h.t;
+    } });
+    assert.ok(villages.length);
+    assert.ok(villages.every(ms => ms >= 2500 && ms <= 4000), `${pace}: ${villages}`);
+  }
 });
 
 // ---- PLAN 283: whoever comes with the code waits at the door

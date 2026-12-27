@@ -4,6 +4,7 @@ const quiet = canvas => new Proxy({ canvas }, { get: (t, k) => k in t ? t[k] : /
 const node = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, children: [], on: {}, width: 300, height: 150, innerHTML: '', offsetWidth: 314, offsetHeight: 620, getContext() { return this.g ??= quiet(this); }, addEventListener(k, f) { this.on[k] = f; }, append(...c) { for (const x of c) { x.parent = this; this.children.push(x); } }, appendChild() {}, replaceChildren(...c) { this.children = []; this.append(...c); }, insertBefore(c) { (this.put ??= []).push(c); }, remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); }, setPointerCapture() {}, querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 0 }), contains: () => true, get firstChild() { return this.children[0]; } });
 for (const n of [1, 2, 3]) for (const t of '012345l') OSTOJA_PARTS[`wies${n}-${t}`] = [136, 90];      // the village of round 39
 await import('./save.js'); await import('./app.js'); const R = OstojaRules, M = OstojaMoves, B = OstojaBoard, art = Object.fromEntries(Object.entries(OSTOJA_PARTS).map(([name, [width, height]]) => [name, { name, width, height }]));
+Object.assign(globalThis, { document: { createElement: node }, devicePixelRatio: 2.625 }); const heard = {}; globalThis.addEventListener = (k, f) => { heard[k] = f; }; await import('./easel.js'); delete globalThis.OstojaView; await import('./view.js'); const real = globalThis.OstojaView;
 // ---- the app over a view that notes every call
 let view; const noted = { create: (box, _, o) => { const calls = []; view = { calls, W: 125, z: 1, x: 0, y: 0, html: '', lit: [], tap: o.tap, set() {}, time() {}, signs(h) { this.html = h; }, glow(c) { this.lit.push(c); }, pos: (x, y) => `left:${x}px;top:${y}px`, along: () => ({ x: 40, y: 50, angle: 30, length: 100 }) }; for (const k of ['whole', 'look', 'show', 'zoom']) view[k] = (...a) => calls.push([k, ...a]); return view; } };
 function table(o = {}) { globalThis.OstojaView = noted; const el = node(), kids = Array.from({ length: 5 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { ...o, log: { report: (k, e) => faults.push(e), step() {} } }); Object.assign(a.st.set, { seed: 25, size: 'duza', shape: 'losowa' }); return { a, st: a.st, DO: a.DO, faults, see() { a.draw(); return kids.map(k => k.innerHTML).join(''); } }; }
@@ -16,6 +17,36 @@ test('1: a harbour shows its trade during the first placement too, and what was 
   view.tap(far.x + .1, far.y, 100); assert.equal(g.port, null, 'the next tap on a place closes the bubble'); assert.equal(g.mode.at, far);
   const end = g.mode.places.find(q => Math.hypot(q.x - ends[0][0], q.y - ends[0][1]) < .05); if (end) { view.tap(end.x, end.y, 100); assert.equal(g.mode.at, end, 'a free place comes first where the finger is on it'); assert.equal(g.port, null); }
   g.mode = { kind: 'droga', at: null, places: g.mode.places.slice(0, 0) }; view.tap(x, y, 100); assert.equal(g.port, port, 'also while a road is being placed'); assert.deepEqual(p.faults, []);
+});
+
+test('536: a tap-only port fades after five idle seconds; a new choice and permanent signs keep their own timing', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const p = table(); p.a.begin(false); p.a.draw();
+  const g = p.st.game, [first, second] = g.map.ports, tap = port => {
+    const [x, y] = portAt(port), step = OstojaMap.STEP[port.e];
+    view.tap(x, y - (step[1] < 0 ? .06 * step[1] : 0) - .05, 100);
+  };
+  g.mode = { kind: 'droga', at: null, places: [] };
+  tap(first);
+  assert.equal(g.port, first);
+  t.mock.timers.tick(4999);
+  tap(second);
+  t.mock.timers.tick(1);
+  assert.equal(g.port, second);
+  assert.doesNotMatch(view.html, /port-fade/);
+  t.mock.timers.tick(4999);
+  assert.match(view.html, /port-fade/);
+  assert.match(p.see(), /class="portinfo[^"]*port-fade/);
+  t.mock.timers.tick(240);
+  assert.equal(g.port, null);
+  assert.doesNotMatch(p.see(), /class="portinfo/);
+
+  p.DO.set('look.ports=zawsze');
+  tap(first);
+  t.mock.timers.tick(6000);
+  assert.equal(g.port, first);
+  assert.equal((view.html.match(/port sea/g) || []).length, g.map.ports.length);
+  p.DO.go('menu'); p.a.draw();
 });
 
 test('4: without the circles of free places a tap still finds one, and the chosen one is marked', async () => {
@@ -62,7 +93,6 @@ test('no two movements in the style sheets share a name, or the later one takes 
 });
 
 // ---- the view itself. Its layers are the kids of a box; the browser's own things are as small as they can be
-Object.assign(globalThis, { document: { createElement: node }, devicePixelRatio: 2.625 }); const heard = {}; globalThis.addEventListener = (k, f) => { heard[k] = f; }; await import('./easel.js'); delete globalThis.OstojaView; await import('./view.js'); const real = globalThis.OstojaView;
 function screen(o = {}) {
   const box = node(), kids = Array.from({ length: 7 }, node), taps = [], edge = { top: 44, bottom: 146 }; kids[1].append(node(), node(), node()); kids[1].children[1].append(node(), node()); Object.assign(box, { offsetWidth: 412, offsetHeight: 892, getBoundingClientRect: () => ({ left: 0, top: 0, width: box.offsetWidth }) }); Object.defineProperty(box, 'children', { get: () => kids });
   const off = new AbortController(), V = real.create(box, art, { tap: (...a) => taps.push(a), safe: () => ({ ...edge }), near: () => 126 / V.W, signal: off.signal, ...o }), finger = (type, id, x, y) => box.on[type]({ pointerId: id, type, clientX: x, clientY: y, target: { closest: () => null } });
@@ -70,6 +100,27 @@ function screen(o = {}) {
 }
 const isle = (seed, size, shape = 'losowa') => B.settle(OstojaMap.make({ seed, size, shape }), 4), moved = css => { const m = /translate\((-?[\d.e+-]+)px,(-?[\d.e+-]+)px\) scale\(([\d.e+-]+)\)/.exec(css); return [+m[1], +m[2], +m[3]]; }, close = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) < d, `${a} is not ${b}`);
 const grown = map => { const g = R.board(map).g, free = [...g.corners.values()].find(c => !map.houses.some(h => { const [x, y] = B.corner(h, h.c); return Math.hypot(x - c.x, y - c.y) < 1.2; })); return M.build(map, 1, 'wies', free); };
+
+test('535: a fixed-size number cancels the board scale at every zoom in both graphics modes', async () => {
+  await import('../beach.js');
+  const island = isle(9, 'duza'), map = { ...island, cells: island.cells.map(c => ({ ...c, shore: 'klif' })) };
+  const { V, off, box, top } = screen(), classes = new Set(), style = {};
+  box.classList.toggle = (name, on) => on ? classes.add(name) : classes.delete(name);
+  top.style.setProperty = (name, value) => { style[name] = value; };
+  try {
+    for (const quality of ['ladna', 'lekka']) {
+      real.fine(quality);
+      V.set({ ...map, fixedNumbers: true });
+      await new Promise(resolve => setImmediate(resolve)); V.flush();
+      assert.ok(classes.has('fixed-numbers'));
+      for (const move of [() => V.whole(), () => V.zoom(5), () => V.zoom(.5)]) {
+        move(); close(style['--fixed-number-scale'] * V.z, 1);
+      }
+    }
+    V.set(map); V.flush();
+    assert.ok(!classes.has('fixed-numbers'));
+  } finally { off.abort(); real.fine('auto'); delete globalThis.OstojaBeach; }
+});
 
 test('2: a plain view from above at a slant: straight lines stay straight, nothing leans to a side, farther is smaller', () => {
   assert.equal(real.LOOK.bend, 0); assert.equal(real.LOOK.roll, 0); const map = isle(9, 'ogromna'), { V, off } = screen(), at = (x, y) => { const m = /left:([-\d.]+)px;top:([-\d.]+)px/.exec(V.pos(x, y)); return [+m[1], +m[2]]; }; V.set(map); V.flush();

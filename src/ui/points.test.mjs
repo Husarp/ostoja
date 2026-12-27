@@ -10,7 +10,14 @@ function mount() {
 }
 const start = (p, seats) => { Object.assign(p.st.set, { size: 'srednia', seed: 6 }); if (seats) p.st.set.seats = seats; p.begin(false); const g = p.st.game; g.s = { ...g.s, phase: 'main', turn: 0, dice: [3, 5] }; p.draw(); return g; };
 const clean = p => { assert.deepEqual(p.faults, []); p.end(); };
-const read = html => ({ sum: html.match(/<p class="psum"><b>(\d+)<\/b> z (\d+)/).slice(1).map(Number), rows: [...html.matchAll(/<div(?: class="o")?>.*?<span>([^<]+)(?:<small>×(\d+)<\/small>)?<\/span><b>(\d+)<\/b><\/div>/g)].map(x => [x[1], +x[3]]), town: +html.match(/mp-town(\d)/)[1], gems: (html.match(/mp-(small|big)\d\.webp/g) || []).length, holes: (html.match(/mp-(small|big)\d-0/g) || []).length, rich: [...html.matchAll(/mp-(big\d)/g)].map(m => m[1]), stones: new Set(html.match(/mp-small\d/g)) });
+const read = html => ({
+  sum: html.match(/<p class="psum"><b>(\d+)<\/b> z (\d+)/).slice(1).map(Number),
+  rows: [...html.matchAll(/<div(?: class="o")?>.*?<span>([^<]+)(?:<small>×(\d+)<\/small>)?<\/span><b>(\d+)<\/b><\/div>/g)].map(x => [x[1], +x[3]]),
+  town: +html.match(/class="ptown" src="a\/mp-town(\d)/)[1],
+  grid: html.match(/class="pjew(?: short)?" aria-hidden="true" style="--c:(\d+);--r:(\d+)"/).slice(1).map(Number),
+  places: [...html.matchAll(/class="pstone(?: (lower|tuck))?" style="grid-row:(\d+);grid-column:(\d+)\/span 2"/g)].map(m => [+m[2], +m[3], m[1] || '']),
+  stones: [...html.matchAll(/mp-((?:small|big)\d(?:-0)?)\.webp/g)].map(m => m[1]),
+});
 const homes = (g, l) => { const c = g.s.map.cells.filter(f => f.n); g.s = { ...g.s, map: { ...g.s.map, houses: l.map(([team, kind], i) => ({ q: c[i].q, r: c[i].r, c: 0, kind, team, v: 1 })) } }; };
 
 test('the third button opens my points; the rows add up to the sum, and the sum is what the rules count', () => {
@@ -18,9 +25,31 @@ test('the third button opens my points; the rows add up to the sum, and the sum 
   p.draw(); assert.match(p.hud.innerHTML, /data-a="sheet:points"/); p.DO.sheet('points'); const x = read(p.html()); assert.equal(x.sum[0], R.points(g.s, 0)); assert.equal(x.sum[1], g.s.target); assert.equal(x.rows.reduce((n, r) => n + r[1], 0), x.sum[0]);
   assert.deepEqual(Object.fromEntries(x.rows), { Wioski: 2 * R.worth(g.s).wies, Miasta: R.worth(g.s).miasto, Droga: R.worth(g.s).droga, Porty: 0, Karty: 2 * R.worth(g.s).kronika }); assert.doesNotMatch(p.html(), new RegExp(g.names[1])); clean(p);
 });
-test('the town grows with my share, and there is a jewel for every point, each row another stone, every fifth a richer one', () => {
+test('diamonds fill along alternating staggered rows up to the crown, and the town grows with my share', () => {
   const p = mount(), g = start(p); homes(g, Array.from({ length: 6 }, () => [0, 'wies'])); const at = target => { g.s = { ...g.s, target }; p.DO.sheet('points'); return read(p.html()); }, one = R.points(g.s, 0) / 6; assert.equal(one, 1);
-  assert.deepEqual([at(6).town, at(8).town, at(12).town, at(30).town], [5, 4, 3, 2]); for (const [goal, rows] of [[8, 1], [12, 1], [13, 2], [30, 3], [44, 5]]) { const x = at(goal); assert.deepEqual([x.gems, x.gems + x.holes, x.stones.size], [6, goal, rows], `${goal}`); assert.equal(x.rich.length, Math.floor(goal / 5)); assert.equal(new Set(x.rich).size, x.rich.length); } const far = at(100); assert.ok(far.gems + far.holes <= 60); assert.equal(far.gems, 3); assert.equal(at(6).holes, 0); homes(g, []); assert.equal(at(12).town, 1); clean(p);
+  const places = counts => counts.flatMap((count, band) => Array.from(
+    { length: count }, (_, i) => [2 * band + i % 2 + 1, i + 1, i % 2 ? 'lower' : band ? 'tuck' : '']
+  ));
+  assert.deepEqual([at(6).town, at(8).town, at(12).town, at(30).town], [5, 4, 3, 2]);
+  for (const [goal, columns, bands] of [[10, 14, [9]], [14, 18, [13]], [15, 19, [14]], [25, 17, [12, 12]], [30, 21, [16, 13]], [44, 21, [16, 14, 13]]]) {
+    const x = at(goal);
+    assert.deepEqual(x.grid, [columns, bands.length * 2], `${goal}`);
+    assert.deepEqual(x.stones, [...Array(6).fill('small4'), ...Array(goal - 7).fill('small4-0'), 'big2-0'], `${goal}`);
+    assert.deepEqual(x.places, places(bands), `${goal}`);
+    assert.match(p.html(), /<img class="pcrown" src="a\/mp-big2-0.webp" alt=""><\/div>/);
+  }
+  const grouped = at(100);
+  assert.deepEqual(grouped.grid, [23, 6]);
+  assert.deepEqual(grouped.places, places([18, 16, 15]));
+  assert.deepEqual(grouped.stones, [...Array(3).fill('small4'), ...Array(46).fill('small4-0'), 'big2-0']);
+  assert.deepEqual(at(2).grid, [4, 1]);
+  assert.deepEqual(at(2).stones, ['small4', 'big2']);
+  assert.deepEqual(at(6).stones, [...Array(5).fill('small4'), 'big2']);
+  homes(g, Array.from({ length: 10 }, () => [0, 'wies']));
+  assert.deepEqual(at(10).stones, [...Array(9).fill('small4'), 'big2']);
+  homes(g, []);
+  assert.equal(at(12).town, 1);
+  clean(p);
 });
 test('from there to my harvest, the statistics and the moves; a game without awards and cards has no rows for them; nothing while the phone goes from hand to hand', () => {
   const p = mount(); Object.assign(p.st.set, { tales: false, awards: false }); const g = start(p); p.DO.sheet('points'); for (const a of ['harvest', 'stats', 'moves']) assert.ok(p.html().includes(`data-a="sheet:${a}"`), a); assert.deepEqual(read(p.html()).rows.map(r => r[0]), ['Wioski', 'Miasta']);

@@ -334,3 +334,23 @@ test('151: no count of offers and wishes with bots only, ten a turn among people
   let t = main({ clock: 90 }); for (let i = 0; i < 30; i++) t = act(t, 'wish', 0, { get: { las: 1 + i % 2 } }); assert.throws(() => act(t, 'wish', 0, { get: { las: 1 } }), /too many wishes/);
   let s = main({ loose: true }); for (let i = 1; i < 9; i++) s = act(s, 'wish', 0, { get: { las: i } }); const old = { ...main() }; delete old.loose; delete old.stir; assert.equal(R.limit(old), 10, 'a game from before'); const asked = act({ ...old, hands: [{ las: 1 }, {}, {}] }, 'offer', 0, { to: [1, 2], give: null, get: null }); assert.ok(R.answered(asked, 0));
 });
+
+test('counteroffer alternatives are validated independently, and take requires a particular payable swap', () => {
+  const s = main({}, [{ las: 2 }, { owce: 2, glina: 2 }, {}]);
+  const o = act(s, 'offer', 0, { to: [1], give: { las: 1 }, get: null });
+  const reply = (give, get) => act(o, 'counter', 1, { offer: 1, give, get });
+  const give = [{ owce: 2 }, { glina: 1 }], get = { las: 1 };
+  const a = reply(give, get);
+  assert.deepEqual(a.hands, s.hands);
+  assert.deepEqual(a.offers[0].answers[1], { give, get });
+  assert.deepEqual(R.legal(a, 0).filter(m => m.type === 'take').map(m => m.give), give);
+  illegal(a, 'take', 0, { offer: 1, from: 1 }, /say which/);
+  illegal(a, 'take', 0, { offer: 1, from: 1, give: { owce: 1 } }, /say which/);
+  illegal(o, 'counter', 1, { offer: 1, give: [give[0], give[0]], get });
+  illegal(o, 'counter', 1, { offer: 1, give: [give[0], { las: 1 }], get });
+  illegal(o, 'counter', 1, { offer: 1, give: [give[0], { gory: 1 }], get }, /not enough goods/);
+  illegal(o, 'counter', 1, { offer: 1, give, get: [{ las: 1 }, { las: 2 }] }, /answer what was asked/);
+  const t = act(a, 'take', 0, { offer: 1, from: 1, give: { glina: 1 } });
+  assert.deepEqual(t.hands, [{ las: 1, glina: 1 }, { owce: 2, glina: 1, las: 1 }, {}]);
+  assert.deepEqual(t.last[0], { type: 'take', player: 0, from: 1, offer: 1, give: { glina: 1 }, get });
+});

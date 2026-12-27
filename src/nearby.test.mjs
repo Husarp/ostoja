@@ -27,6 +27,19 @@ async function play(all, { each = () => {}, stop = () => false, ms = 90_000 } = 
 }
 const calm = all => { for (const p of all) assert.deepEqual(p.faults, []); };
 
+test('515: nearby phones receive the same shuffled number placement', async () => {
+  const all = await table(nearRadio({ delay: 1 }), 2), [host] = all;
+  try {
+    const set = { seed: 130, size: 'srednia', shape: 'zatoka', deal: 'rowny', numbers: 'losowe' };
+    assert.equal((await host.o.set(set)).ok, true);
+    await until('both have the setup', () => all.every(p => p.state.room?.set?.numbers === 'losowe'));
+    assert.equal((await host.o.start()).ok, true);
+    await until('both see the map', () => all.every(p => p.state.view?.map));
+    const expected = OstojaMap.make(set);
+    for (const p of all) assert.deepEqual(p.state.view.map.cells, expected.cells);
+    calm(all);
+  } finally { all.forEach(p => p.end()); }
+});
 for (const n of [2, 4, 9]) test(`${n} phones around play a whole game`, { timeout: 120_000 }, async () => {
   const radio = nearRadio({ delay: 1 }), size = Math.min(n, SEATS), all = await table(radio, size), [host] = all;
   if (size < n) { const late = phone(radio); assert.deepEqual(await late.o.join(host.state.code, 'Za dużo'), { ok: false, why: 'full' }); late.end(); }

@@ -7,9 +7,9 @@ await import('./save.js'); await import('./app.js');
 const R = OstojaRules, M = OstojaMoves, art = new Proxy({}, { get: () => ({ width: 90, height: 90 }) }), real = setTimeout, wait = () => new Promise(ok => real(ok, 0)), sleep = ms => new Promise(ok => real(ok, ms));
 const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 function mount({ store = memory(), connect } = {}) {
-  const el = node(), kids = [node(), node(), node(), node(), node()], faults = []; Object.defineProperty(el, 'children', { get: () => kids });
+  const el = node(), kids = Array.from({ length: 6 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids });
   const a = OstojaApp.mount(el, art, { store, connect, log: { report: (k, e) => faults.push(e), step() {} } });
-  const p = { ...a, a, el, store, faults, row: kids[1], hud: kids[2], page: kids[3], see() { a.draw(); return kids[1].innerHTML + kids[2].innerHTML + kids[3].innerHTML; }, html() { a.draw(); return kids[3].innerHTML; },
+  const p = { ...a, a, el, store, faults, row: kids[1], hud: kids[2], page: kids[3], see() { a.draw(); return kids[1].innerHTML + kids[2].innerHTML + kids[3].innerHTML + kids[5].innerHTML; }, html() { a.draw(); return kids[3].innerHTML; },
     tap(x) { const [k, ...v] = x.split(':'); assert.ok(p.see().includes(`data-a="${x}"`), `no button ${x}`); a.DO[k](v.join(':')); a.draw(); } };
   return p;
 }
@@ -99,7 +99,7 @@ test('11: statistics: a bar for every sum against the usual, the history newest 
 
 test('29: the texts speak only of what is in the game: no thief, no knights, the new trade, tale cards and awards when they are on', () => {
   const menu = mount(); menu.DO.go('rules'); let html = menu.html(); assert.doesNotMatch(html, /[Zz]łodzi|[Rr]ycer|Dublet/); for (const t of ['Siódemka', 'Ty wybierasz, z', 'cokolwiek', 'Karta rozwoju', 'Karty rozwoju', 'Nagrody', 'od 5 dróg', 'od 2']) assert.ok(html.includes(t), t);
-  const p = table({ set: { tales: false, awards: false } }); p.tap('sheet:pause'); p.tap('go:rules'); html = p.html(); assert.doesNotMatch(html, /Nagrody|Kart[ay] rozwoju/); assert.match(html, /w tej grze \d+/);
+  const p = table({ set: { tales: false, awards: false } }); p.tap('sheet:pause'); p.tap('go:rules'); html = p.html(); assert.doesNotMatch(html, /Nagrody|Kart[ay] rozwoju/); assert.match(html, new RegExp(`Do wygranej w tej grze trzeba zebrać ${p.st.game.target} punkt`));
   p.tap('back'); p.tap('sheet:build'); assert.doesNotMatch(p.see(), /Karta rozwoju|rycerz/i); assert.doesNotMatch(p.see(), /sheet:tales/); menu.end(); p.end();
 });
 

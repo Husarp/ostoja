@@ -59,17 +59,17 @@ test('13, 22: on my turn the dice are large with their words; the hand keeps the
   } finally { delete globalThis.OstojaDice; delete globalThis.requestAnimationFrame; }
 });
 test('366: the third button of the bar opens my points, always; nothing to choose in the settings, and an older choice does no harm', () => {
-  const p = mine({ las: 1 }); p.st.play.bar = 'ruchy'; const l = p.see().match(/<div class="dock.*$/s)[0].match(/<button.*?<\/button>/gs); assert.equal(l.length, 5); assert.match(l[2], /data-a="sheet:points".*aria-label="Moje punkty"/); p.st.tab = 'gra'; p.DO.sheet('settings'); assert.doesNotMatch(p.see(), /play\.bar/);
+  const p = mine({ las: 1 }); p.st.play.bar = 'ruchy'; const l = p.see().match(/<div class="dock.*$/s)[0].match(/<button.*?<\/button>/gs); assert.equal(l.length, 5); assert.match(l[2], /data-a="sheet:points" aria-label="Moje punkty"><i class="ic i-points-star">/); p.st.tab = 'gra'; p.DO.sheet('settings'); assert.doesNotMatch(p.see(), /play\.bar/);
 });
-test('309: the hammer opens at any time; when I cannot build it only shows what things cost', () => {
-  const p = mine({ las: 1 }), g = p.st.game, was = g.s, look = (more, extra = {}) => { Object.assign(g, { veil: false, air: null }, extra); g.s = { ...was, ...more }; p.st.sheet = null; p.DO.sheet('build'); assert.equal(p.st.sheet, 'build'); assert.ok(!g.no); return p.see().match(/<div class="scroll.*$/s)[0]; };
+test('309: the book opens at any time; when I cannot build it only shows what things cost', () => {
+  const p = mine({ las: 1 }), g = p.st.game, was = g.s, look = (more, extra = {}) => { Object.assign(g, { veil: false, air: null }, extra); g.s = { ...was, ...more }; p.st.sheet = null; assert.match(p.see(), /data-a="sheet:build" aria-label="Buduj"><i class="ic i-koszty">/); p.DO.sheet('build'); assert.equal(p.st.sheet, 'build'); assert.ok(!g.no); return p.see().match(/<div class="scroll.*$/s)[0]; };
   for (const [more, extra] of [[{ turn: 1 }], [{ phase: 'roll' }], [{ phase: 'market', pending: [1] }], [{ turn: 1 }, { veil: true }]]) { const html = look(more, extra); assert.match(html, /<h5>Koszty<\/h5>/); assert.equal(html.match(/class="li /g).length, 4); assert.doesNotMatch(html, /data-a="(aim|cant|buy)/); }
   g.veil = false; assert.match(look({ turn: 0, phase: 'main' }), /Co budujesz\?.*data-a="(aim|cant):droga"/s);
 });
-test('15: cards are stacks with at most five edges, one bar at the bottom ends with the gear', () => {
+test('15: cards are stacks with at most three edges, one bar at the bottom ends with the gear', () => {
   const p = mine({ las: 25, gory: 5, glina: 2, zboze: 1, owce: 0 }), html = p.see();
   const stack = k => html.match(new RegExp(`<div class="stack[^>]*data-good="${k}".*?(?=<div class="stack|<button type="button" class="stack|<div class="dock)`, 's'))[0], edges = k => (stack(k).match(/class="peek /g) || []).length;
-  assert.deepEqual(['las', 'gory', 'glina', 'zboze', 'owce'].map(edges), [5, 4, 1, 0, 0]); assert.match(stack('owce'), /stack zero/);
+  assert.deepEqual(['las', 'gory', 'glina', 'zboze', 'owce'].map(edges), [3, 3, 1, 0, 0]); assert.match(stack('owce'), /stack zero/);
   const dock = html.slice(html.indexOf('<div class="dock')), order = [...dock.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(order, ['sheet:build', 'sheet:trade', 'sheet:points', 'end', 'sheet:pause']);
   p.DO.sheet('tales'); assert.match(p.see(), /Nie masz jeszcze żadnej karty rozwoju\.<br>Kupisz ją przy budowaniu: kamień, zboże, owce\.<\/p>/); const g = p.st.game, k = Object.keys(R.TALES)[0]; g.s = { ...g.s, tales: g.s.tales.map((t, i) => i ? t : { [k]: 2 }) }; assert.match(p.see(), new RegExp(`data-a="tale:${k}" aria-label="${OstojaWords.TEXT[`card.${k}`][0]} × 2".*data-tale="${k}"`));
 });
@@ -85,8 +85,8 @@ test('486, 487: the optional leather is remembered and caps both types of stack 
     const html = p.see(), edges = pattern => [...html.matchAll(pattern)].length;
     assert.equal(html.includes('leather-hand'), leather);
     assert.equal(html.includes('leather-dock'), leather);
-    assert.equal(edges(/class="peek p-k-lipa-las"/g), leather ? 1 : 5);
-    assert.equal(edges(/class="peek p-tb-lupek"/g), leather ? 1 : 5);
+    assert.equal(edges(/class="peek p-k-lipa-las"/g), leather ? 1 : 3);
+    assert.equal(edges(/class="peek p-tb-lupek"/g), leather ? 1 : 3);
     assert.match(html, /data-good="las" role="img" aria-label="Drewno: 10"/i);
     assert.match(html, /data-a="sheet:tales" aria-label="Karty rozwoju: 8"/);
   };
@@ -98,6 +98,38 @@ test('486, 487: the optional leather is remembered and caps both types of stack 
   next.DO.set('look.leather=false'); check(next, false); next.a.end();
   assert.equal(JSON.parse(values.get('ostoja.settings'))['look.leather'], false);
 });
+test('550: up to six full piles fit narrow screens and show their true counts', () => {
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+  const normalWidth = +/\.ost \.stack\{[^}]*width:(\d+)px/.exec(css)[1];
+  const normalSide = +/\.ost \.hand\{position:absolute;left:(\d+)px/.exec(css)[1];
+  const normalShift = +/translate\(calc\(var\(--d\)\*-([.\d]+)px\)/.exec(css)[1];
+  const leatherWidth = +/\.ost \.hand\.leather-hand\{--card-width:(\d+)px/.exec(css)[1];
+  const leatherShift = +/\.ost \.leather-hand \.stack>\.peek\{transform:translate\(-([.\d]+)px/.exec(css)[1];
+  const counts = { las: 15, gory: 22, glina: 30, zboze: 49, owce: 50 };
+  for (const width of [240, 280, 314, 390]) for (const leather of [false, true]) for (const tales of [false, true]) {
+    const p = mine(counts), g = p.st.game;
+    p.el.offsetWidth = width;
+    p.st.look.leather = leather;
+    g.s = { ...g.s, tales: tales ? g.s.tales.map((t, i) => i ? t : { wozy: 15 }) : null };
+    const html = p.see(), zoom = Math.min(width / 314, p.el.offsetHeight / 620), board = width / zoom;
+    const piles = html.match(/class="stack[^"]*"[^]*?<s>\d+<\/s>/g);
+    const expected = [...Object.values(counts), ...(tales ? [15] : [])];
+    assert.deepEqual(piles.map(pile => +/<s>(\d+)<\/s>/.exec(pile)[1]), expected);
+    const card = leather ? leatherWidth : normalWidth;
+    const depth = leather ? 1 : 3;
+    const shift = leather ? leatherShift : depth * normalShift;
+    assert.ok(piles.every(pile => pile.match(/class="peek /g)?.length === depth));
+    // The leather insets are its 4px outer margin, 9px padding and half the difference from a 42px key.
+    const inset = leather ? 4 + 9 + (42 - card) / 2 : normalSide;
+    const spare = Math.min(board - 2 * inset, leather ? 352 - 2 * (inset - 4) : 326) - card * piles.length;
+    const gap = spare / (piles.length - (leather ? 1 : 0));
+    const first = inset + (leather ? 0 : gap / 2), right = board - first;
+    assert.ok(gap > shift, `${width}px, ${piles.length} piles, leather ${leather}`);
+    assert.ok((first - shift) * zoom > 0 && right * zoom < width);
+    p.end();
+  }
+});
+
 test('20: sound goes in ten steps with its number, 0 is off; the switches are another thing', () => {
   const p = mount(); p.st.tab = 'dzwiek'; p.DO.sheet('settings'); let html = p.see();
   assert.equal(html.match(/type="range" min="0" max="10" step="1"/g).length, 3); assert.match(html, /class="tgl"/); p.st.sound.music = 0; assert.match(p.see(), /class="sv">wył\.</);

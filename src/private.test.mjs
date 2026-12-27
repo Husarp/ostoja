@@ -29,3 +29,17 @@ test('9: a bot moves the same whatever two others have swapped: it is handed not
   const seen = swapped.map(s => R.view(s, 2)); assert.equal(JSON.stringify(seen[0]), JSON.stringify(seen[1]));
   for (const level of [2, 3, 4]) assert.deepEqual(...seen.map(v => OstojaBots.choose(v, level)));
 });
+test('counteroffer alternatives follow trade visibility, and history records only the chosen swap', () => {
+  for (const visible of [false, true]) {
+    const s = game([{ las: 3 }, { owce: 2 }, {}], { make: { visible } });
+    const o = R.apply(s, { type: 'offer', player: 0, to: [1, 2], give: null, get: { owce: 1 } });
+    const get = [{ gory: 1 }, { las: 1 }];
+    const a = R.apply(o, { type: 'counter', player: 1, offer: 1, give: { owce: 1 }, get });
+    assert.deepEqual(R.view(a, 2).offers[0].answers[1], visible ? { give: { owce: 1 }, get } : {});
+    assert.deepEqual(R.view(a, 0).offers[0].answers[1].get, get);
+    assert.deepEqual(R.view(a, 0).last[0], { type: 'counter', player: 1, offer: 1, from: 0 });
+    const t = R.apply(a, { type: 'take', player: 0, offer: 1, from: 1, get: { las: 1 } });
+    assert.deepEqual(R.view(t, 2).last[0].get, visible ? { las: 1 } : null);
+    assert.deepEqual(R.view(t, 1).last[0].get, { las: 1 });
+  }
+});
