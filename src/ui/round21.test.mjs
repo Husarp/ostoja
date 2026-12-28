@@ -59,10 +59,10 @@ test('13, 22: on my turn the dice are large with their words; the hand keeps the
   } finally { delete globalThis.OstojaDice; delete globalThis.requestAnimationFrame; }
 });
 test('366: the third button of the bar opens my points, always; nothing to choose in the settings, and an older choice does no harm', () => {
-  const p = mine({ las: 1 }); p.st.play.bar = 'ruchy'; const l = p.see().match(/<div class="dock.*$/s)[0].match(/<button.*?<\/button>/gs); assert.equal(l.length, 5); assert.match(l[2], /data-a="sheet:points" aria-label="Moje punkty"><i class="ic i-points-star">/); p.st.tab = 'gra'; p.DO.sheet('settings'); assert.doesNotMatch(p.see(), /play\.bar/);
+  const p = mine({ las: 1 }); p.st.play.bar = 'ruchy'; const l = p.see().match(/<div class="dock.*$/s)[0].match(/<button.*?<\/button>/gs); assert.equal(l.length, 5); assert.match(l[2], /data-a="sheet:points" aria-label="Punkty zwycięstwa"><i class="ic i-points-star">/); p.st.tab = 'gra'; p.DO.sheet('settings'); assert.doesNotMatch(p.see(), /play\.bar/);
 });
 test('309: the book opens at any time; when I cannot build it only shows what things cost', () => {
-  const p = mine({ las: 1 }), g = p.st.game, was = g.s, look = (more, extra = {}) => { Object.assign(g, { veil: false, air: null }, extra); g.s = { ...was, ...more }; p.st.sheet = null; assert.match(p.see(), /data-a="sheet:build" aria-label="Buduj"><i class="ic i-koszty">/); p.DO.sheet('build'); assert.equal(p.st.sheet, 'build'); assert.ok(!g.no); return p.see().match(/<div class="scroll.*$/s)[0]; };
+  const p = mine({ las: 1 }), g = p.st.game, was = g.s, look = (more, extra = {}) => { Object.assign(g, { veil: false, air: null }, extra); g.s = { ...was, ...more }; p.st.sheet = null; assert.match(p.see(), /data-a="sheet:build" aria-label="Buduj"><i class="ic i-mlotek">/); p.DO.sheet('build'); assert.equal(p.st.sheet, 'build'); assert.ok(!g.no); return p.see().match(/<div class="scroll.*$/s)[0]; };
   for (const [more, extra] of [[{ turn: 1 }], [{ phase: 'roll' }], [{ phase: 'market', pending: [1] }], [{ turn: 1 }, { veil: true }]]) { const html = look(more, extra); assert.match(html, /<h5>Koszty<\/h5>/); assert.equal(html.match(/class="li /g).length, 4); assert.doesNotMatch(html, /data-a="(aim|cant|buy)/); }
   g.veil = false; assert.match(look({ turn: 0, phase: 'main' }), /Co budujesz\?.*data-a="(aim|cant):droga"/s);
 });

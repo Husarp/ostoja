@@ -8,9 +8,9 @@ const R = OstojaRules, M = OstojaMoves, art = new Proxy({}, { get: () => ({ widt
 const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 // tap() goes the way of a finger: the click of the app's own listener, with its drawing; seen() is only what is really on the screen
 function mount({ store = memory({ 'ostoja.settings': '{"play.hints":false}' }), connect } = {}) {
-  const el = node(), kids = Array.from({ length: 6 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } }), [, row, hud, page, , notice] = kids;
+  const el = node(), kids = Array.from({ length: 7 }, node), faults = []; Object.defineProperty(el, 'children', { get: () => kids }); const a = OstojaApp.mount(el, art, { store, connect, log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } }), [, row, hud, page, , notice, builds] = kids;
   const click = x => el.on.click({ stopPropagation() {}, target: { closest: () => ({ dataset: { a: x } }) } });
-  return { ...a, a, el, store, faults, row, hud, page, click, seen: () => (row.hidden ? '' : row.innerHTML) + (hud.hidden ? '' : hud.innerHTML) + page.innerHTML + notice.innerHTML, tap(x) { assert.ok(this.seen().includes(`data-a="${x}"`), `no button ${x}`); click(x); } };
+  return { ...a, a, el, store, faults, row, hud, page, builds, click, seen: () => (row.hidden ? '' : row.innerHTML) + (hud.hidden ? '' : hud.innerHTML) + page.innerHTML + notice.innerHTML, tap(x) { assert.ok(this.seen().includes(`data-a="${x}"`), `no button ${x}`); click(x); } };
 }
 const quick = async f => { const keep = globalThis.setTimeout; globalThis.setTimeout = (g, ms) => real(g, ms > 3000 ? ms : 0); try { return await f(); } finally { globalThis.setTimeout = keep; } };
 const hand = (o = {}) => ({ las: 0, gory: 0, glina: 0, zboze: 0, owce: 0, ...o }), RICH = hand({ las: 5, gory: 5, glina: 5, zboze: 5, owce: 5 });
@@ -97,17 +97,20 @@ test('108: in a game with a clock the seconds are on every window: in the row wh
 });
 
 // ---- 113: what happens, as pictures
-const rows = p => [...p.seen().matchAll(/<div class="(ev[^"]*)" role="img" aria-label="(.*?)">(.*?)<\/div>/g)].map(m => ({ mine: / mine/.test(m[1]), label: m[2].replace(/\u00a0/g, ' '), html: m[3], text: m[3].replace(/<[^>]+>/g, ' ').trim() }));
+const rows = html => [...html.matchAll(/<div class="(ev[^"]*)" role="img" aria-label="(.*?)">(.*?)<\/div>/g)].map(m => ({ mine: / mine/.test(m[1]), label: m[2].replace(/\u00a0/g, ' '), html: m[3], text: m[3].replace(/<[^>]+>/g, ' ').trim() }));
 test('113: trades, buildings, the bank and gains are pictures with numbers and no words, each with its sentence to be read aloud; mine come first and are larger', () => {
-  const p = table({ seats: 4, hands: [{ owce: 3 }, RICH, RICH, RICH], more: { turn: 1, visible: true } }), g = p.st.game; p.play({ type: 'offer', player: 1, to: [2], give: { las: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 2, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 2 }); p.draw(); let l = rows(p);
+  const p = table({ seats: 4, hands: [{ owce: 3 }, RICH, RICH, RICH], more: { turn: 1, visible: true } }), g = p.st.game; p.play({ type: 'offer', player: 1, to: [2], give: { las: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 2, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 2 }); p.draw(); let l = rows(p.seen());
   const deal = l.find(x => /wymieniają/.test(x.label)); assert.ok(!deal.mine); assert.match(deal.html, /--c:#3e7cce.*<s>2<\/s><i class="p-g-las".*i-wymiana.*--c:#eeb230.*<s>1<\/s><i class="p-g-owce"/, 'two player-and-goods groups separated by the arrows'); assert.doesNotMatch(deal.text, /[a-zń]/i, 'no words');
-  p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id }); p.play({ type: 'bank', player: 1, give: 'glina', get: 'gory' }); p.draw(); l = rows(p); assert.ok(l.some(x => /p-o-droga/.test(x.html) && x.label === 'Jagna: nowa droga' || /drog/.test(x.label))); assert.ok(!l.some(x => /p-g-glina|bank/.test(x.html + x.label)), 'what a neighbour does with the bank is nobody\'s business'); assert.ok(l.length <= 3, 'never more than three');
-  p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 0, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 0 }); p.draw(); l = rows(p); assert.ok(l[0].mine); assert.match(l[0].html, /--c:#d8463c.*p-g-owce.*i-wymiana.*--c:#3e7cce.*p-g-zboze/, 'what I give stands beside me'); assert.equal(l.filter(x => x.mine).length, 1); ok(p);
+  p.play({ type: 'build', player: 1, kind: 'droga', place: R.places(g.s, 1, 'droga')[0].id }); p.play({ type: 'bank', player: 1, give: 'glina', get: 'gory' }); p.draw();
+  const builds = rows(p.builds.innerHTML), compact = rows(p.hud.innerHTML);
+  assert.deepEqual(builds.map(x => x.label), ['Jagna: nowa droga']); assert.match(builds[0].html, /p-o-droga/);
+  assert.ok(!compact.some(x => /p-g-glina|bank/.test(x.html + x.label)), 'what a neighbour does with the bank is nobody\'s business'); assert.ok(compact.length <= 3, 'never more than three compact notices');
+  p.play({ type: 'offer', player: 1, to: [0], give: { zboze: 2 }, get: { owce: 1 } }); p.play({ type: 'accept', player: 0, offer: g.s.offers[0].id }); p.play({ type: 'take', player: 1, offer: g.s.offers[0].id, from: 0 }); p.draw(); l = rows(p.seen()); assert.ok(l[0].mine); assert.match(l[0].html, /--c:#d8463c.*p-g-owce.*i-wymiana.*--c:#3e7cce.*p-g-zboze/, 'what I give stands beside me'); assert.equal(l.filter(x => x.mine).length, 1); ok(p);
 });
 test('113: what a thief took is seen by the two it concerns and by nobody else', () => {
   for (const [from, seen] of [[0, true], [2, false]]) {
     const p = table({ hands: [{ las: 1 }, {}, { las: 1 }], more: { turn: 1, phase: 'thief' } }), g = p.st.game; const cell = g.map.cells.find(c => c.t !== 'pust' && R.victims(g.s, R.cellKey(c), 1).includes(from)); g.s = { ...g.s, on: { ...g.s.on, thief: true }, thief: R.board(g.s.map).near.get(R.cellKey(cell))[0] };
-    p.play({ type: 'thief', player: 1, cell: R.cellKey(cell), from }); p.draw(); const l = rows(p).find(x => /zlodziej/.test(x.html)); assert.ok(l); assert.equal(/p-g-las/.test(l.html), seen); assert.equal(l.mine, seen); assert.equal(/drewno/.test(l.label), seen); p.tap('sheet:moves'); assert.doesNotMatch(rows(p).filter(x => /zlodziej/.test(x.html)).map(x => x.html).join(), /p-g-las/); ok(p);
+    p.play({ type: 'thief', player: 1, cell: R.cellKey(cell), from }); p.draw(); const l = rows(p.seen()).find(x => /zlodziej/.test(x.html)); assert.ok(l); assert.equal(/p-g-las/.test(l.html), seen); assert.equal(l.mine, seen); assert.equal(/drewno/.test(l.label), seen); p.tap('sheet:moves'); assert.doesNotMatch(rows(p.seen()).filter(x => /zlodziej/.test(x.html)).map(x => x.html).join(), /p-g-las/); ok(p);
   }
 });
 

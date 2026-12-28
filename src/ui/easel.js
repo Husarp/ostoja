@@ -32,7 +32,7 @@
   // a small flat piece of a map, for the settings
   function* scrap(want, W, F, art) { const d = yield* OstojaBoard.drawing(want, W, F.ox, F.oy, F.w, F.h, art, { s: 1, x: 0, y: 0, w: F.w, h: F.h, whole: true, bare: true, bands: ROWS }); zero(d.coast, d.mirror, d.shoal); return { land: d.land, lights: d.lights }; }
   // only the pictures this island needs are held: its fields, its coast (drawn: with simple fields it is not pasted, and the harbours are simple too), the harbours, and the houses of those who play
-  const needs = want => { const teams = new Set(want.houses.map(h => String(h.team))), docks = new Set((want.ports || []).map(p => OstojaBoard.dock(p).base[4])), dyed = want.houses.some(h => h.team >= OstojaBoard.PAINTED), fields = new Set(want.cells.map(c => c.t + c.v)), ground = want.simple || want.drawn ? /^(droga-|nr-|trawa$)/ : /^(klif|skarpa|skala|tyl|pl-|rzecz|droga-|nr-|trawa$|zwir$|piasek$|brzeg-)/; return n => { if (fields.has(n) || ground.test(n)) return true; if (want.drawn && n.startsWith('port')) return false; if (n.startsWith('port')) return !docks.size || docks.has(n[4]); const m = /^(?:wies\d|miasto\d)-(l|xm?|\d+)$/.exec(n); return !!m && (m[1][0] === 'x' ? dyed : !/\d/.test(m[1]) || teams.has(m[1])); }; };      // -x, -xm: what the later colours are made of (pic in src/board.js)
+  const needs = want => { const teams = new Set(want.houses.map(h => String(h.team))), docks = new Set((want.ports || []).flatMap(p => [OstojaBoard.dock(p).base[4], OstojaBoard.dock(p, 0, true).base[4]])), dyed = want.houses.some(h => h.team >= OstojaBoard.PAINTED), fields = new Set(want.cells.map(OstojaBoard.fieldArt)), ground = want.simple || want.drawn ? /^(droga-|nr-|trawa$)/ : /^(klif|skarpa|skala|tyl|pl-|rzecz|droga-|nr-|trawa$|zwir$|piasek$|brzeg-)/; return n => { if (fields.has(n) || ground.test(n)) return true; if (want.drawn && n.startsWith('port')) return false; if (n.startsWith('port')) return !docks.size || docks.has(n[4]); const m = /^(?:wies\d|miasto\d)-(l|xm?|\d+)$/.exec(n); return !!m && (m[1][0] === 'x' ? dyed : !/\d/.test(m[1]) || teams.has(m[1])); }; };      // -x, -xm: what the later colours are made of (pic in src/board.js)
   // the part of the island a job shows, for the large pictures: its fields, and the harbours and houses beside them (areas: [x, y, w, h] in picture pixels)
   const shown = (want, W, F, areas) => {
     const B = OstojaBoard, L = B.lens(want, W, F.ox, F.oy, F.w, F.h, want.cells), id = o => `${o.q},${o.r}`, bent = want.tilt || want.bend || want.roll;
@@ -56,7 +56,14 @@
     });
     return { ...want, cells, ports, houses: want.houses.filter(h => at.has(id(h))), all: want.houses };
   };
-  const large = part => { const need = needs(part), docks = new Set(part.ports.flatMap(p => { const own = OstojaBoard.holder({ houses: part.all }, p), d = OstojaBoard.dock(p, own?.team, own?.kind === 'miasto'); return [d.name, `${d.name}-l`, `${d.base}-n`, `${d.base}-n-l`, `${d.base}-l`, `${d.base.slice(0, 5)}-n`, ...OstojaBoard.from(d.name)?.slice(0, 2) ?? []]; })), homes = new Set(part.houses.map(h => `${h.kind}${h.team >= OstojaBoard.PAINTED ? 'x' : h.team}`)); return n => { const m = /^(wies|miasto)\d-(\d+|x)/.exec(n); return m ? homes.has(m[1] + m[2]) : n.startsWith('port') ? docks.has(n) : need(n); }; };
+  const large = part => {
+    const B = OstojaBoard, need = needs(part), docks = new Set(part.ports.flatMap(p => {
+      const own = B.holder({ houses: part.all }, p);
+      const placements = [B.dock(p), B.dock(p, own?.team), ...own?.kind === 'miasto' ? [B.dock(p, own.team, true)] : []];
+      return placements.flatMap(d => [d.name, `${d.base}-l`, ...B.from(d.name)?.slice(0, 2) ?? []]);
+    })), homes = new Set(part.houses.map(h => `${h.kind}${h.team >= B.PAINTED ? 'x' : h.team}`));
+    return n => { const m = /^(wies|miasto)\d-(\d+|x)/.exec(n); return m ? homes.has(m[1] + m[2]) : n.startsWith('port') ? docks.has(n) : need(n); };
+  };
   const KINDS = { scrap: (o, art) => scrap(o.want, o.W, o.F, art), whole: (o, art) => whole(o.want, o.W, o.F, art, o.s), patches: (o, art) => patches(o.want, o.W, o.F, art, o.s, o.rects), pieces: (o, art, each) => pieces(o.want, o.W, o.F, art, o.list, o.cut, each) };
 
   // ---- in a Worker. Two of them run this file: one paints the island, one (named sky) what stands behind it

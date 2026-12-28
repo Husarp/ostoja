@@ -47,7 +47,7 @@ test('321: until it is decided nobody’s points are sent but the winner’s', (
   assert.deepEqual(R.view(R.close(won), 1).over.points, [4, 2, 2]); assert.ok(!('open' in R.close(won).over));
 });
 test('323: draw possible: the round is played to its end, everybody with the points shares the win', () => {
-  let s = town(main({ even: true })); assert.equal(s.over, null); assert.ok(R.undoable(s, 0)); s = act(s, 'end', 0); s = town({ ...quietRoll(s), hands: s.hands }); assert.equal(s.over, null); s = act(s, 'end', 1); assert.equal(s.over, null, 'the third one has their turn');
+  let s = town(main({ even: true })); assert.equal(s.over, null); assert.equal(s.undo, null); s = act(s, 'end', 0); s = town({ ...quietRoll(s), hands: s.hands }); assert.equal(s.over, null); s = act(s, 'end', 1); assert.equal(s.over, null, 'the third one has their turn');
   s = act(quietRoll(s), 'end', 2); assert.deepEqual([s.over.reason, s.over.winner, s.over.draw, s.over.best, s.over.places], ['cel', null, true, [0, 1], [1, 1, 3]]); assert.ok(!R.goesOn(s), 'one is left');
   let one = act(town(main({ even: true })), 'end', 0); one = turn(turn(one)); assert.deepEqual([one.over.winner, one.over.draw, one.over.places], [0, false, [1, 2, 2]]); const on = R.proceed(one); assert.equal(on.turn, 1); assert.equal(on.round, one.round);
   // the last of the round reaches it: the end comes with the end of that turn

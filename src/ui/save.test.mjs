@@ -38,7 +38,7 @@ test('30: saved in a turn: before the dice, and the bots go on after coming back
 }));
 test('30: saved with offers and their answers', () => {
   const p = table({ hands: [{ las: 3, gory: 2 }, { zboze: 2 }, { owce: 2 }] }), g = p.st.game; p.play({ type: 'offer', player: 0, to: [1, 2], give: { las: 1 }, get: { zboze: 1 } }); const id = g.s.offers[0].id;
-  p.play({ type: 'counter', player: 1, offer: id, give: { zboze: 1 }, get: { las: 2 } }); p.play({ type: 'refuse', player: 2, offer: id }); const q = reopen(p); on(q); assert.match(q.see(), /class="badge[^"]*"><s>1<\/s>/, 'one answer to take');
+  p.play({ type: 'counter', player: 1, offer: id, give: { zboze: 1 }, get: { las: 2 } }); p.play({ type: 'refuse', player: 2, offer: id }); const q = reopen(p); on(q); assert.match(q.see(), /data-a="sheet:trade"[^>]*>[^<]*<i[^>]*><\/i><span class="trade-dot"/, 'a saved answer lights the Trade dot');
   q.tap('sheet:trade'); q.tap('tab:gracze'); q.tap(`take:${id}:1`); assert.equal(q.st.game.s.hands[0].zboze, 1); assert.deepEqual(q.faults, []); q.end();
 });
 test('30: saved while goods are given away, and on the market day', () => {

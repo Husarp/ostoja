@@ -9,9 +9,9 @@
   // The text size is a slider (play review of 0.2.0, point 117): normal in the middle, smaller to the left, larger to the right. OLD: the three sizes of before keep theirs.
   const SIZES = [.85, .88, .91, .94, .97, 1, 1.05, 1.12, 1.16, 1.2, 1.25], OLD = { zwykly: 5, duzy: 7, wielki: 10 }, LISTED = { stuk: 0, krotko: 1500, srednio: 3000, dlugo: 5000 };      // LISTED: how long the list of who got what after a roll stays; 0 = until a tap
   const NOTICE = { krotko: 1500, srednio: 2800, dlugo: 5000 }, NOTICE_IN = 240, NOTICE_OUT = 200;
-  const VISIT = { spokojne: { ms: 480, stay: 500 }, szybkie: { ms: 280, stay: 180 }, bardzo: { ms: 200, stay: 80 } };      // how the map goes to a new village or town and back: the way there, and how long it stays once the piece stands
+  const VISIT = { spokojne: { ms: 480, stay: 500 }, szybkie: { ms: 280, stay: 180 }, bardzo: { ms: 200, stay: 80 } };      // how the map goes to the new construction and back: the way there, and how long it stays once the piece stands
   const SETTINGS_TABS = [['dzwiek', 'sound', 'nuta'], ['wyglad', 'look', 'pedzel'], ['kosci', 'dice', 'kostka'], ['gra', 'game', 'zasady'], ['app', 'app', 'telefon']];
-  const CHOICE = { 'look.mark': ['plotno', 'glaz', 'plyta'], 'look.line': ['brak', 'slabe', 'srednie', 'mocne'], 'look.time': ['zmienna', ...Object.keys(HOURS)], 'look.speed': Object.keys(DAYS), 'look.quality': ['auto', 'ladna', 'lekka'], 'look.text': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'look.steady': YESNO, 'look.fixedNumbers': YESNO, 'look.leather': YESNO, 'look.ports': ['zawsze', 'dotyk'], 'sound.all': YESNO, 'sound.music': LOUD, 'sound.ui': LOUD, 'sound.fx': LOUD, 'sound.tick': YESNO, 'play.hints': YESNO, 'play.confirm': YESNO, 'play.pace': ['spokojne', 'szybkie', 'bardzo'], 'play.turns': YESNO, 'play.spots': YESNO, 'play.wait': YESNO, 'play.pass': YESNO, 'play.asks': YESNO, 'play.visit': YESNO, 'play.pauseBots': YESNO, 'play.list': Object.keys(LISTED), 'play.notice': Object.keys(NOTICE) };
+  const CHOICE = { 'look.mark': ['plotno', 'glaz', 'plyta'], 'look.line': ['brak', 'slabe', 'srednie', 'mocne'], 'look.time': ['zmienna', ...Object.keys(HOURS)], 'look.speed': Object.keys(DAYS), 'look.quality': ['auto', 'ladna', 'lekka'], 'look.text': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'look.steady': YESNO, 'look.fixedNumbers': YESNO, 'look.leather': YESNO, 'look.ports': ['zawsze', 'dotyk'], 'sound.all': YESNO, 'sound.music': LOUD, 'sound.ui': LOUD, 'sound.fx': LOUD, 'sound.tick': YESNO, 'play.hints': YESNO, 'play.confirm': YESNO, 'play.pace': ['spokojne', 'szybkie', 'bardzo'], 'play.turns': YESNO, 'play.spots': YESNO, 'play.wait': YESNO, 'play.pass': YESNO, 'play.visit': YESNO, 'play.pauseBots': YESNO, 'play.list': Object.keys(LISTED), 'play.notice': Object.keys(NOTICE) };
   const PACE = { spokojne: 2.4, szybkie: 1, bardzo: .35 };      // how long everything of the others lasts
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), wide = (html, max = 10) => html.replace(/&[^;]+;/g, 'x').length > max ? ' long' : '';      // names come from other people: they are escaped where they enter, wide = needs smaller letters
   // One number for an island, the same on every phone: online the seed stays on the server, the fields do not.
@@ -56,15 +56,15 @@
     // Bot level: a seat that grows from a stool to a throne. The plate of a bot in the room opens a window with the five, and with a person where somebody can sit instead (open: which words go with that).
     const lvl = (v, small, hue_) => v === 'open' ? ic('ludzie') : pic(`b${small ? 's' : 't'}-${+v + 1}${hue_ === undefined ? '' : ` dy-${MARKS[hue_]}`}`);
     const levels = (act, now, open) => `<div class="five">${[...LEVELS.map(l => [l, `level.${l}.line`]), ...open ? [['open', open]] : []].map(([v, line]) => btn(`${act}=${v}`, `${lvl(v)}<span><b>${W.say(`level.${v}`)}</b><small>${W.say(line)}</small></span>`, `it${v === now ? ' on' : ''}${v === 'open' ? ' ktos' : ''}`, '', ` aria-pressed="${v === now}"`)).join('')}</div>`;
-    const amount = (path, v) => path === 'set.more' ? aim_(v) : path === 'look.text' ? v === OLD.zwykly ? W.say('text.zwykly') : `${Math.round(SIZES[v] * 100)}%` : loud(v);
+    const amount = (path, v) => path === 'set.more' ? aim_(v) : path === 'look.text' ? v === OLD.zwykly ? W.say('text.zwykly', { n: v + 1 }) : String(v + 1) : loud(v);
     const way = (v, low) => (v - low) * 10 / (10 - low), aim_ = v => { const r = st.host === 'set' && client?.state?.room, n = r ? Math.max(2, taken(r)) : st.set.seats.length; return st.host !== 'set' ? span(v) : OstojaRules.target(st.set.size, n, v, st.set); };
     const span = v => {      // in a new game, the number of players has yet to be chosen
       const { size } = st.set, max = OstojaRoom.MAX_SEATS;
       const few = OstojaRules.target(size, 2, v, st.set), many = OstojaRules.target(size, max, v, st.set) ?? OstojaRules.target(size, max - 1, v, st.set);
       return few === many ? few : `${Math.min(few, many)}–${Math.max(few, many)}`;
     };
-    const slide = (path, v, l, low = 0, name = l) => `<div class="rw sl s-${path.split('.').pop()}"><span>${name}</span><b class="sv">${amount(path, v)}</b><span class="sld" style="--v:${way(v, low)}"><i class="fil"></i><i class="gk"></i><input type="range" min="${low}" max="10" step="1" value="${v}" data-range="${path}" aria-label="${l}"></span></div>`;
-    const st = { lang: W.lang, screen: 'menu', near: false, sheet: null, tab: 'wyglad', look: { mark: 'plotno', line: 'slabe', time: 'zmienna', speed: 'srednio', quality: 'auto', text: OLD.zwykly, steady: true, fixedNumbers: false, leather: false, ports: 'dotyk', skin: '9', dice: box0(() => keep.getItem('ostoja.dice')) || 'malachite', ...look }, sound: { all: true, music: 4, ui: 7, fx: 7, tick: true }, play: { confirm: true, pace: 'spokojne', turns: true, spots: true, hints: true, wait: true, pass: false, asks: true, visit: true, pauseBots: false, list: 'srednio', notice: 'srednio' }, set: { size: 'duza', shape: 'losowa', deal: 'rowny', numbers: 'spirala', costs: 'klasyczne', own: null, scoring: 'zwykle', values: null, early: false, trade: 'tura', tales: true, awards: true, market: true, visible: false, even: false, toll: true, clock: 0, pace: 'spokojne', more: 0, seed: 4, seats: [{ me: 1 }, { bot: 2 }, { bot: 2 }, { bot: 2 }], hues: PLAIN }, game: null, code: '', hue: 0, host: false, name: box0(() => keep.getItem(NAME)) || '', version: '0.1', art: '', picks: {}, reply: null, tale: null, ask: null, send: box0(() => keep.getItem(SEND)) !== 'off' };
+    const slide = (path, v, l, low = 0, name = l) => `<div class="rw sl s-${path.split('.').pop()}"><span>${name}</span><b class="sv">${amount(path, v)}</b><span class="sld" style="--v:${way(v, low)}"><i class="fil"></i><i class="gk"></i><input type="range" min="${low}" max="10" step="1" value="${v}" data-range="${path}" aria-label="${l}"${path === 'look.text' ? ` aria-valuetext="${amount(path, v)}"` : ''}></span></div>`;
+    const st = { lang: W.lang, screen: 'menu', near: false, sheet: null, tab: 'wyglad', look: { mark: 'plotno', line: 'slabe', time: 'zmienna', speed: 'srednio', quality: 'auto', text: OLD.zwykly, steady: true, fixedNumbers: false, leather: false, ports: 'dotyk', skin: '9', dice: box0(() => keep.getItem('ostoja.dice')) || 'malachite', ...look }, sound: { all: true, music: 4, ui: 7, fx: 7, tick: true }, play: { confirm: true, pace: 'spokojne', turns: true, spots: true, hints: true, wait: true, pass: false, visit: true, pauseBots: false, list: 'srednio', notice: 'srednio' }, set: { size: 'duza', shape: 'losowa', deal: 'rowny', numbers: 'spirala', costs: 'klasyczne', own: null, scoring: 'zwykle', values: null, early: false, trade: 'tura', tales: true, awards: true, market: true, visible: false, even: false, toll: true, clock: 0, pace: 'spokojne', more: 0, seed: 4, seats: [{ me: 1 }, { bot: 2 }, { bot: 2 }, { bot: 2 }], hues: PLAIN }, game: null, code: '', hue: 0, host: false, name: box0(() => keep.getItem(NAME)) || '', version: '0.1', art: '', picks: {}, reply: null, tale: null, ask: null, send: box0(() => keep.getItem(SEND)) !== 'off' };
     { const p = box0(() => JSON.parse(keep.getItem(PREFS))) || {}; if (p['play.fast'] === true) p['play.pace'] ??= 'bardzo'; p['sound.ui'] ??= p['sound.fx']; p['look.text'] = OLD[p['look.text']] ?? p['look.text']; st.look.text = OLD[st.look.text] ?? st.look.text; for (const [path, list] of Object.entries(CHOICE)) { const [a, b] = path.split('.'); if (list.includes(p[path]) && !(a === 'look' && b in look)) st[a][b] = p[path]; } }
     const settle = () => box0(() => keep.setItem(PREFS, JSON.stringify(Object.fromEntries(Object.keys(CHOICE).map(path => { const [a, b] = path.split('.'); return [path, st[a][b]]; })))));      // the settings are written down
     // How fine the picture is. Everybody begins with the simple fields (LIGHT 2) unless this phone has already played a whole game with the fine ones; once it has shown room to spare it is offered the fine ones, and where they are too slow the simple ones come back by themselves (src/ui/meter.js).
@@ -113,7 +113,7 @@
     let me = 0; const G = () => st.game, my = () => G().hands[me], canAct = () => { const g = G(); return !!g && !g.veil && !g.air && !roomPaused(g) && g.turn === me && R.acting(g.s); };      // R.acting: after the dice, or before them too in a game made so. air: the dice have not landed yet; veil: several people on this phone and none of them has it in hand: no cards are shown
     // Once the dice lie everybody may make an offer: the player on turn to all, the others to the one on turn, with "each with each" to all.
     const roomPaused = g => !!g?.online && (R.paused(g.s) || !!client?.state.room?.paused);
-    const canTrade = () => { const g = G(); return !!g && !g.veil && !g.air && !roomPaused(g) && R.acting(g.s) && !R.watching(g.s, me); }, hot = () => G()?.people?.length > 1;
+    const canTrade = () => { const g = G(); return !!g && !g.veil && !g.air && !roomPaused(g) && (R.acting(g.s) || g.s.phase === 'roll' && Trade.unread()) && !R.watching(g.s, me); }, hot = () => G()?.people?.length > 1;
     // What is heard (sound.js): what I do at its full loudness, bots and other players clearly quieter, quick bots more quietly still.
     const Snd = root.OstojaSound?.create({ set: () => st.sound, log, keep }), whose = p => G()?.people.includes(p) ? {} : { loud: tempo() === 'bardzo' ? .22 : .35, far: true };
     const near = () => 96 * u / V.W, safe = () => ({ top: ((G()?.lesson ? 150 : 44) - raise) * u - (box.offsetTop || 0), bottom: ({ build: 262, harvest: 300 }[base()] || FOOT) * u });      // near: a field is as big as on the picked picture
@@ -168,9 +168,8 @@
     // ---- the last finished game once more (play review of 0.2.0, point 158): its end screen with the island and the summary, as it was. Nothing can be played in it (past); under: what lay on the table before, and who had the phone
     const relive = (d, under) => table({ past: true, under, rung: true, s: d.s, levels: d.levels, names: d.names, people: d.levels.flatMap((l, i) => l === null ? [i] : []), hues: d.hues, spent: d.spent, took: { rows: d.took?.rows || d.took || [] }, gains: d.gains || [], part: d.part, log: d.log || [] });
     const asked = () => Trade.asked()[0];      // an offer that waits for my answer
-    // Offers that are refused without a window (settings): with "only offers I can pay" those I have not the goods for, with "offers on my turn" off all that come while I am on turn. On a phone for several only the second:
-    // whoever is not asked there would be known to lack the goods.
-    const unwanted = (o, p) => !st.play.asks && p === G().s.turn || st.play.pass && !hot() && !R.able(G().s.hands[p], o), hidden = o => !G().lesson && G().passed !== o.id && unwanted(o, me);
+    // On a shared phone, skipping offers for a player would reveal their lack of goods.
+    const unwanted = (o, p) => st.play.pass && !hot() && !R.able(G().s.hands[p], o), hidden = o => !G().lesson && G().passed !== o.id && unwanted(o, me);
     const hopeless = (people = G().people) => { const g = G(); if (g.lesson || !R.acting(g.s)) return null; for (const o of g.s.offers) for (const p of people) if (o.to.includes(p) && !o.answers[p] && unwanted(o, p)) return { type: 'refuse', player: p, offer: o.id }; return null; };
     const free = (t, k) => Lesson.only(R.places({ ...G().s, turn: t }, t, k));
     const say = (t, ms = 2600) => { const g = G(), n = ++over; g.say = t; g.tapped = false; setTimeout(() => { if (n === over && G() === g) { g.say = ''; draw(); } }, ms); };
@@ -196,8 +195,9 @@
     const show_ = () => { try { told(); } catch (e) { log?.report('told', e); el.dataset.error = e.message; } };      // the move is done: a fault in what is only shown of it must not stop the game
     function told(before) {      // what just happened, as a line; and the end. Only what whoever holds this phone may hear of it (R.heard); on a phone for several the lines stay for the next one, so there only what everybody may (open). A roll is told once its dice lie and the cards have flown; what it gave me has a line of its own, which the next words do not push out.
       const g = G(), told_ = (l, p) => l.map(e => R.heard(g.s, e, p)).filter(Boolean), ev = told_(g.s.last, g.veil ? -1 : me), open = hot() ? told_(ev, -1) : ev, r = ev.find(e => e.type === 'roll'), none = !!r && !ev.some(e => e.type === 'harvest' && e.got.some(x => Object.values(x || {}).some(Boolean))), more = [g.online ? Extras.overdue(ev) : '', opens(ev)];
+      Trade.rememberResults();
       if (r) { g.shown = r.dice; g.cards = []; }
-      const speak = thrown => { const deal = r && !none, l = open.filter(e => !((thrown || deal) && e.type === 'roll' || deal && e.type === 'harvest' || large.has(e))); if (deal) { g.feed = g.feed?.filter(x => x.build) || []; present({ ...Extras.dealt(ev), list: true, ms: LISTED[st.play.list] }); } const pics = l.flatMap(e => Extras.pictures(e)), t = [...l.filter(e => !Extras.pictures(e).length).map(tell), none && !thrown ? W.say('roll.nobody') : '', ...more].filter(Boolean).join('. '); if (t) say(t, 3200); feed(pics); }, seen_ = st.screen === 'game', mine = g.veil ? null : ev.find(e => e.type === 'harvest')?.got[me] || ev.find(e => e.kind === 'dozynki' && e.player === me)?.got;
+      const speak = thrown => { const deal = r && !none, l = open.filter(e => !((thrown || deal) && e.type === 'roll' || deal && e.type === 'harvest' || e.type === 'refuse' || large.has(e))); if (deal) { g.feed = g.feed?.filter(x => x.build) || []; present({ ...Extras.dealt(ev), list: true, ms: LISTED[st.play.list] }); } const pics = l.flatMap(e => Extras.pictures(e)), t = [...l.filter(e => !Extras.pictures(e).length).map(tell), none && !thrown ? W.say('roll.nobody') : '', ...more].filter(Boolean).join('. '); if (t) say(t, 3200); feed(pics); }, seen_ = st.screen === 'game', mine = g.veil ? null : ev.find(e => e.type === 'harvest')?.got[me] || ev.find(e => e.kind === 'dozynki' && e.player === me)?.got;
       if (r) Stats.save(); if (g.online) Extras.keep(ev, before); called(); const large = new Set(seen_ ? announce(ev) : []); if (seen_ && Fx?.can(fx)) setTimeout(() => passed(ev)); const pay = payout(ev, r), lit = r ? g.s.map.cells.filter(c => c.n === r.dice[0] + r.dice[1] && c.t !== 'pust' && R.cellKey(c) !== g.s.thief) : [...new Set((pay || []).map(c => c.key))].map(cellAt);      // lit: every field with the rolled number, but the thief's (or the one of a tale card)
       for (const e of ev) if (e.type === 'take' && e.player === me) note(tell(e));      // said in the stall too: the offer leaves the table
       if (r && (g.rolling = seen_ ? tumble(r.dice, r.player) : null)) {      // until the dice lie (air), nothing of the turn can be done
@@ -345,7 +345,7 @@
     // Goods that leave my hand are seen going where they go: to the place that was built on, to the player who gets them, to the bank; what a trade or the thief brings me comes the same way.
     function passed(ev) {
       const g = G(); if (!Fx?.can(fx) || off.signal.aborted || !g || g.veil || hud.hidden || st.screen !== 'game') return; const out = [], cell = k => middleOf(hud.querySelector?.(`.hand [data-good="${k}"] .pc`)), up = { x: fx.offsetWidth / 2, y: 90 };
-      const send = (goods, to) => { for (const [k, n] of Object.entries(goods || {})) { const from = cell(k); if (from && to) out.push({ good: k, n, from, to: { ...to, k: .5 } }); } }, bring = (goods, from) => { for (const [k, n] of Object.entries(goods || {})) { const to = cell(k); if (from && to) out.push({ good: k, n, from, to: { ...to, k: 1 }, land: () => Fx.plus(fx, to, n) }); } };
+      const send = (goods, to) => { for (const [k, n] of Object.entries(goods || {})) { const from = cell(k); if (from && to) out.push({ good: k, n, from, to: { ...to, k: .5 } }); } }, bring = (goods, from) => { for (const [k, n] of Object.entries(goods || {})) { const to = cell(k); if (from && to) out.push({ good: k, n, from, to: { ...to, k: 1 }, land: () => showGain(k, n) }); } };
       for (const e of ev) {
         const mine = e.player === me, t = e.type; if (t === 'build' && mine && !e.free && g.s.phase !== 'start' && g.s.rolls.length) { const b = R.board(g.s.map).g, p = b.corners.get(e.place) || b.edges.get(e.place); send(R.cost(g.s)[e.kind], p && V && spot(p.x, p.y)); }
         if (t === 'buy' && mine) send(R.cost(g.s).karta, up); if (t === 'discard' && mine) send(e.give, up); if (t === 'bank' && mine) { send({ [e.give]: e.rate }, up); bring({ [e.get]: 1 }, up); }
@@ -367,6 +367,16 @@
     const middleOf = e => { const a = e?.getBoundingClientRect?.(); if (!a?.width) return null; const b = fx.getBoundingClientRect(); if (!b.width) return null; const k = fx.offsetWidth / b.width; return { x: (a.left + a.width / 2 - b.left) * k, y: (a.top + a.height / 2 - b.top) * k }; };
     const plate = p => middleOf(row.querySelector?.(`[data-a="who:${p}"]`));      // the middle of a player's box
     const pile = good => middleOf(hud.querySelector?.(`.hand [data-good="${good}"] .pc`));      // the middle of a pile in my hand; null when the hand is not to be seen
+    function showGain(good, amount) {
+      const stack = hud.querySelector?.(`.hand [data-good="${good}"]`);
+      const face = stack?.querySelector('.pc')?.getBoundingClientRect();
+      if (!face?.width) return;
+      const layer = fx.getBoundingClientRect();
+      if (!layer.width) return;
+      const top = Math.min(face.top, ...[...stack.querySelectorAll('.peek, .kd b')].map(e => e.getBoundingClientRect().top));
+      const scale = fx.offsetWidth / layer.width;
+      Fx.plus(fx, { x: (face.left + face.width / 2 - layer.left) * scale, y: (top - layer.top) * scale }, amount);
+    }
     function fly(cards) {      // the cards go down to my hand, or to the name plate of who got them
       const g = G(); if (!cards || !Fx || !V) return Promise.resolve();
       const left = {}; for (const c of cards) if (c.player === me) (left[c.good] ??= []).push(c);
@@ -375,7 +385,11 @@
         rate: g.show?.fast ? 6 : g.show ? 1 / haste(g.s.last.find(e => e.type === 'roll')?.player ?? me) : 1, cards,
         goal: c => { if (c.player === me && !g.veil) return { ...pile(c.good) || { x: fx.offsetWidth / 2, y: fx.offsetHeight - 100 }, k: 1 }; const p = plate(c.player); return p ? { x: p.x, y: p.y + 20, k: .45, plate: true } : { x: fx.offsetWidth / 2, y: 24, k: .3 }; },
         land: c => { if (!whose(c.player).far) Snd?.fx('card');      // the cards of the others come after every throw: not heard
-          const l = left[c.good], at = c.player === me && l.at(-1) === c && !g.veil && G() === g && st.screen === 'game' && pile(c.good); if (at) Fx.plus(fx, at, l.reduce((n, x) => n + x.n, 0)); if (c.player === me && g.held?.[c.good]) { g.held = { ...g.held, [c.good]: g.held[c.good] - c.n }; if (G() === g) draw(); } },
+          if (c.player !== me) return;
+          if (g.held?.[c.good]) { g.held = { ...g.held, [c.good]: g.held[c.good] - c.n }; if (G() === g) draw(); }
+          const l = left[c.good];
+          if (l.at(-1) === c && !g.veil && G() === g && st.screen === 'game') showGain(c.good, l.reduce((n, x) => n + x.n, 0));
+        },
       });
     }
     // A tale card somebody plays (or the one I have just bought) is shown large, and so is an award that changes hands: it goes to the plate of its new holder. Gives the events that need no row of their own any more.
@@ -409,7 +423,7 @@
     const buzz = () => box0(() => root.navigator?.vibrate?.(60));
     const pace = () => G()?.lesson ? 1 : PACE[st.play.pace], after = ms => pause(ms * Math.min(1.6, pace())); let running = false, pausedBots = null;
     const solo = g => g && !g.online && !g.lesson && g.people.length === 1;
-    const pauseBots = (g, trading = false) => st.play.pauseBots && solo(g) && !!st.sheet && !(trading && base() === 'trade');
+    const pauseBots = (g, trading = false) => st.play.pauseBots && solo(g) && !!st.sheet && !(trading && (st.sheet === 'offer' || base() === 'trade'));
     const idle = () => !st.sheet && (!G().mode || G().opening);
     // An offer of somebody else comes at once and on top of whatever is open, the oldest first; after the answer the next one, and then what was open (under) is there again as it was. Only where something is being written, or
     // where the phone goes to somebody else, it waits (LATER). apart: the offer I have put aside myself by opening a window from the bar (the costs, my cards): it comes back when that one closes.
@@ -427,9 +441,9 @@
       try { g.s = moved(R.apply(Lesson.fate(g.s, m || simple()), m || simple())); } catch (e) { log?.report('bot move', e); g.s = moved(R.apply(g.s, simple())); } Extras.keep(g.s.last, before); persist(); show_();
     }
     // Which bot answers next, and when: since is when each offer that lies there was made.
-    function thought(s) {
+    function thought(s, instant = false) {
       const g = G(), since = g.since_ = Object.fromEntries(s.offers.map(o => [o.id, g.since_?.[o.id] ?? Date.now()]));
-      return s.offers.flatMap(o => o.to.filter(q => !g.people.includes(q) && !o.answers[q]).map(q => ({ seat: q, at: since[o.id] + (g.lesson ? 600 * q : OstojaRoom.muse(o, q, false) * Math.min(1, pace())) }))).reduce((a, x) => x.at < a.at ? x : a);
+      return s.offers.flatMap(o => o.to.filter(q => !g.people.includes(q) && !o.answers[q]).map(q => ({ seat: q, at: since[o.id] + (instant ? 0 : g.lesson ? 600 * q : OstojaRoom.muse(o, q, false) * Math.min(1, pace())) }))).reduce((a, x) => !a || x.at < a.at ? x : a, null);
     }
     async function run() {      // lets the others act until it is a person's move; offline only while the game screen is shown
       const g = G(); if (!g) return; if (g.online) return g.rolling ? g.rolling.then(() => { g.rolling = null; if (G() === g && !g.s.over) { wanted(); draw(); } }) : wanted(); if (running || off.signal.aborted) return; running = true; pausedBots = null;
@@ -440,6 +454,13 @@
         if (unread()) { if (rise()) draw(); return; }      // something is to be read: the tap that takes it away calls run again
         const pass = hopeless(); if (pass) { botPlay(pass.player, pass); draw(); continue; }
         const s = g.s, many = hot(); if (st.sheet === 'offer' && !asked()) { lower(); refuse(W.say('offer.gone')); }      // the offer in the window is gone
+        // In solo games, answer as soon as the bot has decided, even while the player is answering that offer.
+        const reply = solo(g) && R.acting(s) && thought(s, true);
+        if (reply && !pauseBots(g, true)) {
+          await pause(0);
+          if (off.signal.aborted || G() !== g || g.s !== s || st.screen !== 'game' || pauseBots(g, true)) continue;
+          botPlay(reply.seat, think(reply.seat)); g.until = null; draw(); continue;
+        }
         // every answer to a bot's offer is in: it takes one or gives the offer up, also when it is not its turn (as the room does)
         const read = R.acting(s) && s.offers.find(o => o.from !== s.turn && !g.people.includes(o.from) && o.to.every(p => o.answers[p]));
         if (read) {
@@ -452,7 +473,7 @@
         }
         const p = R.waiting(s)[0], human = g.people.includes(p);
         // once a turn, after the dice, the bots not on turn may offer something: where everybody trades with everybody, and to a person on turn always (as the room does)
-        const turn = `${s.round},${s.turn}`, talk = (R.everyone(s) || g.people.includes(s.turn) && st.play.asks && !g.lesson) && s.phase === 'main' && g.asked !== turn && (human || p === s.turn) ? g.names.map((_, q) => q).filter(q => q !== s.turn && !g.people.includes(q)) : [];
+        const turn = `${s.round},${s.turn}`, talk = (R.everyone(s) || g.people.includes(s.turn) && !g.lesson) && s.phase === 'main' && g.asked !== turn && (human || p === s.turn) ? g.names.map((_, q) => q).filter(q => q !== s.turn && !g.people.includes(q)) : [];
         if (many && human && (p !== me || g.veil)) { handOver(p); draw(); return; }      // somebody else on this phone: the doors first
         if (!g.veil && asked()) { if (rise()) draw(); if (p === me || g.turn !== me) return; }
         if (human) { prompt(); draw(); if (!talk.length) return; }
@@ -471,7 +492,7 @@
           const opening = s.phase === 'start' && !g.lesson;
           // The opening delay includes the camera visit. It continues to count while a window is open.
           const space = opening ? g.map.houses.length ? OstojaRoom.openingPause(tempo(), !!s.start.from) : OstojaRoom.TIMES.show : 0;
-          const delay = opening ? Math.max(0, Math.max(space, R.undoable(s, me) ? 2200 : 0) - (Date.now() - (g.at ?? g.since)))
+          const delay = opening ? Math.max(0, space - (Date.now() - (g.at ?? g.since)))
             : g.turn === me && s.phase !== 'start' ? 420 * Math.min(1, pace()) : went ? 200 : (s.phase === 'start' ? 420 : 620) * pace();
           await pause(asks ? Math.max(0, next.at - Date.now()) : delay);
           if (off.signal.aborted || G() !== g || g.s.over || st.screen !== 'game' || g.s !== s || R.waiting(g.s)[0] !== p || g.hold && !held && p === s.turn || pauseBots(g, trading)) continue;
@@ -595,20 +616,42 @@
     const ends = e => M.ENDS[e.e].map(i => M.at(e, i));      // a road place: its two corners, in field widths
     const toRoad = (e, x, y) => { const [[ax, ay], [bx, by]] = ends(e), dx = bx - ax, dy = by - ay, k = Math.max(.15, Math.min(.85, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - dx * k, y - ay - dy * k); };      // how far a tap is from the road's middle part
     function tap(x, y, px) {      // x, y in field widths; px = how many pixels one field takes
-      const g = G(); if (!g) return; wakePort(); if (g.lesson) { if (!hurry()) Lesson.tap(x, y, 40 * u / px); return draw(); } const read = dismiss(); if (read) run(); if ((read || hurry()) && !g.mode) return draw(); if (g.no) g.no = ''; if (['build', 'harvest', 'player'].includes(st.sheet)) { st.sheet = null; if (!g.mode) { run(); return draw(); } } const twice = Date.now() - last < 320; last = Date.now(); const close = (list, r, far = p => Math.hypot(p.x - x, p.y - y)) => { let win = null, low = r / px; for (const p of list) { const d = far(p); if (d < low) { low = d; win = p; } } return win; }, harbours = g.map.ports.flatMap(p => [{ ...portAt(p), p }, ...st.look.ports === 'zawsze' ? [{ ...seaAt(p), p }] : []]);
+      const g = G(); if (!g) return; wakePort(); if (g.lesson) { if (!hurry()) Lesson.tap(x, y, 40 * u / px); return draw(); } const read = dismiss(); if (read) run(); if ((read || hurry()) && !g.mode) return draw(); if (g.no) g.no = ''; if (['build', 'harvest', 'player'].includes(st.sheet)) { st.sheet = null; if (!g.mode) { run(); return draw(); } }
+      const twice = Date.now() - last < 320; last = Date.now();
+      const close = (list, r, far) => { let win = null, low = r / px; for (const p of list) { const d = far(p); if (d < low) { low = d; win = p; } } return win; };
+      const cell = g.map.cells.find(c => { const dx = Math.abs(x - c.q / 2 - .5), dy = Math.abs(y - c.r * .54 - .36); return dx < .5 && dy < .36 - dx * .36; });
       if (g.mode) {      // another place: the piece moves there. A harbour shows its trade also now, and what was chosen stays; a free place comes first only where the finger is really on it
-        const { kind, places } = g.mode, field = ['zlodziej', 'dozynki'].includes(kind), far = kind === 'droga' ? e => toRoad(e, x, y) : p => Math.hypot(p.x - x, p.y - y), p = close(places, field ? px * .42 : 30 * u, far), on = field ? px * .28 : (px < 58 ? 8 : px < 74 ? 11 : 14) * u, h = !(p && far(p) * px < on) && close(harbours, Math.min(28 * u, px * .42)), had = g.port;
-        g.port = null; if (h) { last = 0; g.port = h.p; return draw(); } if (!p) { if (!had) refuse(Extras.place(kind, x, y)); return draw(); }
+        const { kind, places } = g.mode, field = ['zlodziej', 'dozynki'].includes(kind), far = kind === 'droga' ? e => toRoad(e, x, y) : p => Math.hypot(p.x - x, p.y - y), p = close(places, field ? px * .42 : 30 * u, far), on = field ? px * .28 : (px < 58 ? 8 : px < 74 ? 11 : 14) * u, h = !(p && far(p) * px < on) && harbourAt(g.map, x, y, px, cell), had = g.port;
+        g.port = null; if (h) { last = 0; g.port = h; return draw(); } if (!p) { if (!had) refuse(Extras.place(kind, x, y)); return draw(); }
         g.mode.at = p; if (!st.play.confirm && !g.opening) return put(), draw(); return draw();      // a tap beside changes nothing
       }
-      if (twice) { g.say = ''; if (px < 74) V.look(x, y, near(), true); else V.whole(true); return draw(); }      // two taps: closer, or the whole island
-      const had = g.port, h = close(harbours, 28 * u); g.port = null; if (h) { last = 0; g.port = h.p; return draw(); }
-      if (!had) { const c = g.map.cells.find(c => { const dx = Math.abs(x - c.q / 2 - .5), dy = Math.abs(y - c.r * .54 - .36); return dx < .5 && dy < .36 - dx * .36; }); if (c) say(c.t === 'pust' ? W.say('land.none') : W.say('land.gives', { land: W.say(`land.${c.t}`), good: NAMES[c.t], n: c.n })); if (c && Fields?.mine(c)) { const at = last; setTimeout(() => { if (last === at && G() === g && st.screen === 'game' && !st.sheet && !g.mode && !g.port && !g.veil && !g.air && !g.rolling && !unread() && !V?.held?.() && !off.signal.aborted) safely(() => { Fields.open(c); draw(); }); }, 340); } }      // one of my fields: what it gave me so far (fieldinfo.js), once it is sure that no second tap or drag follows
+      const had = g.port, h = harbourAt(g.map, x, y, px, cell); g.port = null; if (h) { last = 0; g.port = h; return draw(); }
+      if (!had && !twice) { const c = cell; if (c) say(c.t === 'pust' ? W.say('land.none') : W.say('land.gives', { land: W.say(`land.${c.t}`), good: NAMES[c.t], n: c.n })); if (c && Fields?.mine(c)) { const at = last; setTimeout(() => { if (last === at && G() === g && st.screen === 'game' && !root.document?.hidden && !st.sheet && !g.mode && !g.port && !g.veil && !g.air && !g.rolling && !unread() && !V?.held?.() && !off.signal.aborted) safely(() => { Fields.open(c); draw(); }); }, 340); } }      // one of my fields: what it gave me so far (fieldinfo.js), once it is sure that no second tap or drag follows
       draw();
     }
     const lord = p => G().names.findIndex((_, t) => M.harbours(G().map, t).includes(p));      // whose harbour it is, -1: nobody's yet; then its two corners are ringed
     const portAt = p => { const s = OstojaMap.STEP[p.e]; return { x: p.q / 2 + .5 + s[0] * .40, y: p.r * .54 + .36 + s[1] * (s[1] < 0 ? .56 : .50) - .05 }; };
-    let shown = null;      // the harbour whose bubble was up at the last drawing, so it jumps out only once and then leaves like a ghost
+    function harbourAt(map, x, y, px, cell) {
+      const B = root.OstojaBoard, radius = Math.min(28 * u / px, cell ? .23 : .45), pad = Math.min(17 * u / px, .16);
+      const distance = p => Math.hypot(p.x - x, p.y - y);
+      let nearest = null, best = Infinity;
+      for (const p of map.ports) {
+        const marker = st.look.ports === 'zawsze' ? distance(seaAt(p)) : Infinity;
+        let score = Math.min(distance(portAt(p)), marker);
+        if (!cell && B?.dockBox) {      // water has room for a forgiving target without hiding land or building sites
+          const own = B.holder(map, p), dock = B.dock(p, own?.team, own?.kind === 'miasto');
+          const bounds = B.dockBox(dock, V?.tall?.(dock.y) ?? 1);
+          if (bounds) {
+            const [left, top, right, bottom] = bounds;
+            if (x >= left - pad && x <= right + pad && y >= top - pad && y <= bottom + pad) {
+              score = Math.min(score, radius * (.6 + .39 * Math.min(1, distance(dock))));
+            }
+          }
+        }
+        if (score < Math.min(best, radius)) { nearest = p; best = score; }
+      }
+      return nearest;
+    }
     let portIdle = null;
     const PORT_IDLE = 5000, PORT_FADE = 240;
     function clearPortTimer() {
@@ -635,7 +678,7 @@
       const current = () => portIdle === idle && G() === idle.game && idle.game.port === idle.port && st.look.ports === 'dotyk' && st.screen === 'game' && !off.signal.aborted;
       const hide = () => {
         if (!current()) return;
-        idle.game.port = shown = null;
+        idle.game.port = null;
         clearPortTimer();
         safely(draw);
       };
@@ -651,9 +694,13 @@
     }
     function signs() {
       const g = G(), out = [], near = (p, html, c = '') => `<div class="sign ${c}" style="${V.pos(p.x, p.y)}">${html}</div>`, laid = (e, k) => { const a = V.along?.(e); if (a) return [`left:${a.x.toFixed(2)}px;top:${a.y.toFixed(2)}px;--a:${a.angle.toFixed(1)}deg`, a.length * k]; const [[ax, ay], [bx, by]] = ends(e); return [`${V.pos(e.x, e.y)};--a:${Math.atan2(by - ay, bx - ax)}rad`, Math.hypot(bx - ax, by - ay) * V.W * k]; }, bar = p => { const [at, w] = laid(p, .88); return `<i class="way" style="${at};--c:${TEAM[me]};width:${w}px;height:max(${V.W * .045}px,calc(4px*var(--s)))"></i>`; }, lane = q => { const [at, w] = laid(q, .84); return `<i class="hole lane" style="${at};--len:${w}px"><i></i></i>`; };
-      const fading = portIdle?.fading ? ' port-fade' : '';
-      if (g.port && lord(g.port) < 0) for (const i of M.ENDS[g.port.e]) { const [x, y] = M.at(g.port, i); out.push(`<i class="hole still${g.mode ? ' here' : ''}${fading}" style="${V.pos(x, y)}"><i></i></i>`); }
-      const sea = p => near(seaAt(p), `${p.good ? pic(`g-${p.good}`) : ''}<b>${p.rate}:1</b>`, 'port sea'), board = (p, c = g.port === p ? ` on${shown === p ? '' : ' pop'}${fading}` : '') => near(portAt(p), `${p.good ? pic(`g-${p.good}`) : ''}<b>${p.rate}:1</b>`, `port${p.e[0] === 'S' && lord(p) >= 0 ? ' held' : ''}${c}`); if (st.look.ports === 'zawsze') out.push(...g.map.ports.map(sea)); else { if (g.port) out.push(board(g.port)); if (shown && shown !== g.port && g.map.ports.includes(shown)) out.push(board(shown, ' bye')); } shown = g.port;
+      if (st.look.ports === 'zawsze') {
+        if (g.port && lord(g.port) < 0) for (const i of M.ENDS[g.port.e]) {
+          const [x, y] = M.at(g.port, i);
+          out.push(`<i class="hole still${g.mode ? ' here' : ''}" style="${V.pos(x, y)}"><i></i></i>`);
+        }
+        for (const p of g.map.ports) out.push(near(seaAt(p), `${p.good ? pic(`g-${p.good}`) : ''}<b>${p.rate}:1</b>`, 'port sea'));
+      }
       for (const c of g.map.cells) if (c.n) out.push(`<b class="num${[6, 8].includes(c.n) ? ' hot' : ''}" style="${V.pos(c.q / 2 + .5, c.r * .54 + .36)}">${c.n}</b>`);
       const man = (pic, x, y, c = '', team) => `<div class="man ${c}" style="${V.pos(x, y)};width:${V.W * .115}px${team === undefined ? '' : `;--c:${TEAM[team]}`}"><img src="ui/${pic}.webp" alt=""></div>`, th = g.s.thief === null ? null : middle(cellAt(g.s.thief)); if (th) out.push(man('zlodziej', th.x - .2, th.y + .16)); for (const k of g.s.knights) { const c = g.g.corners.get(k.place); out.push(man('rycerz', c.x + .19, c.y + .13, 'own', k.team)); }
       const around = (kind, p) => { if (kind === 'droga' || kind === 'wies') return [p.x, p.y]; const quay = g.map.ports.some(o => M.ENDS[o.e].some(i => { const [x, y] = M.at(o, i); return Math.hypot(x - p.x, y - p.y) < .05; })), [x, y] = OstojaBoard.stand(g.map.cells, { at: [p.x, p.y] }); return quay ? [p.x, p.y] : [x, y + .02]; };      // a house by the sea stands a little inland: its circle goes with it
@@ -678,8 +725,8 @@
     // The one bar at the bottom: building costs, trade, my points, end of turn, and the gear at the right end.
     // Grey is only what does nothing at this moment: ending a turn that is not mine or not yet begun, trading while nobody may; what things cost, my cards and the menu can always be looked at. A market day still open for me lights the trade button.
     function dock(mine, act, leather) {
-      const no = G().air || G().veil ? 'off' : '', day = swapping(), lit = k => Hints.now() === k ? ' lit' : '', stay = !act || G().s.phase !== 'main', gear = sq(G().lesson ? 'sheet:settings' : 'sheet:pause', 'zebatka', W.say('game.menu'), 'gear'), badge = k => k ? `<b class="badge new_"><s>${k}</s></b>` : '';
-      return `<div class="dock x-2${mine ? '' : ' wait'}${leather ? ' leather-dock' : ''}">${sq('sheet:build', 'koszty', W.say('game.build'), `ham${lit('build')}`)}${B('kw', 'sheet:trade', `${ic('handel')}${badge(Trade.waiting() + (G().veil ? 0 : Trade.asked().length))}`, day ? 'lit' : canTrade() ? (mine ? '' : 'live') + lit('trade') : 'off', W.say('game.trade'))}${sq('sheet:points', 'points-star', W.say('points'))}${B('on', 'end', `<span>${W.say('game.end.two')}</span>${pic('koniec')}`, `endt${stay ? ' off' : ''}${lit('end')}`, W.say('game.end'))}${gear}</div>`;
+      const no = G().air || G().veil ? 'off' : '', day = swapping(), lit = k => Hints.now() === k ? ' lit' : '', stay = !act || G().s.phase !== 'main', gear = sq(G().lesson ? 'sheet:settings' : 'sheet:pause', 'zebatka', W.say('game.menu'), 'gear'), pending = G().veil ? 0 : Trade.waiting() + Trade.asked().length, dot = pending ? '<span class="trade-dot" aria-hidden="true"></span>' : '';
+      return `<div class="dock x-2${mine ? '' : ' wait'}${leather ? ' leather-dock' : ''}">${sq('sheet:build', 'mlotek', W.say('game.build'), `ham${lit('build')}`)}${B('kw', 'sheet:trade', `${ic('handel')}${dot}`, day ? 'lit' : canTrade() ? (mine ? '' : 'live') + lit('trade') : 'off', W.say(pending ? 'game.trade.pending' : 'game.trade'))}${sq('sheet:points', 'points-star', W.say('points'))}${B('on', 'end', `<span>${W.say('game.end.two')}</span>${pic('koniec')}`, `endt${stay ? ' off' : ''}${lit('end')}`, W.say('game.end'))}${gear}</div>`;
     }
     // A spectator's fixed hand follows the turn. Player popups are independent of it.
     const watchingHand = () => {
@@ -692,7 +739,7 @@
       if (g.s.over) return `${g.say ? `<div class="say"><p>${g.say}</p></div>` : ''}${Extras.after()}`;      // the island after the end
       const task = !mode ? '' : mode.at ? W.say(thief ? 'here.thief' : tale ? 'here.tale' : 'here.build') : thief ? W.say('task.thief') : tale ? W.say(`task.${mode.kind}`) : mode.kind === 'droga' && g.s.free && !g.opening ? W.say('task.roads', { n: 3 - g.s.free }) : !g.opening ? '' : mode.kind === 'droga' ? W.say('task.road') : W.say(g.opening === 1 ? 'task.first' : 'task.second');
       const due = ['discard', 'market'].includes(g.s.phase) && !g.s.pending.includes(me) ? W.say(g.s.phase === 'market' ? 'wait.market' : 'wait', { who: g.s.pending.map(p => g.names[p]).join(', ') }) : gone_(g.seats?.[g.turn]) && g.turn !== me ? W.say('wait', { who: g.names[g.turn] }) : '', day = swapping() && st.sheet !== 'market' ? W.say('market.back') : '', line = g.no || (g.tapped && g.say) || (roomPaused(g) ? W.say('room.play.wait') : '') || (g.slow ? sent() : '') || (g.opening || mode?.kind === 'droga' && g.s.free > 0) && task || g.say || task || (g.rolling ? '' : due) || (g.s.even && !g.veil && !g.opening && !R.watching(g.s, me) && R.points(g.s, me) >= g.target ? W.say('even.mine') : '');
-      const whole = t => t.replace(/ × /g, '\u00a0×\u00a0'), say = g.lesson ? Lesson.plate(false) : `<div data-a="sheet:moves" role="button" class="say${mode ? ' aim' : ''}">${line ? `<p>${whole(line)}</p>` : ''}${due && line !== due && !g.opening ? `<p>${due}</p>` : ''}${day ? `<p>${day}</p>${Extras.left()}` : ''}${message() || shownNotice ? '' : Extras.feed(g.feed)}</div>${message() || list || Extras.undoable() && g.s.phase !== 'roll' ? '' : Hints.show()}${list ? '' : Extras.undo()}`;      // who the game waits for is said as long as it waits
+      const whole = t => t.replace(/ × /g, '\u00a0×\u00a0'), say = g.lesson ? Lesson.plate(false) : `<div data-a="sheet:moves" role="button" class="say${mode ? ' aim' : ''}">${line ? `<p>${whole(line)}</p>` : ''}${due && line !== due && !g.opening ? `<p>${due}</p>` : ''}${day ? `<p>${day}</p>${Extras.left()}` : ''}${message() || shownNotice ? '' : Extras.feed(g.feed)}</div>${message() || list ? '' : Hints.show()}`;      // who the game waits for is said as long as it waits
       const piece = k => { const free_ = k === 'droga' && g.s.free > 0, can = free_ || M.canPay(my(), R.cost(g.s)[k]), ready = act && can && free(me, k).length; return btn(`${ready ? 'aim' : 'cant'}:${k}`, `${PIC()[k]}<p>${W.say(`thing.${k}`)}</p>${free_ ? `<span class="cost">${W.say('free')}</span>` : cost(R.cost(g.s)[k], my())}${ic('wprawo')}`, `li${mode?.kind === k ? ' on' : ''}${ready ? '' : ' poor'}${can ? '' : ' short'}`); };      // poor: not to be tapped now; short: cannot be paid
       const look = k => `<div class="li poor look">${PIC()[k]}<p>${W.say(`thing.${k}`)}</p>${cost(R.cost(g.s)[k], g.veil ? null : my())}</div>`;      // whenever I cannot build: the same list, only to read what things cost
       if (list) return `${say}<div class="scroll pn-zwoj"><div class="hd2"><h5>${W.say(act ? 'build.what' : 'prices')}</h5>${peg('close', 'krzyzyk', W.say('close'))}</div>${['droga', 'wies', 'miasto', ...R.on(g.s, 'knights') ? ['rycerz'] : []].map(act ? piece : look).join('')}${Tales.buyItem(act)}</div>`;
@@ -702,7 +749,7 @@
       const hand = spectator ? watchNote(g) + (watched === null ? '' : M.GOODS.map(k => stack(k, g.hands[watched][k])).join('') + Tales.slot(watched)) : g.veil ? [...M.GOODS, ...g.s.tales ? ['karta'] : []].map(() => '<div class="stack veiled"><i class="kd"><i class="pc p-kb-lipa"></i></i></div>').join('') : M.GOODS.map(k => stack(k, Math.max(0, my()[k] - (g.held?.[k] || 0)))).join('') + Tales.slot();
       
       const beside = st.sheet === 'player' && watchingHand() !== null;
-      return `${beside ? '' : say + info + btn('roll', g.dice.map(d => root.OstojaDice?.face?.(st.look.dice, d) ?? pic(`kosc${d}`)).join('') + (rollNow ? `<span>${W.say('game.roll')}</span>` : ''), `dice${rollNow ? ' now' : ''}`, W.say('game.roll'))}<div class="hand${watched === null ? '' : ' watchhand'}${leather ? ' leather-hand' : ''}">${hand}</div>${dock(mine, act, leather)}`;
+      return `${beside ? '' : say + info + btn('roll', g.dice.map(d => rollNow ? root.OstojaDice?.face?.('plain', d) ?? pic(`kosc${d}`) : `<i class="board-die" style="--face:${(d - 1) * 20}%"></i>`).join('') + (rollNow ? `<span>${W.say('game.roll')}</span>` : ''), `dice${rollNow ? ' now' : ''}`, W.say('game.roll'))}<div class="hand${watched === null ? '' : ' watchhand'}${leather ? ' leather-hand' : ''}">${hand}</div>${dock(mine, act, leather)}`;
     }
     const goods = (side, sub, none = () => false) => `<div class="gds">${M.GOODS.map(k => btn(`${side}:${k}`, `${card(k, my()[k])}${sub ? `<small>${sub(k)}</small>` : ''}`, `gd${st.trade[side] === k ? ' on' : ''}${none(k) ? ' none' : ''}`, NAMES[k])).join('')}</div>`;
     const win = (title, html, x = true) => `<section class="pn win pn-okno"><div class="hd2"><h4>${title}</h4>${x ? sq('close', 'krzyzyk', W.say('close')) : ''}</div>${html}</section>`, stand = html => `<section class="pn stall"><i class="tbg"></i>${html}</section>${sq('close', 'krzyzyk', W.say('close'), 'shut')}`;      // the market stall: the painted counter with the bar the signs hang on (trade.js)
@@ -791,7 +838,7 @@
         dzwiek: () => flip('sound.all', S.all, W.say('set.sound')) + slide('sound.music', S.music, W.say('set.music')) + slide('sound.ui', S.ui, W.say('set.ui')) + slide('sound.fx', S.fx, W.say('set.fx')) + flip('sound.tick', S.tick, W.say('clock.tick')),
         wyglad: () => `<div class="prev"></div>${blk(W.say('mark'), seg('look.mark', L.mark, choices('mark', CHOICE['look.mark'])) + flip('look.steady', L.steady, W.say('steady')) + flip('look.fixedNumbers', L.fixedNumbers, W.say('fixedNumbers')))}${blk(W.say('line'), seg('look.line', L.line, choices('line', CHOICE['look.line'])))}${flip('look.leather', L.leather, W.say('leather'))}${blk(W.say('time'), seg('look.time', L.time, choices('time', CHOICE['look.time']), 'tight'), `<span class="${day ? '' : 'hidden'}">${step('set:look.speed', L.speed, choices('speed', CHOICE['look.speed']))}</span>`)}${blk(W.say('quality'), seg('look.quality', L.quality, choices('quality', CHOICE['look.quality'])), '', about('quality'))}`,
         kosci: () => `${OstojaDice.tiles(st.look.dice, undefined, id => W.say(`dice.${id}`))}${OstojaDice.LOOKS?.find(l => l.id === st.look.dice)?.clear ? `<p class="hvy" role="status">${ic('klepsydra')}<span>${W.say('dice.heavy')}</span></p>` : ''}`,
-        gra: () => flip('play.confirm', P.confirm, W.say('set.confirm'), about('set.confirm')) + flip('play.turns', P.turns, W.say('set.turns')) + flip('play.spots', P.spots, W.say('set.spots'), about('set.spots')) + flip('play.wait', P.wait, W.say('set.wait'), about('set.wait')) + (P.wait ? '' : blk(W.say('set.notice'), seg('play.notice', P.notice, choices('listed', CHOICE['play.notice']), 'tight'))) + flip('play.visit', P.visit, W.say('set.visit'), about('set.visit')) + (!G() || solo(G()) ? flip('play.pauseBots', P.pauseBots, W.say('set.pauseBots'), about('set.pauseBots')) : '') + flip('play.pass', P.pass, W.say('set.pass'), about('set.pass')) + flip('play.asks', P.asks, W.say('set.asks'), about('set.asks')) + flip('play.hints', P.hints, W.say('hints')) + blk(W.say('listed'), seg('play.list', P.list, choices('listed', CHOICE['play.list']), 'tight'), '', about('listed')) + blk(W.say('pace'), G()?.online ? '' : seg('play.pace', P.pace, Object.keys(PACE).map(v => [v, W.say(`pace.${v}`)]), 'tight'), '', G()?.online ? W.say('pace.room', { pace: W.say(`pace.${tempo()}`) }) : about('pace')) + blk(W.say('ports'), seg('look.ports', L.ports, choices('ports', CHOICE['look.ports'])), '', about('ports')) + slide('look.text', L.text, W.say('text')),
+        gra: () => flip('play.confirm', P.confirm, W.say('set.confirm'), about('set.confirm')) + flip('play.turns', P.turns, W.say('set.turns')) + flip('play.spots', P.spots, W.say('set.spots'), about('set.spots')) + flip('play.wait', P.wait, W.say('set.wait'), about('set.wait')) + (P.wait ? '' : blk(W.say('set.notice'), seg('play.notice', P.notice, choices('listed', CHOICE['play.notice']), 'tight'))) + flip('play.visit', P.visit, W.say('set.visit'), about('set.visit')) + (!G() || solo(G()) ? flip('play.pauseBots', P.pauseBots, W.say('set.pauseBots'), about('set.pauseBots')) : '') + flip('play.pass', P.pass, W.say('set.pass'), about('set.pass')) + flip('play.hints', P.hints, W.say('hints')) + blk(W.say('listed'), seg('play.list', P.list, choices('listed', CHOICE['play.list']), 'tight'), '', about('listed')) + blk(W.say('pace'), G()?.online ? '' : seg('play.pace', P.pace, Object.keys(PACE).map(v => [v, W.say(`pace.${v}`)]), 'tight'), '', G()?.online ? W.say('pace.room', { pace: W.say(`pace.${tempo()}`) }) : about('pace')) + blk(W.say('ports'), seg('look.ports', L.ports, choices('ports', CHOICE['look.ports'])), '', about('ports')) + slide('look.text', L.text, W.say('text')),
         app: () => `${st.ota ? '<div class="ota-slot"></div>' : ''}${blk(W.say('lang'), seg('lang', st.lang, choices('lang', root.OstojaWords.LANGS)))}${blk(W.say('name'), `<div class="myn"><b class="nme">${esc(st.name) || '…'}</b>${B('on', 'myname', `${ic('k-zmien')}${W.say('name.change')}`)}</div>`)}${flip('send', st.send, W.say('set.send'))}${Report.entry()}<small class="ver">${W.say('version', { v: st.version })}</small>`,
       }[st.tab]()}</div></section>`;
     }
@@ -1139,8 +1186,9 @@
       if (st.screen === 'setup' && st.host !== 'set' || st.screen === 'lobby' && !st.inside) remember();
       Lesson.tick(); Crib.tick(); if (st.sheet !== 'offer') st.under = st.underOffer = st.faced = null; else { const o = Trade.incoming(); if (o && o.id !== st.faced) { st.faced = o.id; st.popped = Date.now(); } } if (heard === 'game' && st.screen === 'result' && !G().rung) { G().rung = true; Snd?.fx(Number.isInteger(st.winner) ? 'win' : 'draw', G().people.includes(st.winner) ? {} : { loud: .7 }); } if (heard !== 'game' && st.screen === 'game' && G().opening && !G().s.start.step && !G().begun) { G().begun = true; Snd?.fx('begin'); } heard = st.screen; Extras.awake(); air(); timing();
       if (st.screen !== 'game') { dice?.stop(); Fx?.stop(fx); } fit(); el.style.setProperty('--ts', SIZES[st.look.text] ?? 1); const game = st.screen === 'game', g = G(), again = game && box.hidden; box.hidden = !game; syncPort(game && !g?.s.over);
+      Points?.sync(fx, game && !g.veil && g.people.includes(me));
       if (game) { daring(); if (st.slower && !st.sheet && !g.veil) { const t = st.slower; st.slower = ''; say(t, 7000); } }
-      if (game) safely(() => { if (!V && !quiet() && !root.OstojaView?.light) root.OstojaDice?.warm?.(st.look.dice, fx); V ??= OstojaView.create(box, art, { tap, safe, near, signal: off.signal }); dress(); const m = { ...dyed(g.map), ...worn.look }, k = [worn.is, g.hues, g.map.houses.length, g.map.roads.length, g.hands.map((_, t) => M.points(g.map, t)), isle(g.map)].join(); if (k !== drawn) { drawn = k; const seat = team => g.names.findIndex((_, t) => hue(t) === team), speed = team => { const t = seat(team); return quiet() ? 0 : t === me || g.online && g.seats[t]?.who && !g.seats[t].auto ? 1 : { spokojne: 1.25, szybkie: 2, bardzo: 3 }[tempo()]; }; speed.heard = o => Snd?.beats(o.kind, o.rate, whose(seat(o.one.team))); speed.visit = (team, kind) => { const t = seat(team), own = t === me; return st.play.visit && mapFree(g) && { ...VISIT[g.online && g.seats[t]?.who && !g.seats[t].auto ? 'spokojne' : tempo()], own, low: !!message() }; }; V.set(m, speed); } if (again) V.shown?.(); if (V.visiting && (!st.play.visit || !mapFree(g))) V.back(); V.still = st.sheet === 'settings'; V.time(hour()); signs(); Harvest?.light(); }); else { worn = null; V?.back?.(false); }      // a fault in the island leaves the buttons working
+      if (game) safely(() => { if (!V && !quiet() && !root.OstojaView?.light) root.OstojaDice?.warm?.(st.look.dice, fx); V ??= OstojaView.create(box, art, { tap, safe, near, signal: off.signal }); dress(); const m = { ...dyed(g.map), ...worn.look }, k = [worn.is, g.hues, g.map.houses.length, g.map.roads.length, g.hands.map((_, t) => M.points(g.map, t)), isle(g.map)].join(); if (k !== drawn) { drawn = k; const seat = team => g.names.findIndex((_, t) => hue(t) === team), speed = team => { const t = seat(team); return quiet() ? 0 : t === me || g.online && g.seats[t]?.who && !g.seats[t].auto ? 1 : { spokojne: 1.25, szybkie: 2, bardzo: 3 }[tempo()]; }; speed.heard = o => Snd?.beats(o.kind, o.rate, whose(seat(o.one.team))); speed.visit = team => { const t = seat(team); return t >= 0 && t !== me && st.play.visit && mapFree(g) && { ...VISIT[g.online && g.seats[t]?.who && !g.seats[t].auto ? 'spokojne' : tempo()], low: !!message() }; }; V.set(m, speed); } if (again) V.shown?.(); if (V.visiting && (!st.play.visit || !mapFree(g))) V.back(); V.still = st.sheet === 'settings'; V.time(hour()); signs(); Harvest?.light(); }); else { worn = null; V?.back?.(false); }      // a fault in the island leaves the buttons working
       const blank = st.screen === 'setup' && made.k !== chosenIsle() && !!root.requestAnimationFrame; if (blank) root.requestAnimationFrame(() => setTimeout(() => { if (off.signal.aborted || st.screen !== 'setup' || made.k === chosenIsle()) return; safely(() => { island(); draw(); }); }));      // the screen is seen first, then its island is made
       if (!blank) OstojaView.ahead?.(st.screen === 'setup' && !st.host || st.screen === 'lobby' && !st.inside ? { ...island(), ...lookOf(), houses: [], roads: [] } : g && !V && ['menu', 'setup'].includes(st.screen) ? { ...dyed(g.map), ...lookOf() } : null, art);      // the island somebody is about to play on is painted already now
       if (finger || turnHands.size) { missed = true; return; } missed = false;
@@ -1155,6 +1203,7 @@
       const i = !fresh ? null : typing ? page.querySelector(`input.${typing[0]}`) : was !== now && st.sheet === 'name' ? page.querySelector('.nick') : null; if (i) { i.focus({ preventScroll: true }); const k = typing ? typing[1] : i.value.length; i.setSelectionRange(k, k); }      // drawn anew while somebody types
       if (cam && st.sheet !== 'scan') { cam.stop(); cam = null; } const eye = cam && !cam.over && page.querySelector('.cam'); if (eye && cam.video.parentNode !== eye) { eye.append(cam.video); cam.video.play()?.catch?.(() => {}); }
       const c = page.querySelector('[data-map]'); if (c) preview(c, blank); const p = page.querySelector('.prev'); if (p) piece(p); const k = page.querySelector('.ko-stol'); if (k) { calm(OstojaDice.preview(k, st.look.dice, toss, (th, speed) => Snd?.dice(th, speed))); toss = false; } else if (threw) OstojaDice.preview(null); threw = !!k; Extras.clock({ el, row, page }); const sized = [st.look.text, hud.hidden].join(); if (anew || fresh || sized !== snugged) { snugged = sized; snug(); }
+      if (game && !closing && !asks && st.sheet === 'trade' && Trade.readResult()) write(hud, screenGame(), true);
       Report.after(); Lesson.light([hud, page]);
     }
     let rang = {};      // who asks to come in right now, and since when the window shows it
@@ -1299,7 +1348,7 @@
     el.addEventListener('click', e => { e.stopPropagation(); finger = false; closing?.(); const b = e.target.closest('[data-a]'); if (!b || !el.contains(b)) return; const over = st.sheet === 'offer', on_ = !!b.closest?.('.ofw'); if (over && on_ && Date.now() - st.popped < TOUCH) return; if (over && !on_ && missed) { st.sheet = st.under ?? null; st.under = null; }      // an offer that has come under this very finger is not answered by it; and the button of the window it had not yet covered still does its work
       const [a, ...v] = b.dataset.a.split(':'), meant = !Lesson.on() || Lesson.lets(b.dataset.a); log?.step(`tap ${a}`); if (meter && root.requestAnimationFrame) root.requestAnimationFrame(() => meter?.tap(performance.now() - e.timeStamp)); const act = () => { const was = st.sheet, read = a !== 'next' && a !== 'buildnotice' && dismiss(); denied = false; safely(() => meant ? DO[a](v.join(':')) : Lesson.back(), () => { if (G() && st.screen === 'game') { refuse(textOf('bad')); run(); } }); if (read) run(); if (over && !on_) safely(rise); safely(() => { draw(); clack(a, was, v.join(':')); }); }; if (meant && a === 'close' && st.sheet && !['offer', 'discard', 'cover', 'unsave'].includes(st.sheet)) { const shut = st.sheet; vanish(() => st.sheet === shut ? act() : draw()); } else act(); }, gone);      // whatever goes wrong in a button, the screen is drawn and says so
     el.addEventListener('change', e => { if (['look.text', 'set.more'].includes(e.target.dataset?.range)) draw(); if (e.target.classList?.contains('rfile')) void Report.picked(e.target.files[0]); }, gone);      // the finger let go: what is measured (the outlines beside the words) follows the new size
-    el.addEventListener('input', e => { if (e.target.dataset.range) { const v = +e.target.value, bar = e.target.parentNode, t = bar.parentNode?.querySelector?.('.sv'); setPath(e.target.dataset.range, v); settle(); bar.style.setProperty('--v', way(v, +e.target.min)); if (t) t.textContent = amount(e.target.dataset.range, v); if (e.target.dataset.range === 'look.text') el.style.setProperty('--ts', SIZES[v]); Snd?.update(); const own = { 'sound.ui': 'tap', 'sound.fx': 'hammer' }[e.target.dataset.range]; if (own) Snd?.fx(own); } if (e.target.classList.contains('rtx')) Report.typed(e.target); if (e.target.classList.contains('nick')) st.nick = e.target.value; if (e.target.classList.contains('code')) { const was = st.code.length; st.code = e.target.value = [...e.target.value.toUpperCase()].filter(c => OstojaRoom.LETTERS.includes(c)).slice(0, LENGTH).join(''); if ((was === LENGTH) !== (st.code.length === LENGTH)) draw(); } }, gone);
+    el.addEventListener('input', e => { if (e.target.dataset.range) { const v = +e.target.value, bar = e.target.parentNode, t = bar.parentNode?.querySelector?.('.sv'); setPath(e.target.dataset.range, v); settle(); bar.style.setProperty('--v', way(v, +e.target.min)); if (t) t.textContent = amount(e.target.dataset.range, v); if (e.target.dataset.range === 'look.text') { el.style.setProperty('--ts', SIZES[v]); e.target.setAttribute?.('aria-valuetext', amount('look.text', v)); } Snd?.update(); const own = { 'sound.ui': 'tap', 'sound.fx': 'hammer' }[e.target.dataset.range]; if (own) Snd?.fx(own); } if (e.target.classList.contains('rtx')) Report.typed(e.target); if (e.target.classList.contains('nick')) st.nick = e.target.value; if (e.target.classList.contains('code')) { const was = st.code.length; st.code = e.target.value = [...e.target.value.toUpperCase()].filter(c => OstojaRoom.LETTERS.includes(c)).slice(0, LENGTH).join(''); if ((was === LENGTH) !== (st.code.length === LENGTH)) draw(); } }, gone);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && ['nick', 'code'].includes(e.target.className)) safely(() => { if (e.target.className === 'nick') st.sheet === 'hello' ? DO.greet() : DO.named(); else if (st.code.length === LENGTH && !seeking()) DO.enter(); draw(); }); if (e.key === 'Escape') safely(() => { if (Lesson.on()) DO[st.sheet === 'unlearn' ? 'relearn' : 'unlearn'](); else if (Extras.closemoveharvest()) e.preventDefault?.(); else if (Report.back() || Crib.back()); else if (st.sheet) DO.close(); else if (message()) DO.next(); else if (G()?.mode && !G().opening) DO.stop(); draw(); }); }, gone);
     root.addEventListener?.('resize', () => { fit(); snug(); centreTurn(); const map = page.querySelector('[data-map]'); if (map) preview(map, made.k !== chosenIsle()); }, gone);
     root.document?.addEventListener?.('visibilitychange', () => { Snd?.rest(root.document.hidden); if (root.document.hidden) { resetTurn(); meter?.rest(); safe_(); } else { daring(); centreTurn(); } timing(); persist(); Extras.awake(); if (root.document.hidden) lifted(); else client?.wake(); }, gone); root.addEventListener?.('online', () => { client?.wake(); mail(); }, gone);

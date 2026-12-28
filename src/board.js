@@ -20,6 +20,7 @@
   const url = (art, name) => { if (!from(name)) return `parts/${name}.webp`; const c = pic(art, name); if (!urls.has(c)) { let u; try { u = c.toDataURL('image/webp', .9); } catch { u = `parts/${name.replace(/\d+$/, name.startsWith('port') ? 'x' : '1')}.webp`; } urls.set(c, u); } return urls.get(c); };      // the sandboxed review page may not read the pixels of a file
   // Which simple picture (tools/simple_parts.py, it reads this line) stands for which of the detailed ones: one or two of a kind look good so plain, and nobody walks about on them. The map keeps its numbers.
   const EASY = { las: [0, 3, 0, 3], gory: [0, 0, 0], glina: [0, 2, 2], zboze: [1, 1, 1], owce: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1], pust: [0, 1, 1, 0] }, plain = c => `${c.t}${EASY[c.t]?.[c.v] ?? c.v}`;
+  const fieldArt = ({ t, v }) => `${t}${t === 'zboze' && v === 0 ? 2 : v}`;      // old maps may still carry the retired harvest scene
   // Who holds a harbour: the one whose village or town stands at either end of it.
   const holder = (spec, p) => { const ends = ENDS[p.e].map(i => corner(p, i)); return (spec.houses || []).find(h => ends.some(e => same(e, corner(h, h.c)))); }, owner = (spec, p) => holder(spec, p)?.team;
   // Where a town at a corner really stands: at the sea it moves a little inland, so it never hangs over the water. A village stands on the corner itself.
@@ -36,7 +37,14 @@
   // What a road along the harbour's own edge must not run over: the outlines of those settlements, in tenths of their own picture. Simple harbours have their own (OSTOJA_DOCKS, tools/simple_ports.py)
   const WALLS = { wies1: [[1.3, 4.1], [2.3, 1.6], [4.4, .5], [6.6, 0], [8.5, 1.8], [9.3, 4.2], [9.2, 5.6], [8.3, 6.7], [6, 8], [4.7, 8.1], [2.6, 7.4], [1.4, 5.9]], miasto2: [[3.2, 1.5], [5.1, .9], [6.9, 1.5], [6.8, 3.6], [8, 4.8], [9.5, 5.5], [9.95, 7.8], [8.8, 9.1], [6.2, 9.8], [3.6, 9.9], [1.1, 9.2], [.1, 8.1], [.3, 5.9], [1.9, 4.8], [3.3, 3.7]], miasto3: [[.5, 4.1], [2.2, 4], [2.5, 2.9], [4, 2.8], [3.9, 1.2], [6.5, 1], [6.5, 3], [7.8, 3.4], [9.5, 4], [9.8, 6.2], [9.9, 8.1], [8.8, 9.2], [6.2, 9.9], [4, 9.9], [1.3, 9.3], [.1, 8.2], [.5, 5.6]] };
   const walls = ({ base, set }, simple) => { const o = simple && root.OSTOJA_DOCKS?.[base.slice(0, 5)]; if (o) return base.endsWith('-m') ? [...o.walls, o.tower] : o.houses; const [name, x, y, w, h] = set; return [WALLS[name].map(([u, v]) => [x + u * w / 10, y + v * h / 10])]; };      // in tenths of the harbour's picture
-  const dock = (p, own, town) => { const l = Object.keys(PORTS), i = (p.e[0] === 'S' ? 0 : p.e[0] === 'N' ? 2 : 1) + (p.v ?? Math.abs(p.q + p.r) % 2) * 3 % l.length, base = `port${l[i]}${town ? '-m' : ''}`, a = corner(p, ENDS[p.e][0]), b = corner(p, ENDS[p.e][1]), [ax, ay, ...set] = PORTS[l[i]][own == null ? 'n' : town ? 'm' : 'v']; return { base, name: `${base}-${own ?? 'n'}`, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, ax, ay, set, flip: p.e.endsWith('E'), s: .86 }; };
+  const dock = (p, own, town = false) => {
+    const variants = Object.keys(PORTS), direction = p.e[0] === 'S' ? 0 : p.e[0] === 'N' ? 2 : 1;
+    const variant = p.v ?? Math.abs(p.q + p.r) % 2;
+    const letter = variants[direction + (town ? variant * 3 % variants.length : variant % 2 * 3)];
+    const base = `port${letter}${town ? '-m' : ''}`, a = corner(p, ENDS[p.e][0]), b = corner(p, ENDS[p.e][1]);
+    const [ax, ay, ...set] = PORTS[letter][own == null ? 'n' : town ? 'm' : 'v'];
+    return { base, name: `${base}-${own ?? 'n'}`, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, ax, ay, set, flip: p.e.endsWith('E'), s: .86 };
+  };
   const dockBox = ({ name, x, y, ax, ay, flip, s }, tall) => {
     const size = root.OSTOJA_PARTS?.[name];
     if (!size) return null;
@@ -178,7 +186,7 @@
     // A field drawn lower would end short of its far edges, and a strip of the meadow under all fields would show there: its own picture in full height lies behind it, only on its own ground
     const behind = (name, x, y) => { g.save(); g.beginPath(); for (const [u, v] of CORNER) g.lineTo(X(x + u * .989), Y(y + v * .987)); g.closePath(); g.clip(); put(name, x, y + .404); g.restore(); };
     let stood = 0;
-    for (const c of [...spec.cells].sort((a, b) => a.r - b.r || a.q - b.q)) { if (stood >= (W > 200 ? 2 : 4)) { stood = 0; yield land; } const [x, y] = centre(c); if (part && off(x, y, .75, .95)) continue; stood++; const face = spec.simple ? plain(c) : `${c.t}${c.v}`, bows = TALL[c.t], quay = !bows ? [] : (spec.ports || []).filter(p => p.q === c.q && p.r === c.r && p.e[0] === 'N').map(p => p.e), grow = bows ? rise(y, 1.4, c.t === 'gory' ? 1 : .88) : 1; if (grow < .96 && !quay.length && !spec.simple) behind(face, x, y); if (quay.length || Math.abs(grow - 1) > .04) lower(c, face, x, y, quay, grow);      // only a harbour's place, there from the start: nothing on the land moves when somebody builds (2026-12-24)
+    for (const c of [...spec.cells].sort((a, b) => a.r - b.r || a.q - b.q)) { if (stood >= (W > 200 ? 2 : 4)) { stood = 0; yield land; } const [x, y] = centre(c); if (part && off(x, y, .75, .95)) continue; stood++; const face = spec.simple ? plain(c) : fieldArt(c), bows = TALL[c.t], quay = !bows ? [] : (spec.ports || []).filter(p => p.q === c.q && p.r === c.r && p.e[0] === 'N').map(p => p.e), grow = bows ? rise(y, 1.4, c.t === 'gory' ? 1 : .88) : 1; if (grow < .96 && !quay.length && !spec.simple) behind(face, x, y); if (quay.length || Math.abs(grow - 1) > .04) lower(c, face, x, y, quay, grow);      // only a harbour's place, there from the start: nothing on the land moves when somebody builds (2026-12-24)
       else put(face, x, y + .36 + .05 - .006); }
     yield land; const through = spec.through ?? .22; lines(through); for (const f of crowns) f(); yield land;      // a harbour where somebody lives is laid down only now, in front of its field, as every village and town does: no line or tree shines through it (2026-12-26)
     const more = style.cover?.(api, through); if (more?.next) yield* more; if (!glass) for (const f of crowns) f(true); yield land;
@@ -188,7 +196,20 @@
     const seat = (x, y) => { if (!glass) return [X(x), Y(y), 1]; const p = glass.to(Lx(x), Ly(y)); return [(p[0] - shot.x) * S, (p[1] - shot.y) * S, glass.small(Ly(y)) ** .8]; }, up = (name, x, y, { ax = .5, ay = 1, to = g, by = 1 } = {}) => { const [px, py, z] = seat(x, y), [pw, ph] = size[name]; to.drawImage(pic(art, name), px - ax * pw * k * z * by, py - ay * ph * k * z * by, pw * k * z * by, ph * k * z * by); };
     for (const o of homes) if (!o.hidden) things.push({ y: o.foot, f: () => { const { name, x, y } = o;
       if (o.kind === 'miasto') { const [px, py, z] = seat(x, y), s = g.createRadialGradient(0, 0, 0, 0, 0, 1); s.addColorStop(.55, 'rgba(120,112,70,.85)'); s.addColorStop(1, 'rgba(120,112,70,0)'); g.save(); g.translate(px, py - .1 * W * z); g.scale(W * .29 * z, W * .14 * z); g.fillStyle = s; g.fillRect(-1, -1, 2, 2); g.restore(); }
-      up(`${name}-${o.team}`, x, y, o); if (!dark) { const [px, py, z] = seat(x, y), [pw, ph] = size[`${name}-l`].map(v => v * k * z); lived.push({ name, x: px - o.ax * pw, y: py - o.ay * ph, w: pw, h: ph, z, town: o.kind === 'miasto' }); } } });
+      const sprite = `${name}-${o.team}`;
+      const gate = o.kind === 'wies' && spec.road === 'logs' && api.roads.flatMap(r =>
+        same(r.a, [x, y]) && r.b[1] > y ? [r.b] : same(r.b, [x, y]) && r.a[1] > y ? [r.a] : []);
+      if (gate?.length) {
+        // Reveal the road through the grass below the palisade. The cut stays below the building.
+        const [px, py, z] = seat(x, y), [pw, ph] = size[sprite], skirt = (.85 - o.ay) * ph * k * z;
+        const edge = (1 - o.ay) * ph * k * z + 1, half = .087 * W * z;
+        const [a, b] = gate[0], [dx, dy] = seat(a, b), slope = (dx - px) / Math.max(1, dy - py);
+        g.save(); g.beginPath(); g.rect(px - pw * k * z, py - ph * k * z, 2 * pw * k * z, 2 * ph * k * z + 4);
+        g.moveTo(px + slope * skirt - half, py + skirt); g.lineTo(px + slope * skirt + half, py + skirt);
+        g.lineTo(px + slope * edge + half, py + edge); g.lineTo(px + slope * edge - half, py + edge); g.closePath();
+        g.clip('evenodd'); up(sprite, x, y, o); g.restore();
+      } else up(sprite, x, y, o);
+      if (!dark) { const [px, py, z] = seat(x, y), [pw, ph] = size[`${name}-l`].map(v => v * k * z); lived.push({ name, x: px - o.ax * pw, y: py - o.ay * ph, w: pw, h: ph, z, town: o.kind === 'miasto' }); } } });
     g.textAlign = 'center'; g.textBaseline = 'middle';
     if (!spec.fixedNumbers) {
       const FACE = { plyta: [.5, .40, .120], plotno: [.5, .46, .098], glaz: [.5, .45, .100] }, SHAPE = { plotno: [.90, 1.22], glaz: [.90, 1.22], plyta: [.98, .98] }, mark = spec.mark || 'plotno', [fx, fy, fs] = FACE[mark], big = spec.nums || 1;      // where the number sits on each marker; big: the size of markers and numbers chosen in the settings
@@ -242,5 +263,5 @@
     const at = spec.cells.flatMap(c => [0, 1, 2, 3, 4, 5].map(i => { const [x, y] = corner(c, i); return L.to(ox + x * W, y * W); })), min = i => Math.min(...at.map(p => p[i])), max = i => Math.max(...at.map(p => p[i])), far = docks.flatMap(b => { const v = Math.min(1.7, Math.max(1, (1 / L.steep(b.y * W)) ** .8)); return [b.l, b.r].flatMap(x => [b.y - b.up * v, b.y + b.down * v].map(y => L.to(ox + x * W, y * W))); }), most = (f, i, v) => f(v, ...far.map(p => p[i])), oy = Math.round(Math.max(W * 1.1 - min(1), W * .1 - most(Math.min, 1, 0)));      // room above for trees, towers and peaks, below for cliffs and rocks
     return { w, h: Math.round(oy + Math.max(max(1) + W * .9, most(Math.max, 1, 0) + W * .1)), ox, oy, half, box: [min(0), min(1) + oy, max(0), max(1) + oy], reach: [most(Math.min, 0, min(0)), most(Math.min, 1, min(1)) + oy, most(Math.max, 0, max(0)), most(Math.max, 1, max(1)) + oy] };      // reach: with the harbours
   }
-  root.OstojaBoard = { PORTS, walls, plain, pic, from, url, PAINTED, lens, frame, holder, stand, home, dock, dockBox, settle, draw, drawing, run, strips, signAt, harbourSign, owner, TEAMS, ENDS, rng, corner, centre };
+  root.OstojaBoard = { PORTS, walls, plain, fieldArt, pic, from, url, PAINTED, lens, frame, holder, stand, home, dock, dockBox, settle, draw, drawing, run, strips, signAt, harbourSign, owner, TEAMS, ENDS, rng, corner, centre };
 })(globalThis);

@@ -104,8 +104,94 @@ test('302: over my harvest, too: afterwards it is open again; and an offer close
 test('313: a window says one thing about each player: nobody agreed, or what somebody would rather give; and that I cannot pay for it', () => {
   const p = table({ seats: 3, hands: [{ las: 3 }, { owce: 2 }, { gory: 2 }] }), g = p.st.game; g.asked = `${g.s.round},0`; p.tap('sheet:trade'); p.play({ type: 'offer', player: 0, to: [1, 2], give: { las: 1 }, get: { glina: 1 } }); const id = g.s.offers[0].id, answer = (q, m) => { g.s = say(g.s, { player: q, offer: id, ...m }); }; answer(1, { type: 'refuse' });
   answer(2, { type: 'counter', give: { gory: 1 }, get: { las: 1 } }); let w = p.html(); assert.match(w, /woli dać/); assert.match(w, /Wybierz, z kim/); g.s = { ...g.s, offers: g.s.offers.map(o => ({ ...o, answers: { ...o.answers, 2: { give: { gory: 1 }, get: { las: 9 } } } })) }; w = p.html(); assert.match(w, /Na te wymiany brakuje ci surowców/); assert.doesNotMatch(w, /Wybierz, z kim/);
-  g.s = say(g.s, { type: 'refuse', player: 2, offer: id }); w = p.html(); assert.equal(w.match(/Nikt się nie zgodził/g).length, 1); assert.doesNotMatch(w.split('class="mid"')[1], /p-g-/, 'no goods beside a no'); assert.deepEqual(p.faults, []); p.a.end();
+  p.play({ type: 'refuse', player: 2, offer: id });
+  w = p.html();
+  assert.equal(w.match(/Nikt się nie zgodził/g).length, 1);
+  assert.match(w, /class="hn mine"[^]*class="deal"[^]*p-g-las[^]*p-g-glina/, 'the final answers keep the terms above them');
+  assert.doesNotMatch(w.split('class="wl"')[1], /p-g-/, 'no goods beside a no');
+  p.DO.close();
+  assert.deepEqual(g.feed, [], 'refusals are not replayed on the board');
+  assert.deepEqual(p.faults, []); p.a.end();
 });
+test('617: an authored offer keeps its terms even when the first draw follows every refusal', async () => quick(async () => {
+  const p = table({ seats: 2, hands: [{ las: 3 }, {}] }), g = p.st.game;
+  try {
+    p.tap('sheet:trade');
+    p.tap('plus:gracze:give:las');
+    p.tap('plus:gracze:get:owce');
+    p.DO.swap();
+    await settle(p, () => g.s.offers[0]?.answers[1] === 'nie');
+    assert.equal(g.s.offers[0].answers[1], 'nie');
+    assert.match(p.page.innerHTML, /Nikt się nie zgodził[^]*class="deal"[^]*p-g-las[^]*p-g-owce/);
+    p.tap('close');
+    p.tap('sheet:trade');
+    assert.match(p.html(), /plus:gracze:give:las/);
+    assert.deepEqual(p.faults, []);
+  } finally { p.a.end(); }
+}));
+test('617, 630: a refusal after closing Trade stays behind the dot, even after the turn ends', async () => quick(async () => {
+  const p = table({ seats: 2, hands: [{ las: 3 }, {}] }), g = p.st.game;
+  try {
+    p.tap('sheet:trade');
+    p.tap('plus:gracze:give:las');
+    p.tap('plus:gracze:get:owce');
+    p.tap('swap');
+    p.tap('close');
+    await settle(p, () => g.s.offers[0]?.answers[1] === 'nie');
+    assert.equal(g.s.offers[0].answers[1], 'nie');
+    assert.match(p.see(), /class="trade-dot"/);
+    assert.deepEqual(g.feed, []);
+    p.play({ type: 'end', player: 0 });
+    assert.equal(g.s.offers.length, 0);
+    assert.match(p.see(), /class="trade-dot"/);
+    p.tap('sheet:trade');
+    assert.match(p.html(), /Nikt się nie zgodził[^]*class="deal"[^]*p-g-las[^]*p-g-owce/);
+    assert.doesNotMatch(p.see(), /class="trade-dot"/);
+    assert.deepEqual(p.faults, []);
+  } finally { p.a.end(); }
+}));
+test('617, 630: the dot opens an unread declined question and clears after viewing it', async () => quick(async () => {
+  const p = table({ seats: 2, hands: [{ las: 3 }, {}] }), g = p.st.game;
+  try {
+    p.tap('sheet:trade');
+    p.tap('tab:targ');
+    p.tap('ask');
+    p.tap('close');
+    await settle(p, () => g.s.offers[0]?.answers[1] === 'nie');
+    assert.equal(g.s.offers[0].answers[1], 'nie');
+    assert.match(p.see(), /class="trade-dot"/);
+    assert.deepEqual(g.feed, []);
+    p.tap('sheet:trade');
+    assert.equal(p.st.trade.tab, 'targ');
+    assert.match(p.html(), /Kto czego szuka[^]*Nikt się nie zgodził/);
+    assert.doesNotMatch(p.see(), /class="trade-dot"/);
+    p.tap('close');
+    p.tap('sheet:trade');
+    assert.equal(p.st.trade.tab, 'gracze');
+    assert.doesNotMatch(p.html(), /Nikt się nie zgodził/);
+    assert.deepEqual(p.faults, []);
+  } finally { p.a.end(); }
+}));
+
+test('619, 621, 639: solo bots answer immediately while a person has time to answer the same offer', async () => {
+  const store = memory({ 'ostoja.settings': JSON.stringify({ 'play.asks': false }) });
+  const p = table({ store, seats: 3, hands: [{ las: 1 }, { zboze: 1 }, { las: 1 }] });
+  const muse = OstojaRoom.muse, delays = [];
+  try {
+    const g = p.st.game;
+    g.asked = `${g.s.round},0`;
+    const id = offered(p, 1, { to: [0, 2], give: { zboze: 1 }, get: { las: 1 } });
+    OstojaRoom.muse = (...args) => { delays.push(args); return muse(...args); };
+    await p.run();
+    assert.ok(g.s.offers[0].answers[2], 'the bot answers while the offer still awaits the human');
+    assert.equal(g.s.offers[0].answers[0], undefined);
+    assert.equal(p.st.sheet, 'offer', 'the old setting cannot hide an offer on my turn');
+    assert.equal(g.s.offers[0].id, id, 'the bot cannot close it before the human decides');
+    assert.deepEqual(delays, [], 'solo replies do not use the room think delay');
+    assert.deepEqual(p.faults, []);
+  } finally { OstojaRoom.muse = muse; p.a.end(); }
+});
+
 test('317: "who wants what": whoever has an offer for me stands first', () => {
   const p = table({ seats: 4, hands: [{ glina: 3 }, {}, {}, { las: 2 }] }), g = p.st.game; g.asked = `${g.s.round},0`; p.tap('sheet:trade'); p.tap('tab:targ'); offered(p, 3); const w = p.html().split('class="wl"')[1]; assert.ok(w.indexOf('Halka') < w.indexOf('Jagna') && w.indexOf('Jagna') < w.indexOf('Borys')); p.a.end();
 });
@@ -115,9 +201,8 @@ test('318: only offers I can pay: in a room the no takes a while, as a thinking 
   await until(() => a.st.game.s.offers.find(o => o.id === id)?.answers[1] === 'nie', 'the no'); assert.ok(Date.now() - t >= 900, 'not at once'); assert.deepEqual([...a.faults, ...b.faults], []); a.end(); b.end(); relay.end();
   const q = table({ seats: 3, people: 1, hands: [{ las: 1 }, { las: 1 }, {}] }); q.DO.set('play.pass=true'); q.st.game.asked = `${q.st.game.s.round},0`; q.st.game.veil = false; q.play({ type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { glina: 1 } }); q.run(); assert.equal(q.st.game.s.offers[0].answers[1], undefined); q.a.end();
 });
-test('328: in the usual trade rule the player on turn is asked by the others, by a bot now and then and by at most one; switched off, nobody comes', async () => quick(async () => {
+test('328: under the usual trade rules a bot can offer a trade to the player on turn', async () => quick(async () => {
   const p = table({ seats: 3, hands: [{ glina: 3 }, { las: 2 }, {}] }), g = p.st.game; g.asked = `${g.s.round},0`; assert.equal(g.s.tradeRule, 'tura'); assert.throws(() => say(g.s, { type: 'offer', player: 1, to: [2], give: { las: 1 }, get: { glina: 1 } })); g.s = say(g.s, { type: 'offer', player: 1, to: [0], give: { las: 1 }, get: { glina: 1 } }); p.run(); p.draw(); assert.equal(p.st.sheet, 'offer'); p.a.end();
-  const q = table({ seats: 3, hands: [{ glina: 3 }, { las: 2 }, {}] }), h = q.st.game; h.asked = `${h.s.round},0`; q.DO.set('play.asks=false'); offered(q, 1); q.run(); q.draw(); await settle(q, () => h.s.offers[0]?.answers[0]); assert.equal(h.s.offers[0]?.answers[0] ?? 'nie', 'nie'); assert.notEqual(q.st.sheet, 'offer'); assert.deepEqual(q.faults, []); q.a.end();
 }));
 
 // ---- 303: the market day
@@ -137,6 +222,20 @@ test('303: two phones: one leaves the market and comes back; the other sees only
 });
 
 // ---- 304: the bar
+test('644: the market button marks pending activity with one unnumbered dot', () => {
+  const p = table({ seats: 2, hands: [{ las: 2 }, { owce: 2 }] }), g = p.st.game;
+  const button = () => p.see().match(/<button[^>]+data-a="sheet:trade"[^>]*>.*?<\/button>/)?.[0] ?? '';
+  try {
+    assert.match(button(), /aria-label="Handel"/);
+    assert.doesNotMatch(button(), /trade-dot/);
+    g.s = R.apply(g.s, { type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { owce: 1 } });
+    g.s = R.apply(g.s, { type: 'accept', player: 1, offer: g.s.offers[0].id });
+    assert.match(button(), /aria-label="Handel · nowe odpowiedzi lub oferty"/);
+    assert.match(button(), /<span class="trade-dot" aria-hidden="true"><\/span>/);
+    assert.doesNotMatch(button(), /<s>|class="badge/);
+  } finally { p.a.end(); }
+});
+
 test('304: on the bar only what does nothing is grey, whoever is on turn and whatever is waited for', () => {
   const look = more => { const p = table({ seats: 3, hands: [{ glina: 3 }, { las: 2 }, {}], more }), on = ['sheet:build', 'sheet:trade', 'sheet:points', 'end', 'sheet:pause'].map(a => +!cls(p, a).includes('off')).join(''); p.a.end(); return on; };
   assert.equal(look({}), '11111'); assert.equal(look({ turn: 1 }), '11101', 'another turn: I may trade'); assert.equal(look({ phase: 'roll', dice: null }), '10101'); assert.equal(look({ phase: 'roll', dice: null, early: true }), '11101'); assert.equal(look({ phase: 'market', pending: [0], rolls: [34] }), '11101'); assert.equal(look({ phase: 'market', pending: [1], rolls: [34] }), '10101'); assert.equal(look({ phase: 'discard', pending: [1], rolls: [34] }), '10101');

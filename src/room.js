@@ -5,7 +5,7 @@
 // Needs map.js, ui/moves.js, rules.js, bots.js.
 (root => {
   const R = root.OstojaRules, B = root.OstojaBots, Map_ = root.OstojaMap;
-  const VERSION = 8;      // raise it whenever rules, map making or messages change so that an old phone and a new server no longer understand each other
+  const VERSION = 9;      // raise it whenever rules, map making or messages change so that an old phone and a new server no longer understand each other
   const LETTERS = 'ACDEFGHJKMNPRTUWXY3479', CODE = new RegExp(`^[${LETTERS}]{6}$`), TICKET = /^[0-9a-f]{32}$/;      // no 0 O Q, 1 I L, 2 Z, 5 S, 6, 8 B, V
   // First names for the computer players, by the language of whoever starts the game; she: which form of a verb goes with the name ("zbudowała", "zbudował").
   const named = (she, he) => [...she.map(name => ({ name, she: true })), ...he.map(name => ({ name, she: false }))], BOTS = {
@@ -313,8 +313,8 @@
       }
       weigh(); pass(air); for (const id of here) tellGame(id, false, s.map !== old.map); if (seatsChanged || !playing()) tellRoom();
     }
-    function think(seat, sure = true) {      // a bot's move; if the bot fails, any simple legal move keeps the game going
-      let m = null; const v = R.view(data.state, seat); try { m = B.choose(v, data.seats[seat].bot ?? 2); if (m || !sure) return m; } catch (e) { fault('bot', e); if (!sure) return null; }
+    function think(seat, sure = true, expired = null) {      // a bot's move; if the bot fails, any simple legal move keeps the game going
+      let m = null; const v = R.view(data.state, seat); try { m = B.choose(v, data.seats[seat].bot ?? 2, false, expired); if (m || !sure) return m; } catch (e) { fault('bot', e); if (!sure) return null; }
       return simple(R.legal(v, seat));
     }
     function byBot(seat, move) { try { play(seat, move); } catch (e) { fault('bot move', e); play(seat, simple(R.legal(R.view(data.state, seat), seat))); } }
@@ -355,7 +355,7 @@
       if (j.late) return late(); if (j.deaf) return play(j.seat, { type: 'refuse', offer: j.deaf }); const s = data.state;
       if (j.talk) { data.talked = turnNow(); room.dirty = true; for (const i of j.talk) { if (data.state.phase !== 'main') break; const m = think(i, false); if (m) byBot(i, m); } return; }
       if (j.read) { const m = think(j.seat, false); return byBot(j.seat, m?.type === 'take' ? m : { type: 'cancel', offer: j.read }); }
-      if (j.waited) { data.waited = s.nextOffer - 1; room.dirty = true; const own = s.offers.find(o => o.from === j.seat && o.to.some(p => !o.answers[p] && !botAt(p))); if (own) { const m = think(j.seat); return byBot(j.seat, m.type === 'take' ? m : { type: 'cancel', offer: own.id }); } }      // people had their time to answer
+      if (j.waited) { data.waited = s.nextOffer - 1; room.dirty = true; const own = s.offers.find(o => o.from === j.seat && o.to.some(p => !o.answers[p] && !botAt(p))); if (own) { const m = think(j.seat, true, own.id); return byBot(j.seat, m.type === 'take' ? m : { type: 'cancel', offer: own.id }); } }      // people had their time to answer
       byBot(j.seat, think(j.seat));
       for (let i = 0; i < 12; i++) {      // further bots that answer an offer, or give their goods away or swap one after a seven, do it at once, together
         const k = job(); if (!k || k.talk || k.late || k.deaf || k.waited || k.read || k.at > now() && R.acting(data.state) || R.acting(data.state) && k.seat === data.state.turn && !owes(k.seat) || !R.acting(data.state) && !['market', 'discard'].includes(data.state.phase)) return;

@@ -49,8 +49,23 @@
   // "+1" over the pile in the hand on which a card has just come down.
   function plus(layer, { x, y }, n) {
     if (!can(layer)) return; const s = scene(layer);
-    (async () => { const e = s.add('plus', `+${n}`, `left:${x}px;top:${y}px`); await s.ani(e, [{ transform: 'translate(-50%,-30px) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-52px) scale(1.15)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-52px)', opacity: 1 }], 260); await s.wait(1600); await s.ani(e, [{ transform: 'translate(-50%,-52px)', opacity: 1 }, { transform: 'translate(-50%,-66px)', opacity: 0 }], 300); s.stop(); })().catch(e => { s.stop(); root.ostojaLog?.report('plus', e); });
+    (async () => { const e = s.add('plus', `+${n}`, `left:${x}px;top:${y}px`); await s.ani(e, [{ transform: 'translate(-50%,calc(-100% - 4px)) scale(.65)', opacity: 0 }, { transform: 'translate(-50%,calc(-100% - 7px)) scale(1.12)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,calc(-100% - 4px))', opacity: 1 }], 260); await s.wait(1600); await s.ani(e, [{ transform: 'translate(-50%,calc(-100% - 4px))', opacity: 1 }, { transform: 'translate(-50%,calc(-100% - 16px))', opacity: 0 }], 300); s.stop(); })().catch(e => { s.stop(); root.ostojaLog?.report('plus', e); });
   }
+  // The local score changes in place, using the same diamonds and final crown as its sheet.
+  function score(layer, jewels) {
+    if (!can(layer)) return;
+    const s = scene(layer);
+    (async () => {
+      const entrance = 230, pause = 500;
+      const e = s.add('score-change', jewels, `--score-delay:${entrance + pause}ms`);
+      await s.ani(e, [{ transform: 'translateY(12px) scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], entrance);
+      await s.wait(pause + 800);
+      await s.ani(e, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-12px)', opacity: 0 }], 250);
+      s.stop();
+    })().catch(e => { s.stop(); root.ostojaLog?.report('score', e); });
+    return s.stop;
+  }
+
   // A few words under the large number of a roll.
   function word(layer, text) {
     if (!can(layer)) return; const s = scene(layer); s.brisk = true;
@@ -79,5 +94,5 @@
   }
   // and the cards of the new holder turn their faces up
   const flip = list => [...list].forEach((e, i) => e.animate?.([{ transform: 'rotateY(180deg)', filter: 'brightness(.5)' }, { transform: 'translateY(-12px) rotateY(90deg)', filter: 'brightness(.8)' }, { transform: 'rotateY(0deg)', filter: 'none' }], { duration: 420, delay: 380 + i * 80, fill: 'backwards' }));
-  root.OstojaFx = { hurry, pass, plus, word, harvest, award, doors, flip, stop, can };
+  root.OstojaFx = { hurry, pass, plus, score, word, harvest, award, doors, flip, stop, can };
 })(globalThis);

@@ -26,8 +26,21 @@
     return api.lie = roads.map(r => { let { a, b } = r; if (a[0] > b[0] + .01 || Math.abs(a[0] - b[0]) < .01 && a[1] < b[1]) [a, b] = [b, a];
       let seed = 7; for (const c of spot(a) + spot(b)) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619); seed >>>= 0; const R = rng(seed), dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy / TILT), nx = -dy / TILT / len, ny = dx / len * TILT, col = Math.abs(dx) < .01 ? 0 : dy < 0 ? 1 : 2, row = Math.floor(R() * 3), B = rng(row * 3 + col + 40), bend = [(B() < .5 ? -1 : 1) * (.010 + B() * .012), (B() - .5) * .022];      // n points to the front, or to the left; three directions, three bends in each
       const here = at.get(`${r.q},${r.r}`), there = at.get(`${r.q + STEP[r.e][0]},${r.r + STEP[r.e][1]}`), first = r.e[0] === 'S' || r.e === 'E' ? here : there, second = first === here ? there : here;
+      const approach = p => {
+        const h = api.houses.find(o => o.kind === 'miasto' && spot(o.at) === spot(p));
+        if (!h || spec.ports?.some(port => root.OstojaBoard.ENDS[port.e].some(i => spot(root.OstojaBoard.corner(port, i)) === spot(p)))) return [0, 0];
+        const [x, y] = root.OstojaBoard.stand(spec.cells, h);
+        return [x - p[0], y - p[1] + .10];
+      };
+      const entry = spec.road === 'logs' ? [approach(a), approach(b)] : [[0, 0], [0, 0]];
       return { ...r, a, b, len, nx, ny, seed, col, row, sides: col ? [first?.t, second?.t] : [second?.t, first?.t], town: api.homes.find(h => h.kind === 'miasto' && col === 0 && spot(h.at) === spot(a)),      // sides: field behind and in front, or right and left; town: it hides this road
-        on: (t, off = 0, wind = 1) => { const w = wind * (Math.sin(Math.PI * t) * bend[0] + Math.sin(2 * Math.PI * t) * bend[1]) + off; return [a[0] + dx * t + nx * w, a[1] + dy * t + ny * w]; } }; }); }
+        on: (t, off = 0, wind = 1, gate = false) => {
+          const w = wind * (Math.sin(Math.PI * t) * bend[0] + Math.sin(2 * Math.PI * t) * bend[1]) + off;
+          const p = [a[0] + dx * t + nx * w, a[1] + dy * t + ny * w];
+          if (!gate) return p;
+          const k = Math.max(0, 1 - t * 5) ** 2, l = Math.max(0, t * 5 - 4) ** 2;
+          return p.map((v, i) => v + k * entry[0][i] + l * entry[1][i]);
+        } }; }); }
   const clear = (api, p) => api.homes.every(h => Math.hypot(h.at[0] - p[0], (h.at[1] - p[1]) / TILT) > (h.kind === 'miasto' ? .27 : .20));
 
   // A road runs over the foot of a mountain; the mountain itself never changes (2026-12-24).
@@ -76,7 +89,7 @@
     *cover(api) { const all = lie(api); for (let i = 0; i < all.length; i += 4) { verge(api, half + rim + wide, all.slice(i, i + 4)); yield api.g.canvas; } yield* this.lay(api); },
     *lay(api) {      // in steps (see src/board.js); after a step: the canvas that has drawing waiting
       const { g, W, k, X, Y } = api, small = Math.min(1, Math.max(0, (150 - W) / 90)), a = half * (1 + .45 * small), b = rim * (1 + 1.15 * small), all = lie(api), body = a + b, near = api.bounds(); for (const r of all) for (const p of [r.a, r.b]) near.add(X(p[0]), Y(p[1]), (body + .16) * W); const part = api.area(near, 2); if (!part) return;      // nothing is painted outside of part
-      const c = api.within(api.make(), part), q = c.getContext('2d'), N = 14, px = (r, t, off) => { const p = r.on(t, off); return [X(p[0]), Y(p[1])]; };
+      const c = api.within(api.make(), part), q = c.getContext('2d'), N = 14, px = (r, t, off) => { const p = r.on(t, off, 1, timber); return [X(p[0]), Y(p[1])]; };
       const meets = new Map(); for (const r of all) for (const id of r.id) meets.set(id, (meets.get(id) || 0) + 1);
       const timber = edge === 'logs';
       const pen = (q, half, col, { off = 0, up = 0, rough = 0, some = all, salt = 0, open = false } = {}) => {

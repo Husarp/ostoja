@@ -31,7 +31,7 @@ def build(parts, out):
     return names
 
 if __name__ == '__main__':
-    parts, to = sys.argv[1:]; names = ['las0', 'las1', 'las2', 'las3', 'gory0', 'gory1', 'zboze0', 'zboze1', 'owce0', 'owce1', 'owce2', 'glina0', 'pust0', 'pust1', 'pust2', 'pust3', 'wies1-0', 'wies2-1', 'wies3-2', 'miasto0-2', 'miasto3-3', 'klif0', 'skala1']; sheet = Image.new('RGB', (960, 1900), (60, 110, 115)); x = y = 0
+    parts, to = sys.argv[1:]; names = ['las0', 'las1', 'las2', 'las3', 'gory0', 'gory1', 'zboze1', 'zboze2', 'owce0', 'owce1', 'owce2', 'glina0', 'pust0', 'pust1', 'pust2', 'pust3', 'wies1-0', 'wies2-1', 'wies3-2', 'miasto0-2', 'miasto3-3', 'klif0', 'skala1']; sheet = Image.new('RGB', (960, 1900), (60, 110, 115)); x = y = 0
     for n in names:
         im = Image.open(f'{parts}/parts/{n}.webp').convert('RGBA'); two = [im.resize((round(im.width * SCALE), round(im.height * SCALE)), Image.LANCZOS), plain(im, strength(n))]; w = sum(i.width for i in two) + 12
         if x + w > sheet.width: x = 0; y += 182

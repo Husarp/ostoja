@@ -17,7 +17,7 @@
     // Three of the sentences call the player by name (*.you), when there is one.
     const read = () => G().lesson.read, line = (key, lit = [], more) => ({ say: st.name && c.words.has(`lesson.${key}.you`) ? W(`lesson.${key}.you`, { ...more, name: c.esc(st.name) }) : W(`lesson.${key}`, more), lit }), word = (key, more = () => {}) => ({ view: () => { const { say, ...rest } = more() || {}; return { ...line(key, [], say), ...rest, next: true }; }, done: (s, i) => read() === i });
     const house = n => s => s.map.houses.filter(h => h.team === 0).length >= n, roads = n => s => s.map.roads.filter(r => r.team === 0).length >= n;
-    // A place is tapped, then Build; that button has a sentence of its own only the first time. A thing from the list: book and row under one sentence, but for the first thing built (pick).
+    // A place is tapped, then Build; that button has a sentence of its own only the first time. A thing from the list: hammer and row under one sentence, but for the first thing built (pick).
     const put = (key, signs, first) => () => G().mode?.at ? line(first ? 'put' : key, ['put']) : { ...line(key), signs }, build = (kind, key, { signs, pick = key } = {}) => () => G().mode ? put(`${key}.where`, signs)() : st.sheet === 'build' ? line(pick, [kind === 'karta' ? 'buy' : `aim:${kind}`]) : line(key, ['sheet:build']);
     // ---- what a step shows on the island: { fields: fields that shine, goods: with the picture of what they give, n: how many of it, home: a corner, ringed unless there is n, that the pictures keep clear of, near: crosses where no village may stand }
     const touching = id => ISLE.filter(f => [0, 1, 2, 3, 4, 5].some(i => M.cornerId(f, i) === id)), victory = () => ({ n: R.points(G().s, 0), v: M.POINTS.wies });

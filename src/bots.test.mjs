@@ -119,13 +119,25 @@ test('147: bots understand an offer with a choice: they name the way that suits 
     const none = main(level, [{ zboze: 1 }, { gory: 3, zboze: 2 }, {}]); assert.notDeepEqual(choose(R.apply(none, { type: 'offer', player: 0, to: [1], give: { zboze: 1 }, get: [{ gory: 1 }, { las: 1 }] }), 1, level).give, { gory: 1 });
   }
 });
-test('152: "I want this, what do you want for it?": a price worth it, more goods when one or two are not enough, and never more than the asker can have', () => {
-  const ask = (level, mine, his, get, known) => { const s = main(level, [mine, his, {}], {}, known ? { known: [known, his, {}] } : {}); return choose(R.apply(s, { type: 'offer', player: 0, to: [1], give: null, get }), 1, level); }, paid = {};
+test('152: a bot asks for a fair price and may ask for several different goods', () => {
+  const count = o => Object.values(o || {}).reduce((a, n) => a + n, 0);
+  const ask = (level, mine, his, get) => {
+    const s = main(2, [mine, his, {}]);
+    return [s, choose(R.apply(s, { type: 'offer', player: 0, to: [1], give: null, get }), 1, level)];
+  };
   for (const level of [2, 3, 4]) {
-    const town = { gory: 3, zboze: 2 }, m = ask(level, { owce: 9 }, town, { zboze: 1 }); if (m.type === 'counter') { assert.deepEqual(m.give, { zboze: 1 }); paid[level] = total(m.get); assert.ok(total(m.get) > 2, `level ${level}: a grain of its town is dear, ${JSON.stringify(m.get)}`); assert.ok(total(m.get) <= 7); }
-    const poor = ask(level, { owce: 2 }, town, { zboze: 1 }); assert.ok(poor.type === 'refuse' || total(poor.get) <= 2, 'nobody is asked for more than they hold'); const cheap = ask(level, { gory: 2, zboze: 2 }, { gory: 2, zboze: 2, owce: 4 }, { owce: 2 }); assert.equal(cheap.type, 'counter', 'level ' + level); assert.deepEqual(cheap.give, { owce: 2 });
+    const town = { gory: 3, zboze: 2 };
+    const [rich, costly] = ask(level, { owce: 9 }, town, { zboze: 1 });
+    assert.ok(costly.type === 'refuse' || count(costly.get) < R.rate(rich, 0, 'owce'), 'the bank would be cheaper');
+    const [, poor] = ask(level, { owce: 2 }, town, { zboze: 1 });
+    assert.ok(poor.type === 'refuse' || count(poor.get) <= 2, 'nobody is asked for more than they hold');
+    const [, cheap] = ask(level, { gory: 2, zboze: 2 }, { gory: 2, zboze: 2, owce: 4 }, { owce: 2 });
+    assert.equal(cheap.type, 'counter');
+    assert.deepEqual(cheap.give, { owce: 2 });
   }
-  console.log('goods asked for a grain of the next town, by level:', JSON.stringify(paid)); assert.ok(Object.keys(paid).length > 0, 'somebody names a price above two');
+  const [, mixed] = ask(3, { las: 6, glina: 2, owce: 1, gory: 2 }, { zboze: 3, gory: 3, owce: 1 }, { zboze: 1 });
+  assert.equal(mixed.type, 'counter');
+  assert.ok(Object.keys(mixed.get).length > 1 && count(mixed.get) >= 3);
 });
 test('329: the lower levels slip like people do: a turn without building, a middling first place; the master never, and nobody misses a win', () => {
   const ends = [0, 1, 2, 3, 4].map(level => { let n = 0; for (let round = 1; round <= 60; round++) if (B.choose(R.view({ ...main(2, [{ gory: 3, zboze: 2 }, {}, {}]), round }, 0), level).type === 'end') n++; return n / 60; }); console.log('turns gone by with a town in the hand, by level:', ends.map(x => x.toFixed(2)).join(' '));
@@ -138,4 +150,27 @@ test('a bot can take the payable alternative in a counteroffer', () => {
   const o = R.apply(s, { type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { zboze: 1 } });
   const a = R.apply(o, { type: 'counter', player: 1, offer: 1, give: { zboze: 1 }, get: [{ glina: 2 }, { las: 1 }] });
   assert.deepEqual(choose(a, 0, 2), { type: 'take', player: 0, offer: 1, from: 1, get: { las: 1 } });
+});
+
+test('619: a bot compares all replies before trading and may use a reply after the human deadline', () => {
+  const pending = { id: 1, from: 0, to: [1, 2], give: { owce: 1 }, get: { zboze: 1 }, answers: { 1: { give: { zboze: 1 }, get: { owce: 1 }, yes: true } } };
+  const s = main(2, [{ gory: 3, zboze: 1, owce: 4 }, { zboze: 1 }, { zboze: 1 }], {}, { offers: [pending], made: [1, 0, 0], nextOffer: 2 });
+  assert.notEqual(choose(s, 0, 2)?.type, 'take');
+  const late = B.choose(R.view(s, 0), 2, true, pending.id);
+  assert.deepEqual(late, { type: 'take', player: 0, offer: 1, from: 1 });
+  const answered = R.apply(s, { type: 'accept', player: 2, offer: 1 });
+  assert.equal(choose(answered, 0, 2)?.type, 'take');
+});
+
+test('620: bots consider a mixed surplus and cannot counter with a bank-equivalent price', () => {
+  for (const level of [0, 1, 2, 3, 4]) {
+    const goods = { las: 1, owce: 1, gory: 1 };
+    const s = main(2, [goods, { glina: 4 }, {}]);
+    const o = R.apply(s, { type: 'offer', player: 0, to: [1], give: goods, get: { glina: 1 } });
+    assert.equal(choose(o, 1, level).type, 'accept', 'the bundle is worth keeping');
+    const t = main(2, [{ owce: 9 }, { zboze: 2, gory: 3 }, {}]);
+    const q = R.apply(t, { type: 'offer', player: 0, to: [1], give: null, get: { zboze: 1 } });
+    const answer = choose(q, 1, level);
+    if (answer.type === 'counter') assert.ok(answer.get.owce < R.rate(q, 0, 'owce'), 'a bank-equivalent price is pointless');
+  }
 });

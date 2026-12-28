@@ -35,17 +35,21 @@ test('62: a lost phone: said at the name, and when its turn passes; the others p
   c.push = (what, more) => { Object.assign(c.state, more); c.on(c.state, what); }; p.DO.go('online'); p.draw(); assert.ok(c.on, 'connected');
   let s = R.create({ map: OstojaMap.make({ seed: 5, size: 'srednia' }), players: 2, seed: 3, clock: 60 }); while (s.phase === 'start') s = R.apply(s, OstojaBots.choose(R.view(s, s.turn), 1)); s = { ...s, turn: 1, phase: 'main' };
   const seats = here => [{ who: 1, name: 'Ola', here: true }, { who: 2, name: 'Kuba', here }], room = here => ({ phase: 'game', host: 1, set: {}, people: [{ id: 1 }, { id: 2 }], seats: seats(here) });
-  c.push('room', { status: 'playing', me: 1, host: true, room: room(false) }); c.push('view', { view: R.view(s, 0), clock: { ends: Date.now() + 100, of: 60_000, seats: [1] } }); p.draw(); assert.doesNotMatch(p.row.innerHTML, /Ty<\/b><span class="aw_"><small/); assert.match(p.row.innerHTML, /Kuba<\/b><span class="aw_"><small title="bez połączenia"/);
+  c.push('room', { status: 'playing', me: 1, host: true, room: room(false) }); c.push('view', { view: R.view(s, 0), clock: { ends: Date.now() + 100, of: 60_000, seats: [1] } }); p.draw(); assert.doesNotMatch(p.row.innerHTML, /Ty<\/span><\/b><span class="aw_"><small/); assert.match(p.row.innerHTML, /Kuba<\/span><\/b><span class="aw_"><small title="bez połączenia"/);
   s = R.apply(s, { type: 'end', player: 1 }); c.push('view', { view: R.view(s, 0), clock: { ends: Date.now() + 60_000, of: 60_000, seats: [0] } }); assert.match(line(p), /Kuba: bez połączenia, tura przepada/); assert.equal(p.st.sheet, null); ok(p);
 });
-test('56: "Cofnij" is there after my own building, gives it back with its goods, and goes as soon as something else is done; not on a bot\'s building', () => {
-  const p = table({ hands: [{ las: 2, glina: 2 }, { las: 1, glina: 1 }] }), g = p.st.game, road = i => R.places(g.s, i, 'droga')[0].id; assert.doesNotMatch(p.see(), /data-a="undo"/); p.play({ type: 'build', player: 0, kind: 'droga', place: road(0) }); const n = g.map.roads.length; assert.match(p.see(), /data-a="undo"[^>]*aria-label="Cofnij drogę"/); p.tap('undo'); assert.equal(g.map.roads.length, n - 1); assert.equal(g.hands[0].las, 2); assert.match(line(p), /Cofnięte/); assert.doesNotMatch(p.see(), /data-a="undo"/);
-  p.play({ type: 'build', player: 0, kind: 'droga', place: road(0) }); assert.match(p.see(), /data-a="undo"/); p.play({ type: 'end', player: 0 }); assert.doesNotMatch(p.see(), /data-a="undo"/); g.s = { ...g.s, phase: 'main' }; p.play({ type: 'build', player: 1, kind: 'droga', place: road(1) }); assert.doesNotMatch(p.see(), /data-a="undo"/); ok(p);
+test('624: gameplay has no Undo after a build or with an old save', () => {
+  const p = table({ hands: [{ las: 2, glina: 2 }, {}] }), g = p.st.game;
+  const place = R.places(g.s, 0, 'droga')[0].id, n = g.map.roads.length;
+  p.play({ type: 'build', player: 0, kind: 'droga', place });
+  assert.equal(g.map.roads.length, n + 1);
+  assert.equal(g.hands[0].las, 1);
+  assert.doesNotMatch(p.see(), /data-a="undo"/);
+  g.s = { ...g.s, undo: { player: 0, kind: 'droga', place } };
+  assert.doesNotMatch(p.see(), /data-a="undo"/);
+  assert.equal(p.DO.undo, undefined);
+  ok(p);
 });
-test('56: in the opening the first village, and the road although the next one is already on turn', async () => quick(async () => {
-  const p = mount(); Object.assign(p.st.set, { size: 'srednia', seats: [{ me: 1 }, { open: 1 }] }); const g0 = Math.random; Math.random = () => 0; try { p.begin(true); } finally { Math.random = g0; } const g = p.st.game; g.people = [0]; g.veil = false; g.s = { ...g.s, turn: 0, first: 0 }; p.aim('wies'); const at = () => { g.mode.at = g.mode.places[3] || g.mode.places[0]; p.DO.put(); }; at(); assert.equal(g.map.houses.length, 1); p.aim('droga'); assert.match(p.see(), /Cofnij wioskę/); p.tap('undo'); assert.equal(g.map.houses.length, 0); assert.equal(g.mode?.kind ?? 'wies', 'wies');
-  p.aim('wies'); at(); p.aim('droga'); at(); assert.equal(g.s.turn, 1); assert.match(p.see(), /Cofnij drogę/); p.tap('undo'); assert.deepEqual([g.s.turn, g.map.roads.length], [0, 0]); ok(p);
-}));
 test('57: what is not possible says why: the bar, the dice, the list, the trade window, a wrong place on the map', () => {
   const p = table({ hands: [{ las: 1, owce: 5 }], more: { phase: 'roll', dice: null } }), g = p.st.game, tap = a => { const [k, ...v] = a.split(':'); g.no = ''; p.DO[k](v.join(':')); return line(p); };
   assert.equal(tap('end'), 'Najpierw rzuć kośćmi'); assert.equal(tap('sheet:trade'), 'Najpierw rzuć kośćmi'); g.s = { ...g.s, turn: 1 }; for (const a of ['end', 'roll']) assert.equal(tap(a), 'Teraz gra Jagna'); assert.equal(tap('sheet:trade'), 'Poczekaj, aż padną kości'); g.s = { ...g.s, turn: 0, phase: 'main', dice: [1, 2] }; assert.equal(tap('roll'), 'Kości już rzucone, graj dalej');
@@ -60,6 +64,39 @@ test('58: the last moves: pictures with the names, each with its whole sentence 
   const q = mount({ store }); assert.deepEqual(q.faults, []); q.tap('go:saves'); q.tap(`load:${q.st.game.key}`); q.tap('sheet:pause'); q.tap('sheet:moves'); assert.match(q.html(), /zbudowała drogę/); ok(q);
   const d = JSON.parse(store.getItem(OstojaSave.KEY)); d.log = [{ type: 'discard', player: 0, n: '<b>' }]; const w = mount({ store: memory({ [OstojaSave.KEY]: JSON.stringify(d) }) }); w.tap('go:saves'); w.tap(`load:${w.st.game.key}`); w.tap('sheet:pause'); w.tap('sheet:moves'); assert.match(w.html(), /Jeszcze nic/); w.end();
 });
+test('642, 643: live harvest names the recipients and uses plain dice without a roller portrait', t => {
+  const dice = globalThis.OstojaDice;
+  t.after(() => { globalThis.OstojaDice = dice; });
+  globalThis.OstojaDice = { face: (skin, value) => `<i data-die="${skin}-${value}"></i>` };
+  const extras = OstojaExtras({
+    st: { look: { dice: 'malachite' } },
+    G: () => ({ names: ['Ola', 'Jagna'] }),
+    me: () => 0, hot: () => false, words: W, ic: () => '',
+    NAMES: { las: 'drewno' }, TEAM: ['brown', 'blue'],
+    face: p => `<i data-player="${p}"></i>`, pic: name => `<i class="p-${name}"></i>`,
+  });
+  const result = extras.dealt([
+    { type: 'roll', player: 1, dice: [2, 4] },
+    { type: 'harvest', got: [{ las: 2 }, {}] },
+  ]);
+  assert.match(result.html, /^<div class="ev harvest-roll"><span class="dd"><i data-die="plain-2"><\/i><i data-die="plain-4"><\/i><\/span><b>6<\/b><\/div>/);
+  assert.match(result.html, /class="dl"><span class="wh" style="--c:brown">.*?Ola.*?\+2/);
+  assert.doesNotMatch(result.html, /Jagna|data-player="1"|class="dl mine"/);
+  assert.match(result.label, /^Wynik rzutu: 6\. Ola:/);
+});
+test('665: every rounded board die uses its correct atlas column with a coloured throw selected', () => {
+  const p = table(), game = p.st.game;
+  p.st.look.dice = 'malachite';
+  p.st.look.leather = true;
+  for (let value = 1; value <= 6; value++) {
+    game.s = { ...game.s, dice: [value, 7 - value] };
+    const hud = p.see();
+    const dice = hud.match(/data-a="roll"[^>]*>(.*?)<\/button>/)?.[1];
+    assert.equal(dice, `<i class="board-die" style="--face:${(value - 1) * 20}%"></i><i class="board-die" style="--face:${(6 - value) * 20}%"></i>`);
+    assert.match(hud, /class="hand leather-hand"/);
+  }
+  ok(p);
+});
 test('478, 479: Chronicle opens one harvest dialog and preserves its scroll and focus', t => {
   const p = table(), g = p.st.game, dice = globalThis.OstojaDice;
   t.after(() => { globalThis.OstojaDice = dice; });
@@ -68,6 +105,7 @@ test('478, 479: Chronicle opens one harvest dialog and preserves its scroll and 
   g.log = [
     { round: 1, turn: 0, player: 0, type: 'roll', dice: [2, 4], got: [{ las: 3 }, { zboze: 1 }] },
     { round: 1, turn: 0, player: 0, type: 'build', kind: 'droga' },
+    { round: 1, turn: 0, player: 1, type: 'build', kind: 'wies' },
     { round: 1, turn: 0, player: 0, type: 'buy' },
     { round: 2, turn: 1, player: 1, type: 'roll', dice: [1, 2] },
     { round: 2, turn: 1, player: 1, type: 'discard', n: 3 },
@@ -78,7 +116,9 @@ test('478, 479: Chronicle opens one harvest dialog and preserves its scroll and 
   assert.equal((html.match(/class="chronicle-turn"/g) || []).length, 2);
   assert.deepEqual([...html.matchAll(/data-die="([^"]+)"/g)].map(x => x[1]), ['plain-1', 'plain-2', 'plain-2', 'plain-4']);
   assert.match(html, /build-hammer[^>]*><i class="p-tb-lupek cd"/);
-  assert.equal((html.match(/class="build-hammer"/g) || []).length, 2);
+  assert.equal((html.match(/class="build-hammer"/g) || []).length, 3);
+  assert.match(html, /aria-label="Budujesz drogę"><img class="build-hammer"/);
+  assert.match(html, /aria-label="Jagna: nowa wioska"><span class="wh"/);
   assert.match(html, /harvest-none[^>]*>Nikt nic nie dostał/);
   assert.match(html, /class="g discard-loss"><s>−3<\/s>/);
   const trigger = html.match(/data-a="(moveharvest:\d+)"/)?.[1];

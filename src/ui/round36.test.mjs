@@ -78,9 +78,21 @@ test('every screen, window, setting and line of a game in English, without a Pol
   const two = table({ lang: 'en', people: 1, seats: 3 }); two.st.game.veil = true; two.st.game.cover = 1; two.st.sheet = 'cover'; look(two, 'the doors'); two.done(); assert.ok(seen.size > 70, `${seen.size}`);
 });
 test('whole games of bots are told in English: every line that comes up', () => {
-  const p = table({ lang: 'en', seats: 4, set: { tales: true, awards: true, market: true, trade: 'wszyscy' } }), g = p.st.game, said = new Set(); g.s = { ...R.create({ map: g.s.map, players: 4, tradeRule: 'wszyscy', tales: true, awards: true, market: true, seed: 7, first: 0 }) }; let n = 0;
-  while (!g.s.over && n++ < 900) { const q = R.waiting(g.s)[0], v = R.view(g.s, q); p.play({ ...OstojaBots.choose(v, 1), player: q }); for (const t of [g.say, g.no, ...(g.feed || []).map(x => x.label)]) if (t) said.add(t); } p.st.screen = 'game'; g.s = { ...g.s, over: null }; p.DO.sheet('moves'); for (const x of p.html().matchAll(/<li>.*?aria-label="(.*?)"/g)) said.add(x[1]);
-  assert.ok(said.size > 50, `${said.size}`); for (const t of said) assert.deepEqual(polishIn(t), [], t); p.done();
+  const said = new Set();
+  for (const seed of [7, 12]) {
+    const p = table({ lang: 'en', seats: 4, set: { tales: true, awards: true, market: true, trade: 'wszyscy' } }), g = p.st.game;
+    g.s = R.create({ map: g.s.map, players: 4, tradeRule: 'wszyscy', tales: true, awards: true, market: true, seed, first: 0 });
+    for (let n = 0; !g.s.over && n < 900; n++) {
+      const q = R.waiting(g.s)[0], v = R.view(g.s, q);
+      p.play({ ...OstojaBots.choose(v, 1), player: q });
+      for (const t of [g.say, g.no, ...(g.feed || []).map(x => x.label)]) if (t) said.add(t);
+    }
+    p.st.screen = 'game'; g.s = { ...g.s, over: null }; p.DO.sheet('moves');
+    for (const x of p.html().matchAll(/<li>.*?aria-label="(.*?)"/g)) said.add(x[1]);
+    p.done();
+  }
+  assert.ok(said.size > 50, `${said.size}`);
+  for (const t of said) assert.deepEqual(polishIn(t), [], t);
 });
 
 const FAST = { ping: 5000, silent: 20_000, answer: 3000, wake: 500, retry: [5, 10] }, until = async (ok, what) => { for (let i = 0; i < 400; i++) { if (ok()) return; await sleep(5); } throw new Error(`waited for: ${what}`); };

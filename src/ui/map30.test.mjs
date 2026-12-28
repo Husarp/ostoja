@@ -13,7 +13,7 @@ async function opening(seed) { const p = table(); if (seed) p.st.set.seed = seed
 
 test('1: a harbour shows its trade during the first placement too, and what was chosen stays', async () => {
   const { p, g } = await opening(), port = g.map.ports[0], ends = M.ENDS[port.e].map(i => M.at(port, i)), [x, y] = portAt(port), far = g.mode.places.find(q => Math.hypot(q.x - x, q.y - y) > 2), list = g.mode.places;
-  view.tap(far.x, far.y, 100); assert.equal(g.mode.at, far); view.tap(x, y, 100); assert.equal(g.port, port); assert.equal(g.mode.at, far, 'the chosen place stays'); assert.equal(g.mode.places, list); assert.match(view.html, new RegExp(`class="sign port[^>]*>.*?<b>${port.rate}:1</b>`)); assert.match(p.see(), /class="portinfo/); assert.match(p.see(), /data-a="put"/);
+  view.tap(far.x, far.y, 100); assert.equal(g.mode.at, far); view.tap(x, y, 100); assert.equal(g.port, port); assert.equal(g.mode.at, far, 'the chosen place stays'); assert.equal(g.mode.places, list); assert.doesNotMatch(view.html, /class="sign port/); assert.match(p.see(), /class="portinfo/); assert.match(p.see(), /data-a="put"/);
   view.tap(far.x + .1, far.y, 100); assert.equal(g.port, null, 'the next tap on a place closes the bubble'); assert.equal(g.mode.at, far);
   const end = g.mode.places.find(q => Math.hypot(q.x - ends[0][0], q.y - ends[0][1]) < .05); if (end) { view.tap(end.x, end.y, 100); assert.equal(g.mode.at, end, 'a free place comes first where the finger is on it'); assert.equal(g.port, null); }
   g.mode = { kind: 'droga', at: null, places: g.mode.places.slice(0, 0) }; view.tap(x, y, 100); assert.equal(g.port, port, 'also while a road is being placed'); assert.deepEqual(p.faults, []);
@@ -35,7 +35,7 @@ test('536: a tap-only port fades after five idle seconds; a new choice and perma
   assert.equal(g.port, second);
   assert.doesNotMatch(view.html, /port-fade/);
   t.mock.timers.tick(4999);
-  assert.match(view.html, /port-fade/);
+  assert.doesNotMatch(view.html, /port-fade/);
   assert.match(p.see(), /class="portinfo[^"]*port-fade/);
   t.mock.timers.tick(240);
   assert.equal(g.port, null);
@@ -46,6 +46,26 @@ test('536: a tap-only port fades after five idle seconds; a new choice and perma
   t.mock.timers.tick(6000);
   assert.equal(g.port, first);
   assert.equal((view.html.match(/port sea/g) || []).length, g.map.ports.length);
+  p.DO.go('menu'); p.a.draw();
+});
+
+test('a water-side harbour tap uses its painted extent, even on a fast second tap', () => {
+  const p = table(); p.a.begin(false); p.a.draw();
+  const g = p.st.game, port = g.map.ports.find(o => o.v === 2);
+  const c = g.g.corners.get(M.cornerId(port, M.ENDS[port.e][0]));
+  const map = M.build(M.build(g.map, 0, 'wies', c), 0, 'miasto', c);
+  g.s = { ...g.s, map };
+  const dock = B.dock(port, 0, true), [l, t, r, b] = B.dockBox(dock, 1);
+  const xs = [l + .08 * (r - l), r - .08 * (r - l)], ys = [t + .08 * (b - t), b - .08 * (b - t)];
+  const land = (x, y) => g.map.cells.some(o => { const [a, b] = B.centre(o), dx = Math.abs(x - a); return dx < .5 && Math.abs(y - b) < .36 - dx * .36; });
+  const point = xs.flatMap(x => ys.map(y => [x, y])).filter(([x, y]) => !land(x, y)).sort((a, b) => Math.hypot(b[0] - dock.x, b[1] - dock.y) - Math.hypot(a[0] - dock.x, a[1] - dock.y))[0];
+  assert.ok(point && Math.hypot(point[0] - dock.x, point[1] - dock.y) > .3);
+  view.calls.length = 0;
+  view.tap(...point, 250); view.tap(...point, 250);
+  assert.equal(g.port, port);
+  assert.match(p.see(), /class="portinfo/);
+  assert.doesNotMatch(view.html, /class="sign port/);
+  assert.ok(!view.calls.some(([k]) => ['look', 'whole', 'zoom'].includes(k)));
   p.DO.go('menu'); p.a.draw();
 });
 
@@ -60,7 +80,7 @@ test('5: nothing lies beside a harbour that is chosen, tapped or lived in: its h
     const at = [...g.g.corners.values()].find(c => M.ENDS[port.e].some(i => { const [x, y] = M.at(port, i); return Math.hypot(x - c.x, y - c.y) < .05; })); g.mode = { kind, at, places: [at] }; g.port = null; p.a.draw(); dirs.add(port.e); const tags = [...view.html.matchAll(/class="([^"]*)"/g)].map(m => m[1].split(' ')); assert.ok(!tags.some(l => l.includes('dock')), 'the class of the bottom bar'); assert.equal(tags.filter(l => l.includes('quay')).length, 1, port.e);
     const d = B.dock(port, 0, kind === 'miasto'), css = /class="ghost quay" style="([^"]*)"/.exec(view.html)[1]; assert.ok(css.startsWith(`left:${d.x}px;top:${d.y}px`), `${port.e} ${kind}: where the harbour is painted`); assert.match(css, new RegExp(`translate\\(${((d.flip ? 1 : -1) * d.ax * 100).toString().slice(0, 7)}`), `${port.e} ${kind}: turned round about its foot`);
   }
-  assert.equal(dirs.size, 6, 'all six directions'); const port = g.map.ports[0], [x, y] = M.at(port, M.ENDS[port.e][0]), c = [...g.g.corners.values()].find(c => Math.hypot(c.x - x, c.y - y) < .05); g.mode = null; g.port = port; p.a.draw(); assert.equal(view.html.match(/hole still/g).length, 2, 'free: its two corners are ringed');
+  assert.equal(dirs.size, 6, 'all six directions'); const port = g.map.ports[0], [x, y] = M.at(port, M.ENDS[port.e][0]), c = [...g.g.corners.values()].find(c => Math.hypot(c.x - x, c.y - y) < .05); g.mode = null; p.DO.set('look.ports=zawsze'); g.port = port; p.a.draw(); assert.equal(view.html.match(/hole still/g).length, 2, 'free: its two corners are ringed');
   g.s = { ...g.s, map: M.build(g.s.map, 1, 'wies', c) }; p.a.draw(); assert.doesNotMatch(view.html, /hole still/, 'held: no rings beside the houses'); assert.match(view.html, /class="sign port/);
 });
 
@@ -186,6 +206,23 @@ test('49c: nothing gets soft when the island is made a little smaller or moved: 
   await two(150, 380, 12); await all(); assert.ok(under.children.length >= 1, 'they stay under the sharpest ones'); assert.ok(s.sharp().length > under.children.length, 'which are there, too'); await tick(260);
   const z = V.z; let soft = 0; await two(380, 270, 24, () => { if (land.style.visibility !== 'hidden') soft++; }); assert.ok(V.z < z / 1.3); assert.equal(soft, 0, 'the soft picture never shows on the way'); s.off.abort();
 }));
+
+test('losing pointer capture or leaving the board releases a held pinch', () => {
+  const { V, off, finger, at, taps } = screen();
+  V.set(isle(9, 'duza')); V.flush();
+  try {
+    finger('pointerdown', 1, 200, 400);
+    finger('lostpointercapture', 1, 200, 400);
+    assert.ok(!V.held());
+    assert.equal(taps.length, 0);
+    finger('pointerdown', 1, 180, 400);
+    finger('pointerdown', 2, 220, 400);
+    const before = at(); heard.blur();
+    assert.ok(!V.held());
+    finger('pointermove', 2, 320, 400);
+    assert.deepEqual(at(), before);
+  } finally { off.abort(); }
+});
 
 test('the island is still there after the game was left while its sharp pieces were being drawn', () => withWorker(async () => {
   const s = screen(), { V } = s; V.set(isle(9, 'duza')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); await tick(); const land = s.world.children[2]; V.look(6, 6, 126 / V.W); let i = 1; for (let k = 0; k < 40 && !w.jobs[i]; k++) await tick(12);

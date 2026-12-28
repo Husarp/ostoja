@@ -32,8 +32,8 @@ const read = p => { p.st.game.cards[0].at = 0; p.tap('next'); }, plain = t => t.
 
 test('140: after a roll the list says who got what, me first, only what the fields gave; the bots wait for the tap and then go on', async () => quick(async () => {
   const p = table({ seats: 4, hands: [{ las: 7 }, { gory: 9 }] }), g = p.st.game, n = roll(p, 1, got => got.filter(x => Object.keys(x || {}).length).length > 2 && Object.keys(got[0]).length > 0), got = n.last.find(e => e.type === 'harvest').got; p.run(); await settle(); p.draw();
-  const l = [...p.seen().matchAll(/<div class="dl( mine)?">(.*?)<\/div>/g)]; assert.equal(l.length, got.filter(x => Object.keys(x || {}).length).length); assert.ok(l[0][1]); assert.match(plain(l[0][2]), /^ ?Ty \+/); assert.match(p.seen(), /Kliknij, żeby grać dalej/);
-  assert.equal(p.seen().match(/class="dl.*?<\/small>/s)[0].match(/<s>\+\d/g).length, got.flatMap(x => Object.keys(x || {})).length); assert.doesNotMatch(plain(l.map(x => x[2]).join()), /[79]/, 'nothing about what they hold'); assert.match(p.seen(), /data-a="next" aria-label="Jagna: wypadło \d+\. Ty: /);
+  const l = [...p.seen().matchAll(/<div class="dl(?: lots)?">(.*?)<\/div>/g)]; assert.equal(l.length, got.filter(x => Object.keys(x || {}).length).length); assert.match(plain(l[0][1]), /^ ?Ty \+/); assert.match(p.seen(), /Kliknij, żeby grać dalej/);
+  assert.equal(p.seen().match(/class="dl.*?<\/small>/s)[0].match(/<s>\+\d/g).length, got.flatMap(x => Object.keys(x || {})).length); assert.doesNotMatch(plain(l.map(x => x[1]).join()), /[79]/, 'nothing about what they hold'); assert.match(p.seen(), /data-a="next" aria-label="Wynik rzutu: \d+\. Ty: /);
   const was = g.s; await sleep(60); await settle(); assert.equal(g.s, was, 'the game waits'); read(p); assert.doesNotMatch(p.seen(), /data-a="next"/); await settle(() => g.s !== was, 400); assert.notEqual(g.s, was, 'and goes on after the tap'); ok(p);
 }));
 test('161: a list that goes by itself does so, too, while something else lies on the table', async () => {
@@ -47,7 +47,7 @@ test('139: a tap on a button takes the description away and does what the button
 });
 test('139: a clock, a shared phone and a room do not wait for the tap: the game goes on under it, and the newest takes its place', async () => quick(async () => {
   for (const o of [{ set: { clock: 60 } }, { seats: 4, people: 1 }]) { const p = table(o), g = p.st.game; g.veil = false; roll(p, 2); assert.equal(g.cards.length, 1); const was = g.s; p.run(); await settle(() => g.s !== was, 400); assert.notEqual(g.s, was, JSON.stringify(o)); assert.ok(g.cards.length <= 1); ok(p); }
-  let s = started({ turn: 1, phase: 'roll', dice: null }), n; const { p, view } = online({ s }); for (let rng = 1; rng < 5000 || assert.fail('no such throw'); rng++) { n = R.apply({ ...s, rng }, { type: 'roll', player: 1 }); if (Object.keys(n.last.find(e => e.type === 'harvest')?.got[0] || {}).length) break; } view(n); p.draw(); assert.match(p.seen(), /class="dl mine"/);
+  let s = started({ turn: 1, phase: 'roll', dice: null }), n; const { p, view } = online({ s }); for (let rng = 1; rng < 5000 || assert.fail('no such throw'); rng++) { n = R.apply({ ...s, rng }, { type: 'roll', player: 1 }); if (Object.keys(n.last.find(e => e.type === 'harvest')?.got[0] || {}).length) break; } view(n); p.draw(); assert.match(p.seen(), /class="deals"><div class="dl(?: lots)?">.*?<b class="nm_">Ty<\/b>/);
   s = R.apply(n, { type: 'end', player: 1 }); s = { ...s, turn: 0, phase: 'main' }; view(s); assert.equal(p.st.game.s.turn, 0); p.st.game.cards[0].at = 0; p.tap('sheet:trade'); assert.equal(p.st.sheet, 'trade'); assert.equal(p.st.game.cards.length, 0); ok(p);
 }));
 test('140: with the setting off everything goes by itself and nobody waits', async () => {
@@ -171,12 +171,16 @@ test('549: the game setting selects how long notices stay after entering', () =>
 });
 
 test('142: my new cards come down to their pile in the hand, also when the hand is not to be seen, and "+n" stands there once for all of a kind', async () => {
-  const was = { ...OstojaFx }, frame = globalThis.requestAnimationFrame, log = []; globalThis.requestAnimationFrame = () => 0; let flown; Object.assign(OstojaFx, { can: () => true, word() {}, plus: (_, at, n) => log.push([at.y > 400, n]), harvest: async (_, o) => { flown = o; o.cards.forEach(o.land); }, pass: (_, l) => l.forEach(c => c.to.y > 400 && log.push(['down', c.good, c.from.y < 400]) && c.land()) });
+  const was = { ...OstojaFx }, frame = globalThis.requestAnimationFrame, log = []; globalThis.requestAnimationFrame = () => 0; let flown; Object.assign(OstojaFx, { can: () => true, word() {}, score() {}, plus: (_, at, n) => log.push([at.y, n]), harvest: async (_, o) => { flown = o; o.cards.forEach(o.land); }, pass: (_, l) => l.forEach(c => c.to.y > 400 && log.push(['down', c.good, c.from.y < 400]) && c.land()) });
   try {
-    const p = table({ hands: [{ las: 4 }] }), g = p.st.game, at = top => ({ getBoundingClientRect: () => ({ left: 50, top, width: 40, height: 60 }) }); p.a.st.play.wait = false; for (const x of p.el.children) x.getBoundingClientRect = () => ({ left: 0, top: 0, width: 340 }); p.hud.querySelector = s => /\.hand/.test(s) ? at(500) : null; p.row.querySelector = s => s.startsWith('[data-a="who:') ? at(0) : null;
-    g.s = { ...g.s, map: { ...g.s.map, houses: g.s.map.houses.map(h => h.team ? h : { ...h, kind: 'miasto' }) } }; const n = roll(p, 0, got => Object.values(got[0] || {})[0] > 1); await sleep(30); const sum = Object.values(n.last.find(e => e.type === 'harvest').got[0]); assert.deepEqual(log, sum.map(x => [true, x])); const mine = flown.cards.find(c => c.player === 0); assert.ok(flown.goal(mine).y > 400); p.hud.querySelector = () => null; assert.ok(flown.goal(mine).y > 400, 'the hand is hidden');
-    p.hud.querySelector = s => /\.hand/.test(s) ? at(500) : null; log.length = 0; g.s = { ...g.s, phase: 'market', pending: [0] }; p.play({ type: 'market', player: 0, give: { las: 1 }, get: { owce: 1 } }); await sleep(5); assert.deepEqual(log, [['down', 'owce', true], [true, 1]]);
-    log.length = 0; g.s = { ...g.s, phase: 'main', tales: g.s.tales.map((t, i) => i ? t : { wozy: 1 }) }; p.play({ type: 'play', player: 0, kind: 'wozy', get: { gory: 2 } }); await sleep(5); assert.deepEqual(log, [['down', 'gory', true], [true, 2]]); assert.deepEqual(p.faults, []); p.end();
+    const p = table({ hands: [{ las: 4 }] }), g = p.st.game, at = top => ({ getBoundingClientRect: () => ({ left: 50, top, width: 40, height: 60 }) }); p.a.st.play.wait = false; for (const x of p.el.children) x.getBoundingClientRect = () => ({ left: 0, top: 0, width: 340 }); const handNode = s => !/\.hand/.test(s) ? null : s.endsWith('.pc') ? at(500) : {
+      querySelector: () => at(500),
+      querySelectorAll: () => [at(492), at(494)],
+    };
+    p.hud.querySelector = handNode; p.row.querySelector = s => s.startsWith('[data-a="who:') ? at(0) : null;
+    g.s = { ...g.s, map: { ...g.s.map, houses: g.s.map.houses.map(h => h.team ? h : { ...h, kind: 'miasto' }) } }; const n = roll(p, 0, got => Object.values(got[0] || {})[0] > 1); await sleep(30); const sum = Object.values(n.last.find(e => e.type === 'harvest').got[0]); assert.deepEqual(log, sum.map(x => [492, x])); const mine = flown.cards.find(c => c.player === 0); assert.ok(flown.goal(mine).y > 400); p.hud.querySelector = () => null; assert.ok(flown.goal(mine).y > 400, 'the hand is hidden');
+    p.hud.querySelector = handNode; log.length = 0; g.s = { ...g.s, phase: 'market', pending: [0] }; p.play({ type: 'market', player: 0, give: { las: 1 }, get: { owce: 1 } }); await sleep(5); assert.deepEqual(log, [['down', 'owce', true], [492, 1]]);
+    log.length = 0; g.s = { ...g.s, phase: 'main', tales: g.s.tales.map((t, i) => i ? t : { wozy: 1 }) }; p.play({ type: 'play', player: 0, kind: 'wozy', get: { gory: 2 } }); await sleep(5); assert.deepEqual(log, [['down', 'gory', true], [492, 2]]); assert.deepEqual(p.faults, []); p.end();
   } finally { Object.assign(OstojaFx, was); globalThis.requestAnimationFrame = frame; }
 });
 test('143: the bar holds its buttons inside its gilded line at every width, and its text size stays limited', () => {

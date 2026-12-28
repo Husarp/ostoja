@@ -1,12 +1,12 @@
 // The board on the phone: drag, zoom, tap. The island lies in perspective. It is drawn once per map into one picture and that picture is moved and stretched;
-// for closer zooms sharper pieces of it are laid on top. Where the browser can, a Worker draws all that (src/ui/easel.js), also in quiet moments ahead; else it is drawn here, the pieces once the view stands still. Only the player moves the view, never the game (review 4), but for a village or town that is placed (visit).
+// for closer zooms sharper pieces of it are laid on top. Where the browser can, a Worker draws all that (src/ui/easel.js), also in quiet moments ahead; else it is drawn here, the pieces once the view stands still. The player moves the view. A construction visit is the one automatic move.
 // Every point goes through the same lens as the picture, forwards (pos, along) and back (tap). Signs above it keep their size.
 // All drawing comes in steps (OstojaBoard.drawing), a few milliseconds at a time, so the screen answers in between; what is on the screen stays until the new picture is complete.
 (root => {
   const LOOK = { tilt: .12, bend: 0, roll: 0, high: 1.20, road: 'logs', beach: 2, sand: 'jasna', plain: true }, SKY = { moon: 'a', stars: 'milky', glow: 'gold', clouds: 'lofty' };      // the picked look; a map may say otherwise (map.sky for the sky)
   const tone = L => OstojaScene.tone(L);
   const dusk = hour => { const L = OstojaScene.light(hour); return { tint: `rgb(${tone(L)})`, lamps: OstojaScene.lamps(L) }; };      // the same as css, and how bright the windows are
-  // the sky's own size (it is stretched to the screen): all of it, so that it reaches past the screen wherever the island is moved to, and the middle part one sees with the whole island; the height of its hills, of the water under them. A sharp piece in canvas pixels a side (drawn here: small, so one piece never holds a finger up for long; by the Worker), how many pixels of them are kept, and how many at most the pieces of the double tap have, which stay for the whole island
+  // the sky's own size (it is stretched to the screen): all of it, so that it reaches past the screen wherever the island is moved to, and the middle part one sees with the whole island; the height of its hills, of the water under them. A sharp piece in canvas pixels a side (drawn here: small, so one piece never holds a finger up for long; by the Worker), how many pixels of them are kept, and how many at most the close-up pieces have, which stay for the whole island
   const SW = 1400, CORE = 800, HZ = 260, SHORE = CORE + 28, DEEP = 240, TILE = 512, SHEET = 512, KEPT = 14e6, FLOOR = 8.5e6, RIM = .3, FADE = 220, BIG = {};
   const zero = (...list) => { for (const c of list) c.width = c.height = 0; };      // a canvas that is done gives its memory back at once
   const sized = (w, h, c = document.createElement('canvas')) => { c.width = Math.round(w); c.height = Math.round(h); return c; };
@@ -84,7 +84,7 @@
     return now;
   }
   let latest = 0; function flat(want, W, F, art, done) { const id = ++latest; want = { ...want, simple: simple() }; able(() => { const go = () => id === latest && previews.run('piece', OstojaEasel.scrap(want, W, F, dressed(want, art)), done, want, ask('scrap', { want, W, F, first: true })); if (want.simple && !easyIn && !desk().ready) loadEasy().then(go); else go(); }); }      // a small flat map: done({ land, lights }), only for the last one asked for
-  function create(box, art, { tap, safe, near, signal }) {      // near(): the zoom of a double tap; its sharp pieces are drawn ahead
+  function create(box, art, { tap, safe, near, signal }) {      // near(): the usual close-up zoom; its sharp pieces are drawn ahead
     box.innerHTML = '<div class="v-far"></div><div class="v-sky"><canvas></canvas><div class="v-discs"><canvas></canvas><canvas></canvas></div><canvas></canvas></div><canvas class="v-glint"></canvas><div class="v-world"></div><div class="v-tint"></div><div class="v-haze"></div><div class="v-top"></div>';
     let [shore, sky, glint, world, tint, haze, top] = box.children, [heaven, discs, front] = sky.children; let [sun, moon] = discs.children; const lights = document.createElement('canvas'), under = document.createElement('div'), sharp = document.createElement('div'), lit = document.createElement('div'), tiles = new Map(), at = new Map(), V = { x: 0, y: 0, z: 1, W: 150 };
     lights.className = 'v-lights'; under.className = 'v-under'; sharp.className = 'v-sharp'; lit.className = 'v-lit'; shore.style.cssText = `width:${SW}px;height:${330 * SHORE / 1536}px;background-size:${SHORE * 2}px 100%;background-position:${(SW - SHORE) / 2}px 0`;      // the shore's mirror image lies in the picture twice, the second time turned round, as beside the shore in the sky
@@ -193,9 +193,9 @@
     let lastSigns = null;
     const putSigns = html => { if (html !== lastSigns) { lastSigns = html; top.innerHTML = html; sizes(); } };
     const stale = () => [...tiles.values()].some(c => c.stale), release = () => { if (held !== null && work.job?.kind !== 'patch' && !stale()) { putSigns(held); held = null; } };
-    // ---- sharper pieces for closer zooms, one at a time. Here they are drawn only while the view stands still; the Worker draws them under a moving finger too, and in quiet moments those around the screen and, from far, those of the double tap
+    // ---- sharper pieces for closer zooms, one at a time. Here they are drawn only while the view stands still; the Worker draws them under a moving finger too, and in quiet moments those around the screen and, from far, those of the usual close-up zoom
     let shown = 0;      // the sharpness of the pieces on the screen now, 0: the whole picture is enough
-    const base = () => { const s = (near?.() ?? 126 / V.W) * dpr() * scale, w = s * V.W; return Math.min(w > 360 && w < 424 ? 360 / V.W : s, Math.sqrt(FLOOR / (F.w * F.h))); }, level = (z = V.z) => { const need = z * dpr() * scale; if (!F || need <= s0 * (light() ? 1.05 : 1.3)) return 0; let s = base(); while (s < need * .85) s *= 1.3; return Math.min(s, 800 / V.W); };      // canvas pixels for one picture pixel, in few steps; the first one is that of the double tap
+    const base = () => { const s = (near?.() ?? 126 / V.W) * dpr() * scale, w = s * V.W; return Math.min(w > 360 && w < 424 ? 360 / V.W : s, Math.sqrt(FLOOR / (F.w * F.h))); }, level = (z = V.z) => { const need = z * dpr() * scale; if (!F || need <= s0 * (light() ? 1.05 : 1.3)) return 0; let s = base(); while (s < need * .85) s *= 1.3; return Math.min(s, 800 / V.W); };      // canvas pixels for one picture pixel, in few steps; the first one is for a close-up
     function seen(S, v = V, rim = 0, any = false) {      // the pieces of this sharpness that are on the screen (rim: and so many screens around it), the middle first (any: in no order, for every frame of a moving island)
       const [bw, bh] = size(), T = desk().ready ? SHEET : TILE, t = T / S, m = V.W * .9, B = F.box, mx = (bw / 2 - v.x) / v.z, my = (bh / 2 - v.y) / v.z, r = rim * Math.max(bw, bh) / v.z, x0 = Math.max(0, -v.x / v.z - r, B[0] - m), x1 = Math.min(F.w, (bw - v.x) / v.z + r, B[2] + m), y0 = Math.max(0, -v.y / v.z - r, B[1] - m), y1 = Math.min(F.h, (bh - v.y) / v.z + r, B[3] + m), out = [], name = `${S.toFixed(3)} ${T} `;
       for (let j = Math.floor(y0 / t); j * t < y1; j++) for (let i = Math.floor(x0 / t); i * t < x1; i++) out.push({ id: `${name}${i} ${j}`, S, x: i * t, y: j * t, t, d: any ? 0 : Math.hypot((i + .5) * t - mx, (j + .5) * t - my) });
@@ -218,7 +218,7 @@
       if (!c.on === !on) { if (!on && !c.style.display && performance.now() - c.since >= FADE) c.style.display = 'none'; return; } c.on = on; c.since = soft ? performance.now() : -1e9; if (on) c.style.display = ''; else if (!soft) c.style.display = 'none';
       c.style.animation = soft ? `${on ? 'v-in' : 'v-out'} ${FADE}ms linear both` : 'none'; if (soft) { clearTimeout(fading); fading = setTimeout(cover, FADE + 20); fading.unref?.(); }
     }
-    function cover() {      // The pieces of the double tap lie under all others as soon as they fill the screen, so nothing gets soft when the island is moved or made smaller. Of the other sharpnesses at hand the one that fills most of the screen is shown, and only what lies on the screen; under a full set of its pieces the soft picture would only shine out around their edges
+    function cover() {      // The close-up pieces lie under all others as soon as they fill the screen, so nothing gets soft when the island is moved or made smaller. Of the other sharpnesses at hand the one that fills most of the screen is shown, and only what lies on the screen; under a full set of its pieces the soft picture would only shine out around their edges
       if (!land || !size()[0]) return; if (handing === land) handed(); const S = level(), on = new Set(); let best = 0, full = false; shown = 0;      // size(): under a finger the one measured when it came down, so that no frame of its way makes the browser lay out the page
       if (S) { const S0 = base(), low = seen(S0, V, 0, true); full = low.every(k => tiles.has(k.id)); if (!full || S !== S0) for (const s of new Set([S, ...[...tiles.values()].map(c => c.S)])) { if (full && s === S0) continue; const l = seen(s, V, 0, true), have = l.filter(k => tiles.has(k.id)), n = have.length / l.length; if (n > best) { best = n; shown = s; on.clear(); for (const k of have) on.add(k.id); } } if (full && best < 1) { shown ||= S0; for (const k of low) on.add(k.id); } }
       const turn = !shown !== !showed; showed = shown; for (const [id, c] of tiles) { put(c, on.has(id), turn || on.has(id) && c.fresh); c.fresh = false; } const v = (full || best === 1) && [...on].every(id => firm(tiles.get(id))) ? 'hidden' : ''; if (land.style.visibility !== v) land.style.visibility = v; if (!v) land.unknown = false; hole();
@@ -231,7 +231,7 @@
     function pump() {
       const far = desk().ready, on = cuts.job; if (on && !on.left || work.job && !(far && work.job.kind === 'patch') || !F || !box.offsetWidth || signal?.aborted || !painted || (P?.busy || at.size) && !far) return; const v = goal || V, S0 = base(), zooming = far && at.size > 1, S = zooming ? level(v.z) && S0 : level(v.z), list = S ? seen(S, v) : [], brim = light() ? 0 : RIM;      // sharpnesses two fingers only pass through are not drawn
       for (const [id, c] of [...tiles]) if (c.stale && c.S !== S) drop(id);
-      // isle: the whole island as sharp as after a double tap. The Worker paints it ahead in quiet moments while one looks at all of it: zooming in that far then waits for nothing. Only as many as there is room for: they push out no piece that was seen
+      // isle: the whole island as sharp as at the usual close-up zoom. The Worker paints it ahead in quiet moments while one looks at all of it: zooming in that far then waits for nothing. Only as many as there is room for: they push out no piece that was seen
       const lack = l => l.filter(k => !tiles.has(k.id)), old = list.filter(k => tiles.get(k.id)?.stale), low = far && S ? seen(S0, v, brim) : [], isle = far && !S && brim && S0 * V.W <= 360 ? seen(S0, v, 99) : [], most = Math.max(list.length + (S === S0 ? 0 : low.length), Math.floor(KEPT / ((far ? SHEET : TILE) + 8) ** 2)), more = S && S !== S0 && far ? [...low, ...seen(S, v, brim)] : low; let next = old.length ? old : lack(list);      // pieces that show an old state change together
       const keep = [...new Set([...list, ...more].map(k => k.id))].slice(0, most), idle = !at.size && !goal && !P?.busy, ahead = !next.length;
       if (on) { if (ahead ? on.ahead && idle : !on.ahead && !old.length && on.left.has(next[0].id)) return; cuts.stop(); }      // the Worker is in the middle of many pieces: it goes on while the screen needs one of them, or, painting ahead, while the island lies still
@@ -249,7 +249,7 @@
     }
     let due = false; function later(ms = 150) { if (ms && due && desk().ready) return; clearTimeout(timer); due = true; timer = setTimeout(() => { due = false; pump(); }, ms); timer.unref?.(); }      // the Worker is asked every now and then, also while the view moves; without it: once the view stands still
     // ---- moving
-    const closest = () => Math.max(1.7, 2.4 * (near?.() ?? 126 / V.W));      // two fingers zoom in until a field is 2.4 times as large as after a double tap, on every size of island: about three quarters of a phone's width
+    const closest = () => Math.max(1.7, 2.4 * (near?.() ?? 126 / V.W));      // two fingers zoom in until a field is 2.4 times as large as at the usual close-up zoom, on every size of island: about three quarters of a phone's width
     const fit = () => { const [bw, bh] = size(), s = rim(), B = F.box, R = F.reach; return Math.min(bw / Math.max(B[2] - B[0] + V.W * .8, R[2] - R[0] + V.W * .12), (bh - s.top - s.bottom) / Math.max(B[3] - B[1] + V.W * 2.1, R[3] - R[1] + V.W * .8)); };
     function bound({ x, y, z }, [ex, ey] = [0, 0]) {      // the nearest place where the island still lies well on the screen; ex, ey: how far out the view may be already
       const [bw, bh] = size(), s = rim(), B = F.box, W = V.W, room = 60, avail = bh - s.top - s.bottom, y0 = B[1] - W * .9, y1 = B[3] + W * .8;
@@ -279,7 +279,7 @@
       };
       flight = root.requestAnimationFrame(step);
     }
-    // Houses wait for their turn and for the camera to arrive. Roads keep playing independently.
+    // The chosen construction waits for its turn and for the camera to arrive.
     const at0 = (p, z, low) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(...p), [x, y] = bound({ x: bw / 2 - u * z, y: s.top + (bh - s.top - s.bottom) * (low ? .78 : .55) - v * z, z }); return { x, y, z }; };
     function visit() {
       const t = trip, next = t.line[0];
@@ -290,7 +290,16 @@
         visitTimer.unref?.();
         return;
       }
-      const p = OstojaBoard.stand(spec.cells, next.one), to = at0(p, t.z, t.low);
+      const B = OstojaBoard, piece = next.one;
+      let p;
+      if (piece.e) {
+        const [a, b] = B.ENDS[piece.e].map(i => B.corner(piece, i));
+        p = a.map((v, i) => (v + b[i]) / 2);
+      } else {
+        const bounds = next.harbour && B.dockBox(next.harbour, V.tall(next.harbour.y));
+        p = bounds ? [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] : B.stand(spec.cells, piece);
+      }
+      const to = at0(p, t.z, t.low);
       const begin = () => { if (trip === t && t.line[0] === next) t.there = next; };
       if (Math.hypot(to.x - V.x, to.y - V.y) < 1 && Math.abs(to.z - V.z) < 1e-6) { halt(); begin(); }
       else travel(to, t.ms, begin);
@@ -304,9 +313,9 @@
     function call(how, added) {
       if (!how || !motion() || at.size) return;
       for (const o of P.list) {
-        if (!['wies', 'miasto'].includes(o.one.kind) || !added.includes(o.one)) continue;
+        if (!added.includes(o.one)) continue;
         const h = how(o.one.team, o.one.kind);
-        if (!h || !h.own && performance.now() < free) continue;
+        if (!h || performance.now() < free) continue;
         if (!trip) {
           const home = goal ? { ...goal } : { x: V.x, y: V.y, z: V.z };
           trip = { home, line: [], there: null, z: Math.max(home.z, .85 * (near?.() ?? 126 / V.W)) };
@@ -418,8 +427,14 @@
       if (!at.delete(e.pointerId)) return; free = performance.now() + (moved > 7 ? 1200 : 450); gap = 0; const n = spot(e); if (F && at.size === 1) sizes(); if (!at.size) { kept = null; cover(); } later(at.size || !desk().ready ? 150 : 0); if (e.type !== 'pointerup' || at.size || moved > (performance.now() - down < 300 ? 16 : 7) || !F) return;      // a quick tap whose finger rolls a little is still a tap
       const [x, y] = n, [X, Y] = L.from((x - V.x) / V.z, (y - V.y) / V.z); tap((X - F.ox) / V.W, (Y - F.oy) / V.W, V.W * V.z * L.small(Y));      // back through the lens; how large a field is there
     };
-    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); box.addEventListener('wheel', e => { e.preventDefault(); V.zoom(Math.exp(-e.deltaY * .0015), ...spot(e)); }, { passive: false });
-    root.document?.addEventListener?.('visibilitychange', () => { if (root.document.hidden && trip) { halt(); stopVisit(); } }, { signal });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(event, up);
+    const releaseFingers = () => {
+      halt(); stopVisit();
+      at.clear(); kept = null; gap = 0;
+      if (F && box.offsetWidth && !root.document?.hidden) { renew(); go(); }
+    };
+    root.addEventListener?.('blur', releaseFingers, { signal });
+    root.document?.addEventListener?.('visibilitychange', releaseFingers, { signal });
     root.addEventListener('resize', () => { if (!map || !box.offsetWidth) return; kept = null; if (box.offsetWidth !== wide) V.whole(); else apply(); }, { signal }); return V;      // a turned phone shows the whole island; bars that come and go at the top or bottom move nothing
   }
   const rest = ms => { calm = ms ? performance.now() + ms : 0; };

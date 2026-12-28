@@ -40,8 +40,8 @@ test('diamonds fill along alternating staggered rows up to the crown, and the to
   }
   const grouped = at(100);
   assert.deepEqual(grouped.grid, [23, 6]);
-  assert.deepEqual(grouped.places, places([18, 16, 15]));
-  assert.deepEqual(grouped.stones, [...Array(3).fill('small4'), ...Array(46).fill('small4-0'), 'big2-0']);
+  assert.deepEqual(grouped.places, places([18, 16, 16]));
+  assert.deepEqual(grouped.stones, [...Array(3).fill('small4'), ...Array(47).fill('small4-0'), 'big2-0']);
   assert.deepEqual(at(2).grid, [4, 1]);
   assert.deepEqual(at(2).stones, ['small4', 'big2']);
   assert.deepEqual(at(6).stones, [...Array(5).fill('small4'), 'big2']);
@@ -49,6 +49,79 @@ test('diamonds fill along alternating staggered rows up to the crown, and the to
   assert.deepEqual(at(10).stones, [...Array(9).fill('small4'), 'big2']);
   homes(g, []);
   assert.equal(at(12).town, 1);
+  g.s = { ...g.s, tales: [{ kronika: 98 }, {}, {}] };
+  assert.deepEqual(at(100).stones.slice(-2), ['small4-0', 'big2-0']);
+  g.s.tales[0].kronika++;
+  assert.deepEqual(at(100).stones, [...Array(50).fill('small4'), 'big2-0']);
+  g.s.tales[0].kronika++;
+  assert.deepEqual(at(100).stones, [...Array(50).fill('small4'), 'big2']);
+  clean(p);
+});
+test('631: score gains fill the last crown, losses empty stones, and a hidden score clears the effect', t => {
+  const effects = [], fx = OstojaFx;
+  globalThis.OstojaFx = {
+    can: () => true,
+    score: (_, html) => { const effect = { html, stopped: false }; effects.push(effect); return () => { effect.stopped = true; }; },
+  };
+  t.after(() => { globalThis.OstojaFx = fx; });
+  let n = 8, player = 0;
+  const game = { s: { target: 10 } };
+  const points = OstojaPoints({ G: () => game, R: { points: () => n }, me: () => player, words: { say() {} } });
+  points.sync({}, true);
+  assert.equal(effects.length, 0, 'loading a score establishes a baseline');
+  n = 10;
+  points.sync({}, true);
+  assert.match(effects[0].html, /class="pcrown" data-score="before" src="a\/mp-big2-0\.webp"/);
+  assert.match(effects[0].html, /class="pcrown" data-score="after" src="a\/mp-big2\.webp"/);
+  n = 8;
+  points.sync({}, true);
+  assert.ok(effects[0].stopped, 'only the latest change is shown');
+  assert.match(effects[1].html, /data-score="before" src="a\/mp-small4\.webp"/);
+  assert.match(effects[1].html, /data-score="after" src="a\/mp-small4-0\.webp"/);
+  points.sync({}, false);
+  assert.ok(effects[1].stopped);
+  player = 1;
+  n = 7;
+  points.sync({}, true);
+  assert.equal(effects.length, 2);
+});
+test('668: a later winner sees the crown fill and keeps the score at the finish', t => {
+  const effects = [], fx = OstojaFx;
+  globalThis.OstojaFx = { ...fx, can: () => true, score: (_, html) => { effects.push(html); } };
+  t.after(() => { globalThis.OstojaFx = fx; });
+  let n = 9;
+  const game = { s: { target: 10, won: [{ player: 1, points: 10 }] } };
+  const points = OstojaPoints({ G: () => game, R: { points: () => n }, me: () => 0, words: { say() {} } });
+  points.sync({}, true);
+  game.s.won.push({ player: 0, points: 10 });
+  n = 10;
+  points.sync({}, true);
+  assert.match(effects[0], /class="pcrown" data-score="after" src="a\/mp-big2\.webp"/);
+  n = 8;
+  points.sync({}, true);
+  assert.equal(effects.length, 1);
+});
+
+test('668: a visible shared-phone score animates and handover clears it', t => {
+  const effects = [], fx = OstojaFx;
+  globalThis.OstojaFx = {
+    ...fx, can: () => true,
+    score: (_, html) => {
+      const effect = { html, stopped: false };
+      effects.push(effect);
+      return () => { effect.stopped = true; };
+    },
+  };
+  t.after(() => { globalThis.OstojaFx = fx; });
+  const p = mount(), g = start(p, [{ me: 1 }, { open: 1, local: 1, name: 'Ola' }, { bot: 2 }]);
+  homes(g, [[0, 'wies'], [0, 'wies'], [0, 'miasto']]);
+  p.draw();
+  assert.equal(effects.length, 1);
+  g.veil = true;
+  p.draw();
+  assert.ok(effects[0].stopped);
+  p.draw();
+  assert.equal(effects.length, 1);
   clean(p);
 });
 test('from there to my harvest, the statistics and the moves; a game without awards and cards has no rows for them; nothing while the phone goes from hand to hand', () => {

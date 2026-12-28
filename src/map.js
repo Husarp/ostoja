@@ -80,7 +80,7 @@
     const start = {}, uses = {}; for (const c of cells) if (!(c.t in start)) { start[c.t] = Math.floor(R() * LOOKS[c.t]); uses[c.t] = Array(LOOKS[c.t]).fill(0); }
     for (const first of cells) if (first.v === undefined) for (const c of kin(first)) {      // group by group, from each field to those beside it
       const n = uses[c.t], beside = by.get(c).filter(o => o.t === c.t && o.v !== undefined), worse = v => n[v] * 10 + beside.reduce((s, o) => s + (o.v === v ? 1000 : c.t === 'owce' && o.v % 2 === 0 && v % 2 === 0 ? 5 : 0), 0);
-      c.v = n.map((_, i) => (start[c.t] + i) % n.length).reduce((a, b) => worse(b) < worse(a) ? b : a); n[c.v]++;
+      c.v = n.map((_, i) => (start[c.t] + i) % n.length).filter(v => c.t !== 'zboze' || v !== 0).reduce((a, b) => worse(b) < worse(a) ? b : a); n[c.v]++;
     }
     // Harbours: few, on open sea only and never in a narrow bay, well apart; no good comes twice before all five have had one, about half are 3 for 1
     const spot = o => [o.q / 2 + STEP[o.e][0] * .25, o.r * .54 + STEP[o.e][1] * .27], open = (c, e) => [1, 2, 3].every(n => !at.has(key(c.q + n * STEP[e][0], c.r + n * STEP[e][1]))) && [1, 5].every(n => { const s = STEP[DIRS[(DIRS.indexOf(e) + n) % 6]]; return !at.has(key(c.q + STEP[e][0] + s[0], c.r + STEP[e][1] + s[1])); }), shore = cells.flatMap(c => DIRS.filter(e => !at.has(key(c.q + STEP[e][0], c.r + STEP[e][1]))).map(e => ({ q: c.q, r: c.r, e }))), ports = [], want = Math.max(5, Math.round(count / 9));

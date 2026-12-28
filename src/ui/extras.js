@@ -1,8 +1,8 @@
-// The agreed comforts of round 47 (PLAN 17, 35, 37, 55-62): the free swap of a market day, the clock at the name, "Cofnij", the reason why something is not possible,
+// The agreed comforts of round 47 (PLAN 17, 35, 37, 55-62): the free swap of a market day, the clock at the name, the reason why something is not possible,
 // the last moves, the island after the end, and the screen that stays on. app.js makes it with its helpers (c). All words are in words.js.
 (root => {
   root.OstojaExtras = c => {
-    const { st, G, my, me, R, M, NAMES, TEAM, T, B, sq, btn, ic, pic, dom, cost, win, goods, things, act, aim, say, she, refuse } = c, W = c.words.say, turn = () => G().turn === me(), KEEP = 60;
+    const { st, G, my, me, R, M, NAMES, TEAM, T, B, sq, btn, ic, pic, dom, cost, win, goods, things, she, refuse } = c, W = c.words.say, turn = () => G().turn === me(), KEEP = 60;
     const bag = o => Object.entries(o || {}).filter(x => x[1]).map(([k, n]) => k === 'any' ? W('any.n', { n }) : W('amount', { n, good: NAMES[k] }).replace(/ /g, '\u00a0')).join(', ');
 
     // ---- the market day: said once, then one small window low on the screen; whoever wants nothing taps "Bez wymiany"; the X only closes the window (app.js, swapping). That passes the swap with the bank only: the trade between players opens for everybody
@@ -45,9 +45,6 @@
       return W(d > .25 ? 'place.corner' : h ? 'place.taken' : p.edges.some(k => { const e = b.g.edges.get(k); return b.house.has(e.a === p.id ? e.b : e.a); }) ? 'place.close' : 'place.far');
     }
 
-    // ---- taking the last building back
-    const undoable = () => { const g = G(); return !g.veil && !g.air && R.undoable(g.s, me()); }, undo = () => undoable() ? B('on', 'undo', `${ic('k-wroc')}${W('undo')}`, 'undo', W(`undo.${G().s.undo.kind}`)) : '';
-
     // ---- the last moves: what this player has seen, never more (R.heard: on this phone the whole of it is kept, and what is shown is for whoever holds it). Kept with the game, the newest first on the screen.
     const log = (e, s = G().s) => {
       const l = G().log ??= [];
@@ -75,9 +72,10 @@
     const who = (p, named, title = false) => `<span class="wh" style="--c:${TEAM[p]}">${c.face(p)}</span>${named ? `<b class="nm_"${title ? ` style="--c:${TEAM[p]}"` : ''}>${G().names[p]}</b>` : ''}`, bunch = (o, sign = '') => Object.entries(o || {}).filter(x => x[1]).map(([k, n]) => `<span class="g"><s>${sign}${n}</s>${k === 'any' ? '<i class="p-any"></i>' : pic(`g-${k}`)}</span>`).join('');
     const hammer = '<img class="build-hammer" src="ui/build-hammer.webp" alt="">';
     const ARROW = ic('wprawo'), SWAP = `<span class="sw_">${ic('wymiana')}</span>`, thing = (k, p) => `<span class="th">${{ droga: '<i class="p-o-droga"></i>', wies: `<img src="parts/wies1-${c.hue(p)}.webp" alt="">`, miasto: `<i class="p-miasto-${T[p]}"></i>`, rycerz: '<img src="ui/rycerz.webp" alt="">' }[k]}</span>`;
-    function scene(e, named) {
+    const rollDice = (dice, skin) => `<span class="dd">${dice.map(d => root.OstojaDice?.face?.(skin, d) ?? pic(`kosc${d}`)).join('')}</span><b>${dice[0] + dice[1]}</b>`;
+    function scene(e, named, turnName) {
       const p = e.player, W_ = i => who(i, named, e.type === 'roll'), side = g => R.ways(g).map(x => bunch(x)).join(`<em>${W('or')}</em>`) || '<b>?</b>', swap = (give, get) => side(give) + SWAP + side(get);
-      return { roll: () => `${W_(p)}<span class="dd">${e.dice.map(d => root.OstojaDice?.face?.(named ? 'plain' : st.look.dice, d) ?? pic(`kosc${d}`)).join('')}</span><b>${e.dice[0] + e.dice[1]}</b>`, build: () => W_(p) + hammer + thing(e.kind, p), undo: () => `${W_(p)}${ic('k-wroc')}${thing(e.kind, p)}`, bank: () => W_(p) + swap({ [e.give]: e.rate }, { [e.get]: 1 }), market: () => W_(p) + swap(e.give, e.get), take: () => {
+      return { roll: () => `${W_(p)}${rollDice(e.dice, named ? 'plain' : st.look.dice)}`, build: () => (turnName === p ? '' : W_(p)) + hammer + thing(e.kind, p), undo: () => `${W_(p)}${ic('k-wroc')}${thing(e.kind, p)}`, bank: () => W_(p) + swap({ [e.give]: e.rate }, { [e.get]: 1 }), market: () => W_(p) + swap(e.give, e.get), take: () => {
           const [[a, x], [b, y]] = e.from === me() ? [[e.from, e.give], [p, e.get]] : [[p, e.get], [e.from, e.give]];
           const side_ = o => `<span class="exchange-goods">${o ? bunch(o) : '<i class="p-any exchange-hidden"></i>'}</span>`;
           return `<span class="exchange"><span class="exchange-side"><span class="exchange-player">${W_(a)}</span>${side_(x)}</span>${SWAP}<span class="exchange-side"><span class="exchange-player">${W_(b)}</span>${side_(y)}</span></span>`;
@@ -90,7 +88,7 @@
     // After a roll: who got what, me first; whoever got nothing is not in the list. No more than what everybody has just seen flying from the fields.
     function dealt(ev) {
       const e = ev.find(x => x.type === 'roll'), { got } = ev.find(x => x.type === 'harvest'), n = got.length, own = !c.hot(), l = got.map((_, i) => own ? (me() + i) % n : i).filter(i => bag(got[i]));
-      return { harvest: true, html: `<div class="ev">${scene(e)}</div><div class="deals">${l.map(i => `<div class="dl${own && i === me() ? ' mine' : ''}${Object.values(got[i] || {}).filter(Boolean).length > 3 ? ' lots' : ''}">${who(i, true)}<span class="gd_">${bunch(got[i], '+')}</span></div>`).join('')}</div>`, label: `${sentence({ ...e, got })}` };
+      return { harvest: true, html: `<div class="ev harvest-roll">${rollDice(e.dice, 'plain')}</div><div class="deals">${l.map(i => `<div class="dl${Object.values(got[i] || {}).filter(Boolean).length > 3 ? ' lots' : ''}">${who(i, true)}<span class="gd_">${bunch(got[i], '+')}</span></div>`).join('')}</div>`, label: `${W('roll.result', { n: e.dice[0] + e.dice[1] })}. ${l.map(i => `${G().names[i]}: ${bag(got[i])}`).join('; ')}` };
     }
     const prize = e => ({ pic: `<i class="p-aw-a-${e.award} md_"></i>`, html: `<b>${W(`award.${e.award}`)}</b><div class="ev">${who(e.player, true)}</div>`, label: sentence(e) });
     const placed = e => ({ html: `<b>${W('won.place', { n: e.place })}</b><div class="ev">${who(e.player, true)}</div>`, label: sentence(e) });      // the next place is taken, the game goes on
@@ -147,7 +145,7 @@
         returnHarvest = null;
       }
     }
-    function line(e, raw) {
+    function line(e, raw, turnName) {
       try {
         let details = '';
         if (hasHarvest(e)) {
@@ -157,7 +155,7 @@
         } else if (e.type === 'roll') {
           details = `<span class="harvest-none">${W(e.dice[0] + e.dice[1] === 7 ? 'seven' : 'roll.nobody')}</span>`;
         }
-        return `<li><div class="ev" role="img" aria-label="${sentence(e, false)}">${scene(e, true)}</div>${details}</li>`;
+        return `<li><div class="ev" role="img" aria-label="${sentence(e, false)}">${scene(e, true, turnName)}</div>${details}</li>`;
       } catch {
         return '';
       }
@@ -169,16 +167,17 @@
         if (!e || e.type === 'market' && !e.give) continue;
         const round = Number.isSafeInteger(e.round) && e.round >= 0 ? e.round : null;
         const turn = round !== null && Number.isInteger(e.turn) ? e.turn : null;
-        const group = groups.at(-1), row = line(e, raw);
-        if (!row) continue;
+        const group = groups.at(-1);
         const sameTurn = group?.round === round && group.turn === turn, current = sameTurn ? group : { round, turn, rows: [] };
-        if (turn !== null && e.type === 'roll') current.roll = row;
-        else current.rows.push(row);
+        if (turn !== null && e.type === 'roll') current.roll = [e, raw];
+        else current.rows.push([e, raw]);
         if (!sameTurn) groups.push(current);
       }
       const list = groups.reverse().map((g, i) => {
         const title = g.round !== null && g.round !== groups[i - 1]?.round ? `<h6><span>${W(g.round ? 'hist.round' : 'got.start', { n: g.round })}</span></h6>` : '';
-        return `${title}<ul class="chronicle-turn">${g.roll || ''}${g.rows.reverse().join('')}</ul>`;
+        const roll = g.roll && line(...g.roll), turnName = roll ? g.roll[0].player : undefined;
+        const rows = g.rows.reverse().map(([e, raw]) => line(e, raw, turnName)).join('');
+        return roll || rows ? `${title}<ul class="chronicle-turn">${roll || ''}${rows}</ul>` : '';
       }).join('');
       return `<section class="pn sts pn-okno">${c.head('moves')}${list ? `<div class="hist roll mvs">${list}</div>` : `<p class="note">${W('moves.none')}</p>`}</section>${harvestDialog()}`;
     }
@@ -202,10 +201,9 @@
     }
     const actions = {
       moveharvest, closemoveharvest,
-      undo() { if (!undoable()) return; const g = G(), was = g.s.phase; g.mode = null; act({ type: 'undo' }, () => { say(W('undo.done')); if (was !== 'start' && G().s.free > 0 && turn()) aim('droga'); }); },
       island() { st.sheet = null; st.screen = 'game'; G().mode = G().port = null; G().say = ''; setTimeout(() => c.view()?.whole()); }, toresult() { st.sheet = null; st.screen = 'result'; },
     };
     const end = () => { clearTimeout(beat); const l = lock; lock = null; st.screen = ''; l?.release().catch(() => {}); chip?.remove?.(); };
-    return { sheets: { market, moves }, actions, day, left, clock, late, overdue, why, place, undo, undoable, log, keep, awake, after, end, bag, pictures, feed, message, buildNotice, dealt, prize, placed, further, ballot, sentence, syncHarvest, closemoveharvest };
+    return { sheets: { market, moves }, actions, day, left, clock, late, overdue, why, place, log, keep, awake, after, end, bag, pictures, feed, message, buildNotice, dealt, prize, placed, further, ballot, sentence, syncHarvest, closemoveharvest };
   };
 })(globalThis);

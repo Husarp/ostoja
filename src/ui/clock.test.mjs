@@ -35,8 +35,8 @@ test('two people on one phone: each has a time of their own to give goods back, 
   p.tap('openhand'); await pass(100); assert.equal(p.st.sheet, 'discard'); assert.equal(p.clock().left, 30 * SEC - 100); await pass(30 * SEC); assert.equal(g.s.phase, 'market'); assert.deepEqual([g.s.hands[0].las, g.s.hands[1].owce], [8, 8]); assert.deepEqual(p.faults, []); p.end();
 });
 test('closed and opened again: the turn goes on with the time it had', async t => {
-  const pass = timers(t), p = table({ hands: [{ las: 1, glina: 1 }, {}] }); await pass(30 * SEC); const road = { type: 'build', kind: 'droga', place: R.places(p.st.game.s, 0, 'droga')[0].id }; p.play({ player: 0, ...road }); p.end(); await pass(3600 * SEC); const q = mount(p.store), g = q.st.game; assert.ok(g, JSON.stringify(q.faults)); assert.ok(R.undoable(g.s, 0)); q.tap('back'); assert.equal(q.clock().left, 30 * SEC);
-  q.play({ player: 0, type: 'undo' }); q.draw(); assert.deepEqual(g.s.hands[0], { las: 1, glina: 1 }); assert.equal(q.clock().left, 30 * SEC); await pass(30 * SEC); assert.equal(g.s.turn, 1); assert.deepEqual(q.faults, []); q.end();
+  const pass = timers(t), p = table({ hands: [{ las: 1, glina: 1 }, {}] }); await pass(30 * SEC); const road = { type: 'build', kind: 'droga', place: R.places(p.st.game.s, 0, 'droga')[0].id }; p.play({ player: 0, ...road }); const built = p.st.game.map.roads.length; p.end(); await pass(3600 * SEC); const q = mount(p.store), g = q.st.game; assert.ok(g, JSON.stringify(q.faults)); assert.equal(g.map.roads.length, built); q.tap('back'); assert.equal(q.clock().left, 30 * SEC);
+  q.draw(); assert.deepEqual(g.s.hands[0], {}); assert.equal(q.clock().left, 30 * SEC); await pass(30 * SEC); assert.equal(g.s.turn, 1); assert.deepEqual(q.faults, []); q.end();
   const d = JSON.parse(p.store.getItem(OstojaSave.KEY)); for (const clock of [5, { key: 1 }, { ...d.clock, left: -1 }, { ...d.clock, kept: null }, { ...d.clock, from: 5 }]) assert.throws(() => OstojaSave.unpack(JSON.stringify({ ...d, clock }))); const old = { ...d }; delete old.clock; old.s = { ...d.s }; for (const k of ['clock', 'fair', 'wished', 'undo']) delete old.s[k]; assert.ok(OstojaSave.unpack(JSON.stringify(old)), 'a game from before the clock');
 });
 test('online: the phone counts down from what the server says is left, whatever its own clock shows, and hears of the last ten seconds once', async t => {
@@ -44,6 +44,22 @@ test('online: the phone counts down from what the server says is left, whatever 
   const room = { t: 'room', phase: 'game', host: 1, seats: [{ who: 1 }, { who: 2 }] }, view = { map: { cells: [], ports: [], roads: [], houses: [] } }; ws.onopen(); say({ t: 'welcome', code: 'ACDEFG', me: 1, n: 1, done: 0 }); say({ ...room, clock: { left: 30 * SEC, of: 90 * SEC, seats: [1] } }); assert.deepEqual(o.state.clock, { ends: Date.now() + 30 * SEC, of: 90 * SEC, seats: [1] });
   say({ t: 'view', n: 2, view, clock: { left: 25 * SEC, of: 90 * SEC, seats: [1] } }); await pass(14 * SEC); assert.ok(!heard.includes('clock')); await pass(2 * SEC); assert.equal(heard.filter(x => x === 'clock').length, 1); say({ t: 'view', n: 3, view, clock: null }); assert.equal(o.state.clock, null); await pass(100); o.close(); assert.equal(o.state.clock, null);
 });
-test('after a market day the bots not on turn may offer something, too', async t => {
-  const pass = timers(t), choose = OstojaBots.choose, asked = []; try { OstojaBots.choose = (v, l) => { if (v.turn !== v.me && v.phase === 'main') { asked.push(v.me); return null; } return choose(v, l); }; const p = table({ bots: 2, clock: 0, hands: [{ las: 2 }] }), g = p.st.game; g.asked = ''; p.DO.set('play.asks=false'); p.run(); await pass(2 * SEC); assert.deepEqual(asked, []); g.s = { ...g.s, fair: true }; p.run(); await pass(2 * SEC); assert.deepEqual(asked.sort(), [1, 2]); assert.deepEqual(p.faults, []); p.end(); } finally { OstojaBots.choose = choose; }
+test('after a market day off-turn bots may offer trades to all players', async t => {
+  const pass = timers(t), choose = OstojaBots.choose, asked = [];
+  const p = table({ bots: 2, clock: 0, hands: [{ las: 2 }] }), g = p.st.game;
+  try {
+    OstojaBots.choose = (v, l) => {
+      if (v.turn !== v.me && v.phase === 'main') {
+        asked.push([v.me, R.partners(v, v.me)]);
+        return null;
+      }
+      return choose(v, l);
+    };
+    g.asked = ''; p.run(); await pass(2 * SEC);
+    assert.deepEqual(asked.splice(0), [[1, [0]], [2, [0]]]);
+    g.s = { ...g.s, fair: true };
+    g.asked = ''; p.run(); await pass(2 * SEC);
+    assert.deepEqual(asked, [[1, [0, 2]], [2, [0, 1]]]);
+    assert.deepEqual(p.faults, []);
+  } finally { OstojaBots.choose = choose; p.end(); }
 });

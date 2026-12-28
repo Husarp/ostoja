@@ -118,6 +118,9 @@ test('the player row keeps its place through redraws and centres after five idle
   assert.equal(scroll.scrollLeft, 100);
   assert.doesNotMatch(row.innerHTML, /class="glow"/);
   assert.match(css, /\.ost \.turn\{position:absolute;left:0;right:0;/);
+  assert.match(css, /\.ost \.turn \.all\{[^}]*display:flex;[^}]*width:max-content;min-width:100%;/);
+  assert.match(css, /\.ost \.turn \.side\{display:flex;flex:1 0 auto\}/);
+  assert.match(css, /\.ost \.turn-scroll\{[^}]*overscroll-behavior-x:none;/);
   swipe(180);
   tick(3000);
   g.s = { ...g.s, awards: { droga: 1 } };

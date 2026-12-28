@@ -24,8 +24,8 @@ const settle = async (ok = () => false, n = 80) => { for (let i = 0; i < n && !o
 const M = OstojaMoves, stacks = p => { p.see(); return Object.fromEntries(M.GOODS.map(k => [k, +p.hud.innerHTML.match(new RegExp(`data-good="${k}" role="img" aria-label="[^:]*: (\\d+)"`))[1]])); };
 const plus = (p, side, ...goods) => { for (const k of goods) p.tap(`plus:gracze:${side}:${k}`); }, FULL = { las: 9, gory: 9, glina: 9, zboze: 9, owce: 9 };
 
-test('174: every bot asked thinks for a time of its own, all at once, and they answer one after another', async () => quick(async () => {
-  const p = table({ seats: 5, hands: [{ las: 2 }, { zboze: 2 }, { zboze: 2 }, { owce: 1 }, {}] }), g = p.st.game; p.tap('sheet:trade'); plus(p, 'give', 'las'); plus(p, 'get', 'zboze'); const seen = new Set(), draw = p.a.draw; p.tap('swap'); assert.equal(p.html().match(/rowp wait/g).length, 4);
+test('174: solo bots answer one by one without artificial think delays', async () => quick(async () => {
+  const p = table({ seats: 5, hands: [{ las: 2 }, { zboze: 2 }, { zboze: 2 }, { owce: 1 }, {}] }), g = p.st.game; p.tap('sheet:trade'); plus(p, 'give', 'las'); plus(p, 'get', 'zboze'); const seen = new Set(); p.tap('swap'); assert.equal(p.html().match(/rowp wait/g).length, 4);
   await settle(() => { seen.add(Object.keys(g.s.offers[0]?.answers || {}).length); return Object.keys(g.s.offers[0].answers).length === 4; }); assert.deepEqual([...seen], [0, 1, 2, 3, 4], 'one by one'); assert.doesNotMatch(p.html(), /rowp wait/); assert.deepEqual(p.faults, []); p.end();
 }));
 test('146: the window opens at the players; at the harbour when one was tapped on the island', () => {
@@ -55,9 +55,19 @@ test('149: an offer everybody has refused is out of the way; one still open can 
 test('announcing what stands there already, or too often, breaks nothing', () => {
   const p = table({ hands: [{ las: 3 }], people: 1, set: { clock: 0 } }), g = p.st.game; const say = k => { p.tap('sheet:trade'); plus(p, 'get', k); p.tap('announce'); assert.equal(p.st.sheet, 'trade'); }; say('owce'); assert.equal(p.st.trade.tab, 'targ'); p.tap('close'); say('owce'); assert.equal(g.s.wished[0], 1); p.tap('close'); for (const k of ['zboze', 'glina', 'gory', 'las']) { say(k); p.tap('close'); } say('owce'); assert.equal(p.st.trade.tab, 'gracze'); assert.match(p.html(), /już nic nie ogłosisz/); assert.deepEqual(p.faults, []); p.end();
 });
-test('152: only what I want is marked: a bot names its price, also many goods, and I can pay it', async () => quick(async () => {
-  const p = table({ seats: 2, hands: [{ owce: 9 }, { gory: 3, zboze: 2 }] }), g = p.st.game; g.levels[1] = 3; g.s = { ...g.s, known: g.s.hands }; p.tap('sheet:trade'); plus(p, 'get', 'zboze'); assert.match(p.html(), /inni powiedzą, za ile/); p.tap('swap'); assert.equal(g.s.offers[0].give, null); await settle(() => g.s.offers[0].answers[1]); const a = g.s.offers[0].answers[1];
-  assert.notEqual(a, 'nie'); assert.ok(a.get.owce > 2, JSON.stringify(a)); p.tap(`take:${g.s.offers[0].id}:1`); assert.equal(g.s.hands[0].zboze, 1); assert.deepEqual(p.faults, []); p.end();
+test('152: only what I want is marked: a bot names a payable price that beats the bank', async () => quick(async () => {
+  const p = table({ seats: 2, hands: [{ las: 6, glina: 3, owce: 4 }, { gory: 3, zboze: 5, owce: 4 }] }), g = p.st.game;
+  g.levels[1] = 3; g.s = { ...g.s, known: g.s.hands };
+  p.tap('sheet:trade'); plus(p, 'get', 'zboze');
+  assert.match(p.html(), /inni powiedzą, za ile/);
+  p.tap('swap'); assert.equal(g.s.offers[0].give, null);
+  await settle(() => g.s.offers[0].answers[1]);
+  const answer = g.s.offers[0].answers[1];
+  assert.ok(answer && answer !== 'nie', 'the bot proposed a price for surplus wheat');
+  const { get } = answer, bank = Object.entries(get).reduce((n, [k, x]) => n + Math.floor(x / R.rate(g.s, 0, k)), 0);
+  assert.equal(bank, 0, 'the same payment cannot buy the wheat from the bank');
+  p.tap(`take:${g.s.offers[0].id}:1`);
+  assert.equal(g.s.hands[0].zboze, 1); assert.deepEqual(p.faults, []); p.end();
 }));
 test('151: a saved game of one person with bots goes on without a count of offers', () => {
   const store = memory(), p = table({ hands: [{ las: 9 }], store }), g = p.st.game; delete g.s.loose; delete g.s.stir; g.s = { ...g.s, made: [9, 0, 0] }; store.setItem(OstojaSave.KEY, OstojaSave.pack(g, 0)); p.end(); const q = mount({ store }); q.tap('go:saves'); q.tap(`load:${q.st.game.key}`); assert.equal(R.limit(q.st.game.s), Infinity); q.tap('sheet:trade'); assert.doesNotMatch(q.html(), /już nie możesz proponować/); assert.deepEqual(q.faults, []); q.end();

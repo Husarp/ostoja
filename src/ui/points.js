@@ -10,17 +10,18 @@
       return [[dom(p), 'villages', v, v * w.wies], [`<i class="nar p-miasto-${c.T[p]}"></i>`, 'towns', t, t * w.miasto],
         ...s.awards ? ['droga', 'porty', ...R.on(s, 'knights') ? ['rycerze'] : []].map(a => [pic(`aw-a-${a}`), a, 1, s.awards[a] === p ? w[a] : 0]) : [], ...s.tales ? [['<i class="nar p-tb-lupek"></i>', 'cards', k, k * w.kronika]] : []];
     };
-    // Diamonds alternate between staggered rows. Long tracks divide the pairs into balanced bands. Past sixty points, each jewel stands for more than one.
+    // Diamonds alternate between staggered rows. Long tracks divide the pairs into balanced bands. Group diamonds for large goals. The crown always represents the final point.
     const ROW = 10, ALL = 60;
-    const jewels = (n, goal) => {
-      const each = Math.ceil(goal / ALL), all = Math.ceil(goal / each), diamonds = all - 1;
+    const jewels = (n, goal, before = n) => {
+      const regular = goal - 1, each = Math.max(1, Math.ceil(regular / (ALL - 1))), diamonds = Math.ceil(regular / each);
       const short = diamonds < 2, pairs = Math.ceil(diamonds / 2);
       const bands = Math.max(1, Math.ceil(pairs / ROW)), rows = short ? 1 : 2 * bands;
       const perBand = Math.floor(pairs / bands), longer = pairs % bands;
-      const columns = short ? 2 * all : Math.min(diamonds, 2 * Math.ceil(pairs / bands)) + 5;
-      const stone = (kind, slot, attrs) => {
-        const filled = n >= Math.min(goal, slot * each);
-        return `<img ${attrs} src="a/mp-${kind}${filled ? '' : '-0'}.webp" alt="">`;
+      const columns = short ? 2 * (diamonds + 1) : Math.min(diamonds, 2 * Math.ceil(pairs / bands)) + 5;
+      const stone = (kind, threshold, attrs) => {
+        const image = (filled, stage = '') => `<img ${attrs}${stage} src="a/mp-${kind}${filled ? '' : '-0'}.webp" alt="">`;
+        const filled = n >= threshold, was = before >= threshold;
+        return was === filled ? image(filled) : image(was, ' data-score="before"') + image(filled, ' data-score="after"');
       };
       let seen = 0, track = '';
       for (let band = 0; band < bands; band++) {
@@ -28,11 +29,11 @@
         for (let i = 0; i < count; i++) {
           const lower = i % 2, row = 2 * band + lower + 1;
           const lane = lower ? ' lower' : band ? ' tuck' : '';
-          track += stone('small4', seen + i + 1, `class="pstone${lane}" style="grid-row:${row};grid-column:${i + 1}/span 2"`);
+          track += stone('small4', Math.min(regular, (seen + i + 1) * each), `class="pstone${lane}" style="grid-row:${row};grid-column:${i + 1}/span 2"`);
         }
         seen += count;
       }
-      return `<div class="pjew${short ? ' short' : ''}" aria-hidden="true" style="--c:${columns};--r:${rows}">${track}${stone('big2', all, 'class="pcrown"')}</div>`;
+      return `<div class="pjew${short ? ' short' : ''}" aria-hidden="true" style="--c:${columns};--r:${rows}">${track}${stone('big2', goal, 'class="pcrown"')}</div>`;
     };
     const points = () => {
       const g = G(), more = `<div class="more_">${[['harvest', 'points.harvest'], ['stats', 'stats'], ['moves', 'moves.menu']].map(([to, name]) => B('on', `sheet:${to}`, W(name))).join('')}</div>`;
@@ -40,6 +41,21 @@
       const n = R.points(g.s, me()), goal = g.s.target;
       return win(W('points'), `<div class="pall"><img class="ptown" src="a/mp-town${STAGE(n / goal)}.webp" alt="">${jewels(n, goal)}<p class="psum"><b>${n}</b> ${W('points.of', { n: goal })}</p><div class="pfrom">${from().map(([face, k, many, p]) => `<div${p ? '' : ' class="o"'}>${face}<span>${W(`points.${k}`)}${many > 1 ? `<small>×${many}</small>` : ''}</span><b>${p}</b></div>`).join('')}</div></div>${more}`).replace('pn win', 'pn win mypts');      // the middle scrolls where a phone has no room for all of it
     };
-    return { sheets: { points } };
+    let last = null, stop = null;
+    const sync = (layer, visible) => {
+      const fx = root.OstojaFx;
+      if (!visible || !fx?.can(layer)) { stop?.(); stop = last = null; return; }
+      const game = G(), player = me(), goal = game.s.target;
+      const n = game.s.won?.find(w => w.player === player)?.points ?? R.points(game.s, player);
+      if (last?.game !== game || last.player !== player || last.goal !== goal) {
+        stop?.();
+        stop = null;
+      } else if (last.n !== n) {
+        stop?.();
+        stop = fx.score(layer, jewels(n, goal, last.n));
+      }
+      last = { game, player, goal, n };
+    };
+    return { sheets: { points }, sync };
   };
 })(globalThis);

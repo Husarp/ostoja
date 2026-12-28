@@ -31,7 +31,7 @@ test('201: whoever gets nothing from a roll is not in the list, me too', () => {
   for (const [who, want, n] of [[1, got => !Object.keys(got[0] || {}).length && Object.keys(got[1] || {}).length, 1], [1, got => Object.keys(got[0] || {}).length && !Object.keys(got[2] || {}).length, 0]]) {
     const p = mount(), g = start(p, [{ me: 1 }, { bot: 2 }, { bot: 2 }]), cells = g.s.map.cells.filter(c => c.n && c.t !== 'pust'), map = { ...g.s.map, houses: [0, 1, 2].map(team => ({ q: cells[team * 4].q, r: cells[team * 4].r, c: 0, team, kind: 'wies', v: 1 })) }, s = { ...g.s, map, phase: 'roll', turn: who, dice: null, on: { ...g.s.on, market: false } };
     let got; for (let rng = 1; !got; rng++) { assert.ok(rng < 9000, 'no such throw'); const l = R.apply({ ...s, rng }, { type: 'roll', player: who }).last.find(e => e.type === 'harvest')?.got || []; if (want(l)) { got = l; g.s = { ...s, rng }; } } p.play({ type: 'roll', player: who });
-    const html = p.see(), rows = [...html.matchAll(/class="dl( mine)?/g)]; assert.equal(rows.length, got.filter(x => Object.keys(x || {}).length).length); assert.equal(rows.some(x => x[1]), !n); assert.doesNotMatch(html, /<s>0<\/s><\/span><\/div>/); clean(p);
+    const html = p.see(), rows = [...html.matchAll(/<div class="dl(?: lots)?">(.*?)<\/div>/g)].map(x => x[1]); assert.equal(rows.length, got.filter(x => Object.keys(x || {}).length).length); assert.equal(rows.some(x => /<b class="nm_">Ty<\/b>/.test(x)), !n); assert.doesNotMatch(html, /<s>0<\/s><\/span><\/div>/); clean(p);
   }
 });
 test('208, 515: spiral numbers are the default, and an explicit shuffle is independent of the tile deal and survives saving', () => {
@@ -119,4 +119,25 @@ test('250: "see-through dice may lag" stands there only when such dice are chose
   const p = mount();
   dice(() => { p.DO.sheet('settings'); p.DO.set('tab=kosci'); p.st.look.dice = 'drewno'; assert.doesNotMatch(p.html(), /class="hvy"/); p.st.look.dice = 'krysztal'; assert.match(p.html(), /class="hvy" role="status"/); clean(p); });
 });
-test('274: after a start that died the app begins light for this once: simple fields, nothing got ready ahead, the choice stays', () => { const store = memory({ 'ostoja.light': '0', 'ostoja.settings': '{"look.quality":"ladna"}' }); return graded(store, async (asked) => { let warmed = 0; OstojaView.warm = () => { warmed++; }; try { const p = mount({ store, easy: true }); assert.equal(asked.at(-1), 'lekka 0'); await wait(1300); assert.equal(warmed, 0); assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.quality'], 'ladna'); p.DO.set('look.quality=ladna'); assert.equal(asked.at(-1), 'ladna 0', 'the player may still choose'); p.end(); const q = mount({ store }); assert.equal(asked.at(-1), 'ladna 0'); await wait(1300); assert.equal(warmed, 1); q.end(); } finally { delete OstojaView.warm; } }); });
+test('274: after a start that died the app begins light for this once: simple fields, nothing got ready ahead, the choice stays', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const store = memory({ 'ostoja.light': '0', 'ostoja.settings': '{"look.quality":"ladna"}' });
+  return graded(store, asked => {
+    let warmed = 0, p, q;
+    OstojaView.warm = () => { warmed++; };
+    try {
+      p = mount({ store, easy: true });
+      assert.equal(asked.at(-1), 'lekka 0');
+      t.mock.timers.tick(1300);
+      assert.equal(warmed, 0);
+      assert.equal(JSON.parse(store.getItem('ostoja.settings'))['look.quality'], 'ladna');
+      p.DO.set('look.quality=ladna');
+      assert.equal(asked.at(-1), 'ladna 0', 'the player may still choose');
+      p.end(); p = null;
+      q = mount({ store });
+      assert.equal(asked.at(-1), 'ladna 0');
+      t.mock.timers.tick(1300);
+      assert.equal(warmed, 1);
+    } finally { p?.end(); q?.end(); delete OstojaView.warm; }
+  });
+});

@@ -10,7 +10,7 @@ test('tapping stays right on a bent island: there and back is the same place, an
 test('every barren field, free harbour and find on a beach has its picture', () => { for (const n of ['pust0', 'pust1', 'pust2', 'pust3', ...Object.keys(OstojaBoard.PORTS).flatMap(k => ['n', 'n-l', 'x', 'xm', 'l', 'm-x', 'm-xm', 'm-l'].map(x => `port${k}-${x}`)), 'rzecz0', 'rzecz19', 'droga-ziemia', 'droga-pobocze']) assert.ok(OSTOJA_PARTS[n], n); const seen = new Set(all.flatMap(s => s.cells.filter(c => c.t === 'pust').map(c => c.v))); assert.equal(seen.size, 4); });
 test('422: which of the painted harbours a place gets is fixed by the map, and neighbours differ; a village and a town have their houses in the picture', () => {
   const { PORTS, dock } = OstojaBoard, variants = Object.keys(PORTS).length / 3; assert.ok(Number.isInteger(variants) && variants > 1); for (const [l, o] of Object.entries(PORTS)) for (const k of 'nvm') { assert.ok(o[k][0] > 0 && o[k][0] < 1 && o[k][1] > 0 && o[k][1] < 1, l + k); if (k !== 'n') { const [, , name, x, y, w, h] = o[k]; assert.match(name, k === 'v' ? /^wies/ : /^miasto/); assert.ok(x > 0 && y > -1 && x + w < 10.2 && y + h < 10.2, l + k); } }
-  for (const m of all) { assert.deepEqual(m.ports.map(p => p.v).sort((a, b) => a - b), m.ports.map((_, i) => i)); const row = [...m.ports].sort((a, b) => a.v - b.v).map(p => (Object.keys(PORTS).indexOf(dock(p).base[4]) / 3) | 0); for (let i = 1; i < row.length; i++) assert.notEqual(row[i], row[i - 1]); for (const p of m.ports) for (const [team, town] of [[null, false], [3, false], [3, true]]) assert.equal(dock(p, team, town).base[4], dock(p).base[4], 'the same one, whoever lives there'); }
+  for (const m of all) { assert.deepEqual(m.ports.map(p => p.v).sort((a, b) => a - b), m.ports.map((_, i) => i)); const row = [...m.ports].sort((a, b) => a.v - b.v).map(p => (Object.keys(PORTS).indexOf(dock(p).base[4]) / 3) | 0); for (let i = 1; i < row.length; i++) assert.notEqual(row[i], row[i - 1]); for (const p of m.ports) assert.equal(dock(p, 3).base[4], dock(p).base[4], 'the same dock as a village'); }
   assert.ok(dock({ q: 1, r: 0, e: 'W' }).name, 'a map from before'); });
 test('470: the low stone mole has each state at each angle and stays attached as the harbour is built', () => {
   const { dock, walls } = OstojaBoard;
@@ -18,10 +18,11 @@ test('470: the low stone mole has each state at each angle and stays attached as
     const port = { q: 2, r: 0, e: edge, v: 2 };
     const empty = dock(port), village = dock(port, 7), town = dock(port, 7, true);
     for (const level of [empty, village, town]) {
-      assert.equal(level.base[4], letter);
       assert.equal(level.flip, edge.endsWith('E'));
-      assert.deepEqual([level.x, level.y, level.ax, level.ay], [empty.x, empty.y, empty.ax, empty.ay]);
-      assert.deepEqual(OSTOJA_PARTS[level.name], OSTOJA_PARTS[empty.name]);
+      assert.deepEqual([level.x, level.y], [empty.x, empty.y]);
+      assert.ok(OSTOJA_PARTS[level.name]);
+      if (level === town) assert.equal(level.base[4], letter);
+      else assert.equal(level.base[4], 'abc'['ghi'.indexOf(letter)]);
     }
     for (const level of [village, town]) assert.ok(walls(level).flat().every(pair => pair.every(Number.isFinite)));
   }
