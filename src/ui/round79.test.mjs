@@ -14,7 +14,12 @@ test('290: every later colour has its pictures in the app, every piece of the bo
 });
 test('290: only the colours at the table are loaded', () => {
   const at = teams => ({ cells: [{ q: 0, r: 0, t: 'las', v: 0 }], houses: teams.map(team => ({ q: 0, r: 0, c: 0, kind: 'wies', v: 1, team })), ports: [] }), old = OstojaEasel.needs(at([0, 3])), late = OstojaEasel.needs(at([1, 10]));
-  assert.ok(old('wies1-0') && !old('wies1-1') && !old('wies1-x'), 'nothing of the later colours without one of them'); assert.ok(late('wies1-1') && late('wies1-x') && late('porta-m-xm') && !late('wies1-0'), '10 is not 1 and 0');
+  assert.ok(old('wies1-0') && !old('wies1-1') && !old('wies1-x'), 'nothing of the later colours without one of them');
+  assert.ok(late('wies1-1') && late('wies1-x') && !late('wies1-0'), '10 is not 1 and 0');
+  assert.ok(!late('porta-m-xm'), 'a map without harbours needs no harbour art');
+  const port = { q: 0, r: 0, e: 'SW', v: 0 };
+  const mask = `${B.dock(port, 0, true).base}-xm`;
+  assert.ok(OstojaEasel.needs({ ...at([1, 10]), ports: [port] })(mask), 'a real town harbour retains its colour mask');
   const near = OstojaEasel.large({ ...at([10]), all: [] }); assert.ok(near('wies1-x') && near('wies1-xm') && !near('wies1-1') && !near('miasto0-x'));
 });
 test('290: a colour is laid on once a piece, and only when it is asked for', () => {

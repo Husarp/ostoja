@@ -89,6 +89,59 @@ test('30: a damaged, older or impossible save is dropped quietly and reported on
     const store = memory({ [Save.KEY]: text }), q = mount({ store }); assert.equal(q.st.game, null, name); assert.equal(store.getItem(Save.KEY), null, `${name}: removed`); assert.equal(q.faults.length, 1, name); assert.equal(q.faults[0][0], 'save'); assert.match(q.faults[0][1], /^a saved game was dropped: /); assert.doesNotMatch(q.faults[0][1], /Aleksandra|<img/, name); assert.doesNotMatch(q.html(), /Wróć do gry|Ojej/); q.end();
   }
 });
+test('694: Saved Games summarizes new and older saves without validating them, then Resume validates just its slot', t => {
+  const p = table();
+  p.play({ type: 'end', player: 0 });
+  const packed = p.store.getItem(Save.KEY), previous = JSON.parse(packed);
+  p.end();
+  assert.ok(packed.startsWith('{"summary":'));
+  assert.deepEqual(Object.keys(previous.summary.s), ['players', 'round', 'phase', 'over']);
+  delete previous.summary;
+  previous.at -= 60_000;
+  const legacy = JSON.stringify(previous);
+  const store = memory({ [Save.KEY]: legacy, [Save.KEYS[1]]: packed });
+  const unpack = Save.unpack, checked = [];
+  Save.unpack = text => { checked.push(text); return unpack(text); };
+  t.after(() => { Save.unpack = unpack; });
+
+  const q = mount({ store });
+  assert.match(q.html(), WAITS);
+  q.tap('go:saves');
+  assert.deepEqual([...q.html().matchAll(/data-a="load:([^"]+)"/g)].map(m => m[1]), [Save.KEYS[1], Save.KEY]);
+  assert.deepEqual(checked, [], 'neither card required reading the full game');
+  q.tap(`load:${Save.KEY}`);
+  assert.deepEqual(checked, [legacy]);
+  assert.equal(q.st.game.key, Save.KEY);
+  assert.equal(q.st.game.s.turn, previous.s.turn);
+  assert.deepEqual(q.faults, []);
+  q.end();
+});
+test('694: an unreadable or damaged summary never deletes a save while browsing', () => {
+  const p = table();
+  p.play({ type: 'end', player: 0 });
+  const packed = p.store.getItem(Save.KEY), saved = JSON.parse(packed), end = packed.indexOf('\n');
+  p.end();
+  const damagedHeader = '{"summary":null,\n' + packed.slice(end + 1);
+  assert.deepEqual(Save.summary(damagedHeader), Save.summary(packed));
+  delete saved.summary;
+  const damagedBody = packed.slice(0, end + 1) + JSON.stringify({
+    ...saved, s: { ...saved.s, hands: saved.s.hands.map((hand, i) => i ? hand : { las: -1 }) },
+  }).slice(1);
+  const store = memory({ [Save.KEY]: damagedBody, [Save.KEYS[1]]: damagedHeader, [Save.KEYS[2]]: '{broken' });
+  const q = mount({ store });
+  q.tap('go:saves');
+  assert.deepEqual(Save.KEYS.slice(0, 3).map(k => store.getItem(k)), [damagedBody, damagedHeader, '{broken']);
+  assert.deepEqual(q.faults, []);
+  q.tap(`load:${Save.KEY}`);
+  assert.equal(store.getItem(Save.KEY), null);
+  assert.equal(store.getItem(Save.KEYS[1]), damagedHeader);
+  assert.match(q.faults[0][1], /^a saved game was dropped: /);
+  q.tap(`load:${Save.KEYS[1]}`);
+  assert.equal(q.st.screen, 'game');
+  assert.equal(q.st.game.s.turn, saved.s.turn);
+  assert.equal(store.getItem(Save.KEYS[2]), '{broken');
+  q.end();
+});
 test('279: a game of 0.5.0 goes on with a town of 3 points, a new one with 2', () => {
   const p = table(); p.play({ type: 'end', player: 0 }); const d = JSON.parse(p.store.getItem(Save.KEY)), old = structuredClone(d); p.end(); delete old.s.worth; delete old.s.scoring; assert.equal(OstojaRules.worth(Save.unpack(JSON.stringify(d)).s).miasto, 2); assert.equal(OstojaRules.worth(Save.unpack(JSON.stringify(old)).s).miasto, 3);
 });
@@ -177,8 +230,8 @@ test('30 online: host and guest close the app in the middle of a game and both c
 test('30 online: a game on the phone waits behind the online one and is still there afterwards', async () => {
   const { relay, phone } = phones(); const solo = table({ store: memory({ 'ostoja.name': 'Ola' }) }); solo.play({ type: 'end', player: 0 }); const kept = solo.store.getItem(Save.KEY); solo.end();
   const a = phone('Ola', solo.store); a.tap('go:online'); a.tap('newroom'); a.tap('host'); await until(() => a.st.screen === 'lobby', 'the room'); await addBots(a, 1); a.tap('launch'); await until(() => a.st.screen === 'game', 'the game');
-  a.a.end(); const q = phone('', solo.store); let html = q.html(); assert.match(html, /Wróć do pokoju/); assert.match(html, WAITS); q.tap('resume'); await until(() => q.st.screen === 'game', 'back'); assert.equal(q.st.kept.s.players, 3); assert.equal(q.store.getItem(Save.KEY), kept);
-  q.tap('sheet:pause'); q.tap('sheet:quit'); q.tap('quit'); html = q.html(); assert.match(html, WAITS); assert.doesNotMatch(html, /Wróć do pokoju/); on(q); assert.equal(q.st.game.s.players, 3); assert.deepEqual(q.faults, []); q.end(); relay.end();
+  a.a.end(); const q = phone('', solo.store); let html = q.html(); assert.match(html, /Wróć do pokoju/); assert.match(html, WAITS); q.tap('resume'); await until(() => q.st.screen === 'game', 'back'); assert.equal(q.st.kept, null, 'the save has not been opened'); assert.equal(q.store.getItem(Save.KEY), kept);
+  q.tap('sheet:pause'); q.tap('sheet:quit'); q.tap('quit'); html = q.html(); assert.match(html, WAITS); assert.doesNotMatch(html, /Wróć do pokoju/); q.tap('go:saves'); q.tap(`load:${Save.KEY}`); assert.equal(q.st.game.s.players, 3); assert.deepEqual(q.faults, []); q.end(); relay.end();
 });
 test('16: a long name in the offers table stays on one line, cut with a dot', () => {
   const p = table({ seats: 2, hands: [{ las: 2 }] }), g = p.st.game; g.names = ['Ty', 'Aleksandrowiczka']; p.play({ type: 'offer', player: 0, to: [1], give: { las: 1 }, get: { zboze: 1 } }); p.tap('sheet:trade'); p.tap('tab:gracze'); assert.match(p.html(), /<b class="[^"]*">Aleksandrowicz.*?<\/b>/); g.names = ['Ty', '&#60;b&#62;Ola']; assert.match(p.html(), /<b class="[^"]*">&#60;b&#62;Ola<\/b>/); p.end();

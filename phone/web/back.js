@@ -5,7 +5,7 @@
   const ANSWERS = ['market', 'offer', 'discard', 'cover'];
   function press(app, page, open = root.document?.querySelector('dialog[open]')) {
     if (open) { if (!open.classList.contains('ota-setup')) open.close(); return true; }      // the first question waits for an answer (updates.js)
-    const { st, DO } = app, g = st.game, playing = st.screen === 'game';
+    const { st, DO } = app, playing = st.screen === 'game', g = playing ? st.game : null;
     if (page?.querySelector('[data-a^="letin:"]')) return true;      // somebody asks to come into the room: that window has its own answers
     if (st.sheet === 'hello' && st.greeted) { DO.ungreet(); app.draw(); return true; }
     if (st.sheet === 'hello') return false;      // the language question of the first start: Back leaves the app, and it is asked again

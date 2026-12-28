@@ -27,15 +27,51 @@
   const link = plugin('Nearby'), nearby = link ? OstojaNearby.create({ link, store, fault: (place, e) => log.report(`room ${place}`, e) }) : null;
 
   // "?light" comes from the shell when the last start died: simple fields and nothing got ready ahead, for this once.
-  const load = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok([n, i]); i.onerror = () => no(new Error(`picture missing: ${n}`)); i.src = `parts/${n}.webp`; });
+  const art = {};
+  let artPixels = 0;
+  const boardParts = Object.keys(OSTOJA_PARTS).filter(n => !/duze|portret|mewa/.test(n));
+  const skyPart = n => /^(n-|dal-g(?:-|$)|wzgorza)/.test(n);
+  const pause = () => new Promise(done => setTimeout(done, 0));
+  const load = (name, signal) => new Promise((resolve, reject) => {
+    if (signal.aborted) return resolve();
+    const image = new Image();
+    const done = error => {
+      signal.removeEventListener('abort', abort);
+      image.onload = image.onerror = null;
+      if (error) reject(error); else resolve();
+    };
+    const abort = () => { done(); image.removeAttribute('src'); };
+    signal.addEventListener('abort', abort, { once: true });
+    image.onerror = () => done(new Error(`picture missing: ${name}`));
+    image.onload = () => {
+      // Only a couple of decodes run at once, and the next batch yields to input.
+      Promise.resolve().then(() => !signal.aborted && image.decode?.()).catch(() => {}).then(() => {
+        if (!signal.aborted && !(name in art)) {
+          art[name] = image;
+          artPixels += image.width * image.height || 0;
+          OstojaEasel.pageArt?.(artPixels);
+        }
+        done();
+      });
+    };
+    image.src = `parts/${name}.webp`;
+  });
+  async function loadArt(map, hues, sky, signal) {
+    // Include each participating colour's pieces. A player can build before the next map draw.
+    const needs = OstojaEasel.needs({ ...map, houses: hues.length ? hues.map(team => ({ team })) : map.houses || [] });
+    const names = boardParts.filter(n => !(n in art) && (needs(n) || sky && skyPart(n)));
+    for (let i = 0; i < names.length && !signal.aborted; i += 2) {
+      await pause();
+      await Promise.all(names.slice(i, i + 2).map(n => load(n, signal)));
+    }
+  }
   const el = document.getElementById('app');
 
   // The page cannot see its own end; the shell can, and says it at the next start. Once into the error reports.
   const lost = l => { if (!l?.at || store.getItem('ostoja.lost') === String(l.at)) return; store.setItem('ostoja.lost', String(l.at)); log.report('lost', l.text); };
 
   async function start() {
-    const art = Object.fromEntries(await Promise.all(Object.keys(OSTOJA_PARTS).filter(n => !/duze|portret|mewa/.test(n)).map(load)));
-    app = window.app = OstojaApp.mount(el, art, { store, log, nearby, report: true, camera: !android, greet: true, easy: /[?&]light\b/.test(location.search), connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
+    app = window.app = OstojaApp.mount(el, art, { store, log, nearby, loadArt, report: true, camera: !android, greet: true, easy: /[?&]light\b/.test(location.search), connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
     app.st.version = version; app.st.releases = releases;
     if (ota) ota.info().then(i => { lost(i.lastLoss); if (i.camera === true && OstojaScan.can()) { app.st.camera = true; app.draw(); } }).catch(() => {});      // only a shell that has the permission says so; 0.2.0 and older do not, and there the button stays away
     if (el.dataset.error) throw new Error(el.dataset.error);

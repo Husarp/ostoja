@@ -8,6 +8,7 @@
 .ost .ic{width:1.2em;height:1.2em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}.ost [class*="p-"]{background-position:center;background-size:100% 100%;background-repeat:no-repeat}
 .ost .view,.ost .page,.ost .hud,.ost .fx{position:absolute;inset:0}.ost .fx{z-index:1}.ost .fx.low{z-index:0}.ost .page{z-index:2;isolation:isolate}.ost .hud,.ost .page.none{pointer-events:none}.ost .page.under>.fr:first-child :is(.stk,.gear){visibility:hidden}.ost .hud :is(button,.scroll){pointer-events:auto}
 /* board */
+.ost .map-loading{position:absolute;inset:50% 20px auto;transform:translateY(-50%);text-align:center;text-wrap:balance}
 .ost .view{background:#0b4650 url(ui/morze.webp);touch-action:none;cursor:grab}.ost .view>*{position:absolute;pointer-events:none}.ost .v-world,.ost .v-top,.ost .v-lights{left:0;top:0;transform-origin:0 0;will-change:transform}.ost .v-sky{left:0;right:0;top:0;overflow:hidden;background:no-repeat center bottom}.ost .v-far{left:0;right:0;background:url(ui/dal-d.webp) 0 0/auto 100% repeat-x}
 .ost .v-haze{left:0;right:0}.ost .v-tint{left:0;right:0;bottom:0;mix-blend-mode:multiply;transition:background-color 2s}.ost .v-lights{transition:opacity 2s,visibility 2s}.ost .v-top>*,.ost .v-world>*{position:absolute}.ost .v-world>*{left:0;top:0}.ost .v-top>:not(.num){--s:calc(var(--iz)*var(--u))}.ost .sign{transform:translate(-50%,-50%) scale(var(--s))}
 .ost .port{--up:26px;display:flex;align-items:center;justify-content:center;gap:4px;min-width:58px;padding:4px 10px;border-radius:18px;background:#fbf4e0;font:400 14px/1 'Yeseva One';color:#2b2118;box-shadow:0 3px 8px rgba(8,24,30,.4);transform-origin:50% calc(100% + var(--up));animation:ost-float 3.2s ease-in-out infinite}.ost .port i{width:26px}.ost .tiny .port{zoom:.75}.ost .port::before{content:'';position:absolute;left:50%;top:calc(100% - 1px);margin-left:-7px;border:7px solid transparent;border-top:10px solid #fbf4e0;border-bottom:0}.ost .port::after{content:'';position:absolute;left:22%;right:22%;top:calc(100% + var(--up));height:7px;border-radius:50%;background:rgba(8,24,30,.35);filter:blur(3px)}.ost .port.pop{animation:ost-pop .52s ease-out}.ost .port.bye{animation:ost-bye .48s ease-in forwards}
@@ -290,8 +291,23 @@
 
 .ost .hues{display:grid;align-items:start;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.ost .hu{position:relative;isolation:isolate;display:grid;justify-items:center;align-content:start;gap:1px;min-width:0;padding:8px 4px 6px;border-radius:11px}.ost .hu>i{width:100%;max-width:62px;filter:drop-shadow(0 2px 2px rgba(40,14,6,.4))}.ost .hu small{max-width:100%;font:700 calc(13px*var(--tx,1))/1.35 var(--b)}.ost .hu small:empty{display:none}.ost .hu.held>i{opacity:.4;filter:saturate(.6)}.ost .hu:active:not(.held)>i{transform:scale(.96)}
 .ost .hu.on::after{content:'';position:absolute;z-index:-1;inset:0;border-radius:11px;background:#5a171b url(skins/skin-9/x2.webp) center/108% 260%;box-shadow:inset 0 0 0 1px #d2a746,0 2px 3px rgba(30,20,8,.4)}
-/* my games: a card for each, with everybody at its table */
-.ost .mygames{--tx:var(--tq)}.ost .mygames .pn{margin:0 6px;padding:22px 20px 18px;flex:1;min-height:0;display:flex;flex-direction:column}.ost .games{gap:10px}.ost .games .game{position:relative;display:grid;gap:9px;padding:12px 12px 12px;border-radius:13px;background:rgba(255,246,222,.62);box-shadow:inset 0 0 0 1.4px rgba(122,72,32,.42),0 2px 4px rgba(60,30,8,.18)}.ost .games .table_{display:grid;grid-template-columns:repeat(3,minmax(0,78px));gap:8px 2px;padding-right:34px;margin-left:-6px}.ost .who_{display:grid;justify-items:center;gap:4px}.ost .who_ s.long{font-size:calc(11px*var(--tx,1))}.ost .who_ .wh{width:46px;height:38px}.ost .who_ .wh i[class*="p-dom"]{width:35px}.ost .who_ .wh i[class*="p-bs"]{height:28px;width:auto;max-width:36px}.ost .who_ s{max-width:100%;font:700 calc(12.5px*var(--tx,1))/1.3 var(--b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ost .game>small{font:600 calc(13.5px*var(--tx,1))/1.2 var(--b);color:#6d5744}.ost .game>.kkw{position:absolute;right:9px;top:10px;--h:36px;font-size:17px}.ost .game>.koff{--h:40px;--s:18px}.ost .mygames .pn>.note{margin-top:8px;text-align:center;text-wrap:balance}
+/* Saved games: compact cards inset from the parchment, with room for their shadows. */
+.ost .mygames{--tx:var(--tq)}
+.ost .mygames .pn{margin:0 6px;padding:22px 20px 18px;flex:1;min-height:0;display:flex;flex-direction:column}
+.ost .mygames .games{margin:0;padding:3px 4px 20px;gap:9px}
+.ost .games .game{display:grid;gap:5px;padding:9px;border:1px solid #b69a70;border-radius:12px;background:linear-gradient(160deg,#fff5dd,#f3e3c4);box-shadow:0 2px 3px #55320e22;color:#382718}
+.ost .game-head{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px;align-items:start}
+.ost .game-head h5{margin:0;font:800 calc(17px*var(--tx,1))/1.1 var(--f);color:#4a2d17}
+.ost .game-meta,.ost .game-people{font:600 calc(11px*var(--tx,1))/1.25 var(--b);color:#664c34;overflow-wrap:anywhere}
+.ost .game-meta{display:block;margin:3px 0 0}.ost .game-meta::first-letter{text-transform:uppercase}
+.ost .game-head .kkw{--h:29px;font-size:15px}
+.ost .game-seats{display:flex;flex-wrap:wrap;gap:2px}
+.ost .game-seat{display:grid;place-items:center;flex:none;width:23px;height:22px}
+.ost .game-seat i[class*="p-dom"]{width:21px}
+.ost .game-seat i[class*="p-bs"]{height:18px;width:auto;max-width:21px;background-size:contain}
+.ost .game-people{margin:0}
+.ost .games .game>.koff{width:100%;--h:34px;--s:16px}
+.ost .mygames .pn>.note{margin-top:8px;text-align:center;text-wrap:balance}
 .ost .qrb{flex:none}.ost .fr>.qrall{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#fff;box-shadow:0 0 0 100vmax #fff;color:#111;cursor:pointer}.ost .qrall .qr{width:min(100%,330px);height:auto;border-radius:0}.ost .qrall b{font:800 46px/1 var(--f);letter-spacing:.1em;margin-right:-.1em}.ost .qrall p{font:600 calc(15px*var(--ts,1))/1.2 var(--b);color:#555}
 .ost .cam{position:relative;aspect-ratio:1;border-radius:11px;overflow:hidden;background:#17110c;box-shadow:inset 0 0 0 2px rgba(30,16,4,.55)}.ost .cam video{width:100%;height:100%;object-fit:cover}.ost .cam::after{content:'';position:absolute;inset:17%;border-radius:16px;border:3px solid rgba(255,240,200,.85);box-shadow:0 0 0 200px rgba(10,6,2,.28)}
 /* names: a line is as high as its capitals (build script), so what clips a name leaves room (a field is cut at the height of a capital unless its line is higher than the field itself: 64 against 56) for the tails of j g y ą and the marks over Ż Ś; nothing else moves */

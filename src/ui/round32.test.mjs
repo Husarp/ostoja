@@ -20,7 +20,7 @@ test('the piece of the island is drawn after the button has answered, and only f
   tap('sheet:settings'); await sleep(100); seen.pieces = 0; for (const x of ['brak', 'mocne', 'slabe', 'srednie']) { tap(`set:look.line=${x}`); assert.equal(seen.pieces, 0); assert.equal(prev.children.length, 3, 'the piece before stays'); } await sleep(100); assert.equal(seen.pieces, 1); assert.deepEqual(faults, []); a.end(); delete globalThis.document;
 });
 test('nothing else is drawn while the dice are in the air', async () => {
-  globalThis.requestAnimationFrame = f => setTimeout(f, 5); let land; globalThis.OstojaDice = { roll: () => { const shown = new Promise(ok => { land = ok; }); return { shown, gone: shown, stop: land }; }, warm: (skin, layer) => { seen.warm.push([skin, layer?.offsetWidth]); return Promise.resolve(true); } };
+  globalThis.requestAnimationFrame = f => setTimeout(f, 5); seen.warm.length = 0; let land; globalThis.OstojaDice = { roll: () => { const shown = new Promise(ok => { land = ok; }); return { shown, gone: shown, stop: land }; }, warm: (skin, layer) => { seen.warm.push([skin, layer?.offsetWidth]); return Promise.resolve(true); } };
   const { a, faults } = table(), g = a.st.game; g.s = { ...g.s, phase: 'roll', dice: null, turn: 0 }; seen.rests.length = 0; a.DO.roll(); assert.ok(seen.rests.length === 1 && seen.rests[0] > 3000, `${seen.rests}`); land(); await sleep(20); assert.deepEqual(seen.rests.slice(1), [0]);
-  assert.deepEqual(faults, []); assert.deepEqual(seen.warm[0], ['malachite', 314], 'the dice get ready before the first throw, for the layer they are thrown on'); a.end();
+  assert.deepEqual(faults, []); assert.equal(seen.warm.length, 0, 'warming must not race the first throw'); a.end();
 });

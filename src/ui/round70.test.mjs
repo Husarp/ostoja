@@ -137,7 +137,7 @@ test('274: after a start that died the app begins light for this once: simple fi
       q = mount({ store });
       assert.equal(asked.at(-1), 'ladna 0');
       t.mock.timers.tick(1300);
-      assert.equal(warmed, 1);
+      assert.equal(warmed, 0, "the menu never warms the board");
     } finally { p?.end(); q?.end(); delete OstojaView.warm; }
   });
 });

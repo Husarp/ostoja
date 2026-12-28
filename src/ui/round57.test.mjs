@@ -39,12 +39,37 @@ test('153: in a room: what people have is in sight but closed, a bot\'s is free;
   p.tap('dye:1'); await wait(5); assert.deepEqual(c.calls.at(-1), ['hue', 1]); assert.equal(p.store.getItem('ostoja.hue'), '1'); clean(p);
   const d = fake({ hue: { ok: false, why: 'hue' } }), q = mount({ store: memory({ 'ostoja.name': 'Ola' }), connect: d.connect }); q.tap('go:online'); d.push('room', { status: 'waiting', code: 'ACDEFG', me: 1, seat: 0, host: true, room: lobby() }); q.tap('hues:0'); q.tap('dye:2'); await wait(5); assert.match(q.html(), /Ten kolor ma już ktoś inny/); assert.equal(q.store.getItem('ostoja.hue'), null, 'not mine, not remembered'); clean(q);
 });
-test('155, 169: my games: a card for each with everybody at its table, the last played first; each goes on or, asked once, is deleted; without any "Graj" begins a new one', async () => {
+test('155, 169, 684: my games: a card for each, the last played first; each goes on or, asked once, is deleted; without any "Graj" begins a new one', async () => {
   const p = mount(), menu = () => { p.DO.go('menu'); p.draw(); return p.html(); }, order = () => [...p.html().matchAll(/data-a="load:([^"]*)"/g)].map(x => x[1]); assert.match(menu(), /data-a="go:setup"[^]*?Graj/); assert.doesNotMatch(p.html(), /go:saves|Wróć do gry/);
   const first = start(p, [{ me: 1 }, { bot: 1, name: 'Iga' }]); end(p); p.DO.leave(); await wait(3); const second = start(p, [{ me: 1 }, { bot: 1 }, { bot: 1 }]); end(p); p.DO.leave(); assert.match(p.html(), /data-a="go:saves"[^]*?Graj/); assert.doesNotMatch(p.html(), /Wróć do gry/); p.tap('go:saves'); assert.match(p.html(), /Twoje gry/);
-  assert.deepEqual(order(), [second.key, first.key], 'the last played first'); assert.equal(p.html().match(/class="who_"/g).length, 5); assert.match(p.html(), /runda \d+ · dziś, \d/); for (const n of first.names.slice(1)) assert.ok(p.html().includes(n)); assert.doesNotMatch(p.html(), /punkt/i, 'nobody\'s points before the end');
+  assert.deepEqual(order(), [second.key, first.key], 'the last played first'); assert.equal(p.html().match(/class="game-seat"/g).length, 5); assert.match(p.html(), /runda \d+ · 2 graczy · dziś, \d/);
+  assert.equal(p.html().match(/<p class="game-people">Ty<\/p>/g).length, 2);
+  assert.doesNotMatch(p.html(), /Iga|punkt/i, 'bot names and points stay out of the list');
+  p.DO.set('lang=en');
+  assert.equal(p.html().match(/<p class="game-people">You<\/p>/g).length, 2);
+  p.DO.set('lang=pl');
   p.tap(`load:${first.key}`); assert.equal(p.st.screen, 'game'); assert.equal(p.st.game.s.players, 2); await wait(3); p.play({ type: 'roll', player: p.st.game.s.turn }); p.DO.leave(); p.tap('go:saves'); assert.equal(order()[0], first.key, 'played now, first now');
   p.tap(`unsave:${second.key}`); assert.ok(p.store.getItem(second.key), 'asked first'); assert.match(p.html(), /Usunąć tę grę\?/); p.DO.close(); p.draw(); assert.equal(p.st.screen, 'saves'); p.tap(`unsave:${second.key}`); p.tap('unsaved'); assert.equal(p.store.getItem(second.key), null); assert.deepEqual(order(), [first.key]); p.tap('go:setup'); p.tap('go:saves'); p.tap('go:menu'); clean(p);
+});
+test('685: saved games show bare seat art and human names, with localized metadata', () => {
+  const p = mount(), seats = [{ me: 1, name: 'Marta' }, { open: 1, local: 1, name: 'Aleksandra-Łucja' }, ...Array.from({ length: 7 }, (_, i) => ({ bot: i % 5, name: `Automat${i + 1}` }))];
+  const g = start(p, seats, { size: 'duza', seed: 56 });
+  g.s = { ...g.s, round: 9 };
+  end(p); p.DO.leave(); p.tap('go:saves');
+  for (const [lang, heading, meta, names] of [
+    ['pl', 'Duża wyspa', 'runda 8 · 9 graczy', 'Marta i Aleksandra-Łucja'],
+    ['en', 'Large island', 'round 8 · 9 players', 'Marta and Aleksandra-Łucja'],
+  ]) {
+    p.DO.set(`lang=${lang}`);
+    const html = p.html();
+    assert.ok(html.includes(`<h5>${heading}</h5>`));
+    assert.ok(html.includes(`class="game-meta">${meta} · `));
+    assert.ok(html.includes(`class="game-people">${names}</p>`));
+    assert.equal((html.match(/class="game-seat"><i class="p-dom-/g) || []).length, 2);
+    assert.equal((html.match(/class="game-seat"><i class="p-bs-/g) || []).length, 7);
+    assert.doesNotMatch(html, /class="wh"|Automat/);
+  }
+  clean(p);
 });
 test('155: a finished game leaves the list, the others stay; after a restart the newest lies on the table', () => {
   const p = mount(); const a = start(p); end(p); p.DO.leave(); const b = start(p, [{ me: 1 }, { bot: 0 }]); end(p); p.DO.lose(); assert.equal(p.store.getItem(b.key), null); assert.ok(p.store.getItem(a.key)); p.end(); const q = mount({ store: p.store }); assert.equal(q.st.game.key, a.key); clean(q);

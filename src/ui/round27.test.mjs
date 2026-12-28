@@ -45,6 +45,47 @@ test('a new game over an unfinished one asks nothing: both wait in the menu', ()
   const p = table(), old = p.st.game; p.DO.leave(); p.tap('go:saves'); p.tap('go:setup'); p.tap('toroom'); p.tap('start'); assert.notEqual(p.st.game, old); assert.equal(p.st.screen, 'game'); assert.equal(p.st.sheet, null); assert.deepEqual(OstojaSave.KEYS.map(k => !!p.store.getItem(k)), [true, true, ...Array(8).fill(false)]); assert.deepEqual(p.faults, []); p.end();
 });
 
+test('687: menu and saves wait for no art, and a resumed board uses only the current request', async () => {
+  const prior = table(), store = prior.store;
+  prior.DO.leave();
+  prior.end();
+  const loads = [];
+  const p = mount({ store, loadArt: (map, hues, sky, signal) =>
+    new Promise(ready => loads.push({ map, hues, sky, signal, ready })) });
+  try {
+    await wait();
+    assert.equal(loads.length, 0);
+    p.tap('go:saves');
+    await wait();
+    assert.equal(loads.length, 0);
+    const key = p.st.game.key;
+    p.tap(`load:${key}`);
+    await wait();
+    assert.equal(loads.length, 1);
+    assert.ok(loads[0].map.cells.length);
+    assert.equal(loads[0].sky, true);
+    assert.match(p.hud.innerHTML, /class="map-loading"/);
+    assert.equal(p.a.V, undefined);
+
+    p.DO.leave();
+    p.draw();
+    assert.ok(loads[0].signal.aborted);
+    loads[0].ready();
+    await wait();
+    assert.equal(p.a.V, undefined);
+
+    if (p.st.screen !== 'saves') p.tap('go:saves');
+    p.tap(`load:${key}`);
+    await wait();
+    assert.equal(loads.length, 2);
+    loads[1].ready();
+    await settle(() => p.a.V);
+    assert.ok(p.a.V);
+    assert.doesNotMatch(p.hud.innerHTML, /class="map-loading"/);
+    assert.deepEqual(p.faults, []);
+  } finally { p.end(); }
+});
+
 test('what a roll gave me keeps its own line while the bots go on', async () => {
   const p = table({ more: { phase: 'roll', turn: 1, dice: null } }), g = p.st.game, cell = g.map.cells.find(c => c.t !== 'pust' && c.n);
   const [corner] = [...R.board(g.s.map).g.corners.values()].filter(c => c.cells.includes(cell)); g.s = { ...g.s, map: OstojaMoves.build(g.s.map, 0, 'wies', corner) };

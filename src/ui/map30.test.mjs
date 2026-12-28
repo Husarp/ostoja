@@ -179,33 +179,237 @@ test('9: the light lies on the ground of just those fields as they are seen, onc
 const workers = []; class Hand { constructor() { this.jobs = []; workers.push(this); } postMessage(o) { this.jobs.push(o); } terminate() { this.gone = true; } say(data) { this.onmessage({ data }); } answer(o) { const n = o.kind === 'whole' ? ['land', 'dark', 'bright', 'lamps'] : o.list.map((_, i) => i), size = o.kind === 'whole' ? [900, 600] : [520, 520]; this.say({ id: o.id, out: n.map(k => [k, { width: size[0], height: size[1], close() {} }]) }); } }
 const tick = (ms = 0) => new Promise(ok => setTimeout(ok, ms)), withWorker = async f => { const old = globalThis.createImageBitmap; Object.assign(globalThis, { Worker: Hand, OffscreenCanvas: class {}, createImageBitmap: async () => ({ close() {} }) }); OstojaEasel.open().close(); try { await f(); } finally { OstojaEasel.open().close(); delete globalThis.Worker; delete globalThis.OffscreenCanvas; globalThis.createImageBitmap = old; } };
 
-test('3: with a Worker the island and its sharp pieces are painted away from the screen: from far only those of the double tap, ahead; from close those on the screen and a rim around it, the middle one first, and so many of them at most', () => withWorker(async () => {
-  const s = screen(), { V } = s, map = isle(9, 'ogromna'); V.set(map); const w = workers.at(-1); w.say({ ready: true }); assert.equal(w.jobs[0].kind, 'whole'); assert.equal(w.jobs[0].cells.length, map.cells.length); w.answer(w.jobs[0]); await tick(); assert.equal(s.world.children.length, 5, 'the island is there');
-  assert.equal(w.jobs[0].want.plain, true, 'from far: the plain pictures'); await tick(400); assert.equal(w.jobs.length, 2); { const o = w.jobs[1], S = o.list[0].S; assert.ok(o.kind === 'pieces' && !o.first && o.fine && !o.big, 'seen whole, the pieces of the double tap are painted ahead'); assert.ok(o.list.every(k => k.S === S) && o.list.length * 520 ** 2 <= 14e6, `${o.list.length} pieces of one sharpness, the whole island`); assert.equal(o.cut.reduce((a, b) => a + b), o.list.length); assert.ok(o.cut.every(n => n >= 1 && n <= 4) && o.cut.some(n => n === 4), 'in blocks of neighbours, which come back one by one'); } assert.equal(s.sharp().length, 0, 'none of them is shown');
-  V.look(6, 3, 126 / V.W); const land = s.world.children[2], asked = []; for (let i = 1, idle = 0; idle < 12; ) { if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) { assert.equal(o.kind, 'pieces'); assert.equal(o.cells, undefined, 'the fields go over once'); assert.equal(o.fine, true, 'from close: the detailed pictures'); asked.push(o); w.answer(o); } } else idle++; await tick(20); }
-  { const o = asked.find(o => o.first), mid = [412, 892].map((n, i) => (n / 2 - [V.x, V.y][i]) / V.z); const rest = asked[asked.indexOf(o) + 1]; assert.ok(o && !o.cut && o.list.length === 1, 'the first one alone'); assert.ok(rest.cut && rest.list.length > 3 && rest.list.every(k => k.S === o.list[0].S), 'then all the rest of the screen in one job'); assert.ok(Math.abs(o.list[0].x + o.list[0].t / 2 - mid[0]) <= o.list[0].t && Math.abs(o.list[0].y + o.list[0].t / 2 - mid[1]) <= o.list[0].t, 'and that is the middle one'); } await tick(300); assert.equal(land.style.visibility, 'hidden', 'and with the last pieces the plain picture goes'); assert.ok(s.sharp().filter(c => c.on).every(c => /v-in|none/.test(c.style.animation)) && s.sharp().some(c => /v-in/.test(c.style.animation)), 'softly');
-  const [w0, h0] = [412, 892].map(n => n / V.z), rim = .3 * h0, made = s.sharp(); assert.ok(made.length > 3); assert.ok(made.reduce((n, c) => n + c.width * c.height, 0) <= 14e6, 'the memory they take is bounded'); for (const c of made) { const [x, y] = c.at, l = -V.x / V.z, t = -V.y / V.z; assert.ok(c.low || x < l + w0 + rim && x + c.side > l - rim && y < t + h0 + rim && y + c.side > t - rim, 'nothing sharper than the double tap far off the screen'); } assert.ok(made.some(c => !c.low) && made.some(c => c.low)); s.off.abort();
+const tileJobs = w => w.jobs.filter(o => o.kind === 'pieces');
+const answerVisible = async (w, since = 0) => {
+  const tiles = [];
+  for (let at = since, idle = 0; idle < 22;) {
+    if (w.jobs[at]) {
+      const o = w.jobs[at++];
+      if (o.kind === 'pieces') { tiles.push(o); w.answer(o); idle = 0; }
+    } else idle++;
+    await tick(12);
+  }
+  return tiles;
+};
+
+test('688–689: a settled view paints its center first, then visible blocks and one quiet ring', () => withWorker(async () => {
+  const s = screen(), { V } = s, map = isle(9, 'ogromna');
+  V.set(map);
+  const w = workers.at(-1);
+  try {
+    w.say({ ready: true });
+    assert.equal(w.jobs[0].kind, 'whole');
+    assert.equal(w.jobs[0].cells.length, map.cells.length);
+    w.answer(w.jobs[0]);
+    await tick(400);
+    assert.equal(tileJobs(w).length, 0, 'the overview does not cause a sharp atlas prefetch');
+    const land = s.world.children[2], from = w.jobs.length;
+    V.look(6, 3, 126 / V.W);
+    const visible = await answerVisible(w, from);
+    const center = visible[0].list[0], dx = (412 / 2 - V.x) / V.z, dy = (892 / 2 - V.y) / V.z;
+    assert.ok(visible[0].first && visible[0].list.length === 1);
+    assert.ok(Math.abs(center.x + center.t / 2 - dx) <= center.t && Math.abs(center.y + center.t / 2 - dy) <= center.t);
+    const inView = ({ x, y, t }) => x < (412 - V.x) / V.z && y < (892 - V.y) / V.z && x + t > -V.x / V.z && y + t > -V.y / V.z;
+    assert.ok(visible.length > 1 && visible.every(o => o.list.length <= 4 && o.list.every(inView)));
+    assert.ok(visible.every(o => o.cells === undefined && o.fine));
+    await tick(250);
+    assert.equal(land.style.visibility, 'hidden', 'keep the overview until the visible pieces settle');
+    assert.equal(tileJobs(w).length, visible.length, 'the neighboring ring waits until quiet');
+    await tick(900);
+    const ring = tileJobs(w).at(-1);
+    assert.equal(tileJobs(w).length, visible.length + 1);
+    assert.ok(ring.list.length <= 4 && ring.list.every(k => !inView(k)));
+    w.answer(ring);
+    await tick(1250);
+    assert.equal(tileJobs(w).length, visible.length + 1, 'one ring only');
+    assert.ok(s.sharp().reduce((n, c) => n + c.width * c.height, 0) <= 14e6);
+  } finally { s.off.abort(); }
 }));
 
-test('181: the Worker gets the middle piece, then all others of the screen at once, and hands them back block by block; what it paints ahead makes way for what the screen needs, and stops while the island is moved', () => withWorker(async () => {
-  const s = screen(), { V } = s, bit = () => ({ width: 520, height: 520, close() {} }), pieces = () => w.jobs.filter(o => o.kind === 'pieces'); V.set(isle(9, 'ogromna')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); await tick(400); const ahead = pieces()[0]; assert.ok(ahead && !ahead.first);
-  w.say({ id: ahead.id, some: ahead.list.slice(0, ahead.cut[0]).map((_, i) => [i, bit()]) }); await tick(20); assert.equal(s.sharp().length, ahead.cut[0], 'the first block is there while the rest is being painted'); assert.ok(s.sharp().every(c => !c.on), 'kept, not shown: seen whole the plain picture is enough'); assert.equal(pieces().length, 1, 'and nothing is asked again meanwhile');
-  V.look(6, 3, 126 / V.W); await tick(250); assert.ok(w.jobs.some(o => o.stop === ahead.id), 'the screen needs sharper ones: painting ahead stops'); const mid = pieces().at(-1); assert.ok(mid.first && !mid.cut && mid.list.length === 1 && mid.list[0].S > ahead.list[0].S, 'the middle one alone');
-  w.say({ id: ahead.id, some: [[ahead.cut[0], bit()]] }); await tick(20); assert.equal(s.sharp().length, ahead.cut[0], 'a late piece of a job that was stopped is thrown away');
-  w.answer(mid); await tick(60); const now = pieces().at(-1); assert.ok(now !== mid && now.cut && now.list.length > 3, 'then all the rest of the screen at once');
-  w.say({ id: now.id, some: now.list.slice(0, now.cut[0]).map((_, i) => [i, bit()]) }); await tick(20); assert.equal(s.sharp().filter(c => c.S === now.list[0].S).length, 1 + now.cut[0], 'its first block is on the screen at once'); const n = w.jobs.length; await tick(300); assert.equal(w.jobs.length, n, 'the job goes on, nothing new is asked');
-  for (let i = 1, from = now.cut[0]; i < now.cut.length; from += now.cut[i++]) w.say({ id: now.id, some: now.list.slice(from, from + now.cut[i]).map((_, k) => [from + k, bit()]) }); w.say({ id: now.id, out: [] }); await tick(300); assert.equal(s.sharp().filter(c => c.S === now.list[0].S).length, now.list.length + 1); assert.equal(s.world.children[2].style.visibility, 'hidden', 'all of the screen is sharp');
-  const rest = pieces().at(-1); assert.ok(rest !== now && !rest.first, 'then the Worker paints ahead again: the rim, and the rest of the island'); s.finger('pointerdown', 1, 200, 400); for (let k = 0; k <= 10; k++) s.finger('pointermove', 1, 200 - k * 30, 400 - k * 40); await tick(260); assert.ok(w.jobs.some(o => o.stop === rest.id), 'not while a finger moves the island');
-  const moved = pieces().at(-1); assert.ok(moved !== rest && moved.list.every(k => k.S === now.list[0].S), 'only what the screen lacks now'); s.finger('pointerup', 1, 0, 0); s.off.abort();
+test('688: a finger stops old sharp work and late bitmaps close before creating a canvas', () => withWorker(async () => {
+  const s = screen(), { V } = s;
+  V.set(isle(9, 'ogromna'));
+  const w = workers.at(-1);
+  w.say({ ready: true }); w.answer(w.jobs[0]);
+  try {
+    V.look(6, 3, 126 / V.W); await tick(180);
+    const old = tileJobs(w).at(-1);
+    assert.ok(old);
+    s.finger('pointerdown', 1, 200, 400);
+    s.finger('pointerdown', 2, 300, 400);
+    s.finger('pointermove', 2, 301, 400);
+    s.finger('pointermove', 2, 355, 415);
+    assert.ok(w.jobs.some(o => o.stop === old.id));
+    let closed = 0, attached = 0;
+    const former = document.createElement;
+    document.createElement = (...a) => { attached++; return former(...a); };
+    try { w.say({ id: old.id, out: [[0, { width: 520, height: 520, close() { closed++; } }]] }); }
+    finally { document.createElement = former; }
+    assert.equal(closed, 1);
+    assert.equal(attached, 0, 'discard before allocating a canvas');
+    await tick(220);
+    assert.equal(tileJobs(w).length, 1);
+    assert.equal(s.world.children[2].style.visibility, '');
+    assert.equal(s.world.children[2].style.clipPath, '');
+    assert.equal(s.world.children.find(c => c.className === 'v-sharp').style.display, 'none');
+    s.finger('pointerup', 1, 200, 400); s.finger('pointerup', 2, 355, 415);
+    await tick(180);
+    const replacement = tileJobs(w).at(-1);
+    assert.notEqual(replacement, old);
+    assert.ok(replacement.first);
+    w.answer(replacement);
+    assert.ok(s.sharp().some(c => c.on));
+  } finally { s.off.abort(); }
 }));
 
-test('49c: nothing gets soft when the island is made a little smaller or moved: the pieces of the double tap stay under all others and reach past the screen', () => withWorker(async () => {
-  const s = screen(), { V } = s; V.set(isle(9, 'duza')); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); let i = 1; const all = async (turns = 14) => { for (let idle = 0; idle < turns; ) { if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) w.answer(o); } else idle++; await tick(12); } }; await all(); V.look(6, 6, 126 / V.W); await all(); await tick(260);
-  const land = s.world.children[2], [under] = ['v-under'].map(n => s.world.children.find(c => c.className === n)), low = under.children.length; assert.ok(low > 3, `${low} pieces`); assert.ok(w.jobs.some(o => o.list?.length > 1), 'neighbours are drawn in one go'); assert.equal(land.style.visibility, 'hidden'); s.finger('pointerdown', 1, 200, 400); for (let k = 0; k <= 10; k++) { s.finger('pointermove', 1, 200 + k * 9, 400 + k * 15); assert.equal(land.style.visibility, 'hidden', 'moved'); } s.finger('pointerup', 1, 0, 0); await all();
-  const two = async (from, to, steps, each) => { s.finger('pointerdown', 1, 206 - from / 2, 430); s.finger('pointerdown', 2, 206 + from / 2, 430); for (let k = 0; k <= steps; k++) { const d = from * (to / from) ** (k / steps); s.finger('pointermove', 1, 206 - d / 2, 430); s.finger('pointermove', 2, 206 + d / 2, 430); each?.(); } s.finger('pointerup', 1, 0, 0); s.finger('pointerup', 2, 0, 0); };
-  await two(150, 380, 12); await all(); assert.ok(under.children.length >= 1, 'they stay under the sharpest ones'); assert.ok(s.sharp().length > under.children.length, 'which are there, too'); await tick(260);
-  const z = V.z; let soft = 0; await two(380, 270, 24, () => { if (land.style.visibility !== 'hidden') soft++; }); assert.ok(V.z < z / 1.3); assert.equal(soft, 0, 'the soft picture never shows on the way'); s.off.abort();
+test('688: camera travel leaves the overview in place and asks for detail after arriving', () => withWorker(async () => {
+  const previous = globalThis.requestAnimationFrame, cancel = globalThis.cancelAnimationFrame;
+  const frames = new Map(); let count = 0;
+  globalThis.requestAnimationFrame = f => { frames.set(++count, f); return count; };
+  globalThis.cancelAnimationFrame = i => frames.delete(i);
+  const s = screen(), { V } = s;
+  try {
+    V.set(isle(9, 'duza'));
+    const w = workers.at(-1);
+    w.say({ ready: true }); w.answer(w.jobs[0]);
+    V.look(6, 6, 126 / V.W, true);
+    await tick(180);
+    assert.equal(tileJobs(w).length, 0);
+    assert.notEqual(s.world.children[2].style.visibility, 'hidden');
+    await tick(120);
+    const pending = [...frames.values()]; frames.clear();
+    pending.forEach(f => f(performance.now()));
+    await tick(180);
+    assert.ok(tileJobs(w)[0]?.first);
+  } finally { s.off.abort(); globalThis.requestAnimationFrame = previous; globalThis.cancelAnimationFrame = cancel; }
 }));
+
+const withFrames = async test => {
+  const request = globalThis.requestAnimationFrame, cancel = globalThis.cancelAnimationFrame;
+  const queued = new Map(); let id = 0;
+  globalThis.requestAnimationFrame = f => { queued.set(++id, f); return id; };
+  globalThis.cancelAnimationFrame = i => queued.delete(i);
+  const frame = t => {
+    const next = [...queued.keys()];
+    for (const i of next) { const f = queued.get(i); queued.delete(i); f?.(t); }
+  };
+  try { await test(frame); }
+  finally { globalThis.requestAnimationFrame = request; globalThis.cancelAnimationFrame = cancel; }
+};
+
+test('692: pan and pinch render once per frame and read the last position on release', () => withFrames(async frame => {
+  const s = screen(), { V, finger } = s;
+  try {
+    V.set(isle(9, 'duza')); V.flush(); V.look(6, 3, 1);
+    let writes = 0, transform = s.world.style.transform;
+    Object.defineProperty(s.world.style, 'transform', { get: () => transform, set(v) { transform = v; writes++; } });
+    const first = s.at();
+    finger('pointerdown', 1, 200, 400);
+    finger('pointermove', 1, 211, 403);
+    finger('pointermove', 1, 222, 408);
+    finger('pointermove', 1, 230, 410);
+    assert.deepEqual(s.at(), first);
+    assert.equal(writes, 0);
+    frame(16);
+    close(V.x, first[0] + 30); close(V.y, first[1] + 10);
+    assert.equal(writes, 1);
+    finger('pointerup', 1, 240, 418);
+    close(V.x, first[0] + 40); close(V.y, first[1] + 18);
+    assert.equal(writes, 2);
+    frame(32);
+    assert.equal(writes, 2);
+    assert.equal(s.taps.length, 0);
+
+    const before = s.at();
+    finger('pointerdown', 1, 150, 450); finger('pointerdown', 2, 250, 450);
+    finger('pointermove', 1, 140, 450); finger('pointermove', 2, 275, 450);
+    finger('pointermove', 2, 280, 450);
+    assert.deepEqual(s.at(), before);
+    frame(48);
+    close(V.z, before[2] * 1.4);
+    close((210 - V.x) / V.z, (200 - before[0]) / before[2]);
+    assert.equal(writes, 3);
+    finger('pointerup', 1, 130, 450);
+    close(V.z, before[2] * 1.5);
+    finger('pointerup', 2, 280, 450);
+    assert.equal(writes, 4);
+    assert.equal(s.taps.length, 0);
+
+    const last = s.at();
+    finger('pointerdown', 1, 200, 400);
+    finger('pointermove', 1, 240, 400);
+    heard.blur();
+    frame(64);
+    assert.deepEqual(s.at(), last, 'blur discards queued pointer movement');
+    finger('pointerdown', 1, 200, 400); finger('pointermove', 1, 240, 400); finger('pointercancel', 1, 240, 400);
+    frame(80);
+    assert.deepEqual(s.at(), last, 'cancellation discards queued pointer movement');
+    finger('pointerdown', 1, 200, 400); finger('pointerup', 1, 202, 402);
+    assert.equal(s.taps.length, 1, 'a tap still reaches the board before the next frame');
+  } finally { s.off.abort(); }
+}));
+
+test('693: tile presentation follows the per-frame budget and releases a canceled batch', () => withWorker(() => withFrames(async frame => {
+  const samples = [], budget = { tiles: 1, fade: 160, prefetch: false, pixels: 28e6 };
+  real.fine('ladna', 0, { renderBudget: budget, frame: delta => samples.push(delta) });
+  const s = screen(), { V } = s;
+  try {
+    V.set(isle(9, 'ogromna'));
+    const w = workers.at(-1);
+    w.say({ ready: true }); w.answer(w.jobs[0]);
+    V.look(6, 3, 1.8);
+    await tick(195);
+    const center = tileJobs(w)[0];
+    assert.ok(center?.first);
+    w.answer(center);
+    assert.equal(s.sharp().length, 0);
+    assert.deepEqual(samples, []);
+    frame(16);
+    assert.equal(s.sharp().length, 1);
+    assert.match(s.sharp()[0].style.animation, /160ms/);
+    await tick(30);
+
+    const block = tileJobs(w).at(-1);
+    assert.ok(block !== center && block.list.length >= 2);
+    const closed = block.list.map(() => 0), create = document.createElement;
+    let canvases = 0;
+    document.createElement = (...a) => {
+      canvases++;
+      const canvas = create(...a), getContext = canvas.getContext;
+      canvas.getContext = kind => kind === 'bitmaprenderer'
+        ? { transferFromImageBitmap: bitmap => bitmap.close() }
+        : getContext.call(canvas, kind);
+      return canvas;
+    };
+    const out = block.list.map((_, i) => [i, { width: 520, height: 520, close() { closed[i]++; } }]);
+    try {
+      w.say({ id: block.id, out });
+      assert.equal(canvases, 0, 'receiving a worker block does not upload it');
+      assert.equal(s.sharp().length, 1);
+      frame(32);
+      assert.equal(canvases, 1, 'one bitmap is uploaded on this frame');
+    } finally { document.createElement = create; }
+    assert.equal(s.sharp().length, 2, 'one more tile is presented on the next frame');
+    assert.deepEqual(samples, [16]);
+    assert.notEqual(s.world.children[2].style.visibility, 'hidden');
+    s.finger('pointerdown', 1, 200, 400);
+    assert.ok(closed.every(n => n === 1), 'each worker bitmap is released, including those waiting to present');
+    frame(49);
+    assert.equal(s.sharp().length, 2);
+    s.finger('pointerup', 1, 200, 400);
+
+    budget.tiles = 2; budget.fade = 0;
+    await tick(195);
+    const next = tileJobs(w).at(-1);
+    assert.notEqual(next, block);
+    w.answer(next);
+    frame(65);
+    assert.equal(s.sharp().length, 2 + Math.min(next.list.length, 2));
+    assert.ok(s.sharp().slice(2).every(c => c.style.animation === 'none'));
+    frame(81);
+    assert.ok(samples.every(n => n === 16 || n === 17), 'only consecutive frame timestamps are sampled');
+  } finally { s.off.abort(); real.fine('auto'); }
+})));
 
 test('losing pointer capture or leaving the board releases a held pinch', () => {
   const { V, off, finger, at, taps } = screen();
@@ -230,14 +434,20 @@ test('the island is still there after the game was left while its sharp pieces w
   s.box.offsetWidth = 412; s.box.offsetHeight = 892; V.shown(); for (let idle = 0; idle < 14; ) { if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) w.answer(o); } else idle++; await tick(20); } assert.ok(s.sharp().some(c => c.on), 'and the sharp pieces come when it is seen again'); s.off.abort();
 }));
 
-test('134: what was drawn out of sight is handed to the screen in quiet moments, one a frame and too faint to be seen; then it lies as it was drawn, and nothing waits any more when a pinch needs it', () => withWorker(async () => {
-  let frames = []; const real_ = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = f => frames.push(f); try {
-    const s = screen(), { V } = s, map = isle(9, 'duza'); V.set(map); const w = workers.at(-1); w.say({ ready: true }); w.answer(w.jobs[0]); let i = 1; const faint = () => [...s.sharp(), s.world.children[2]].filter(c => c.style.opacity === '.004'), all = async each => { for (let idle = 0; idle < 14; ) { const l = frames; frames = []; l.forEach(f => f(0)); each?.(); if (w.jobs[i]) { const o = w.jobs[i++]; idle = 0; if (o.kind) w.answer(o); } else idle += l.length ? 0 : 1; await tick(12); } }; let one = 0; const seen = () => { const l = faint(); assert.ok(l.length <= 1, 'one a frame'); one += l.length; for (const c of l) assert.ok(!c.on && !c.style.display); }; await all(seen); assert.ok(one > 4, 'seen whole: the pieces painted ahead'); V.look(6, 6, 126 / V.W);
-    await all(seen);
-    const ahead = s.sharp().filter(c => !c.on); assert.ok(ahead.length > 1 && one >= ahead.length, `${one} times for ${ahead.length}`); for (const c of s.sharp()) { assert.equal(c.unknown, false); assert.equal(c.style.opacity || '', ''); assert.equal(c.style.transform, undefined, 'where its cssText has put it'); } assert.ok(ahead.every(c => c.style.display === 'none'));
-    const land = s.world.children[2]; assert.equal(land.style.visibility, 'hidden'); land.unknown = true; V.look(6, 6, 126 / V.W); await tick(200); await all(); assert.equal(land.unknown, false, 'the whole picture, too, after somebody has built'); assert.equal(land.style.visibility, 'hidden'); assert.equal(land.style.opacity, '');
-    land.unknown = true; s.finger('pointerdown', 1, 200, 400); await tick(200); await all(() => assert.equal(faint().length, 0, 'not under a finger')); assert.equal(land.unknown, true); s.finger('pointerup', 1, 0, 0); s.off.abort();
-  } finally { globalThis.requestAnimationFrame = real_; }
+test('689: Simple fields sharpen the settled viewport without a neighboring ring', () => withWorker(async () => {
+  real.fine('lekka');
+  const s = screen(), { V } = s;
+  try {
+    V.set(isle(9, 'duza'));
+    const w = workers.at(-1);
+    w.say({ ready: true }); w.answer(w.jobs[0]);
+    V.look(6, 6, 1.65);
+    const visible = await answerVisible(w, 1);
+    assert.ok(visible.length);
+    assert.ok(visible.every(o => o.want.simple));
+    await tick(1300);
+    assert.equal(tileJobs(w).length, visible.length);
+  } finally { s.off.abort(); real.fine('auto'); }
 }));
 
 test('49b: a day that passes is painted only as often as it can be seen, and ends in its own light', () => {
@@ -288,10 +498,12 @@ test('106: the large pictures are fetched only for what a sharp piece shows, and
 
 test('103: sun and moon glide on canvases of their own, moved and not painted; the sky behind them comes from a Worker', () => withWorker(async () => {
   OstojaEasel.aloft().close(); globalThis.ImageBitmapRenderingContext = class {}; const from = workers.length, pic = (w, h) => ({ width: w, height: h, close() {} }); try {
-    const s = screen(), { V } = s, [back, discs, front] = s.kids[1].children, [sun, moon] = discs.children; let changed = 0; for (const c of [back, front, sun, moon, s.glint]) { c.cloneNode = node; c.replaceWith = () => changed++; } V.set(isle(9, 'srednia')); const all = workers.slice(from), w = all.find((x, i) => i === 0); assert.equal(all.length, 2, 'one for the island, one for the sky'); w.say({ ready: true }); await tick();
+    const s = screen(), { V } = s, [back, discs, front] = s.kids[1].children, [sun, moon] = discs.children; let changed = 0; for (const c of [back, front, sun, moon, s.glint]) { c.cloneNode = node; c.replaceWith = () => changed++; } V.set(isle(9, 'srednia')); const all = workers.slice(from), w = all.find((x, i) => i === 0); assert.equal(all.length, 2, 'one for the island, one for the sky'); w.say({ ready: true });
+    assert.equal(w.jobs.length, 0, 'sky waits for the board overview');
+    const board = all[1]; board.say({ ready: true }); board.answer(board.jobs[0]); await tick();
     const first = w.jobs.find(o => o.make); assert.ok(first, 'the sky is asked for'); w.say({ id: first.id, out: { back: pic(900, 200), front: pic(900, 200), glint: pic(9, 9), sun: pic(200, 200), sunR: 80, moon: pic(240, 240), moonR: 95 } }); assert.deepEqual([back.width, front.width, sun.width], [900, 900, 200]); assert.equal(sun.style.width, '160px'); assert.equal(back.style.transform, discs.style.transform); assert.equal(back.style.transform, front.style.transform);
     V.time(9); await tick(30); for (const o of w.jobs.slice(1)) w.say({ id: o.id, out: {} }); const asked = w.jobs.length, was = sun.style.transform; await tick(60); V.time(9.03); assert.equal(w.jobs.length, asked, 'nothing is painted for a small step'); assert.notEqual(sun.style.transform, was); assert.match(sun.style.transition, /^transform \d+(\.\d+)?ms steps\(\d+\)/, 'the browser moves it there by itself'); V.time(14); assert.equal(sun.style.transition, 'none', 'another hour of the settings is there at once');
-    all[1].say({ ready: true }); w.say({ error: 'out of memory' }); await tick(); assert.ok(w.gone && changed >= 4, 'it goes on without that Worker, on fresh canvases'); s.off.abort();
+    w.say({ error: 'out of memory' }); await tick(); assert.ok(w.gone && changed >= 4, 'it goes on without that Worker, on fresh canvases'); s.off.abort();
   } finally { OstojaEasel.aloft().close(); delete globalThis.ImageBitmapRenderingContext; }
 }));
 

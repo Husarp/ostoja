@@ -45,7 +45,7 @@
   const PLAIN = DYES.map((_, i) => i), whole = l => [...l, ...PLAIN.filter(h => !l.includes(h))], fair = (l, n = l?.length) => Array.isArray(l) && l.length === n && l.every(OstojaRoom.isHue) && new Set(l).size === n;
 
   const FLAGS = { en: '<svg class="flag" viewBox="0 0 60 36" aria-hidden="true"><path fill="#012169" d="M0 0h60v36H0z"/><path stroke="#fff" stroke-width="7.2" d="M0 0l60 36M60 0L0 36"/><clipPath id="jack"><path d="M30 18h30v18zv18H0zH0V0zV0h30z"/></clipPath><path stroke="#c8102e" stroke-width="4.8" clip-path="url(#jack)" d="M0 0l60 36M60 0L0 36"/><path stroke="#fff" stroke-width="12" d="M30 0v36M0 18h60"/><path stroke="#c8102e" stroke-width="7.2" d="M30 0v36M0 18h60"/></svg>', pl: '<svg class="flag" viewBox="0 0 60 36" aria-hidden="true"><path fill="#fff" d="M0 0h60v18H0z"/><path fill="#dc143c" d="M0 18h60v18H0z"/></svg>' };
-  function mount(el, art, { at = 'menu', look = {}, demo, log, store, connect, nearby = null, report, camera = true, greet = false, easy = false } = {}) {      // store: remembers the name, the room and the game; connect(onchange, lang): makes the online client (tests, the review page); nearby: playing with phones around without the internet (src/nearby.js), null where the phone cannot; report: send the error log (the phone only); camera: false when the phone's shell has no camera (start.js); greet: ask for the language at the very first start (the phone only); easy: the last start died, so this once simple fields and nothing got ready ahead
+  function mount(el, art, { at = 'menu', look = {}, demo, log, store, connect, nearby = null, loadArt, report, camera = true, greet = false, easy = false } = {}) {      // store: remembers the name, the room and the game; connect(onchange, lang): makes the online client (tests, the review page); nearby: playing with phones around without the internet (src/nearby.js), null where the phone cannot; report: send the error log (the phone only); camera: false when the phone's shell has no camera (start.js); greet: ask for the language at the very first start (the phone only); easy: the last start died, so this once simple fields and nothing got ready ahead
     const off = new AbortController(), box0 = f => { try { return f(); } catch { return null; } }, keep = store || box0(() => root.localStorage) || { getItem: () => null, setItem() {}, removeItem() {} };
     // The language: what was chosen in the settings, else the phone's own. Every word on the screen comes from W, so that a switch changes everything with the next drawing; NAMES: the goods.
     // The very first start (play review of 0.2.0, point 118): nothing is chosen yet and nothing was ever played on this phone.
@@ -110,7 +110,10 @@
     if (st.look.skin) { el.classList.add(`skin-${st.look.skin}`); const l = root.document?.createElement?.('link'); if (l && el.appendChild) { l.rel = 'stylesheet'; l.href = `skins/skin-${st.look.skin}.css`; el.appendChild(l); } }      // another button set (design/round21/look/skins); no setting in the menu
     let tall = [0, 0];      // the width and the greatest height seen with it: much less means that the keyboard is open
     const fit = () => { const w = el.offsetWidth, h = el.offsetHeight; tall = [w, w === tall[0] ? Math.max(tall[1], h) : h]; const keys = st?.sheet === 'report' && h < tall[1] * .78; el.classList?.toggle('keys', keys); u = (keys ? w / 314 : Math.min(w / 314, h / 620)) || 1; el.style.setProperty('--u', u); for (const x of [row, hud, page, fx, notice, builds]) if (x) x.style.zoom = u; };      // the design is a phone 314 wide
-    let me = 0; const G = () => st.game, my = () => G().hands[me], canAct = () => { const g = G(); return !!g && !g.veil && !g.air && !roomPaused(g) && g.turn === me && R.acting(g.s); };      // R.acting: after the dice, or before them too in a game made so. air: the dice have not landed yet; veil: several people on this phone and none of them has it in hand: no cards are shown
+    let me = 0, game = null, waitingSave = false;
+    const G = () => game, my = () => G().hands[me], canAct = () => { const g = G(); return !!g && !g.veil && !g.air && !roomPaused(g) && g.turn === me && R.acting(g.s); };      // R.acting: after the dice, or before them too in a game made so. air: the dice have not landed yet; veil: several people on this phone and none of them has it in hand: no cards are shown
+    // Drawing reads the active game through G(). An explicit read of st.game still gives a caller the restored game.
+    Object.defineProperty(st, 'game', { get: () => game ?? (waitingSave ? restore() : null), set: g => { game = g; waitingSave = false; } });
     // Once the dice lie everybody may make an offer: the player on turn to all, the others to the one on turn, with "each with each" to all.
     const roomPaused = g => !!g?.online && (R.paused(g.s) || !!client?.state.room?.paused);
     const canTrade = () => { const g = G(); return !!g && !g.veil && !g.air && !roomPaused(g) && (R.acting(g.s) || g.s.phase === 'roll' && Trade.unread()) && !R.watching(g.s, me); }, hot = () => G()?.people?.length > 1;
@@ -151,15 +154,39 @@
     const more = g => !g.online && !g.past && !g.lesson && !g.done && R.goesOn(g.s) && g.people.some(p => !g.s.over.best.includes(p));
     const moved = s => { const g = G(); if (g.lesson) return s; if (!s.over && s.won && g.people.every(p => R.watching(s, p))) return R.stop(s); return s.over && hot() && more({ ...g, s, people: g.people }) ? R.hold(s) : s; };      // after every move: only bots are left, then that was it
     function decided() { const g = G(); if (!g || g.online || g.past || g.lesson || g.done || !g.s.over) return; g.done = true; g.kept = g.s = R.close(g.s); persist(); Stats.save(); }      // nobody plays on
-    // All games that wait, the last played first: [{ key, d }]. One that cannot be read is dropped here.
-    const games = () => { const g = G(), l = stored(); return !g || g.online || g.past || g.lesson || g.s.over || l.some(x => x.key === g.key) ? l : [{ key: String(g.key), d: Save.unpack(Save.pack(g, me)) }, ...l]; };      // the one on the table that could not be written down, too
+    // Saved Games only needs card metadata. A damaged summary leaves the slot available to inspect or delete.
+    const games = () => { const g = G(), l = stored(); return !g || g.online || g.past || g.lesson || g.s.over || l.some(x => x.key === g.key) ? l : [{ key: String(g.key), d: Save.onTable(g) }, ...l]; };      // the one on the table that could not be written down, too
     const stored = () => stock ??= Save.KEYS.flatMap(key => {
-      const text = box0(() => keep.getItem(key)); if (!text) return [];
-      try { return [{ key, d: Save.unpack(text) }]; } catch (e) { box0(() => keep.removeItem(key)); log?.report('save', new Error(`a saved game was dropped: ${e.message}`)); return []; }
-    }).sort((a, b) => b.d.at - a.d.at);
-    function recall() {      // the last played game lies on the table again; it is the first of my games
-      const [last] = games(); if (!last) return; lay(last);
-      if (box0(() => keep.getItem(LAST)) === null) { const { hues, ...set } = JSON.parse(JSON.stringify(last.d.setup)); Object.assign(st.set, set, known(set)); }
+      const text = box0(() => keep.getItem(key));
+      return text == null ? [] : [{ key, d: box0(() => Save.summary(text)) }];
+    }).sort((a, b) => (b.d?.at || 0) - (a.d?.at || 0));
+    function recall() {
+      const saved = stored();
+      waitingSave = !!saved.length;
+      const setup = saved.find(x => x.d)?.d.setup;
+      if (setup && box0(() => keep.getItem(LAST)) === null) {
+        Object.assign(st.set, known(setup), { seats: setup.seats.map(p => ({ ...p })) });
+        if (Number.isSafeInteger(setup.seed)) st.set.seed = setup.seed;
+      }
+    }
+    function readSave(key) {
+      const text = keep.getItem(key);
+      if (text == null) { stock = null; return null; }
+      try { return Save.unpack(text); }
+      catch (e) {
+        box0(() => { if (keep.getItem(key) === text) keep.removeItem(key); });
+        stock = null;
+        log?.report('save', new Error(`a saved game was dropped: ${e.message}`));
+        return null;
+      }
+    }
+    function restore() {
+      waitingSave = false;
+      for (const { key } of stored()) {
+        const d = box0(() => readSave(key));
+        if (d) { lay({ key, d }); return G(); }
+      }
+      return null;
     }
     function lay({ key, d }) {
       const many = d.people.length > 1; me = many && d.people.includes(d.me) ? d.me : d.people[0];
@@ -554,7 +581,7 @@
     const fault = why => { if (why !== 'left') { st.fault = why; st.sheet = 'fault'; } }, ask = job => Promise.resolve(job).then(r => safely(() => { if (!r.ok) fault(r.why); draw(); }), e => { log?.report('online', e); });
     const atDoor = () => st.inside && client.state.host && client.state.room?.phase === 'lobby' && client.state.room.door?.find(k => !st.told?.includes(k.id)) || null;      // the first one who asks to come in; told: whom I have answered already
     const taken = r => r.seats.filter(s => s.who || s.bot !== undefined).length;
-    function out(screen) { if (st.game?.online) { st.game = st.kept || null; st.kept = null; me = 0; } st.inside = st.host = false; st.told = []; st.sheet = null; st.screen = screen; }      // a game against bots that was open before comes back
+    function out(screen) { if (G()?.online) { st.game = st.kept || null; st.kept = null; me = 0; if (!G()) recall(); } st.inside = st.host = false; st.told = []; st.sheet = null; st.screen = screen; }      // a game against bots that was open before comes back
     function quit() { leaving = true; going = client.leave().catch(e => { log?.report('online', e); }).then(() => { leaving = false; if (!gone.signal.aborted) draw(); }); out('menu'); }
     function onNet(state, what) {
       const all = state.room?.phase === 'lobby' ? state.room.seats.filter(s => s.who).length + (state.room.door?.length || 0) : null; if (guests !== null && all > guests && !leaving) Snd?.fx('join'); guests = all;      // somebody came into the room or asks to
@@ -567,7 +594,7 @@
     // The room is gone after the end (the server closed it, the game was opened on another phone): the end stays on the screen as the last game, with its island and its summary.
     function aside() { const g = G(), d = { ...Stats.record(g), log: g.log }, kept = st.kept || null, screen = st.screen === 'game' ? 'game' : 'result', sheet = st.sheet; out(screen); st.game = relive({ ...d, s: { ...g.s, ...d.s } }, { g: kept, me: 0 }); me = d.me; st.sheet = sheet === 'stats' ? sheet : null; draw(); }
     const begun = () => st.inside && client.state.room?.phase !== 'lobby';      // a game in a room: the server keeps the names it began with
-    function toLobby() { if (st.renamed) { st.renamed = false; ask(client.name(called_())); } if (st.game?.online || !st.inside) out('lobby'); else if (st.host !== 'set') st.screen = 'lobby'; st.inside = true; st.lost = false; }
+    function toLobby() { if (st.renamed) { st.renamed = false; ask(client.name(called_())); } if (G()?.online || !st.inside) out('lobby'); else if (st.host !== 'set') st.screen = 'lobby'; st.inside = true; st.lost = false; }
     function naming(g, r) { g.seats = r.seats; g.lead = r.host; g.hues = r.seats.map(s => s.hue); g.real = r.seats.map(s => esc(s.name)); g.names = g.real.map((n, i) => i === me ? W.say('you') : n); }
     function people(r) {      // who left for good is said once. A lost connection is only a sign on the plate (turnRow), which goes when they are back
       const g = G(), { seats: old, lead } = g; naming(g, r); r.seats.forEach((s, i) => { const o = old[i]; if (!o?.who || i === me) return; if (!s.who) say(W.say(s.removed ? 'net.out' : 'net.bot', { who: g.names[i] }), 3200); });
@@ -849,13 +876,23 @@
       const back = saved(), bg = `bg-${st.art}`;
       return [bg, fr(`${sq(Stats.read() || Stats.last() ? 'sheet:mgear' : 'sheet:settings', 'zebatka', W.say('settings'), 'gear')}<h4 class="ttl">Ostoja</h4><div class="stk${back ? ' four' : ''}">${back ? B('1', seeking() ? 'none' : 'resume', seeking() ? W.say('net.wait') : `${ic('k-dom')}${W.say('menu.room')}`, seeking() ? 'off' : '') : ''}${B(back ? '2' : '1', games().length ? 'go:saves' : 'go:setup', `${ic('k-graj')}${W.say('menu.play')}`)}${B('2', 'go:online', `${ic('k-online')}${W.say('menu.online')}`)}${B('2', 'go:rules', `${ic('k-zasady')}${W.say('rules')}`)}</div>`, 'home')];
     }
-    // My games: every one that waits is a card with everybody at its table, the last played first; a new one below. Points are not said here, as nowhere before the end.
+    // My games: the last played first, with an icon for every seat and names for the people.
     function saves() {
       const l = games(), day = at => { const d = new Date(at), today = new Date(), ago = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5), time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return ago === 0 ? W.say('day.today', { time }) : ago === 1 ? W.say('day.before', { time }) : W.say('day.other', { day: `${d.getDate()} ${W.say(`month.${d.getMonth() + 1}`)}`, time }); };
       const card = ({ key, d }) => {
-        const mine = d.people.length > 1 ? null : d.people[0], seat = (n, i) => { const h = d.hues?.[i] ?? i; return `<span class="who_"><span class="wh" style="--c:${DYES[h]}">${d.people.includes(i) ? cot(h) : lvl(d.levels[i], true, h)}</span><s class="${wide(n, 8)}">${i === mine ? W.say('you') : n}</s></span>`; };
-        const facts = [W.say(`size.${d.setup.size}`), d.s.over ? W.say('on.ask') : d.s.phase === 'start' ? W.say('round.0') : W.say('round.n', { n: d.s.round - 1 }), d.at ? day(d.at) : ''].filter(Boolean).join(' · ');
-        return `<div class="game">${sq(`unsave:${key}`, 'k-kosz', W.say('unsave'))}<div class="table_">${d.names.map(seat).join('')}</div><small>${facts}</small>${B('off', `load:${key}`, `${ic('k-graj')}${W.say('saves.go')}`)}</div>`;
+        const remove = sq(`unsave:${key}`, 'k-kosz', W.say('unsave'));
+        const resume = B('off', `load:${key}`, `${ic('k-graj')}${W.say('saves.go')}`);
+        if (!d) return `<div class="game"><div class="game-head"><h5>${W.say('pause')}</h5>${remove}</div>${resume}</div>`;
+        const humans = d.names.filter((_, i) => d.people.includes(i));
+        const names = humans.length === 1 ? W.say('you') : W.say('saves.people', { names: humans.slice(0, -1).join(', '), last: humans.at(-1) });
+        const island = W.say('saves.island', { size: W.say(`size.${d.setup.size}`) });
+        const round = d.s.over ? W.say('on.ask') : d.s.phase === 'start' ? W.say('round.0') : W.say('round.n', { n: d.s.round - 1 });
+        const facts = [round, W.say('saves.players', { n: d.s.players }), d.at ? day(d.at) : ''].filter(Boolean).join(' · ');
+        const seats = d.names.map((_, i) => {
+          const h = d.hues?.[i] ?? i;
+          return `<span class="game-seat">${d.people.includes(i) ? cot(h) : lvl(d.levels[i], true, h)}</span>`;
+        }).join('');
+        return `<div class="game"><div class="game-head"><div><h5>${island}</h5><small class="game-meta">${facts}</small></div>${remove}</div><div class="game-seats" aria-hidden="true">${seats}</div><p class="game-people">${names}</p>${resume}</div>`;
       };
       const full = l.length >= Save.KEYS.length;
       return [`bg-${st.art} dim`, fr(`${head(W.say('saves'), 'go:menu')}<div class="pn pn-okno"><div class="roll games">${l.map(card).join('')}</div>${full ? `<p class="note">${W.say('saves.full', { n: l.length })}</p>` : ''}</div>${B('1', full ? 'none' : 'go:setup', `${ic('k-nowa')}${W.say('menu.new')}`, `go${full ? ' off' : ''}`)}`, 'mygames')];
@@ -899,7 +936,7 @@
     }
     const ink = n => `<i class="ink d-${n}"></i>`;      // the small drawings in ink (design/round77), only where there is paper and room
     function rules() {      // the rules as they are played now; from a game, only the parts that game has
-      const back = st.game && st.from === 'game', s = back ? G().s : null, part = k => s ? R.on(s, k) : false, tales = s ? !!s.tales : true, prizes = s ? !!s.awards : true, sec = (h, ...p) => `<h4>${h}</h4>${p.filter(Boolean).map(x => `<p>${x}</p>`).join('')}`;
+      const back = G() && st.from === 'game', s = back ? G().s : null, part = k => s ? R.on(s, k) : false, tales = s ? !!s.tales : true, prizes = s ? !!s.awards : true, sec = (h, ...p) => `<h4>${h}</h4>${p.filter(Boolean).map(x => `<p>${x}</p>`).join('')}`;
       const w = s ? R.worth(s) : R.worths(st.set.scoring ?? 'zwykle', st.set.values), hand = R.HAND, same = {}; for (const k of ['droga', 'porty', ...part('knights') ? ['rycerze'] : []]) (same[w[k]] ??= []).push(W.say(`prize.${k}`, { n: R.AWARDS[k].least }));      // awards that give the same share one sentence
       const prizeList = Object.entries(same).map(([n, l]) => W.say(l.length > 1 ? 'rules.awards.each' : 'rules.awards.one', { n: +n, list: l.join(', ') })).join(' ');
       return [`bg-${st.art} dim`, fr(`${head(W.say('rules'), back ? 'back' : 'go:menu')}<div class="pn pn-okno"><div class="roll">${back ? '' : B('off', 'tutorial', `${ic('k-graj')}${W.say('lesson')}`, 'learnb')}${sec(W.say('rules.turn') + ink('die'), W.say('rules.turn.1'), (s ? s.early : st.set.early) ? W.say('early.rule') : '')}<h4>${W.say('costs')}${ink('hammer')}</h4>${['droga', 'wies', 'miasto', ...part('knights') ? ['rycerz'] : [], ...tales ? ['karta'] : []].map(k => `<div class="ln"><span style="flex:1">${W.say(`thing.${k}`)}</span>${cost((s ? R.cost(s) : R.prices(st.set.costs, st.set.own))[k])}</div>`).join('')}${sec(W.say('rules.where') + ink('house'), W.say('rules.where.1'))}${sec(W.say('seven'), (s ? s.safe : st.set.toll === false) ? W.say('rules.seven.0') : W.say('rules.seven.1', { hand }), s && !part('market') ? '' : W.say(s ? 'rules.market' : 'rules.market.if'))}${sec(W.say('trade') + ink('anchor'), W.say('rules.trade.1'), W.say('rules.trade.2'))}${tales ? sec(W.say('tales'), W.say('rules.tales.1'), W.say('rules.tales.2', { n: w.kronika })) : ''}${prizes ? sec(W.say('awards'), `${prizeList} ${W.say('rules.awards.1')}`) : ''}${part('thief') ? sec(W.say('rules.thief'), W.say('rules.thief.1') + (part('knights') ? ` ${W.say('rules.thief.2')}` : '')) : ''}${sec(W.say('rules.win') + ink('tower'), W.say(back ? 'rules.win.n' : 'rules.win.1', { v: w.wies, t: w.miasto, n: back && G().target }), (s ? s.even : st.set.even) ? W.say('even.rule') : '', W.say('rules.on'))}${sec(W.say('rules.map') + ink('mountains'), W.say('rules.map.1'))}</div></div>`, 'rules')];
@@ -938,8 +975,9 @@
     const air = () => { const game = st.screen === 'game'; Snd?.scene({ music: game && !G()?.s.over ? 'game' : 'menu', wait: st.screen === 'result' ? 6 : 0 }); };      // the end has its own sound first
     // the piece of the island in the settings: drawn by the same code as the board; a changing day passes there within seconds
     let part = null, partOf = '', cutting = 0, film = null; const light = () => { const p = page.querySelector('.prev'); if (!p?.children[2]) return; const o = OstojaView.dusk(st.look.time === 'zmienna' ? show : HOURS[st.look.time]); p.children[1].style.backgroundColor = o.tint; p.children[2].style.opacity = o.lamps; };
+    const sampleMap = () => G() ? dyed(G().map) : (piece.map ??= OstojaMap.make({ seed: 4, size: 'srednia' }));
     function piece(p) {
-      const map = G() ? dyed(G().map) : (piece.map ??= OstojaMap.make({ seed: 4, size: 'srednia' })), k = [st.look.mark, st.look.line, isle(map), map.houses?.length, map.roads?.length, OstojaView.simple].join();
+      const map = sampleMap(), k = [st.look.mark, st.look.line, isle(map), map.houses?.length, map.roads?.length, OstojaView.simple].join();
       const lay = to => { if (part) to.replaceChildren(part.land, document.createElement('div'), part.lights); light(); }; lay(p);
       if (k !== partOf) { partOf = k; clearTimeout(cutting); cutting = setTimeout(() => { if (gone.signal.aborted) return; part = OstojaView.piece({ ...map, ...lookOf(), fixedNumbers: false }, art, 598, 304, 213); const q = page.querySelector('.prev'); if (q) lay(q); }, 40); cutting.unref?.(); }      // the button answers first; the piece before stays until then
       film ??= setInterval(() => { if (st.sheet !== 'settings' || st.tab !== 'wyglad') { clearInterval(film); film = null; } else if (st.look.time === 'zmienna') { show = (show + 2.4 / { wolno: 18, srednio: 9, szybko: 4 }[st.look.speed]) % 24; light(); } }, 100); film.unref?.();
@@ -1181,29 +1219,68 @@
     const mapFree = g => G() === g && st.screen === 'game' && !st.sheet && (!g.mode || g.opening && !g.mode.at) && !g.lesson && !quiet();      // a selected site or window takes priority; a message leaves room below it
     let snugged = ''; root.document?.fonts?.ready?.then(() => { if (!off.signal.aborted) { snug(); centreTurn(); } });      // snugged: it measures every button, so only when something has changed
     let shownOffer = null;      // the offer that was on the screen at the last drawing
+    let artJob = null, diceTimer = 0, warmedDice;
+    const stopArt = () => { artJob?.controller.abort(); artJob = null; };
+    function boardArt(map, hues, sky) {
+      if (!loadArt) return true;      // test and review callers already supply their own art
+      if (!map || root.document?.hidden) { if (artJob && (!artJob.ready || !map)) stopArt(); return false; }
+      const colours = hues.join();
+      if (artJob?.cells === map.cells && artJob.ports === map.ports && artJob.colours === colours && artJob.sky === sky) return artJob.ready;
+      stopArt();
+      const controller = new AbortController();
+      const job = artJob = { cells: map.cells, ports: map.ports, colours, sky, controller, ready: false, failed: false };
+      Promise.resolve().then(() => loadArt(map, hues, sky, controller.signal)).then(() => {
+        if (job !== artJob || off.signal.aborted) return;
+        job.ready = true;
+        safely(draw);
+      }, error => {
+        if (job !== artJob || off.signal.aborted) return;
+        job.failed = true;
+        log?.report('map', error);
+        safely(draw);
+      });
+      return false;
+    }
+    function checkDiceWarm() {
+      if (diceTimer || warmedDice === st.look.dice || quiet() || easy || OstojaView.light || st.sheet) return;
+      diceTimer = setTimeout(() => {
+        diceTimer = 0;
+        if (off.signal.aborted || st.screen !== 'game' || st.sheet || box.hidden || box.classList.contains?.('v-new')
+          || root.document?.hidden || V?.held?.() || V?.visiting || G()?.air || G()?.rolling) return;
+        warmedDice = st.look.dice;
+        root.OstojaDice?.warm?.(warmedDice, fx);
+      }, 700);
+      diceTimer.unref?.();
+    }
     function draw() {
       if (st.sheet !== 'settings') tabRequest = null;
       if (st.screen === 'setup' && st.host !== 'set' || st.screen === 'lobby' && !st.inside) remember();
       Lesson.tick(); Crib.tick(); if (st.sheet !== 'offer') st.under = st.underOffer = st.faced = null; else { const o = Trade.incoming(); if (o && o.id !== st.faced) { st.faced = o.id; st.popped = Date.now(); } } if (heard === 'game' && st.screen === 'result' && !G().rung) { G().rung = true; Snd?.fx(Number.isInteger(st.winner) ? 'win' : 'draw', G().people.includes(st.winner) ? {} : { loud: .7 }); } if (heard !== 'game' && st.screen === 'game' && G().opening && !G().s.start.step && !G().begun) { G().begun = true; Snd?.fx('begin'); } heard = st.screen; Extras.awake(); air(); timing();
-      if (st.screen !== 'game') { dice?.stop(); Fx?.stop(fx); } fit(); el.style.setProperty('--ts', SIZES[st.look.text] ?? 1); const game = st.screen === 'game', g = G(), again = game && box.hidden; box.hidden = !game; syncPort(game && !g?.s.over);
+      if (st.screen !== 'game') { dice?.stop(); Fx?.stop(fx); } fit(); el.style.setProperty('--ts', SIZES[st.look.text] ?? 1); const game = st.screen === 'game', g = G(), again = game && box.hidden;
+      const blank = st.screen === 'setup' && made.k !== chosenIsle() && !!root.requestAnimationFrame;
+      const appearance = st.sheet === 'settings' && st.tab === 'wyglad';
+      const mapForArt = loadArt && (game ? g.map : appearance ? sampleMap() : st.screen === 'setup' && !blank ? island() : null);
+      const ready = boardArt(mapForArt, mapForArt && g && (game || appearance) ? g.names.map((_, t) => hue(t)) : [], game);
+      box.hidden = !game || !ready;
+      if (box.hidden) V?.pause?.();
+      syncPort(game && !g?.s.over);
       Points?.sync(fx, game && !g.veil && g.people.includes(me));
       if (game) { daring(); if (st.slower && !st.sheet && !g.veil) { const t = st.slower; st.slower = ''; say(t, 7000); } }
-      if (game) safely(() => { if (!V && !quiet() && !root.OstojaView?.light) root.OstojaDice?.warm?.(st.look.dice, fx); V ??= OstojaView.create(box, art, { tap, safe, near, signal: off.signal }); dress(); const m = { ...dyed(g.map), ...worn.look }, k = [worn.is, g.hues, g.map.houses.length, g.map.roads.length, g.hands.map((_, t) => M.points(g.map, t)), isle(g.map)].join(); if (k !== drawn) { drawn = k; const seat = team => g.names.findIndex((_, t) => hue(t) === team), speed = team => { const t = seat(team); return quiet() ? 0 : t === me || g.online && g.seats[t]?.who && !g.seats[t].auto ? 1 : { spokojne: 1.25, szybkie: 2, bardzo: 3 }[tempo()]; }; speed.heard = o => Snd?.beats(o.kind, o.rate, whose(seat(o.one.team))); speed.visit = team => { const t = seat(team); return t >= 0 && t !== me && st.play.visit && mapFree(g) && { ...VISIT[g.online && g.seats[t]?.who && !g.seats[t].auto ? 'spokojne' : tempo()], low: !!message() }; }; V.set(m, speed); } if (again) V.shown?.(); if (V.visiting && (!st.play.visit || !mapFree(g))) V.back(); V.still = st.sheet === 'settings'; V.time(hour()); signs(); Harvest?.light(); }); else { worn = null; V?.back?.(false); }      // a fault in the island leaves the buttons working
-      const blank = st.screen === 'setup' && made.k !== chosenIsle() && !!root.requestAnimationFrame; if (blank) root.requestAnimationFrame(() => setTimeout(() => { if (off.signal.aborted || st.screen !== 'setup' || made.k === chosenIsle()) return; safely(() => { island(); draw(); }); }));      // the screen is seen first, then its island is made
-      if (!blank) OstojaView.ahead?.(st.screen === 'setup' && !st.host || st.screen === 'lobby' && !st.inside ? { ...island(), ...lookOf(), houses: [], roads: [] } : g && !V && ['menu', 'setup'].includes(st.screen) ? { ...dyed(g.map), ...lookOf() } : null, art);      // the island somebody is about to play on is painted already now
+      if (game && ready) safely(() => { V ??= OstojaView.create(box, art, { tap, safe, near, signal: off.signal }); dress(); const m = { ...dyed(g.map), ...worn.look }, k = [worn.is, g.hues, g.map.houses.length, g.map.roads.length, g.hands.map((_, t) => M.points(g.map, t)), isle(g.map)].join(); if (k !== drawn) { drawn = k; const seat = team => g.names.findIndex((_, t) => hue(t) === team), speed = team => { const t = seat(team); return quiet() ? 0 : t === me || g.online && g.seats[t]?.who && !g.seats[t].auto ? 1 : { spokojne: 1.25, szybkie: 2, bardzo: 3 }[tempo()]; }; speed.heard = o => Snd?.beats(o.kind, o.rate, whose(seat(o.one.team))); speed.visit = team => { const t = seat(team); return t >= 0 && t !== me && st.play.visit && mapFree(g) && { ...VISIT[g.online && g.seats[t]?.who && !g.seats[t].auto ? 'spokojne' : tempo()], low: !!message() }; }; V.set(m, speed); } if (again) V.shown?.(); if (V.visiting && (!st.play.visit || !mapFree(g))) V.back(); V.still = !!st.sheet || !!g.rolling; V.time(hour()); signs(); Harvest?.light(); checkDiceWarm(); }); else { worn = null; V?.back?.(false); }      // a fault in the island leaves the buttons working
+      if (blank) root.requestAnimationFrame(() => setTimeout(() => { if (off.signal.aborted || st.screen !== 'setup' || made.k === chosenIsle()) return; safely(() => { island(); draw(); }); }));      // the screen is seen first, then its island is made
       if (finger || turnHands.size) { missed = true; return; } missed = false;
       if (!game) { row.hidden = true; rowOf = null; resetTurn(); }
       hud.hidden = !game; let anew = false;
       if (game) { hud.hidden = !!base() && !['build', 'discard', 'market'].includes(base()) && !(st.sheet === 'player' && watchingHand() !== null); turnRow(); if (g.s.over) row.hidden = true; }
       drawNotice(g); drawBuildNotices(g);
-      if (game) anew = write(hud, screenGame(), true);
+      if (game) anew = write(hud, ready ? screenGame() : `<p class="map-loading" role="status">${W.say(artJob?.failed ? 'map.loadFailed' : 'map.loading')}</p>${sq('sheet:pause', 'zebatka', W.say('game.menu'), 'gear')}`, true);
       const cover = st.sheet === 'cover' && game, sheet = !cover && st.sheet && SHEETS[st.sheet]?.(), was = page.dataset.is, now = `${st.screen}/${base() || ''}${base() === 'stats' ? History.tab() : ''}${st.sheet === 'offer' ? '+' : ''}`, low = game && st.under && st.under !== 'build' ? SHEETS[st.under]?.() : '', f = root.document?.activeElement, typing = f?.tagName === 'INPUT' && f.type === 'text' && page.contains(f) ? [f.className, f.selectionStart] : null, [cls, html] = game ? ['', ''] : PAGES[st.screen](), aside = game && ['offer', 'harvest', 'player'].includes(st.sheet) && !st.under; page.className = `page ${cls}${game && !cover && (!sheet || aside) ? ' none' : ''}${sheet ? ' under' : ''}${closing ? ' off' : ''}`;      // an offer, and my harvest, lie over the game and leave the island to the finger
       nearby?.watch(!!st.near && st.screen === 'join' && !seeking(), () => { if (!gone.signal.aborted) safely(draw); }); const asks = atDoor(); if (!asks) st.freeing = false; if (asks?.id !== rang.id) rang = { id: asks?.id, at: Date.now() };      // somebody at the door: over whatever the host does in the room, and what lies below stays as it is
       const fresh = write(page, cover ? SHEETS.cover() : html + (low ? `<div class="shade" data-a="none"></div><div class="fr" style="pointer-events:none">${low}</div>` : '') + (sheet ? `${aside ? '' : `<div class="shade${['discard', 'market'].includes(st.sheet) ? ' thin' : ''}" data-a="${st.under ? 'none' : 'close'}"></div>`}<div class="fr" style="pointer-events:none">${sheet}</div>` : '') + (asks ? `<div class="shade" data-a="none"></div><div class="fr" style="pointer-events:none">${SHEETS.door()}</div>` : '') + (st.inside && client.state.status === 'lost' && !client.state.brief ? `<div class="fr" style="pointer-events:none"><div class="lost pn-maly">${ic('klepsydra')}${W.say('net.wait')}</div></div>` : '') + (game && sheet ? Lesson.plate(true) : '') + (game && sheet && st.sheet !== 'build' && (g.no || g.slow) ? `<p class="nope" role="status">${g.no || sent()}</p>` : ''), scrollKey(was) === scrollKey(now), st.sheet === 'settings' ? sheet : ''); if (fresh && st.faced && st.faced !== shownOffer && Fx?.can(fx)) page.querySelector('.ofw:not(.hvs)')?.animate?.([{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)' }); page.dataset.is = now; shownOffer = st.faced; Extras.syncHarvest(page, () => safely(draw));      // an offer comes up calmly
       const i = !fresh ? null : typing ? page.querySelector(`input.${typing[0]}`) : was !== now && st.sheet === 'name' ? page.querySelector('.nick') : null; if (i) { i.focus({ preventScroll: true }); const k = typing ? typing[1] : i.value.length; i.setSelectionRange(k, k); }      // drawn anew while somebody types
       if (cam && st.sheet !== 'scan') { cam.stop(); cam = null; } const eye = cam && !cam.over && page.querySelector('.cam'); if (eye && cam.video.parentNode !== eye) { eye.append(cam.video); cam.video.play()?.catch?.(() => {}); }
-      const c = page.querySelector('[data-map]'); if (c) preview(c, blank); const p = page.querySelector('.prev'); if (p) piece(p); const k = page.querySelector('.ko-stol'); if (k) { calm(OstojaDice.preview(k, st.look.dice, toss, (th, speed) => Snd?.dice(th, speed))); toss = false; } else if (threw) OstojaDice.preview(null); threw = !!k; Extras.clock({ el, row, page }); const sized = [st.look.text, hud.hidden].join(); if (anew || fresh || sized !== snugged) { snugged = sized; snug(); }
-      if (game && !closing && !asks && st.sheet === 'trade' && Trade.readResult()) write(hud, screenGame(), true);
+      const c = page.querySelector('[data-map]'); if (c && ready && !appearance) preview(c, blank); const p = page.querySelector('.prev'); if (p && ready) piece(p); const k = page.querySelector('.ko-stol'); if (k) { calm(OstojaDice.preview(k, st.look.dice, toss, (th, speed) => Snd?.dice(th, speed))); toss = false; } else if (threw) OstojaDice.preview(null); threw = !!k; Extras.clock({ el, row, page }); const sized = [st.look.text, hud.hidden].join(); if (anew || fresh || sized !== snugged) { snugged = sized; snug(); }
+      if (game && ready && !closing && !asks && st.sheet === 'trade' && Trade.readResult()) write(hud, screenGame(), true);
       Report.after(); Lesson.light([hud, page]);
     }
     let rang = {};      // who asks to come in right now, and since when the window shows it
@@ -1239,7 +1316,7 @@
     const answer = (id, yes) => { if (atDoor()?.id !== id || Date.now() - rang.at < 400) return nudge(); const { ban } = st; st.ban = false; st.told = [...st.told || [], id]; ask(client.let(id, yes, !yes && ban).then(r => { if (!r.ok) st.told = st.told.filter(x => x !== id); return r; })); };
     const setPath = (path, v) => { const k = path.split('.'), last = k.pop(), o = k.reduce((a, x) => a[x], st); o[last] = v === 'true' ? true : v === 'false' ? false : v !== '' && !isNaN(v) ? +v : v; };
     const DO = {
-      unroll(v) { const b = page.querySelector(`.zw[data-v="${v}"]`); if (b) root.OstojaScrolls.toggle(b, !Fx?.can(fx)); }, news() { st.aback = st.sheet === 'settings'; st.sheet = 'news'; draw(); }, ungreet() { st.greeted = false; }, greet() { if (!st.greeted) { st.greeted = true; return; } const n = [...(st.nick || '').trim()].slice(0, 16).join(''); if (n) { st.name = n; box0(() => keep.setItem(NAME, n)); } speak(st.lang); st.sheet = null; Lesson.begin(true); }, none() { nudge(); }, next() { if (dismiss()) run(); }, buildnotice: dismissBuild, linkby(v) { linkTo(v === 'near'); box0(() => keep.setItem(BY, v)); }, lookagain() { nearby.watch(false); }, goin(code) { ask(going.then(() => into().join(code, called_(), st.hue))); }, go(v) { hush(); if (v === 'online' && st.screen === 'menu') linkTo(!!nearby && box0(() => keep.getItem(BY)) === 'near'); st.from = st.screen; if (['menu', 'online', 'lobby'].includes(v)) st.host = false; if (['menu', 'rules'].includes(v) && !st.inside) turnSet(LAST); if (v === 'setup' && ['menu', 'saves'].includes(st.screen)) { st.host = false; turnSet(LAST); DO.seed(); st.medium = null; swapHue(0, st.hue); st.set.seats = st.set.seats.map(p => p.me || p.local ? p : { bot: p.bot ?? 2 }); } st.sheet = null; st.screen = v; }, back() { hush(); st.screen = 'game'; st.sheet = null; if (G().s.over) return ended(); run(); }, sheet(v) { if (v === 'trade' && swapping()) return fairday(); if (v === 'trade' && !canTrade() || v === 'tales' && (G()?.veil || G()?.air)) return refuse(Extras.why(v)); if (v === 'trade') { st.trade = undefined; holdOn(true); } if (G() && !['settings', 'pause', 'build', 'quit', 'stats', 'moves', 'points', 'harvest'].includes(v) && !G().opening && G().mode?.kind !== 'zlodziej') G().mode = null; if (v === 'build') G().port = null; if (st.sheet === 'offer') st.apart = v === 'trade' ? null : asked()?.id; st.sheet = v; if (v === 'trade') rise(); }, close() { const s = st.sheet; if (s === 'name' && st.after === 'toset') { st.after = null; return DO.toset(); } if (s === 'unlearn') return DO.relearn(); if (s && s === st.aboutEdit) { st.aboutEdit = null; st.sheet = 'about'; return; } if (s === 'about' && st.screen === 'lobby') { st.sheet = 'terms'; return; } if (s === 'market') G().left = G().s.rolls.length; if (s === 'offer' || s === 'discard' || s === 'cover' || s === 'hello') return nudge(); if (s === 'trade') holdOn(false); if (s === 'trade' && G() && G().turn !== me) { G().waited = G().s.nextOffer - 1; G().until = null; } if (s === 'name') { st.after = null; st.seatName = null; } if (s === 'victim') G().mode.at = null; st.sheet = null; if (G() && st.screen === 'game') run(); },
+      unroll(v) { const b = page.querySelector(`.zw[data-v="${v}"]`); if (b) root.OstojaScrolls.toggle(b, !Fx?.can(fx)); }, news() { st.aback = st.sheet === 'settings'; st.sheet = 'news'; draw(); }, ungreet() { st.greeted = false; }, greet() { if (!st.greeted) { st.greeted = true; return; } const n = [...(st.nick || '').trim()].slice(0, 16).join(''); if (n) { st.name = n; box0(() => keep.setItem(NAME, n)); } speak(st.lang); st.sheet = null; Lesson.begin(true); }, none() { nudge(); }, next() { if (dismiss()) run(); }, buildnotice: dismissBuild, linkby(v) { linkTo(v === 'near'); box0(() => keep.setItem(BY, v)); }, lookagain() { nearby.watch(false); }, goin(code) { ask(going.then(() => into().join(code, called_(), st.hue))); }, go(v) { hush(); if (v === 'online' && st.screen === 'menu') linkTo(!!nearby && box0(() => keep.getItem(BY)) === 'near'); st.from = st.screen; if (['menu', 'online', 'lobby'].includes(v)) st.host = false; if (['menu', 'rules'].includes(v) && !st.inside) turnSet(LAST); if (v === 'setup' && ['menu', 'saves'].includes(st.screen)) { st.host = false; turnSet(LAST); DO.seed(); st.medium = null; swapHue(0, st.hue); st.set.seats = st.set.seats.map(p => p.me || p.local ? p : { bot: p.bot ?? 2 }); } st.sheet = null; st.screen = v; }, back() { hush(); if (!G() && !restore()) return; st.screen = 'game'; st.sheet = null; if (G().s.over) return ended(); run(); }, sheet(v) { if (v === 'trade' && swapping()) return fairday(); if (v === 'trade' && !canTrade() || v === 'tales' && (G()?.veil || G()?.air)) return refuse(Extras.why(v)); if (v === 'trade') { st.trade = undefined; holdOn(true); } if (G() && !['settings', 'pause', 'build', 'quit', 'stats', 'moves', 'points', 'harvest'].includes(v) && !G().opening && G().mode?.kind !== 'zlodziej') G().mode = null; if (v === 'build') G().port = null; if (st.sheet === 'offer') st.apart = v === 'trade' ? null : asked()?.id; st.sheet = v; if (v === 'trade') rise(); }, close() { const s = st.sheet; if (s === 'name' && st.after === 'toset') { st.after = null; return DO.toset(); } if (s === 'unlearn') return DO.relearn(); if (s && s === st.aboutEdit) { st.aboutEdit = null; st.sheet = 'about'; return; } if (s === 'about' && st.screen === 'lobby') { st.sheet = 'terms'; return; } if (s === 'market') G().left = G().s.rolls.length; if (s === 'offer' || s === 'discard' || s === 'cover' || s === 'hello') return nudge(); if (s === 'trade') holdOn(false); if (s === 'trade' && G() && G().turn !== me) { G().waited = G().s.nextOffer - 1; G().until = null; } if (s === 'name') { st.after = null; st.seatName = null; } if (s === 'victim') G().mode.at = null; st.sheet = null; if (G() && st.screen === 'game') run(); },
       set(v) { const [p, x] = v.split('='); if (p === 'tab') return settingsTab(x); setPath(p, x); if (CHOICE[p]) settle(); if (p === 'set.costs' && x === 'wlasne') Costs.own(); if (p === 'set.scoring' && x === 'wlasne') Costs.values(); if (p === 'look.dice') { toss = true; box0(() => keep.setItem('ostoja.dice', x)); } if (p === 'look.time') show = 11; if (p === 'look.quality') { safe_(); easy = false; grade(x === 'ladna' ? 0 : 2); if (x === 'auto') box0(() => keep.removeItem(NICER)); st.finer = false; st.slower = ''; weigh(); } if (p === 'play.hints' && st.play.hints) Hints.reset(); if (['play.wait', 'play.list', 'play.notice'].includes(p) && G()) { G().cards = []; G().feed = []; } if (p === 'play.turns' && st.play.turns) buzz(); if (p === 'lang') speak(x); if (p === 'send') { box0(() => keep.setItem(SEND, st.send ? 'on' : 'off')); log?.flush?.(async () => {}); } }, size(v) { st.set.size = v; }, seed() { st.set.seed = 1 + Math.floor(Math.random() * 9999); },
       // the room of a game on this phone
       toroom() { hush(); st.host = false; st.sheet = null; widen(); st.screen = 'lobby'; }, add(spot) { st.adding = +spot; st.sheet = 'level'; }, level(i) { st.pick = +i; st.adding = null; st.sheet = 'level'; }, unseat(i) { unseat(+i); st.sheet = null; },
@@ -1272,8 +1349,23 @@
         const i = st.sheet === 'name' ? st.seatName : st.pick; swapHue(i, h); if (st.set.seats[i].me) likes(h); if (st.sheet === 'hue') st.sheet = null;
       },
       // the games that wait
-      load(key) { const x = games().find(x => x.key === key); if (!x) return; if (String(G()?.key) !== key) { clearTimeout(G()?.timer); persist(); lay(x); } DO.back(); }, unsave(key) { st.pick = key; st.sheet = 'unsave'; },
-      unsaved() { box0(() => keep.removeItem(st.pick)); stock = null; if (G() && String(G().key) === st.pick) { clearTimeout(G().timer); st.game = null; recall(); } persist(); st.sheet = null; if (st.screen === 'saves' && !games().length) st.screen = 'menu'; },
+      load(key) {
+        if (!games().some(x => x.key === key)) return;
+        if (String(G()?.key) !== key) {
+          let d;
+          try { d = readSave(key); } catch { return fault('bad'); }
+          if (!d) { if (!games().length) st.screen = 'menu'; return; }
+          clearTimeout(G()?.timer); persist(); lay({ key, d });
+        }
+        DO.back();
+      }, unsave(key) { st.pick = key; st.sheet = 'unsave'; },
+      unsaved() {
+        try { keep.removeItem(st.pick); } catch { return fault('bad'); }
+        stock = null;
+        if (G() && String(G().key) === st.pick) { clearTimeout(G().timer); st.game = null; recall(); }
+        persist(); st.sheet = null;
+        if (st.screen === 'saves' && !games().length) st.screen = 'menu';
+      },
       // the camera reads the code of a room: OSTOJA:ABCDEF, as qr() writes it
       scan() {
         st.cam = null; st.sheet = 'scan'; const s = cam = OstojaScan.scan({ state: w => safely(() => { if (cam !== s) return; st.cam = w; draw(); }), found: text => {
@@ -1336,11 +1428,12 @@
       waitTurn();
     }, { ...turnPassive, capture: true });
     for (const k of ['pointerdown', 'pointerup', 'wheel', 'keydown']) el.addEventListener(k, wakePort, { ...gone, capture: true, passive: true });
-    el.addEventListener('pointerdown', press, gone); el.addEventListener('touchstart', press, { ...gone, passive: true });
+    el.addEventListener('pointerdown', e => { clearTimeout(diceTimer); diceTimer = 0; press(e); }, gone); el.addEventListener('touchstart', press, { ...gone, passive: true });
     // the finger is up: a touch that scrolls cancels its pointer while it is still down, so there only the touch itself counts
     for (const k of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) root.addEventListener?.(k, e => {
       rowTouched(e, false);
       if (k !== 'pointercancel' || e.pointerType !== 'touch') lifted();
+      if (st.screen === 'game' && V && !box.hidden) checkDiceWarm();
     }, gone);
     root.addEventListener?.('blur', () => { resetTurn(); lifted(); }, gone);
     // A window that is closed goes in the very next frame; what the game then does (it goes on, everything is drawn anew) follows right after it
@@ -1350,10 +1443,10 @@
     el.addEventListener('change', e => { if (['look.text', 'set.more'].includes(e.target.dataset?.range)) draw(); if (e.target.classList?.contains('rfile')) void Report.picked(e.target.files[0]); }, gone);      // the finger let go: what is measured (the outlines beside the words) follows the new size
     el.addEventListener('input', e => { if (e.target.dataset.range) { const v = +e.target.value, bar = e.target.parentNode, t = bar.parentNode?.querySelector?.('.sv'); setPath(e.target.dataset.range, v); settle(); bar.style.setProperty('--v', way(v, +e.target.min)); if (t) t.textContent = amount(e.target.dataset.range, v); if (e.target.dataset.range === 'look.text') { el.style.setProperty('--ts', SIZES[v]); e.target.setAttribute?.('aria-valuetext', amount('look.text', v)); } Snd?.update(); const own = { 'sound.ui': 'tap', 'sound.fx': 'hammer' }[e.target.dataset.range]; if (own) Snd?.fx(own); } if (e.target.classList.contains('rtx')) Report.typed(e.target); if (e.target.classList.contains('nick')) st.nick = e.target.value; if (e.target.classList.contains('code')) { const was = st.code.length; st.code = e.target.value = [...e.target.value.toUpperCase()].filter(c => OstojaRoom.LETTERS.includes(c)).slice(0, LENGTH).join(''); if ((was === LENGTH) !== (st.code.length === LENGTH)) draw(); } }, gone);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && ['nick', 'code'].includes(e.target.className)) safely(() => { if (e.target.className === 'nick') st.sheet === 'hello' ? DO.greet() : DO.named(); else if (st.code.length === LENGTH && !seeking()) DO.enter(); draw(); }); if (e.key === 'Escape') safely(() => { if (Lesson.on()) DO[st.sheet === 'unlearn' ? 'relearn' : 'unlearn'](); else if (Extras.closemoveharvest()) e.preventDefault?.(); else if (Report.back() || Crib.back()); else if (st.sheet) DO.close(); else if (message()) DO.next(); else if (G()?.mode && !G().opening) DO.stop(); draw(); }); }, gone);
-    root.addEventListener?.('resize', () => { fit(); snug(); centreTurn(); const map = page.querySelector('[data-map]'); if (map) preview(map, made.k !== chosenIsle()); }, gone);
-    root.document?.addEventListener?.('visibilitychange', () => { Snd?.rest(root.document.hidden); if (root.document.hidden) { resetTurn(); meter?.rest(); safe_(); } else { daring(); centreTurn(); } timing(); persist(); Extras.awake(); if (root.document.hidden) lifted(); else client?.wake(); }, gone); root.addEventListener?.('online', () => { client?.wake(); mail(); }, gone);
-    const end = () => { resetTurn(); safe_(); if (small) small.width = small.height = 0; clearInterval(pulse); cam?.stop(); cam = null; Extras.end(); clearPortTimer(); off.abort(); leaving = true; Object.values(clients).forEach(c => c.close()); nearby?.watch(false); [tick, film, post].forEach(clearInterval); clearTimeout(lift); clearTimeout(unflash); clearTimeout(st.game?.timer); clearTimeout(bell); noticeMotion?.cancel(); dice?.stop(); Fx?.stop(fx); Snd?.end(); st.game = null; el.querySelectorAll('canvas').forEach(c => { c.width = 0; }); el.innerHTML = ''; };      // gives the memory back
-    const app = { st, DO, clock: clockNow, beep: () => Snd?.fx('tap'), end, begin, aim, draw, near, get V() { return V; }, free, tap, play, run, back: () => Extras.closemoveharvest() || Report.back() || Crib.back() }; safely(() => { recall(); if (at !== 'menu') st.screen = at; demo?.(app); if (hello) st.sheet = 'hello'; else if (greet && at === 'menu' && Lesson.open()) Lesson.begin(true); draw(); }); app.after?.(); mail(); if (!quiet() && !easy) setTimeout(() => { if (!gone.signal.aborted) { root.OstojaView?.warm?.(); if (!root.OstojaView?.light) root.OstojaDice?.warm?.(st.look.dice, fx); } }, 1200).unref?.(); return app;      // the dice get ready while nobody waits for them
+    root.addEventListener?.('resize', () => { fit(); snug(); centreTurn(); const map = page.querySelector('[data-map]'); if (map) draw(); }, gone);
+    root.document?.addEventListener?.('visibilitychange', () => { Snd?.rest(root.document.hidden); if (root.document.hidden) { if (artJob && !artJob.ready) stopArt(); V?.pause?.(); resetTurn(); meter?.rest(); safe_(); } else { daring(); centreTurn(); draw(); } timing(); persist(); Extras.awake(); if (root.document.hidden) lifted(); else client?.wake(); }, gone); root.addEventListener?.('online', () => { client?.wake(); mail(); }, gone);
+    const end = () => { stopArt(); clearTimeout(diceTimer); resetTurn(); safe_(); if (small) small.width = small.height = 0; clearInterval(pulse); cam?.stop(); cam = null; Extras.end(); clearPortTimer(); off.abort(); leaving = true; Object.values(clients).forEach(c => c.close()); nearby?.watch(false); [tick, film, post].forEach(clearInterval); clearTimeout(lift); clearTimeout(unflash); clearTimeout(st.game?.timer); clearTimeout(bell); noticeMotion?.cancel(); dice?.stop(); Fx?.stop(fx); Snd?.end(); st.game = null; el.querySelectorAll('canvas').forEach(c => { c.width = 0; }); el.innerHTML = ''; };      // gives the memory back
+    const app = { st, DO, clock: clockNow, beep: () => Snd?.fx('tap'), end, begin, aim, draw, near, get V() { return V; }, free, tap, play, run, back: () => Extras.closemoveharvest() || Report.back() || Crib.back() }; safely(() => { recall(); if (at === 'game') restore(); if (at !== 'menu') st.screen = at; demo?.(app); if (hello) st.sheet = 'hello'; else if (greet && at === 'menu' && Lesson.open()) Lesson.begin(true); draw(); }); app.after?.(); mail(); return app;
   }
   root.OstojaApp = { mount, picture, seaAt, qrOf, LEVELS };
 })(globalThis);
