@@ -30,6 +30,6 @@
   function harvest(map, roll, players, g = graph(map)) { const got = Array.from({ length: players }, () => ({})); for (const h of map.houses) for (const c of g.corners.get(cornerId(h, h.c)).cells) if (c.n === roll && c.t !== 'pust') got[h.team][c.t] = (got[h.team][c.t] || 0) + (h.kind === 'miasto' ? 2 : 1); return got; }
   const harbours = (map, team) => { const { house } = owners(map); return map.ports.filter(p => ENDS[p.e].some(i => house.get(cornerId(p, i))?.team === team)); };
   const rate = (map, team, good) => Math.min(4, ...harbours(map, team).filter(p => !p.good || p.good === good).map(p => p.rate));      // the bank takes 4, harbours 3 or 2
-  const points = (map, team, worth = POINTS) => map.houses.filter(h => h.team === team).reduce((s, h) => s + worth[h.kind], 0);      // worth: OstojaRules.worth(s), a game may have values of its own
+  const points = (map, team, worth = POINTS) => map.houses.filter(h => h.team === team).reduce((s, h) => s + worth[h.kind], 0) + (worth.port ? worth.port * harbours(map, team).length : 0);      // worth: OstojaRules.worth(s), a game may have values of its own
   root.OstojaMoves = { GOODS, COST, COSTS, POINTS, ENDS, graph, places, build, missing, canPay, pay, harvest, harbours, rate, points, cornerId, edgeId, at };
 })(globalThis);

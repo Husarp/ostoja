@@ -1,7 +1,7 @@
 // "Send a report" in the settings: the window, the waiting box, and the way to the server (AppRelay src/ostoja-feedback.js).
 // A report goes only when the player taps Send. It waits on the phone until the server has it; this phone is known to the server only by a random number.
 (root => {
-  const API = '/v1/ostoja/', BOX = 'ostoja.outbox', SENT = 'ostoja.reports', PHONE = 'ostoja.phone', DRAFT = 'ostoja.draft', POLICY = 'ostoja.report-policy', DAY = 86_400_000, MAX = 1000, WIDE = 720, BYTES = 200 * 1024, ASK = DAY / 2;
+  const API = '/v1/ostoja/', BOX = 'ostoja.outbox', SENT = 'ostoja.reports', PHONE = 'ostoja.phone', DRAFT = 'ostoja.draft', SEEN = 'ostoja.device', POLICY = 'ostoja.report-policy', DAY = 86_400_000, MAX = 1000, WIDE = 720, BYTES = 200 * 1024, ASK = DAY / 2;
   const DEFAULT_POLICY = { dailyLimit: 5, cooldownMs: 60_000, blocked: false }, POLICY_MAX_AGE = 30_000, POLICY_RETRY = 5_000, RELEASE_BONUS = 2;
   const bonusExpired = (policy, at) => policy.releaseBonusUntil != null && policy.releaseBonusUntil <= at;
   const knownPolicy = p => p && typeof p.blocked === 'boolean'
@@ -33,8 +33,12 @@
     const box = f => { try { return f(); } catch { return undefined; } }, read = (k, or) => { const v = box(() => JSON.parse(keep.getItem(k))); return Array.isArray(v) ? v : or; }, write = (k, v) => { try { keep.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
     const hex = n => [...(root.crypto?.getRandomValues?.(new Uint8Array(n)) || Array.from({ length: n }, () => Math.random() * 256 | 0))].map(x => x.toString(16).padStart(2, '0')).join('');
     const phone = () => { let p = box(() => keep.getItem(PHONE)); if (!/^[0-9a-f]{24}$/.test(p || '')) { p = hex(12); box(() => keep.setItem(PHONE, p)); } return p; };
-    let model = '', sending, asked = 0, checking, checked = -Infinity, cache = box(() => JSON.parse(keep.getItem(POLICY))); const blank = () => ({ kind: '', place: '', text: '', pic: '', note: '', pop: '', open: '', was: {} });
+    let model = '', asking, telling, sending, asked = 0, checking, checked = -Infinity, cache = box(() => JSON.parse(keep.getItem(POLICY))); const blank = () => ({ kind: '', place: '', text: '', pic: '', note: '', pop: '', open: '', was: {} });
     const rep = () => st.rep ??= { ...blank(), text: box(() => keep.getItem(DRAFT))?.slice(0, MAX) || '' };
+
+    // The model: a WebView calls every phone "K", so the shell is asked first (web/start.js), then the browser.
+    const real = m => typeof m === 'string' && m.trim() !== 'K' ? m.trim().slice(0, 60) : '';
+    const named = () => asking ??= (async () => { model = real(await box(() => c.model?.())?.catch?.(() => '')) || real((await root.navigator?.userAgentData?.getHighEntropyValues?.(['model']))?.model); })().catch(() => {});
 
     // ---- what goes along
     const clearDice = () => !!root.OstojaDice?.LOOKS?.find(l => l.id === st.look.dice)?.clear, plain = () => st.look.quality === 'lekka' || st.look.quality === 'auto' && root.OstojaView?.simple !== false;
@@ -126,8 +130,16 @@ ${r.pic ? `<div class="picq"><img src="${r.pic}" alt="${say('pic.mine')}">${B('o
       if (res?.status === 503 && res.body?.error === 'full') return 'full';
       return 'network';
     }
+    // Which phone this is and what its player is called: with an online room and with a report, at most twice a day unless the name or the version is another. Nobody waits for it, and nothing is said when it fails.
+    const seen = () => telling ??= (async () => {
+      if (!server) return; await named();
+      const one = { phone: phone(), model: model || device().model, name: String(st.name || ''), version: String(st.version) }, was = box(() => JSON.parse(keep.getItem(SEEN))), ago = now() - was?.at;
+      if (ago >= 0 && ago < ASK && was.name === one.name && was.version === one.version) return;
+      if ((await call('device', one)).ok) write(SEEN, { at: now(), name: one.name, version: one.version });
+    })().catch(() => {}).then(() => { telling = null; });
     // The oldest first. Only the local outbox can be retried in the background.
     async function drain() {
+      let got = false; try {
       for (let l; (l = read(BOX, [])).length;) {
         const { id } = l[0], said = await deliver(l[0]);
         if (said === 'full' || said === 'network') return said;
@@ -135,9 +147,10 @@ ${r.pic ? `<div class="picq"><img src="${r.pic}" alt="${say('pic.mine')}">${B('o
         if (said !== 'ok') {
           const sent = read(SENT, []), kept = sent.filter(x => x.id !== id);
           if (kept.length !== sent.length) write(SENT, kept);
-        }
+        } else got = true;
       }
       return 'ok';
+      } finally { if (got) c.arrived?.(); }      // one word for all that waited
     }
     async function flush() {
       if (!sending && !read(BOX, []).length) return 'ok';
@@ -176,7 +189,7 @@ ${r.pic ? `<div class="picq"><img src="${r.pic}" alt="${say('pic.mine')}">${B('o
         if (reason) return no(reason);
         const one = { id: `${now().toString(36)}-${hex(4)}`, phone: id, kind, place, text: t, version: String(st.version), info: about(), picture: pic.split(',')[1] || '' };
         if (!write(BOX, read(BOX, []))) return no('space');
-        r.note = '';
+        r.note = ''; void seen();
         const prior = await flush(), said = prior === 'ok' ? await deliver(one) : prior;
         if (said === 'blocked' || said === 'bad') return no(said);
         const attempt = { one, text, pic };
@@ -186,11 +199,11 @@ ${r.pic ? `<div class="picq"><img src="${r.pic}" alt="${say('pic.mine')}">${B('o
       } finally { r.going = false; }
     }
     // In the settings, under "App": the way in, and what became of the last ones
-    const entry = () => server ? `<div class="blk rin">${B('on', 'report', say('title'))}${read(SENT, []).filter(x => x.answer !== undefined).slice(-2).reverse().map(x => `<small class="sm">“${esc(x.text)}${x.text.length >= 40 ? '…' : ''}” ${x.answer ? say('fixed', { v: esc(x.answer) }) : say('done')}</small>`).join('')}</div>` : '';
+    const entry = () => server ? `<div class="blk rin">${B('on', 'report', say('title'))}${read(SENT, []).filter(x => x.answer !== undefined).slice(-2).reverse().map(x => `<small class="sm">“${esc(x.text)}${x.text.length >= 40 ? '…' : ''}” ${x.answer ? say('fixed', { v: esc(x.answer) }) : say('done')}</small>`).join('')}<small class="sm">${say('device')}</small></div>` : '';
 
     const first = () => root.OstojaDice?.LOOKS?.find(l => !l.clear)?.id;
     const actions = {
-      report() { rep(); st.sheet = 'report'; root.navigator?.userAgentData?.getHighEntropyValues?.(['model']).then(x => { model = x.model || ''; }, () => {}); if (server) void refreshPolicy(phone()); mail(); },
+      report() { rep(); st.sheet = 'report'; void named(); if (server) void refreshPolicy(phone()); mail(); },
       rpop(v) { const r = rep(); r.pending = null; r.pop = v; r.note = ''; if (v === 'place') r.open = r.place.split('.')[0]; }, ropen(g) { const r = rep(); r.open = r.open === g ? '' : g; }, rplace(v) { const r = rep(); r.place = r.place === v ? '' : v; r.pop = ''; },
       rkind(k) { const r = rep(); r.kind = k; r.ask = { fields: !plain(), dice: clearDice() }; r.pop = k === 'lag' && (r.ask.fields || r.ask.dice) ? 'lag' : ''; },
       rplain() { const r = rep(); if (plain()) c.set(`look.quality=${r.was.quality || 'auto'}`); else { r.was.quality = st.look.quality; c.set('look.quality=lekka'); } }, rdice() { const r = rep(); if (clearDice()) { r.was.dice = st.look.dice; c.set(`look.dice=${first()}`); } else if (r.was.dice) c.set(`look.dice=${r.was.dice}`); },
@@ -205,7 +218,7 @@ ${r.pic ? `<div class="picq"><img src="${r.pic}" alt="${say('pic.mine')}">${B('o
     };
     // Back: first the small window, then the report itself; false = nothing of ours is open
     const back = () => { if (st.sheet !== 'report') return false; const r = rep(); if (r.pop === 'sent') actions.rend(); else if (r.pop) actions.rpop(''); else st.sheet = 'settings'; return true; };
-    return { sheets: { report }, actions, entry, after, typed, picked, mail, back, about, flush, answers };
+    return { sheets: { report }, actions, entry, after, typed, picked, mail, seen, back, about, flush, answers };
   };
   Object.assign(root.OstojaReport, { device, shrink, KINDS, PLACES });
 })(globalThis);

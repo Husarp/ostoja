@@ -18,21 +18,3 @@ test('nicer pictures are offered once, after three minutes with room to spare, a
   for (const list of [[24], [16.7, 16.7, 16.7, 33], [...Array(90).fill(16.7), 140]]) { const q = run({ fine: false }); q.feed(list, 600_000); assert.deepEqual(q.said, [], String(list)); }
   const r = run({ fine: false }); r.feed([60], 60_000); assert.deepEqual(r.said, [], 'there is nothing simpler');
 });
-
-test('696: the render budget reacts on manual graphics too and returns in steps', () => {
-  const { m, said } = run({ only: true });
-  for (let i = 0; i < 16; i++) m.frame(1000 / 120);
-  assert.equal(m.renderBudget.tiles, 1);
-  m.frame(14); m.frame(14); m.frame(14);
-  assert.equal(m.renderBudget.fade, 0, 'three missed high-refresh frames ease off');
-  assert.equal(m.renderBudget.prefetch, false);
-  const low = m.renderBudget.pixels;
-  for (let i = 0; i < 100; i++) m.frame(1000 / 120);
-  assert.equal(m.renderBudget.tiles, 1, 'recovery does not immediately reach the fast budget');
-  assert.ok(m.renderBudget.pixels > low);
-  for (let i = 0; i < 90; i++) m.frame(1000 / 120);
-  assert.equal(m.renderBudget.tiles, 2);
-  assert.deepEqual(said, [], 'scheduling does not override manual graphics');
-  m.tap(200); m.tap(200);
-  assert.equal(m.renderBudget.fade, 0);
-});

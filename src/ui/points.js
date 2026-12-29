@@ -7,7 +7,7 @@
     // What the points come from: [picture, word, how many, points]. Awards and cards only in a game that has them.
     const from = () => {
       const s = G().s, p = me(), w = R.worth(s), mine = k => s.map.houses.filter(h => h.team === p && h.kind === k).length, v = mine('wies'), t = mine('miasto'), k = s.tales?.[p]?.kronika || 0;
-      return [[dom(p), 'villages', v, v * w.wies], [`<i class="nar p-miasto-${c.T[p]}"></i>`, 'towns', t, t * w.miasto],
+      return [[dom(p), 'villages', v, v * w.wies], [`<i class="nar p-miasto-${c.T[p]}"></i>`, 'towns', t, t * w.miasto], ...w.port ? [['<img class="haven" src="a/szyldy-port.webp" alt="">', 'port', c.M.harbours(s.map, p).length, c.M.harbours(s.map, p).length * w.port]] : [],
         ...s.awards ? ['droga', 'porty', ...R.on(s, 'knights') ? ['rycerze'] : []].map(a => [pic(`aw-a-${a}`), a, 1, s.awards[a] === p ? w[a] : 0]) : [], ...s.tales ? [['<i class="nar p-tb-lupek"></i>', 'cards', k, k * w.kronika]] : []];
     };
     // Diamonds alternate between staggered rows. Long tracks divide the pairs into balanced bands. Group diamonds for large goals. The crown always represents the final point.

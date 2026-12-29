@@ -50,7 +50,7 @@ function roll(layer, { dice: val, corner, speed = 1, thief = '', skin = last, he
     if (!pictures && gl.isReady(look.id)) try { take(gl.open({ W, H, box, k, under: ground(behind, W, H, box) })); } catch (e) { root.ostojaLog?.report('dice', e); brush = null; } if (!brush) await plain(); if (!live) return;
     let pics = []; img.then(l => { pics = l; }); const paint = (s, still) => {      // the 3D may break in the middle of a throw: the same throw goes on with the pictures
       if (brush.lost?.()) { brush.end(); take(flat.open({ box, look, sharp: k, img: pics })); }
-      try { brush.draw(s, still); } catch (e) { if (!brush.lost) throw e; root.ostojaLog?.report('dice', e); brush.end(); take(flat.open({ box, look, sharp: k, img: pics })); brush.draw(s); }
+      try { brush.draw(s, still); } catch (e) { if (!brush.lost) throw e; if (!brush.lost()) root.ostojaLog?.report('dice', e); brush.end(); take(flat.open({ box, look, sharp: k, img: pics })); brush.draw(s); }
     };
     cv.style.opacity = 0; paint(fly(0)); await new Promise(ok => requestAnimationFrame(ok)); if (!live) return;      // the first picture costs the most: the throw begins after it
     heard?.(th, speed); await tick(frames / 60 * 950, t => { cv.style.opacity = Math.min(1, t * 12); paint(fly(t)); });

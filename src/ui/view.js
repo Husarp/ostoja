@@ -1,5 +1,5 @@
 // The board on the phone: drag, zoom, tap. The island lies in perspective. It is drawn once per map into one picture and that picture is moved and stretched;
-// for closer zooms sharper pieces of it are laid on top. Where the browser can, a Worker draws all that (src/ui/easel.js), and falls back to the main thread if needed. Detail waits for the view to stand still. The player moves the view. A construction visit is the one automatic move.
+// for closer zooms sharper pieces of it are laid on top. Where the browser can, a Worker draws all that (src/ui/easel.js), and falls back to the main thread if needed. Without it, detail waits for the view to stand still. The player moves the view. A construction visit is the one automatic move.
 // Every point goes through the same lens as the picture, forwards (pos, along) and back (tap). Signs above it keep their size.
 // All drawing comes in steps (OstojaBoard.drawing), a few milliseconds at a time, so the screen answers in between; what is on the screen stays until the new picture is complete.
 (root => {
@@ -7,7 +7,7 @@
   const tone = L => OstojaScene.tone(L);
   const dusk = hour => { const L = OstojaScene.light(hour); return { tint: `rgb(${tone(L)})`, lamps: OstojaScene.lamps(L) }; };      // the same as css, and how bright the windows are
   // the sky's own size (it is stretched to the screen): all of it, so that it reaches past the screen wherever the island is moved to, and the middle part one sees with the whole island; the height of its hills, of the water under them. A sharp piece in canvas pixels a side (drawn here: small, so one piece never holds a finger up for long; by the Worker), how many pixels of them are kept, and how many at most the close-up pieces have, which stay for the whole island
-  const SW = 1400, CORE = 800, HZ = 260, SHORE = CORE + 28, DEEP = 240, TILE = 512, FLOOR = 8.5e6, SETTLE = 150, QUIET = 1100;
+  const SW = 1400, CORE = 800, HZ = 260, SHORE = CORE + 28, DEEP = 240, TILE = 512, KEPT = 14e6, FLOOR = 8.5e6, RIM = .3, FADE = 220;
   const zero = (...list) => { for (const c of list) c.width = c.height = 0; };      // a canvas that is done gives its memory back at once
   const sized = (w, h, c = document.createElement('canvas')) => { c.width = Math.round(w); c.height = Math.round(h); return c; };
   // ---- work in turns. soon(f): after whatever the screen has waiting
@@ -28,8 +28,6 @@
   // ---- how much this phone can take. 'ladna': as fine as it goes; 'lekka': coarser pieces, the plain picture longer, clouds more seldom, dice from pictures, and simple pictures of the fields (simple/, made by tools/simple_parts.py) at every zoom.
   // 'auto': what the app says (tired): 0 as fine as it goes, 1 all of the second but the simple fields, 2 all of it. meter (src/ui/meter.js) hears how long the frames take while something moves
   let quality = 'auto', tired = 0, meter = null; const views = new Set(), light = () => quality === 'lekka' || quality === 'auto' && tired > 0, simple = () => quality === 'lekka' || quality === 'auto' && tired > 1;
-  const DEFAULT_RENDER_BUDGET = { tiles: 1, fade: 160, prefetch: true, pixels: 28e6 };
-  const renderBudget = () => meter?.renderBudget ?? DEFAULT_RENDER_BUDGET;
   function fine(how, was = 0, m = null) { const before = [light(), simple()].join(); quality = how; tired = +was; meter = m; if ([light(), simple()].join() !== before) for (const f of views) f(); }
   const desk = () => root.OstojaEasel.open(), ask = (kind, o) => desk().ready && desk().ask(kind, o);      // the way to the Worker; ask: false without one
   const able = f => desk().waiting ? desk().when(f) : f();      // f once it is known whether there is one: while it only starts, nothing big is painted here
@@ -136,7 +134,7 @@
     };
     able(go);
   }
-  function create(box, art, { tap, safe, near, signal }) {      // near(): the usual close-up zoom; used when detail is needed
+  function create(box, art, { tap, safe, near, signal }) {      // near(): the usual close-up zoom; its sharp pieces are drawn ahead
     box.innerHTML = '<div class="v-far"></div><div class="v-sky"><canvas></canvas><div class="v-discs"><canvas></canvas><canvas></canvas></div><canvas></canvas></div><canvas class="v-glint"></canvas><div class="v-world"></div><div class="v-tint"></div><div class="v-haze"></div><div class="v-top"></div>';
     let [shore, sky, glint, world, tint, haze, top] = box.children, [heaven, discs, front] = sky.children; let [sun, moon] = discs.children; const lights = document.createElement('canvas'), under = document.createElement('div'), sharp = document.createElement('div'), lit = document.createElement('div'), tiles = new Map(), at = new Map(), V = { x: 0, y: 0, z: 1, W: 150 };
     lights.className = 'v-lights'; under.className = 'v-under'; sharp.className = 'v-sharp'; lit.className = 'v-lit'; shore.style.cssText = `width:${SW}px;height:${330 * SHORE / 1536}px;background-size:${SHORE * 2}px 100%;background-position:${(SW - SHORE) / 2}px 0`;      // the shore's mirror image lies in the picture twice, the second time turned round, as beside the shore in the sky
@@ -149,7 +147,7 @@
     const lay = (x, y) => [F.ox + x * V.W, F.oy + y * V.W], bent = (x, y) => L.to(...lay(x, y));      // field widths -> the flat picture -> the bent one
     // ---- the picture
     const ready = worker(soon, 28), P = root.OstojaPlacing?.board({      // pieces on their way to the board (src/ui/placing.js); until one has arrived, the picture is drawn without it
-      world, draw: (o, view, pics) => OstojaBoard.draw(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), drawing: (o, view, pics) => OstojaBoard.drawing(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), prepare: steps => steps ? ready.run('piece', steps, () => {}) : ready.stop(), away, drop: id => drop(id), done: () => { if (paused) { clearBig(); tileMemory(); } else later(0); }, hold: o => !!trip && trip.line.includes(o) && trip.there !== o, over: o => seenOff(o),
+      world, draw: (o, view, pics) => OstojaBoard.draw(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), drawing: (o, view, pics) => OstojaBoard.drawing(o, V.W, F.ox, F.oy, F.w, F.h, pics, view), prepare: steps => steps ? ready.run('piece', steps, () => {}) : ready.stop(), away, drop: id => drop(id), done: () => { if (paused) clearBig(); else later(0); }, hold: o => !!trip && trip.line.includes(o) && trip.there !== o, over: o => seenOff(o),
       now: () => { const S = trip?.line.length ? level(trip.z) : shown, big = S * V.W > 360; return { spec, F, L, W: V.W, s0, S, land, lights, tiles, art: whole(), pics: dressed(spec, big ? closer(art) : S ? art : whole()) }; },
     });
     function away(list, done) {
@@ -225,7 +223,7 @@
       if (!full && P && changed(painted, want).length) {
         const added = only(want, painted);
         if (added.length && P.play(added, only(painted, want), speed)) {
-          stopDetail();
+          if (!desk().ready) stopDetail();
           call(speed?.visit, added); watch();
           for (const [id, c] of [...tiles]) if (c.stale) drop(id);
           painted = want;
@@ -249,7 +247,7 @@
       }
       const pieces = changed(painted, want);
       if (pieces.length) {
-        stopDetail();
+        yields();
         const rects = around(pieces), o = { want: bare(want), W: V.W, F, s: s0, rects, first: true };
         return work.run('patch', OstojaEasel.patches(o.want, V.W, F, dressed(o.want, art), s0, rects), made => mend(rects, Object.values(made), want), want, ask('patches', o), go);
       }
@@ -258,194 +256,70 @@
     let lastSigns = null;
     const putSigns = html => { if (html !== lastSigns) { lastSigns = html; top.innerHTML = html; sizes(); } };
     const stale = () => [...tiles.values()].some(c => c.stale), release = () => { if (held !== null && work.job?.kind !== 'patch' && !stale()) { putSigns(held); held = null; } };
-    // ---- sharpen the settled viewport, then at most one neighboring block after quiet
+    // ---- sharper pieces for closer zooms, one at a time. Here they are drawn only while the view stands still; the Worker draws them under a moving finger too, and in quiet moments those around the screen and, from far, those of the usual close-up zoom
     let shown = 0;      // the sharpness of the pieces on the screen now, 0: the whole picture is enough
     const base = () => { const s = (near?.() ?? 126 / V.W) * dpr() * scale, w = s * V.W; return Math.min(w > 360 && w < 424 ? 360 / V.W : s, Math.sqrt(FLOOR / (F.w * F.h))); }, level = (z = V.z) => { const need = z * dpr() * scale; if (!F || need <= s0 * (light() ? 1.05 : 1.3)) return 0; let s = base(); while (s < need * .85) s *= 1.3; return Math.min(s, 800 / V.W); };      // canvas pixels for one picture pixel, in few steps; the first one is for a close-up
     function seen(S, v = V, rim = 0, any = false) {      // the pieces of this sharpness that are on the screen (rim: and so many screens around it), the middle first (any: in no order, for every frame of a moving island)
-      const [bw, bh] = size(), t = TILE / S, m = V.W * .9, B = F.box, mx = (bw / 2 - v.x) / v.z, my = (bh / 2 - v.y) / v.z, r = rim * t, x0 = Math.max(0, -v.x / v.z - r, B[0] - m), x1 = Math.min(F.w, (bw - v.x) / v.z + r, B[2] + m), y0 = Math.max(0, -v.y / v.z - r, B[1] - m), y1 = Math.min(F.h, (bh - v.y) / v.z + r, B[3] + m), out = [], name = `${S.toFixed(3)} `;
+      const [bw, bh] = size(), t = TILE / S, m = V.W * .9, B = F.box, mx = (bw / 2 - v.x) / v.z, my = (bh / 2 - v.y) / v.z, r = rim * Math.max(bw, bh) / v.z, x0 = Math.max(0, -v.x / v.z - r, B[0] - m), x1 = Math.min(F.w, (bw - v.x) / v.z + r, B[2] + m), y0 = Math.max(0, -v.y / v.z - r, B[1] - m), y1 = Math.min(F.h, (bh - v.y) / v.z + r, B[3] + m), out = [], name = `${S.toFixed(3)} `;
       for (let j = Math.floor(y0 / t); j * t < y1; j++) for (let i = Math.floor(x0 / t); i * t < x1; i++) out.push({ id: `${name}${i} ${j}`, S, x: i * t, y: j * t, t, d: any ? 0 : Math.hypot((i + .5) * t - mx, (j + .5) * t - my) });
       return any ? out : out.sort((a, b) => a.d - b.d);
     }
     // what lies lower makes room for the pieces above it: two half-clear shallows on top of each other would be darker
     const cut = (e, l) => { const d = l.length ? `path(evenodd,"M0 0H${F.w}V${F.h}H0Z${l.map(({ at: [x, y], side }) => `M${x} ${y}h${side}v${side}h${-side}Z`).join('')}")` : ''; if (e.cut !== d) e.style.clipPath = e.cut = d; };
-    const hole = () => { const l = overview ? [] : [...tiles.values()].filter(firm); cut(land, land.style.visibility ? [] : l); cut(under, l.some(c => c.low) ? l.filter(c => !c.low) : []); };
-    const firm = c => c.on && performance.now() >= c.fadeUntil;
-    let fading = 0;
-    function put(c, on, fade) {
-      if (c.on === on) return;
-      c.fresh = false; c.on = on; c.fadeUntil = fade ? performance.now() + fade : 0;
-      c.style.display = on ? '' : 'none';
-      c.style.animation = fade ? `v-in ${fade}ms linear both` : 'none';
+    const hole = () => { const l = [...tiles.values()].filter(firm); cut(land, land.style.visibility ? [] : l); cut(under, l.some(c => c.low) ? l.filter(c => !c.low) : []); };
+    // From the plain picture to the detailed pieces and back the change is soft: a new piece comes in slowly, and all of them when another sharpness is shown. Until a piece is all there, what lies under it is not cut away
+    const firm = c => c.on && performance.now() - c.since >= FADE; let showed = 0, fading = 0;
+    // What was drawn out of sight costs its first frame on the screen much more than the next ones, and a pinch would need five such pieces and the whole picture at once: so each is handed over in a quiet moment, one a frame, far too faint to be seen
+    let handing = null; const handed = () => { const c = handing; if (!c) return; handing = null; c.style.opacity = ''; if (c === land) { c.style.visibility = 'hidden'; return; } c.style.transform = c.place; if (!c.on) c.style.display = 'none'; };
+    function hand() {
+      const next = root.requestAnimationFrame; if (!next || handing || at.size || goal || root.document.hidden || signal?.aborted) return; const c = land?.unknown && land.style.visibility ? land : [...tiles.values()].find(c => c.unknown && !c.on); if (!c) return;
+      handing = c; c.style.opacity = '.004'; if (c === land) c.style.visibility = ''; else { const [bw, bh] = size(); c.place = c.style.transform; c.style.transform = `translate(${(bw / 2 - V.x) / V.z}px,${(bh / 2 - V.y) / V.z}px) scale(${8 / c.width / V.z})`; c.style.display = ''; }      // a piece may lie outside the screen: as a speck in the middle of it
+      next(() => next(() => { if (handing === c) { c.unknown = false; handed(); } hand(); }));
     }
-    function cover() {
-      if (!land || !size()[0] || overview) return;
-      const S = level(), list = S ? seen(S, V, 0, true) : [];
-      const on = new Set(list.map(k => k.id).filter(id => tiles.has(id))), { fade } = renderBudget();
-      shown = on.size ? S : 0;
-      const now = performance.now();
-      let fadeUntil = 0;
-      for (const [id, c] of tiles) {
-        const show = on.has(id);
-        put(c, show, c.fresh && show ? fade : 0);
-        if (show) { c.usedAt = now; fadeUntil = Math.max(fadeUntil, c.fadeUntil); }
-      }
-      const full = list.length && list.every(k => tiles.has(k.id) && firm(tiles.get(k.id)));
-      land.style.visibility = full ? 'hidden' : '';
-      hole();
-      clearTimeout(fading);
-      const left = fadeUntil - performance.now();
-      if (left > 0) { fading = setTimeout(cover, left + 1); fading.unref?.(); }
-      return fadeUntil;
+    function put(c, on, soft) {
+      if (handing === c) { if (!on) return; handed(); } if (on) c.unknown = false;
+      if (!c.on === !on) { if (!on && !c.style.display && performance.now() - c.since >= FADE) c.style.display = 'none'; return; } c.on = on; c.since = soft ? performance.now() : -1e9; if (on) c.style.display = ''; else if (!soft) c.style.display = 'none';
+      c.style.animation = soft ? `${on ? 'v-in' : 'v-out'} ${FADE}ms linear both` : 'none'; if (soft) { clearTimeout(fading); fading = setTimeout(cover, FADE + 20); fading.unref?.(); }
     }
-    function drop(id) {
+    function cover() {      // The close-up pieces lie under all others as soon as they fill the screen, so nothing gets soft when the island is moved or made smaller. Of the other sharpnesses at hand the one that fills most of the screen is shown, and only what lies on the screen; under a full set of its pieces the soft picture would only shine out around their edges
+      if (!land || !size()[0]) return; if (handing === land) handed(); const S = level(), on = new Set(); let best = 0, full = false; shown = 0;      // size(): under a finger the one measured when it came down, so that no frame of its way makes the browser lay out the page
+      if (S) { const S0 = base(), low = seen(S0, V, 0, true); full = low.every(k => tiles.has(k.id)); if (!full || S !== S0) for (const s of new Set([S, ...[...tiles.values()].map(c => c.S)])) { if (full && s === S0) continue; const l = seen(s, V, 0, true), have = l.filter(k => tiles.has(k.id)), n = have.length / l.length; if (n > best) { best = n; shown = s; on.clear(); for (const k of have) on.add(k.id); } } if (full && best < 1) { shown ||= S0; for (const k of low) on.add(k.id); } }
+      const turn = !shown !== !showed; showed = shown; for (const [id, c] of tiles) { put(c, on.has(id), turn || on.has(id) && c.fresh); c.fresh = false; } const v = (full || best === 1) && [...on].every(id => firm(tiles.get(id))) ? 'hidden' : ''; if (land.style.visibility !== v) land.style.visibility = v; if (!v) land.unknown = false; hole();
+    }
+    function drop(id) {      // a piece out of sight goes without a trace: only one that was on the screen brings the soft picture back
       let on = !id;
-      for (const k of id ? [id] : [...tiles.keys()]) {
-        const c = tiles.get(k);
-        if (c) { on ||= c.on; c.remove(); zero(c); tiles.delete(k); }
-      }
-      if (land && on) { land.style.visibility = ''; hole(); }
+      for (const k of id ? [id] : [...tiles.keys()]) { const c = tiles.get(k); if (!c) continue; if (handing === c) handing = null; on ||= c.on; c.remove(); zero(c); tiles.delete(k); }
+      if (land && on) { if (handing === land) handed(); land.style.visibility = ''; hole(); }
     }
-    function block(k, all) {      // one contiguous block, at most four, limits each draw and its transfer
-      const at = (x, y) => all.find(o => Math.abs(o.x - x) < 1e-6 && Math.abs(o.y - y) < 1e-6);
-      let out = [k];
-      for (const w of [k.t, -k.t]) for (const h of [k.t, -k.t]) for (const l of [[k, at(k.x + w, k.y)], [k, at(k.x, k.y + h)], [k, at(k.x + w, k.y), at(k.x, k.y + h)]]) if (l.length > out.length && l.every(Boolean)) out = l;
-      return out;
-    }
-    let idleAt = 0, ring = false, details = null, overview = false, paused = false, still = false;
-    Object.defineProperty(V, 'still', {
-      get: () => still,
-      set(next) {
-        if (still === next) return;
-        still = next;
-        if (still) stopDetail();
-        else later();
-      },
-    });
-    const active = () => !!(paused || at.size || goal || trip || P?.busy || V.still || root.document?.hidden || !box.offsetWidth || signal?.aborted);
-    function showOverview() {
-      if (overview) return;
-      overview = true; shown = 0;
-      under.style.display = sharp.style.display = 'none';
-      if (land) { land.style.visibility = ''; cut(land, []); }
-    }
-    let presentation = null, tileFrame = null, presentingUntil = 0;
-    const releaseTile = tile => typeof tile.close === 'function' ? tile.close() : zero(tile);
-    function discardTiles() {
-      if (tileFrame !== null) root.cancelAnimationFrame?.(tileFrame);
-      tileFrame = null;
-      if (presentation) presentation.made.slice(presentation.index).forEach(releaseTile);
-      presentation = null;
-      presentingUntil = 0;
-    }
-    const pixelsOf = c => (c?.width || 0) * (c?.height || 0);
-    function tileMemory() {
-      const queued = presentation ? presentation.made.slice(presentation.index) : [];
-      const owned = new Set([...soft, lights, heaven, front, sun, moon, glint, ...Object.values(BIG), ...Object.values(EASY), ...queued]);
-      const fixed = [...owned].reduce((total, c) => total + pixelsOf(c), 0);
-      const cached = [...tiles.values()].reduce((total, c) => total + pixelsOf(c), 0);
-      const capacity = renderBudget().pixels;
-      const limit = OstojaEasel.tileBudget?.(capacity, fixed, cached) ?? capacity;
-      return { cached, limit };
-    }
-    function trimTiles(used, memory = tileMemory()) {
-      let { cached, limit } = memory;
-      const offscreen = [...tiles].filter(([id]) => !used.has(id)).sort(([, a], [, b]) => a.usedAt - b.usedAt);
-      for (const [id, c] of offscreen) {
-        if (cached <= limit) break;
-        cached -= pixelsOf(c);
-        drop(id);
-      }
-      if (cached !== memory.cached) tileMemory();
-      return Math.max(0, limit - cached);
-    }
-    function presentTiles(made, list, fits, { want, S, visible, used }) {
-      const batch = presentation = { made, index: 0 };
-      const show = () => {
-        if (presentation !== batch) return;
-        tileFrame = null;
-        if (!fits()) { discardTiles(); later(); return; }
-        const end = Math.min(made.length, batch.index + renderBudget().tiles);
-        for (; batch.index < end; batch.index++) {
-          const value = made[batch.index], c = OstojaEasel.presentTile?.(value) ?? value;
-          const { id, x, y, t } = list[batch.index];
-          drop(id);
-          Object.assign(c, { S, at: [x, y], side: t, of: want, fresh: visible, on: false, fadeUntil: 0, usedAt: performance.now() });
-          c.style.cssText = `display:none;left:0;top:0;width:${c.width}px;height:${c.height}px;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${1 / S})`;
-          c.low = S === base();
-          tiles.set(id, c); (c.low ? under : sharp).append(c);
-        }
-        trimTiles(used);
-        const fadeUntil = cover() || 0;
-        if (visible) { presentingUntil = Math.max(fadeUntil, performance.now() + 34); watch(); }
-        if (batch.index < made.length) schedule();
-        else { presentation = null; if (visible) later(0); }
-      };
-      const schedule = () => {
-        if (root.requestAnimationFrame) tileFrame = root.requestAnimationFrame(show);
-        else show();
-      };
-      if (visible) watch();
-      schedule();
-    }
-    function stopDetail(useOverview = true) {
-      clearTimeout(timer); clearTimeout(fading);
-      cuts.stop(); discardTiles();
-      details?.abort(); details = null;
-      idleAt = 0; ring = false;
-      if (useOverview) showOverview();
+    function block(k, all) {      // k and its neighbours, up to four, if they are missing too: drawn in one go
+      const at = (x, y) => all.find(o => o.S === k.S && Math.abs(o.x - x) < 1e-6 && Math.abs(o.y - y) < 1e-6); let out = [k];
+      for (const w of [k.t, -k.t]) for (const h of [k.t, -k.t]) for (const l of [[k, at(k.x + w, k.y)], [k, at(k.x, k.y + h)], [k, at(k.x + w, k.y), at(k.x, k.y + h), at(k.x + w, k.y + h)]]) if (l.length > out.length && l.every(Boolean)) out = l; return out;
     }
     function pump() {
-      if (!F || !painted || cuts.job || details || presentation || work.job || active()) return;
-      const now = performance.now();
-      if (now < calm) return later(Math.max(SETTLE, calm - now));
-      overview = false; under.style.display = sharp.style.display = '';
-      for (const [id, c] of [...tiles]) if (c.stale) drop(id);
-      cover(); release();
-      if (skyLate && far > 4) paintSky();
-      const S = level(), list = S ? seen(S) : [], used = new Set(list.map(k => k.id)), farWorker = desk().ready;
-      const room = trimTiles(used);
-      if (!list.length) return;
-      let next = list.filter(k => !tiles.has(k.id));
-      const visible = !!next.length;
-      if (visible) idleAt = 0;
-      else {
-        idleAt ||= now;
-        if (ring || !farWorker || light() || !renderBudget().prefetch) return;
-        const wait = Math.max(idleAt + QUIET, presentingUntil) - now;
-        if (wait > 0) return later(wait);
-        ring = true;
-        const affordable = Math.floor(room / (TILE + 8) ** 2);
-        if (!affordable) return;
-        next = seen(S, V, 1).filter(k => !used.has(k.id) && !tiles.has(k.id)).slice(0, affordable);
-        if (!next.length) return;
-      }
-      const want = bare(painted), first = visible && list.length === next.length;
-      next = farWorker && !first ? block(next[0], next) : next.slice(0, 1);
-      const big = S * V.W > 360, fits = () => !active() && !work.job && painted === want && level() === S && (visible || renderBudget().prefetch);
-      const draw = () => {
-        if (!fits()) return;
-        const job = ask('pieces', { want, W: V.W, F, list: next, fine: true, big, first, defer: true, accept: fits });
-        cuts.run('tiles', OstojaEasel.pieces(want, V.W, F, dressed(want, big && !job ? closer(art) : art), next), made => {
-          if (!made || !fits()) { made?.forEach(releaseTile); later(); return; }
-          presentTiles(made, next, fits, { S, want, visible, used });
-        }, want, job, () => later(0));
-      };
-      if (big && !farWorker) {
+      const far = desk().ready, on = cuts.job; if (on && !on.left || work.job && !(far && work.job.kind === 'patch') || !F || !box.offsetWidth || signal?.aborted || !painted || paused || root.document?.hidden || details || (P?.busy || at.size) && !far) return; const v = goal || V, S0 = base(), zooming = far && at.size > 1, S = zooming ? level(v.z) && S0 : level(v.z), list = S ? seen(S, v) : [], brim = light() ? 0 : RIM;      // sharpnesses two fingers only pass through are not drawn
+      for (const [id, c] of [...tiles]) if (c.stale && c.S !== S) drop(id);
+      // isle: the whole island as sharp as at the usual close-up zoom. The Worker paints it ahead in quiet moments while one looks at all of it: zooming in that far then waits for nothing. Only as many as there is room for: they push out no piece that was seen
+      const lack = l => l.filter(k => !tiles.has(k.id)), old = list.filter(k => tiles.get(k.id)?.stale), low = far && S ? seen(S0, v, brim) : [], isle = far && !S && brim && S0 * V.W <= 360 ? seen(S0, v, 99) : [], most = Math.max(list.length + (S === S0 ? 0 : low.length), Math.floor(KEPT / (TILE + 8) ** 2)), more = S && S !== S0 && far ? [...low, ...seen(S, v, brim)] : low; let next = old.length ? old : lack(list);      // pieces that show an old state change together
+      const keep = [...new Set([...list, ...more].map(k => k.id))].slice(0, most), idle = !at.size && !goal && !P?.busy, ahead = !next.length;
+      if (on) { if (ahead ? on.ahead && idle : !on.ahead && !old.length && on.left.has(next[0].id)) return; cuts.stop(); }      // the Worker is in the middle of many pieces: it goes on while the screen needs one of them, or, painting ahead, while the island lies still
+      if (ahead) { cover(); release(); hand(); if (idle) { next = lack(more).filter(k => keep.includes(k.id)); if (!next.length) next = lack(isle).slice(0, Math.max(0, most - tiles.size)); } if (!next.length) return; }
+      let cut = null; if (far && !old.length) { next = next.filter(k => k.S === next[0].S); if (!ahead && list.length === next.length) next = next.slice(0, 1); else { const groups = []; for (let l = next; l.length;) { const b = block(l[0], l); groups.push(b); l = l.filter(k => !b.includes(k)); } next = groups.flat(); cut = groups.map(b => b.length); } }      // nothing of the screen is there: the middle one alone, it waits for no picture the others need. Then the Worker gets all the rest at once, in blocks of up to four neighbours; each comes back as soon as it is done
+      else if (!old.length) next = next.slice(0, 1);
+      const big = next[0].S * V.W > 360, want = bare(far ? spec : painted), late = () => far && changed(want, bare(spec)).length > 0;
+      if (big && !far) {
         const controller = new AbortController(), pending = loadBig(bigNames(want, V.W, F, next.map(({ x, y, t }) => [x, y, t, t])), controller.signal);
-        if (pending) {
-          details = controller;
-          return pending.then(() => {
-            if (details !== controller) return;
-            details = null; draw();
-          });
-        }
+        if (pending) { details = controller; return void pending.then(() => { if (details !== controller) return; details = null; later(0); }); }
       }
-      draw();
+      const lay = ({ id, S, x, y, t }, c) => { const old = tiles.has(id); drop(id); Object.assign(c, { S, at: [x, y], side: t, of: want, fresh: !old, unknown: true, on: false, since: 0 }); c.style.cssText = `left:0;top:0;width:${c.width}px;height:${c.height}px;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${1 / S})`; c.low = S === S0; tiles.set(id, c); (c.low ? under : sharp).append(c); };      // placed by a transform: left and top would be rounded to whole pixels, and the lines of two pieces would not meet
+      const tidy = () => { const rank = id => { const i = keep.indexOf(id); return i < 0 ? 1 / 0 : i; }; for (const id of [...tiles.keys()].sort((a, b) => rank(b) - rank(a)).slice(0, Math.max(0, tiles.size - most))) drop(id); cover(); release(); hand(); };      // too many: those of another sharpness go first, then the farthest
+      const job = ask('pieces', { want, W: V.W, F, list: next, ...cut ? { cut } : {}, fine: true, big, first: list.includes(next[0]) && !list.some(k => tiles.has(k.id)) });      // only the very first one goes ahead of a new house
+      cuts.run('tiles', OstojaEasel.pieces(want, V.W, F, dressed(want, big && !far ? closer(art) : art), next), made => { if (late()) { zero(...made); return later(0); } for (const [i, c] of made.entries()) lay(next[i], c); tidy(); later(0); }, want, job, big ? () => later(0) : null);
+      if (cut && job) { const j = cuts.job; j.left = new Set(next.map(k => k.id)); j.ahead = ahead; job.each = (i, c, last) => { if (cuts.job !== j) return zero(c); if (late()) { zero(c); cuts.stop(); return later(0); } j.left.delete(next[i].id); lay(next[i], c); if (last) tidy(); }; }
     }
-    function later(ms = SETTLE) {
-      clearTimeout(timer);
-      if (!active()) { timer = setTimeout(pump, ms); timer.unref?.(); }
-    }
+    let due = false; function later(ms = 150) { if (ms && due && desk().ready) return; clearTimeout(timer); due = true; timer = setTimeout(() => { due = false; pump(); }, ms); timer.unref?.(); }      // the Worker is asked every now and then, also while the view moves; without it: once the view stands still
+    let details = null, paused = false;      // details: the large pictures on their way, where there is no Worker
+    function stopDetail() { clearTimeout(timer); due = false; cuts.stop(); details?.abort(); details = null; }
+    const yields = () => { if (!desk().ready) stopDetail(); else if (cuts.job?.left) cuts.stop(); };      // a long row of sharp pieces would keep new ground waiting; a piece drawn here would hold up a finger
     // ---- moving
     const closest = () => Math.max(1.7, 2.4 * (near?.() ?? 126 / V.W));      // two fingers zoom in until a field is 2.4 times as large as at the usual close-up zoom, on every size of island: about three quarters of a phone's width
     const fit = () => { const [bw, bh] = size(), s = rim(), B = F.box, R = F.reach; return Math.min(bw / Math.max(B[2] - B[0] + V.W * .8, R[2] - R[0] + V.W * .12), (bh - s.top - s.bottom) / Math.max(B[3] - B[1] + V.W * 2.1, R[3] - R[1] + V.W * .8)); };
@@ -454,8 +328,8 @@
       const keep = (v, a, b, lo, hi, e) => { const c = (b - a) * z, m = c <= hi - lo ? [lo - room, hi - c + room] : [hi - c - room, lo + room]; return Math.min(m[1] + Math.max(0, e), Math.max(m[0] + Math.min(0, e), v + a * z)) - a * z; };
       return [keep(x, B[0] - W * .5, B[2] + W * .5, 0, bw, ex), keep(y, y0, y1, s.top + ((y1 - y0) * z > avail ? W * z * 1.1 : 0), bh - s.bottom, ey)];      // room above the island for the hills
     }
-    const beyond = () => { const [x, y] = bound(V); return [V.x - x, V.y - y]; }, renew = () => { apply(); later(); };      // a window that opened or closed moves the borders, not the island: the finger goes on from where it is
-    function move(change) { if (!F) return; if (!overview || details || cuts.job) stopDetail(); const e = beyond(); change(); [V.x, V.y] = bound(V, e); renew(); }
+    const beyond = () => { const [x, y] = bound(V); return [V.x - x, V.y - y]; }, renew = () => { apply(); cover(); later(); if (skyLate && far > 4) paintSky(); };      // a window that opened or closed moves the borders, not the island: the finger goes on from where it is
+    function move(change) { if (!F) return; if (!desk().ready) stopDetail(); const e = beyond(); change(); [V.x, V.y] = bound(V, e); renew(); }
     // to another place at once, or gliding there (after a tap); a finger on the screen ends the glide
     let timingFrame = null;
     const watch = () => {
@@ -468,7 +342,7 @@
           if (last !== null && t > last) meter?.frame(t - last);
           last = t;
         }
-        if (at.size || goal || P?.busy || presentation || performance.now() < presentingUntil) timingFrame = root.requestAnimationFrame(next);
+        if (at.size || goal || P?.busy) timingFrame = root.requestAnimationFrame(next);
       };
       timingFrame = root.requestAnimationFrame(next);
     };
@@ -476,28 +350,27 @@
       if (timingFrame !== null) root.cancelAnimationFrame?.(timingFrame);
       timingFrame = null;
     };
-    const lighter = () => { if (!F) return; stopDetail(); if (!!spec.simple !== simple()) V.set(map); later(); }; views.add(lighter); signal?.addEventListener('abort', () => views.delete(lighter)); V.shown = () => { paused = false; if (F) lighter(); }; V.pause = () => {
+    const lighter = () => { if (!F) return; if (!!spec.simple !== simple()) V.set(map); cover(); later(0); }; views.add(lighter); signal?.addEventListener('abort', () => views.delete(lighter)); V.shown = () => { paused = false; if (F) lighter(); }; V.pause = () => {
       if (paused) return;
       paused = true; clearFingers(); stopWatch(); stopDetail();
       for (const [id, c] of tiles) if (c.stale || !c.on) drop(id);
       if (!P?.busy) clearBig();
-      tileMemory();
     };      // the island is on the screen again: while it was hidden nothing was measured or drawn
     let goal = null, flight = 0, trip = null, free = 0, visitTimer = 0;
     const halt = () => { if (goal) root.cancelAnimationFrame?.(flight); goal = null; };
     const stopVisit = () => { clearTimeout(visitTimer); trip = null; };
     const motion = () => root.requestAnimationFrame && !root.document.hidden && !root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     function travel(to, glide, trek) {      // trek completes a leg of a visit; other travel ends the visit
-      halt(); if (!trek) stopVisit(); stopDetail();
+      halt(); if (!trek) stopVisit(); if (!desk().ready) stopDetail();
       const there = () => { trek?.(); renew(); };
       if (!glide || !motion()) { Object.assign(V, to); return there(); }
-      const from = { x: V.x, y: V.y, z: V.z }, start = performance.now(), same = Math.abs(to.z / from.z - 1) < 1e-6; goal = to; watch();
+      const from = { x: V.x, y: V.y, z: V.z }, start = performance.now(), same = Math.abs(to.z / from.z - 1) < 1e-6; goal = to; later(0); watch();
       const step = () => {
         if (goal !== to || signal?.aborted) return;
         if (trek && !motion()) { halt(); stopVisit(); return; }
         const t = Math.min(1, (performance.now() - start) / (glide === true ? 280 : glide)), e = !trek ? 1 - (1 - t) ** 3 : t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, z = from.z * (to.z / from.z) ** e, k = same ? e : (z - from.z) / (to.z - from.z);
         if (t === 1) { goal = null; Object.assign(V, to); return there(); }
-        V.z = z; V.x = from.x + (to.x - from.x) * k; V.y = from.y + (to.y - from.y) * k; apply(); flight = root.requestAnimationFrame(step);
+        V.z = z; V.x = from.x + (to.x - from.x) * k; V.y = from.y + (to.y - from.y) * k; apply(); cover(); flight = root.requestAnimationFrame(step);
       };
       flight = root.requestAnimationFrame(step);
     }
@@ -581,7 +454,7 @@
       air = { key, style, g, a, w, marks: {}, sky: OstojaSky.create({ ...make, art, style: { ...style, foot: tone } }) };
     }
     function paintSky() {
-      skyLate = true; if (!air || !painted || active() || work.job || performance.now() < calm) return;      // still: the settings lie over it
+      skyLate = true; if (!air || !painted || paused || !box.offsetWidth || root.document.hidden || V.still || performance.now() < calm) return;      // still: the settings lie over it
       skyLate = false; skyAt = performance.now(); if (simple()) glide(0); sky.style.backgroundColor = `rgb(${OstojaSky.tone(hour, air.style.glow).far[3].map(Math.round)})`;
       if (skies.job || aloft) { skyDue = true; return true; }      // one sky at a time: a slow one is not thrown away for the next
       const next = () => { if (skyDue) { skyDue = false; paintSky(); } }, now = performance.now() / 1000, mine = air;
@@ -620,7 +493,7 @@
       if (fresh) V.whole(); else apply(); V.time(hour); go();
     };
     // for tests and tools: is something still being drawn; flush(): draw it all now
-    Object.defineProperty(V, 'busy', { get: () => !!(work.job || cuts.job || presentation || skies.job || aloft) }); V.flush = () => { while (work.job || cuts.job || skies.job) { work.finish(); cuts.finish(); skies.finish(); } };
+    Object.defineProperty(V, 'busy', { get: () => !!(work.job || cuts.job || skies.job || aloft) }); V.flush = () => { while (work.job || cuts.job || skies.job) { work.finish(); cuts.finish(); skies.finish(); } };
     // ---- the places the app asks for; x, y in field widths, the answers in pixels of the world layer
     let wide = 0; V.whole = glide => { if (!F) return; const [bw, bh] = size(), s = rim(), B = F.box, z = fit(), [x, y] = bound({ x: (bw - (F.reach[0] + F.reach[2]) * z) / 2, y: s.top + (bh - s.top - s.bottom) / 2 - (B[1] + B[3] - V.W * .5) / 2 * z + 8, z }); wide = bw; travel({ x, y, z }, glide); };
     V.look = (px, py, z = V.z, glide) => { const [bw, bh] = size(), s = rim(), [u, v] = bent(px, py), [x, y] = bound({ x: bw / 2 - u * z, y: s.top + (bh - s.top - s.bottom) / 2 - v * z, z }); travel({ x, y, z }, glide); };
@@ -701,7 +574,7 @@
         grip = down = performance.now(); moved = 0; start = spot(e);
       } else moved = 99;
       const n = spot(e); at.set(e.pointerId, { last: n, next: n });
-      stopDetail(false); release();
+      if (!desk().ready) { stopDetail(); for (const [id, c] of [...tiles]) if (c.stale) drop(id); } release();      // a moving finger is not held up by pieces drawn here; the Worker goes on under it
     });
     box.addEventListener('pointermove', e => {
       const p = at.get(e.pointerId);
@@ -730,7 +603,7 @@
         if (at.size === 1) { start = remaining.next; remaining.last = remaining.next; if (F) sizes(); }
         return;
       }
-      kept = null; later();
+      kept = null; cover(); later(desk().ready ? 0 : 150);
       if (!released || moved > (performance.now() - down < 300 ? 16 : 7) || !F) return;
       const [x, y] = n, [X, Y] = L.from((x - V.x) / V.z, (y - V.y) / V.z);
       tap((X - F.ox) / V.W, (Y - F.oy) / V.W, V.W * V.z * L.small(Y));
@@ -745,7 +618,7 @@
     };
     root.addEventListener?.('blur', releaseFingers, { signal });
     root.document?.addEventListener?.('visibilitychange', releaseFingers, { signal });
-    root.addEventListener('resize', () => { if (!map || !box.offsetWidth) return; clearFingers(); if (box.offsetWidth !== wide) V.whole(); else { stopDetail(); renew(); } }, { signal }); return V;      // a turned phone shows the whole island; bars that come and go at the top or bottom move nothing
+    root.addEventListener('resize', () => { if (!map || !box.offsetWidth) return; clearFingers(); if (box.offsetWidth !== wide) V.whole(); else renew(); }, { signal }); return V;      // a turned phone shows the whole island; bars that come and go at the top or bottom move nothing
   }
   const rest = ms => { calm = ms ? performance.now() + ms : 0; };
   root.OstojaView = { create, piece, flat, ahead, dusk, rest, fine, get light() { return light(); }, get simple() { return simple(); }, warm: () => { desk(); OstojaEasel.aloft(); }, LOOK };

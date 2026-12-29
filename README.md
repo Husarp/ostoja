@@ -39,8 +39,8 @@ New to it? A short tutorial shows you everything on a small island.
 <details><summary><b>Everything you can set</b></summary>
 
 - **Island:** medium, large or huge, in different shapes, with fields and numbers dealt evenly or at random
-- **Winning:** points needed, what gives points, awards for the longest road and the most harbours
-- **Trade:** only with the player on turn or everybody with everybody, plus the bank and harbours
+- **Winning:** points needed, what gives points (harbours too), awards for the longest road and the most harbours
+- **Trade:** only with the player on turn or everybody with everybody, plus the bank and harbours; offers to one person, and giving goods away if you allow it
 - **Pace:** a time limit for each turn, or none
 - **Extras:** development cards, market day, costs of your own
 

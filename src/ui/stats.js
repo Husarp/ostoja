@@ -16,7 +16,7 @@
     // Where the points of a player come from: [picture, name, points] for villages, towns, cards and awards; nothing when they do not add up to the points.
     function sources(s, p) {
       const n = kind => s.map.houses.filter(h => h.team === p && h.kind === kind).length * R.worth(s)[kind], l = [
-        [`<img src="parts/wies1-${hue(p)}.webp" alt="">`, 'sum.wies', n('wies')], [pic(`miasto-${T[p]}`), 'sum.miasto', n('miasto')], [pic('tk-lupek-kronika'), 'card.kronika', (s.over.kronika?.[p] || 0) * R.worth(s).kronika],
+        [`<img src="parts/wies1-${hue(p)}.webp" alt="">`, 'sum.wies', n('wies')], [pic(`miasto-${T[p]}`), 'sum.miasto', n('miasto')], ['<img class="haven" src="a/szyldy-port.webp" alt="">', 'points.port', (R.worth(s).port || 0) * OstojaMoves.harbours(s.map, p).length], [pic('tk-lupek-kronika'), 'card.kronika', (s.over.kronika?.[p] || 0) * R.worth(s).kronika],
         ...Object.entries(s.awards || {}).map(([k, who]) => [pic(`aw-a-${k}`), `award.${k}`, who === p ? R.worth(s)[k] : 0])].filter(x => x[2]);
       return l.reduce((a, x) => a + x[2], 0) === final()[p] ? l : [];
     }

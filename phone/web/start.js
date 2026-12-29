@@ -23,12 +23,14 @@
   // With the simple fields the screen may take it easy (only a shell that knows how: the ones up to 0.3.0 do not).
   const calm = plugin('Calm'); if (calm) window.OstojaCalm = on => { calm.set({ on }).catch(() => {}); };
 
+  // What this phone is called: the page cannot know (a WebView says "K"), but every shell writes it at the top of its update log. Only that line is used.
+  const model = ota ? () => ota.getUpdateLog().then(({ text }) => /^Device: (.+)$/m.exec(text)?.[1] || '') : undefined;
+
   // Playing with phones side by side: only a shell that has the plugin (0.6.0 and newer); without it the way is not shown.
   const link = plugin('Nearby'), nearby = link ? OstojaNearby.create({ link, store, fault: (place, e) => log.report(`room ${place}`, e) }) : null;
 
   // "?light" comes from the shell when the last start died: simple fields and nothing got ready ahead, for this once.
   const art = {};
-  let artPixels = 0;
   const boardParts = Object.keys(OSTOJA_PARTS).filter(n => !/duze|portret|mewa/.test(n));
   const skyPart = n => /^(n-|dal-g(?:-|$)|wzgorza)/.test(n);
   const pause = () => new Promise(done => setTimeout(done, 0));
@@ -48,8 +50,6 @@
       Promise.resolve().then(() => !signal.aborted && image.decode?.()).catch(() => {}).then(() => {
         if (!signal.aborted && !(name in art)) {
           art[name] = image;
-          artPixels += image.width * image.height || 0;
-          OstojaEasel.pageArt?.(artPixels);
         }
         done();
       });
@@ -71,7 +71,7 @@
   const lost = l => { if (!l?.at || store.getItem('ostoja.lost') === String(l.at)) return; store.setItem('ostoja.lost', String(l.at)); log.report('lost', l.text); };
 
   async function start() {
-    app = window.app = OstojaApp.mount(el, art, { store, log, nearby, loadArt, report: true, camera: !android, greet: true, easy: /[?&]light\b/.test(location.search), connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
+    app = window.app = OstojaApp.mount(el, art, { store, log, nearby, loadArt, report: true, model, camera: !android, greet: true, easy: /[?&]light\b/.test(location.search), connect: (onchange, lang) => OstojaOnline.create({ url: SERVER, store, onchange, lang }) });
     app.st.version = version; app.st.releases = releases;
     if (ota) ota.info().then(i => { lost(i.lastLoss); if (i.camera === true && OstojaScan.can()) { app.st.camera = true; app.draw(); } }).catch(() => {});      // only a shell that has the permission says so; 0.2.0 and older do not, and there the button stays away
     if (el.dataset.error) throw new Error(el.dataset.error);

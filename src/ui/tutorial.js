@@ -121,12 +121,14 @@
     ];
 
     const on = () => !!G()?.lesson && st.screen === 'game', step = () => STEPS[G().lesson.at], view = () => step()?.view() ?? { say: '', lit: [] }, aside = () => ['unlearn', 'lesson'].includes(st.sheet);
+    // Before the last page, where reports can be sent: the settings open on their tab "App" with the button lit (PLAN 737). It is over with a tap on "Next" or when the settings are closed.
+    const shown = () => ['settings', 'name', 'report'].includes(st.sheet), tour = () => { const l = G().lesson; l.tour = { tab: st.tab }; st.tab = 'app'; st.sheet = 'settings'; }, toured = () => { const l = G().lesson; st.tab = l.tour.tab; l.tour = null; l.told = true; l.page = 1; st.sheet = 'lesson'; };
     // Goes on when the game has got there; not while dice or goods are in the air.
     function tick() {
-      if (!on() || aside()) return; const g = G(), l = g.lesson; if (g.air || g.rolling) return; if (step()?.view === trade && st.trade && refused(offer())) st.trade.make = true;
+      if (!on() || aside()) return; const g = G(), l = g.lesson; if (l.tour) { if (!shown()) toured(); return; } if (g.air || g.rolling) return; if (step()?.view === trade && st.trade && refused(offer())) st.trade.make = true;
       while (step()?.done(g.s, l.at)) { const { hint, after } = step(); if (hint) c.learnt(hint); after?.(); l.at++; } if (!step()) { st.sheet = 'lesson'; l.page = 0; }
     }
-    const waits = () => { if (!on()) return false; tick(); return aside() || !!view().next; };      // the game stands still: something is to be read
+    const waits = () => { if (!on()) return false; tick(); return aside() || !!G().lesson.tour || !!view().next; };      // the game stands still: something is to be read
     const only = l => { const p = on() && step()?.place; return p ? l.filter(x => x.id === p) : on() ? [] : l; };
 
     // ---- taps. lets: is this button meant now; back: it is not, so the plate is pointed at
@@ -167,9 +169,9 @@
     // ---- what is on the screen: the plate with the sentence, over a window too; and the light around what is meant
     const skip = () => btn('unlearn', W('lesson.skip'), 'lskip');
     const ABOVE = ['trade', 'market', 'offer', 'tales', 'tale'];
-    const plate = over => { if (!on() || aside() || over !== ABOVE.includes(st.sheet)) return ''; const v = view(); return `<div class="lesson${ABOVE.includes(st.sheet) && st.sheet !== 'market' ? ' high' : ''}${st.crib ? ' over' : ''} pn pn-maly" role="status"><p>${v.say}</p>${v.more || ''}<div class="lgo">${skip()}${v.next ? B('off', 'learn', W('next')) : ''}</div></div>`; };
+    const plate = over => { if (on() && G().lesson.tour) return over && st.sheet === 'settings' ? `<div class="lesson high tour_ pn pn-maly" role="status"><p>${W('lesson.report')}</p><p class="more_">${W('lesson.report.limit')}</p><div class="lgo">${B('off', 'page:1', W('next'))}</div></div>` : ''; if (!on() || aside() || over !== ABOVE.includes(st.sheet)) return ''; const v = view(); return `<div class="lesson${ABOVE.includes(st.sheet) && st.sheet !== 'market' ? ' high' : ''}${st.crib ? ' over' : ''} pn pn-maly" role="status"><p>${v.say}</p>${v.more || ''}<div class="lgo">${skip()}${v.next ? B('off', 'learn', W('next')) : ''}</div></div>`; };
     function light(layers) {
-      const lit = on() && !aside() && !G().air && !G().rolling ? [...view().lit, ...view().glow || []] : [];
+      const lit = on() && !aside() && !G().air && !G().rolling ? [...G().lesson.tour ? ['report'] : [], ...view().lit, ...view().glow || []] : [];
       for (const l of layers) for (const e of l.querySelectorAll?.('[data-a]') || []) e.classList.toggle('here_', lit.includes(e.dataset.a));
     }
     const row = (icon, title, text) => `<li>${ic(icon)}<p><b>${title}</b>${text}</p></li>`;
@@ -192,7 +194,7 @@
       st.trade = st.reply = undefined; st.picks = {}; st.sheet = null; st.screen = 'game'; c.pictures(); setTimeout(c.run);
     }
     const actions = {
-      learn() { const l = G().lesson; l.read = l.at; tick(); c.run(); }, page(n) { G().lesson.page = +n; }, tutorial() { begin(false); },
+      learn() { const l = G().lesson; l.read = l.at; tick(); c.run(); }, page(n) { const l = G().lesson; if (l.tour) toured(); else if (+n === 1 && !l.told && c.reports?.()) tour(); else l.page = +n; }, tutorial() { begin(false); },
       unlearn() { if (st.sheet === 'unlearn') return; G().lesson.was = st.sheet; st.sheet = 'unlearn'; }, relearn() { st.sheet = G().lesson.was; c.run(); },
       learnt(to) { const { under } = G().lesson; mark('done'); clearTimeout(G().timer); st.game = under.g; c.sit(under.me); st.trade = st.reply = undefined; st.picks = {}; st.sheet = null; st.screen = 'menu'; if (to === 'setup') c.go('setup'); },
     };

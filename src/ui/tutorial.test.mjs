@@ -9,9 +9,9 @@ const W = OstojaWords, art = new Proxy({}, { get: () => ({ width: 90, height: 90
 const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 // The line to the server: the menu may ask whether a room waits; anything else would be a fault.
 const quietNet = faults => ({ state: { status: 'off' }, saved: () => null, close() {}, wake() {}, ...Object.fromEntries(['host', 'join', 'resume', 'move', 'start', 'set', 'seat'].map(k => [k, () => { faults.push(`server: ${k}`); return Promise.resolve({ ok: false, why: 'bad' }); }])) });
-function mount({ store = memory(), greet = true } = {}) {
+function mount({ store = memory(), greet = true, report } = {}) {
   const el = node(), kids = [node(), node(), node(), node(), node()], faults = []; Object.defineProperty(el, 'children', { get: () => kids });
-  const a = OstojaApp.mount(el, art, { store, greet, connect: () => quietNet(faults), log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } });
+  const a = OstojaApp.mount(el, art, { store, greet, report, connect: () => quietNet(faults), log: { report: (k, e) => faults.push(`${k}: ${e.message}`), step() {} } });
   const p = { a, st: a.st, store, faults, el, all: () => { a.draw(); return [kids[1], ...kids[2].hidden ? [] : [kids[2]], ...kids[3].className?.includes(' none') && a.st.sheet !== 'offer' ? [] : [kids[3]]].map(x => x.innerHTML).join(''); },      // a real tap: through the click of the app, and only on a button that is there
     tap(x) { assert.ok(p.all().includes(`data-a="${x}"`), `no button ${x}`); el.on.click({ stopPropagation() {}, target: { closest: () => ({ dataset: { a: x } }) } }); }, plate: () => /class="lesson[^>]*><p>(.*?)<\/p>/.exec(p.all())?.[1], map: (x, y) => { a.tap(x, y, 125); a.draw(); } };
   return p;
@@ -141,4 +141,12 @@ test('from the rules, with a game that waits: the games, the numbers, the last s
 test('from the rules opened during a game there is no tutorial button', () => { const p = mount({ store: memory({ 'ostoja.lang': 'pl' }) }); p.a.begin(false); p.a.DO.go('rules'); assert.doesNotMatch(p.all(), /data-a="tutorial"/); p.a.end(); });
 test('it works with every choice in the settings that changes how a turn goes', () => quick(async () => {
   for (const set of [{ 'play.confirm': false, 'play.spots': false, 'play.wait': false, 'play.hints': false, 'play.pace': 'bardzo', 'look.ports': 'zawsze' }]) { const p = mount({ store: memory({ 'ostoja.settings': JSON.stringify(set) }) }); p.a.DO.tutorial(); for (const [key, what] of WAY) { if (what === 'put' && !p.st.game.mode) continue; await until(p, () => said(p, key), key); if (typeof what === 'string') p.tap(what); else await what(p); } await until(p, () => p.st.sheet === 'lesson', 'the end'); assert.deepEqual(p.faults, []); p.a.end(); }
+}));
+test('737: at the end, where reports are possible, the settings open where one is sent, once; closing them goes on, too', () => quick(async () => {
+  for (const [lang, leave] of [['pl', p => p.tap('page:1')], ['en', p => p.tap('close')]]) {
+    const store = memory({ 'ostoja.lang': lang }), p = mount({ store, report: async () => ({ ok: true, status: 200, json: async () => null }) }), tab = p.st.tab; p.a.DO.go('rules'); p.tap('tutorial'); await walk(p); await until(p, () => p.st.sheet === 'lesson', 'the end');
+    p.tap('page:1'); assert.equal(p.st.sheet, 'settings'); assert.equal(p.st.tab, 'app'); assert.match(p.all(), lang === 'pl' ? /Masz pomysł albo coś nie działa/ : /Got an idea/); assert.match(p.all(), /data-a="report"/);
+    p.tap('report'); assert.equal(p.st.sheet, 'report'); p.a.DO.rend(); p.a.draw(); assert.equal(p.st.sheet, 'settings', 'a look at the report leads back');
+    leave(p); await until(p, () => p.st.sheet === 'lesson', 'the last page'); assert.match(p.all(), /data-a="learnt:setup"/); assert.equal(p.st.tab, tab); p.tap('learnt:menu'); assert.equal(p.st.screen, 'menu'); assert.deepEqual(p.faults, []); p.a.end();
+  }
 }));

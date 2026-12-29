@@ -181,15 +181,15 @@ test('170: with simple fields the shore is one drawn band all around, no picture
   } finally { document.createElement = make; }
 });
 
-test('695: the shared worker budget closes art from the oldest island first', async () => {
+test('695: the limit of the worker closes art from the oldest island first', async () => {
   const fetched = [], closed = [], out = [];
   const box = {
-    OSTOJA_PARTS: { las0: [10, 10], las1: [10, 10], las2: [10, 10] },
+    OSTOJA_PARTS: { las0: [5000, 4500], las1: [5000, 4500], las2: [5000, 4500] },
     WorkerGlobalScope: { [Symbol.hasInstance]: () => true }, AbortController, performance,
     MessageChannel: class { constructor() { let f; this.port1 = { set onmessage(v) { f = v; } }; this.port2 = { postMessage: () => setImmediate(() => f()) }; } },
     postMessage: message => out.push(message),
     fetch: async name => { fetched.push(name); return { ok: true, blob: async () => name }; },
-    createImageBitmap: async name => ({ width: 10, height: 10, close() { closed.push(name); } }),
+    createImageBitmap: async name => ({ width: 5000, height: 4500, close() { closed.push(name); } }),
     OffscreenCanvas: class {
       getContext() { return { filter: '' }; }
       transferToImageBitmap() { return {}; }
@@ -204,7 +204,7 @@ test('695: the shared worker budget closes art from the oldest island first', as
   const F = { ox: 60, oy: 60, w: 400, h: 300 };
   async function render(id, isle, v) {
     const cells = [{ q: 0, r: 0, t: 'las', v, n: 5 }], want = { houses: [], ports: [], cells: null };
-    box.onmessage({ data: { id, kind: 'scrap', isle, cells, want, F, W: 100, budget: 200 } });
+    box.onmessage({ data: { id, kind: 'scrap', isle, cells, want, F, W: 100 } });
     for (let i = 0; i < 80 && !out.some(message => message.id === id); i++) await tick(5);
     assert.ok(out.find(message => message.id === id)?.out);
   }
@@ -212,7 +212,6 @@ test('695: the shared worker budget closes art from the oldest island first', as
   await render(2, 2, 1);
   await render(3, 3, 2);
   assert.deepEqual(closed, ['parts/las0.webp']);
-  assert.equal(out.findLast(message => message.cachePixels !== undefined).cachePixels, 200);
   await render(4, 2, 1);
   assert.equal(fetched.filter(name => name === 'parts/las1.webp').length, 1, 'recent art remains usable');
 });

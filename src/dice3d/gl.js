@@ -30,6 +30,7 @@ function aim(g, W, H, box, cam, scale) {      // the same view as onLayer(): the
 export function reserve(w, h) { need = [Math.max(need[0], w), Math.max(need[1], h)].map(x => Math.ceil(x / 64) * 64); }
 function grow(g) { if (g.w >= need[0] && g.h >= need[1]) return; [g.w, g.h] = need; g.renderer.setSize(g.w, g.h, false); }
 const breath = () => new Promise(ok => globalThis.requestIdleCallback ? requestIdleCallback(() => ok(), { timeout: 100 }) : setTimeout(ok));      // the screen has its turn
+const gone = g => !!g.renderer.getContext().isContextLost?.();      // the graphics chip was taken away: whatever three.js says then (its shader logs are null) is no fault of the look; it is made ready again after webglcontextlost
 function leave(g) { if (!g.dice) return; for (const d of g.dice) { g.scene.remove(d); d.material.dispose(); } g.dice[0].userData.dispose(); g.dice = g.id = null; }
 const POSE = { cam: { dir: { x: 0, y: .829, z: .559 }, up: { x: 0, y: .559, z: -.829 }, unit: UNIT }, box: { x: 0, y: 0, w: 48, h: 48 } };
 // everything for one look: its textures and programs, proved by a first tiny picture; the look before it is thrown out
@@ -41,7 +42,7 @@ export function ready(id) {
     try {
       await step(); await a.userData.prepare(g.renderer, step); aim(g, 48, 48, POSE.box, POSE.cam, .3); g.kit.scene(g.cam, g.dice, { texture: null, rect: [0, 0, 1, 1] }); await g.renderer.compileAsync(g.scene, g.cam); await step();
       grow(g); g.kit.pool(g.renderer, g.dice); g.renderer.setViewport(0, 0, 48, 48); g.renderer.setScissorTest(false); g.renderer.clear(); g.renderer.render(g.scene, g.cam); if (g.bad) throw new Error(g.bad); g.id = id;
-    } catch (e) { if (G === g) { leave(g); if (e !== STOP) { broken.add(id); globalThis.ostojaLog?.report?.('dice', e); } } throw e; }
+    } catch (e) { if (gone(g)) throw new Error('context lost'); if (G === g) { leave(g); if (e !== STOP) { broken.add(id); globalThis.ostojaLog?.report?.('dice', e); } } throw e; }
   });
 }
 export const isReady = id => !!G && G.id === id && !busy;
